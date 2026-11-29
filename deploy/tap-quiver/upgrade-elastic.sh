@@ -47,9 +47,10 @@ case "${1:-}" in
     sed -i -E 's#-Xms[0-9]+[mg] -Xmx[0-9]+[mg]#-Xms1g -Xmx1g#' docker-compose.yml
     grep -q 'mem_limit: 2g' docker-compose.yml || sed -i -E 's#^(\s+)container_name: elasticsearch$#&\n\1mem_limit: 2g#' docker-compose.yml
     grep -q 'mem_limit: 1536m' docker-compose.yml || sed -i -E 's#^(\s+)container_name: kibana$#&\n\1mem_limit: 1536m#' docker-compose.yml
-    sed -i -E 's#^(\s+- SERVER_PUBLICBASEURL=).*#\1http://127.0.0.1:5601#' docker-compose.yml
+    # TAP-192: public Kibana hostname behind Cloudflare Access; ES stays localhost-only.
+    sed -i -E 's#^(\s+- SERVER_PUBLICBASEURL=).*#\1https://kibana.quivercloud.com.br#' docker-compose.yml
     grep -q 'max-old-space-size' docker-compose.yml || sed -i -E 's#^(\s+)- SERVER_PUBLICBASEURL=(.*)$#&\n\1- NODE_OPTIONS=--max-old-space-size=1024#' docker-compose.yml
-    for want in 'path.repo=/usr/share/elasticsearch/snapshots' './snapshots:/usr/share/elasticsearch/snapshots' '-Xms1g -Xmx1g' 'mem_limit: 2g' 'mem_limit: 1536m' 'NODE_OPTIONS=--max-old-space-size=1024' 'SERVER_PUBLICBASEURL=http://127.0.0.1:5601'; do
+    for want in 'path.repo=/usr/share/elasticsearch/snapshots' './snapshots:/usr/share/elasticsearch/snapshots' '-Xms1g -Xmx1g' 'mem_limit: 2g' 'mem_limit: 1536m' 'NODE_OPTIONS=--max-old-space-size=1024' 'SERVER_PUBLICBASEURL=https://kibana.quivercloud.com.br'; do
       grep -qF -- "$want" docker-compose.yml || { log "compose sem '$want'; ajuste manual e rode prep de novo"; exit 4; }
     done
     docker compose config -q
