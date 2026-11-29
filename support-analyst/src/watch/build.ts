@@ -1,5 +1,6 @@
 import { join, resolve } from 'node:path';
 import { readAnalystConfig, readCashNoticeConfig, readReleaseInfoConfig, readTelegramConfig, readWatchConfig, requireRuntimeElasticsearchConfig, type WatchConfig } from '../config.js';
+import { HandoffOutbox } from '../handoff/index.js';
 import { NotificationService } from '../notify/service.js';
 import { ElasticsearchSources } from '../sources/index.js';
 import { CashNotices } from './cash.js';
@@ -43,6 +44,7 @@ export function buildWatch(env: Env): BuiltWatch | { ok: false; reason: string }
       sender: new NotificationService({ config: { ...telegram.config, maxPerHour: cash.config.maxPerHour }, runtimeDir: join(runtimeDir, 'cash') }),
     })
     : undefined;
-  const runner = new WatchRunner({ config: watch.config, elastic, notifications, store, environment, bootTime, heartbeat, cash: cashNotices, releaseInfo: releaseInfo.config });
+  const handoff = new HandoffOutbox(runtimeDir);
+  const runner = new WatchRunner({ config: watch.config, elastic, notifications, store, environment, bootTime, heartbeat, cash: cashNotices, releaseInfo: releaseInfo.config, handoff });
   return { ok: true, runner, notifications, watch: watch.config, runtimeDir, store, ping: elasticPing(elastic), bootTime, environment, heartbeat: heartbeat ? 'on' : 'off', cashNotices: cashNotices ? 'on' : 'off' };
 }
