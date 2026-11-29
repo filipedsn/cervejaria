@@ -35,7 +35,7 @@ O VPS tem 16 GB de RAM. O heap começou em 4 GB, mas o que fica vivo é ~200 MB 
 
 1. `GET /` responde `9.5.5` e `_cluster/health` está green ou yellow.
 2. `diagnose-prd.ps1` sem falhas (data streams recebendo, regras presentes).
-3. Kibana abre pela Tailscale; regras ativas e alert-poller lendo o índice de alertas.
+3. Kibana abre em `https://kibana.quivercloud.com.br` (Cloudflare Access) ou pela Tailscale; `SERVER_PUBLICBASEURL` aponta para o hostname público (TAP-192); regras ativas e alert-poller lendo o índice de alertas. Elasticsearch permanece localhost-only.
 4. Collector PRD sem erros de exportação.
 5. `apply-retention --target prd --apply --rollover --confirm-prd` para recriar os índices de escrita com os templates do 9.x.
 

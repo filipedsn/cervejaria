@@ -101,7 +101,7 @@ Campos de busca marcados com `data-audit-search`: busca de comandas (Comandas e 
 
 ## Onde ver
 
-Kibana (DEV `http://localhost:5601`; PRD pela Tailscale):
+Kibana (DEV `http://localhost:5601`; PRD `https://kibana.quivercloud.com.br` via Cloudflare Access, ou Tailscale break-glass):
 
 - Dashboard **Jornada do usuário — quem, o quê, onde** (`quiver-tap-jornada-<env>`): usuários ativos, eventos por tela, top ações, erros por tela, mapa por local, eventos por cidade, web vitals p75 por tela e a busca por usuário.
 - Buscas salvas: **Jornada por usuário** (filtrar por `attributes.user.name` ou `attributes.session.id`), **Erros de interface**, **Buscas**.
