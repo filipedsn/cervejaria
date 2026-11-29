@@ -106,6 +106,7 @@
     "analyst:health-check": "npm run analyst:health-check --prefix support-analyst",
     "analyst:health-json": "npm run analyst:health-json --prefix support-analyst",
     "analyst:health-smoke": "npm run analyst:health-smoke --prefix support-analyst",
+    "analyst:triage": "npm run triage --prefix support-analyst --",
     "ops:status": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prod/status-ops-panel.ps1",
     "ops:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prod/stop-ops-panel.ps1",
     "ops:start": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/prod/start-ops-panel.ps1",
