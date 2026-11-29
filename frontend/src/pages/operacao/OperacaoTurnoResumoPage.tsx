@@ -138,6 +138,7 @@ export function OperacaoTurnoResumoPage() {
     categorias.set(produto.categoria, produtos);
     return categorias;
   }, new Map<string, typeof data.porProduto>());
+  const porOpcional = data.porOpcional ?? [];
   const fiadoVendido = data.fiadoVendido ?? 0;
   const fiadoQuitadoNoTurno = data.fiadoQuitadoNoTurno ?? 0;
   const fiadoQuitadoDepois = data.fiadoQuitadoDepois ?? 0;
@@ -326,6 +327,27 @@ export function OperacaoTurnoResumoPage() {
               ))}
             </div>
           ))}
+        </section>
+      )}
+
+      {porOpcional.length > 0 && (
+        <section className="card p-4 sm:p-5 space-y-2" data-testid="turno-opcionais-vendidos">
+          <h2 className="section-label">Opcionais vendidos</h2>
+          <p className="text-xs text-ink-faint">Receita só do adicional do opcional (comandas fechadas)</p>
+          <div className="divide-y divide-line">
+            {porOpcional.map((opcional, index) => (
+              <div key={opcional.opcionalId} className="flex items-center gap-4 py-3">
+                <span className="w-6 shrink-0 text-sm font-bold text-ink-faint tabular-nums">{index + 1}</span>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold truncate">{opcional.nome}</p>
+                  <p className="text-xs text-ink-faint">
+                    {opcional.quantidade} un · {opcional.percentual}% do faturamento
+                  </p>
+                </div>
+                <p className="font-bold text-brand-600 tabular-nums shrink-0">{formatCurrency(opcional.receita)}</p>
+              </div>
+            ))}
+          </div>
         </section>
       )}
 

@@ -778,6 +778,14 @@ export interface RelatorioTurnoCaixa {
     receita: number;
     percentual: number;
   }>;
+  /** Quantidade e receita só do adicional do opcional (ex.: Jantinha no churrasquinho). */
+  porOpcional?: Array<{
+    opcionalId: string;
+    nome: string;
+    quantidade: number;
+    receita: number;
+    percentual: number;
+  }>;
   contasReceber: Array<{
     contaReceberId: string;
     comandaNumero: number | null;
