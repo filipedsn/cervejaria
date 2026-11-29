@@ -1,7 +1,6 @@
 import type { PaymentMethod, Prisma, SessaoCaixaOperacao } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import { toNumber } from '../utils.js';
-import { itemContaNaVendaLiquida } from '../venda-liquida.js';
 import { centavos, diaOperacional, reais } from './venda.js';
 import { pedidoContaNaComanda, STATUS_CANCELAMENTO_PENDENTE, STATUS_NA_FILA } from './cozinha.js';
 import { aplicarCardapioInicialTurno } from './sessao-cardapio.js';
@@ -17,6 +16,7 @@ import { lockCaixaEmTx } from './caixa-lock.js';
 import { assertCervejariaAtivaEmTx } from '../cervejaria.js';
 import { resolveUniqueOpenCashSession } from './cash-session-resolution.js';
 import { FechadoEmCaixaInvalidoError, resolverFechadoEmInformado } from './fechado-em-caixa.js';
+import { agregarRelatorioTurnoItens } from './relatorio-turno-itens.js';
 export { lockCaixaEmTx } from './caixa-lock.js';
 
 export class CaixaInvalidoError extends Error {
@@ -800,6 +800,15 @@ export async function buscarRelatorioTurnoFechado(sessaoId: string, cervejariaId
       itens: {
         include: {
           produto: { select: { categoria: true } },
+          opcionais: {
+            select: {
+              opcionalCatalogoId: true,
+              opcionalId: true,
+              nome: true,
+              precoAdicional: true,
+              quantidade: true,
+            },
+          },
         },
       },
     },
@@ -812,10 +821,6 @@ export async function buscarRelatorioTurnoFechado(sessaoId: string, cervejariaId
   const historicasSemVinculo = comandas.filter((comanda) => comanda.sessaoCaixaRealizacaoId === null).length;
   const vendasTotal = comandas.reduce((soma, comanda) => soma + toNumber(comanda.total), 0);
 
-  const porProduto = new Map<
-    string,
-    { produtoId: string; nome: string; categoria: string; volumeMl: number; quantidade: number; receita: number }
-  >();
   const porCliente = new Map<string, { clienteId: string; nome: string; comandas: number; consumo: number }>();
   const contasReceber: Array<{
     contaReceberId: string;
@@ -836,7 +841,6 @@ export async function buscarRelatorioTurnoFechado(sessaoId: string, cervejariaId
     recebido: number;
     saldo: number;
   }> = [];
-  let itensVendidos = 0;
 
   for (const comanda of comandas) {
     if (comanda.clienteId && comanda.cliente) {
@@ -884,40 +888,12 @@ export async function buscarRelatorioTurnoFechado(sessaoId: string, cervejariaId
         });
       }
     }
-
-    for (const item of comanda.itens) {
-      if (!item.produtoId || !itemContaNaVendaLiquida(item)) continue;
-      itensVendidos += item.quantidade;
-      const itemValor = toNumber(item.precoUnit) * item.quantidade;
-      const volumeMl = item.volumeMl ?? 0;
-      const chaveProduto = `${item.produtoId}:${volumeMl}`;
-      const categoria = item.tapId ? 'Chope' : item.produto?.categoria?.trim() || 'Outros';
-      const nome = item.nome ?? 'Item';
-      const nomeComVolume = volumeMl > 0 && !new RegExp(`\\b${volumeMl}\\s*ml\\b`, 'i').test(nome)
-        ? `${nome} (${volumeMl} ml)`
-        : nome;
-      const prod = porProduto.get(chaveProduto) ?? {
-        produtoId: item.produtoId,
-        nome: nomeComVolume,
-        categoria,
-        volumeMl,
-        quantidade: 0,
-        receita: 0,
-      };
-      prod.quantidade += item.quantidade;
-      prod.receita += itemValor;
-      porProduto.set(chaveProduto, prod);
-    }
   }
 
-  const receitaTotal = vendasTotal;
-  const porProdutoArr = Array.from(porProduto.values())
-    .map((produto) => ({
-      ...produto,
-      receita: Math.round(produto.receita * 100) / 100,
-      percentual: receitaTotal > 0 ? Math.round((produto.receita / receitaTotal) * 100) : 0,
-    }))
-    .sort((a, b) => b.receita - a.receita);
+  const itensAgg = agregarRelatorioTurnoItens(
+    comandas.flatMap((comanda) => comanda.itens),
+    vendasTotal,
+  );
   const porClienteArr = Array.from(porCliente.values())
     .map((cliente) => ({ ...cliente, consumo: Math.round(cliente.consumo * 100) / 100 }))
     .sort((a, b) => b.consumo - a.consumo)
@@ -938,8 +914,9 @@ export async function buscarRelatorioTurnoFechado(sessaoId: string, cervejariaId
     vendasTotal,
     totalRecebido: caixa.esperado.totalVendas,
     vendasAvulsas,
-    itensVendidos,
-    porProduto: porProdutoArr,
+    itensVendidos: itensAgg.itensVendidos,
+    porProduto: itensAgg.porProduto,
+    porOpcional: itensAgg.porOpcional,
     contasReceber,
     ...resumirFiadoDoTurno(contasReceber),
     contasPendentes: contasPendentes.sort((a, b) => b.saldo - a.saldo),
