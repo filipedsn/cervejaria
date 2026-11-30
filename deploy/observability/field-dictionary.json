@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "description": "Dicionário semântico Quiver Tap (TAP-201). Labels e máscaras para Data Views Kibana.",
+  "fields": {
+    "attributes.cervejaria.slug": {
+      "label": "Empresa",
+      "format": null
+    },
+    "attributes.quiver.evento.tipo": {
+      "label": "Tipo de evento",
+      "format": null
+    },
+    "metrics.quiver.comandas.fechadas": {
+      "label": "Comandas fechadas",
+      "format": null
+    },
+    "metrics.quiver.vendas.valor_centavos": {
+      "label": "Vendas (centavos)",
+      "format": null,
+      "note": "Campo interno OTel; dashboards usam quiver.vendas.valor_reais"
+    },
+    "quiver.vendas.valor_reais": {
+      "label": "Vendas (R$)",
+      "format": "currency_brl",
+      "runtime": true,
+      "sourceField": "metrics.quiver.vendas.valor_centavos"
+    },
+    "metrics.quiver.transacao.total": {
+      "label": "Transações",
+      "format": null
+    },
+    "metrics.httpcheck.status": {
+      "label": "Healthcheck (1=ok)",
+      "format": null
+    },
+    "attributes.http.url": {
+      "label": "URL monitorada",
+      "format": null
+    },
+    "metrics.system.cpu.utilization": {
+      "label": "CPU host",
+      "format": "percent"
+    },
+    "metrics.system.memory.utilization": {
+      "label": "Memória host",
+      "format": "percent"
+    },
+    "metrics.nodejs.eventloop.utilization": {
+      "label": "Event loop",
+      "format": "percent"
+    },
+    "metrics.process.cpu.utilization": {
+      "label": "CPU processo",
+      "format": "percent"
+    },
+    "metrics.v8js.memory.heap.used": {
+      "label": "Heap usado",
+      "format": "bytes"
+    }
+  }
+}

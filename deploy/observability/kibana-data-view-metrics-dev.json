@@ -3,6 +3,43 @@
     "id": "quiver-metrics-dev",
     "title": "metrics-generic.otel-dev*",
     "name": "Quiver Tap Metrics DEV",
-    "timeFieldName": "@timestamp"
+    "timeFieldName": "@timestamp",
+    "runtimeFieldMap": {
+      "quiver.vendas.valor_reais": {
+        "type": "double",
+        "script": {
+          "source": "if (doc.containsKey('metrics.quiver.vendas.valor_centavos') && doc['metrics.quiver.vendas.valor_centavos'].size() != 0) { emit(doc['metrics.quiver.vendas.valor_centavos'].value / 100.0); }"
+        }
+      }
+    },
+    "fieldAttrs": {
+      "attributes.cervejaria.slug": { "customLabel": "Empresa" },
+      "attributes.quiver.evento.tipo": { "customLabel": "Tipo de evento" },
+      "metrics.quiver.comandas.fechadas": { "customLabel": "Comandas fechadas" },
+      "metrics.quiver.vendas.valor_centavos": { "customLabel": "Vendas (centavos)" },
+      "quiver.vendas.valor_reais": { "customLabel": "Vendas (R$)" },
+      "metrics.quiver.transacao.total": { "customLabel": "Transações" },
+      "metrics.nodejs.eventloop.utilization": { "customLabel": "Event loop" },
+      "metrics.process.cpu.utilization": { "customLabel": "CPU processo" },
+      "metrics.v8js.memory.heap.used": { "customLabel": "Heap usado" }
+    },
+    "fieldFormats": {
+      "quiver.vendas.valor_reais": {
+        "id": "currency",
+        "params": { "currency": "BRL" }
+      },
+      "metrics.nodejs.eventloop.utilization": {
+        "id": "percent",
+        "params": {}
+      },
+      "metrics.process.cpu.utilization": {
+        "id": "percent",
+        "params": {}
+      },
+      "metrics.v8js.memory.heap.used": {
+        "id": "bytes",
+        "params": {}
+      }
+    }
   }
 }

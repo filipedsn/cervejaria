@@ -3,6 +3,22 @@
     "id": "quiver-metrics-infra",
     "title": "metrics-*.otel-infra*",
     "name": "Quiver Tap Metrics Infra",
-    "timeFieldName": "@timestamp"
+    "timeFieldName": "@timestamp",
+    "fieldAttrs": {
+      "metrics.httpcheck.status": { "customLabel": "Healthcheck (1=ok)" },
+      "attributes.http.url": { "customLabel": "URL monitorada" },
+      "metrics.system.cpu.utilization": { "customLabel": "CPU host" },
+      "metrics.system.memory.utilization": { "customLabel": "Memória host" }
+    },
+    "fieldFormats": {
+      "metrics.system.cpu.utilization": {
+        "id": "percent",
+        "params": {}
+      },
+      "metrics.system.memory.utilization": {
+        "id": "percent",
+        "params": {}
+      }
+    }
   }
 }
