@@ -1,4 +1,5 @@
 import type { ReleaseInfoConfig, WatchConfig } from '../config.js';
+import { buildWatchHandoff, type HandoffWriter } from '../handoff/index.js';
 import { formatDigest, formatFiring, formatInfo, formatReminder, formatResolved } from '../notify/format.js';
 import type { AnalystIndices } from '../sources/constants.js';
 import { ElasticSourceError } from '../sources/elastic.js';
@@ -36,6 +37,8 @@ export type WatchRunnerDependencies = {
   cash?: Pick<CashNotices, 'run'>;
   /** PR and work item lookup for the "new release" notice; without it only the SHA is sent. */
   releaseInfo?: ReleaseInfoConfig;
+  /** Sanitized outbox for the PC GPU worker; failures never break the cycle. */
+  handoff?: HandoffWriter;
   fetchImpl?: FetchLike;
   now?: () => Date;
 };
@@ -124,17 +127,42 @@ export class WatchRunner {
       if (!entry.lastNotifiedAt) {
         const context = id === 'error-log-surge' ? surgeContext : undefined;
         await this.deps.notifications.send('FIRING', formatFiring(rule, entry.firingSince ?? now.toISOString(), entry.lastDetail ?? '', { context, kibanaUrl: this.deps.config.kibanaUrl, environment: this.deps.environment }), id);
+        await this.writeHandoff({
+          kind: 'FIRING',
+          detectorId: id,
+          detail: entry.lastDetail ?? '',
+          eventAt: now.toISOString(),
+          firingSince: entry.firingSince ?? now.toISOString(),
+          releaseSha: state.lastReleaseSha,
+          context,
+        });
         entry.lastNotifiedAt = now.toISOString();
         state.firingsSinceDigest[rule.severity] += 1;
         notified.push(`FIRING:${id}`);
       } else if (now.getTime() - Date.parse(entry.lastNotifiedAt) >= this.deps.config.reminderMinutes * 60_000) {
         await this.deps.notifications.send('REMINDER', formatReminder(rule, minutesSince(entry.firingSince, now), entry.lastDetail ?? ''), id);
+        await this.writeHandoff({
+          kind: 'REMINDER',
+          detectorId: id,
+          detail: entry.lastDetail ?? '',
+          eventAt: now.toISOString(),
+          firingSince: entry.firingSince,
+          releaseSha: state.lastReleaseSha,
+        });
         entry.lastNotifiedAt = now.toISOString();
         notified.push(`REMINDER:${id}`);
       }
     }
     for (const item of resolved) {
       await this.deps.notifications.send('RESOLVED', formatResolved(item.rule, item.minutes), item.rule.id);
+      await this.writeHandoff({
+        kind: 'RESOLVED',
+        detectorId: item.rule.id,
+        detail: `resolvido após ${item.minutes} min`,
+        eventAt: now.toISOString(),
+        firingSince: undefined,
+        releaseSha: state.lastReleaseSha,
+      });
       notified.push(`RESOLVED:${item.rule.id}`);
     }
 
@@ -180,6 +208,26 @@ export class WatchRunner {
     const firingCount = (Object.keys(DETECTOR_RULES) as DetectorId[]).filter((id) => state.detectors[id]?.status === 'FIRING').length;
     const heartbeat = await this.deps.heartbeat?.send({ firing: firingCount, skipped: false, quiet, releaseSha: state.lastReleaseSha }, now);
     return { skipped: false, quiet, observations, events, notified, ...(heartbeat ? { heartbeat } : {}) };
+  }
+
+  private async writeHandoff(input: {
+    kind: 'FIRING' | 'RESOLVED' | 'REMINDER';
+    detectorId: DetectorId;
+    detail: string;
+    eventAt: string;
+    firingSince?: string;
+    releaseSha?: string;
+    context?: ErrorContext;
+  }): Promise<void> {
+    if (!this.deps.handoff) return;
+    try {
+      await this.deps.handoff.write(buildWatchHandoff({
+        ...input,
+        environment: this.deps.environment ?? 'prd',
+      }));
+    } catch {
+      /* handoff is best-effort; Telegram and detectors continue */
+    }
   }
 
   private apply(state: WatchState, observation: Observation, now: Date, events: WatchEvent[], resolved: Resolved[]): void {

@@ -63,5 +63,6 @@ do Support Analyst; não lê o chat via Bot API e **não** responde no Telegram.
 ## Relacionado
 
 - Runbook: `docs/support-analyst/TQ-SA-TRIAGE-01-alert-triage.md`
+- Agente híbrido contínuo (VPS→PC): skill `quiver-tap-support-agent` (TAP-194)
 - Bugfix a partir de dossiê: skill `quiver-tap-bugfix`
-- Scrum/WI: skill `quiver-tap-scrum-master` (TAP-193)
+- Scrum/WI: skill `quiver-tap-scrum-master`

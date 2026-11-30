@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "handoffId": "fixture00000001",
+  "kind": "FIRING",
+  "detectorId": "public-site-down",
+  "title": "Site fora do ar (visto de fora)",
+  "severity": "SEV1",
+  "environment": "prd",
+  "detail": "timeout em /api/ready",
+  "firingSince": "2026-11-29T19:00:00.000Z",
+  "eventAt": "2026-11-29T19:00:00.000Z",
+  "nextStep": "Abrir o painel Ops e conferir o cervejaria-api no VPS."
+}
