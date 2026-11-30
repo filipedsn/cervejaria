@@ -33,7 +33,7 @@ test('public-site-down handoff maps to REDE_CLIENTE without LLM need', () => {
   assert.equal(shouldUseLlm({ verdict: triage.verdict, confidence: triage.confidence, detectorId: handoff.detectorId }), false);
 });
 
-test('processHandoff writes case and PR draft for REAL without Plane when disabled', async () => {
+test('processHandoff writes case and suggested item for INCONCLUSIVO without Plane', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'agent-'));
   const handoff = buildWatchHandoff({
     kind: 'FIRING',
@@ -56,11 +56,11 @@ test('processHandoff writes case and PR draft for REAL without Plane when disabl
     actionState: new AgentActionState(dir),
     now: new Date('2026-11-29T19:01:00.000Z'),
   });
-  assert.equal(result.triage.verdict, 'REAL');
+  assert.equal(result.triage.verdict, 'INCONCLUSIVO');
   assert.equal(result.plane.status, 'skipped');
-  assert.ok(result.prDraftPath);
+  assert.ok(result.suggestedLocalPath);
   const md = await readFile(result.caseMdPath, 'utf8');
-  assert.match(md, /Veredito: \*\*REAL\*\*/);
+  assert.match(md, /Veredito: \*\*INCONCLUSIVO\*\*/);
   await rm(dir, { recursive: true, force: true });
 });
 

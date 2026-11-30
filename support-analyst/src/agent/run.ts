@@ -8,8 +8,10 @@ import { readTelegramConfig } from '../config.js';
 import { parseEnvFile } from '../triage/run.js';
 import { repositoryRoot } from '../triage/store.js';
 import { readAgentActionsConfig } from './actions-config.js';
+import { AgentFeedbackStore } from './feedback-store.js';
 import { processHandoff } from './process.js';
 import { AgentActionState } from './rate-limit.js';
+import { loadSelectivePolicy } from './selective-policy.js';
 
 type Env = Record<string, string | undefined>;
 
@@ -102,6 +104,8 @@ export async function runAgent(args: string[], deps: AgentDependencies): Promise
   const processedDir = deps.processedDir ?? join(rootRuntime, 'handoffs', 'processed');
   const casesDir = deps.casesDir ?? join(rootRuntime, 'agent-cases');
   const actionState = new AgentActionState(rootRuntime);
+  const feedbackHistory = await new AgentFeedbackStore(rootRuntime).list().catch(() => []);
+  const selectivePolicy = await loadSelectivePolicy(rootRuntime);
 
   const fixtureIndex = args.indexOf('--fixture');
   const files: string[] = [];
@@ -146,6 +150,8 @@ export async function runAgent(args: string[], deps: AgentDependencies): Promise
         actions: actions.config,
         actionState,
         now,
+        feedbackHistory,
+        selectivePolicy,
       });
       out(
         `${result.triage.verdict} (${result.triage.confidence}) — ${raw.detectorId} llm=${result.llmStatus} plane=${result.plane.status}${result.plane.status === 'created' ? `:${result.plane.identifier}` : ''}\n`,
