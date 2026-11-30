@@ -33,12 +33,12 @@ export function handoffToTriageCase(handoff: WatchHandoff, history: AlertHistory
             environment: handoff.environment,
           },
         ];
+  // Conservador: só sinaliza rede pública a partir do detector. Contagens técnicas
+  // reais vêm do Elastic no worker; inventar 5xx aqui gerava REAL falso (feedback VERDICT_WRONG).
   const extras =
     handoff.detectorId === 'public-site-down' && !recovered
       ? { ...emptyEvidence(), nearbyPublicReadyDown: true }
-      : handoff.detectorId === 'error-log-surge' && !recovered
-        ? { ...emptyEvidence(), technicalErrorCount: 5, status5xxCount: 1 }
-        : emptyEvidence();
+      : emptyEvidence();
   return {
     parsed,
     history: syntheticHistory,
