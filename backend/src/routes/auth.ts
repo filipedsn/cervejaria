@@ -34,11 +34,22 @@ import {
   RATE_LIMIT_WINDOW,
 
 } from '../lib/security-config.js';
+import { rateLimitKeyFromRequest } from '../lib/client-network.js';
 import { emitAuthEvent } from '../lib/auth-observability.js';
 import { CODE_CERVEJARIA_INATIVA, MSG_CERVEJARIA_INATIVA } from '../lib/cervejaria.js';
 import { PERMISSOES_OPERACAO, permissoesIndividuaisAtivas } from '../lib/operacao/permissoes.js';
 
-
+function authRateLimitKey(request: {
+  ip: string;
+  raw?: { socket?: { remoteAddress?: string } };
+  headers: Record<string, string | string[] | undefined>;
+}) {
+  return rateLimitKeyFromRequest({
+    remoteAddress: request.raw?.socket?.remoteAddress,
+    ip: request.ip,
+    headers: request.headers,
+  });
+}
 
 const loginSchema = z.object({
 
@@ -110,6 +121,8 @@ export async function authRoutes(app: FastifyInstance) {
 
       timeWindow: RATE_LIMIT_WINDOW,
 
+      keyGenerator: authRateLimitKey,
+
     });
 
 
@@ -174,6 +187,8 @@ export async function authRoutes(app: FastifyInstance) {
       max: RATE_LIMIT_FORGOT_MAX,
 
       timeWindow: RATE_LIMIT_WINDOW,
+
+      keyGenerator: authRateLimitKey,
 
     });
 

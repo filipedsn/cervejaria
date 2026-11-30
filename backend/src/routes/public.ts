@@ -4,6 +4,7 @@ import rateLimit from '@fastify/rate-limit';
 
 import { z } from 'zod';
 
+import { rateLimitKeyFromRequest } from '../lib/client-network.js';
 import { prisma } from '../lib/prisma.js';
 import { isUniqueViolation } from '../lib/prisma-errors.js';
 import { isPortalCategoryAllowed } from '../lib/portal-catalog.js';
@@ -267,6 +268,12 @@ export async function publicRoutes(app: FastifyInstance) {
     max: 10,
 
     timeWindow: '1 minute',
+
+    keyGenerator: (request) => rateLimitKeyFromRequest({
+      remoteAddress: request.raw?.socket?.remoteAddress,
+      ip: request.ip,
+      headers: request.headers,
+    }),
 
   });
 
