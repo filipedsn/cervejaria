@@ -8,9 +8,11 @@ Guia prático para investigar **quem fez o quê**, em **qual tela**, via **qual 
 
 | Item | Valor |
 |------|-------|
-| Kibana | http://localhost:5601 (login: `elastic` + senha em `deploy/observability/.env.observability`) |
-| Elasticsearch | http://localhost:9200 (xpack.security habilitado) |
-| Credenciais | Copie `deploy/observability/.env.observability.example` → `.env.observability` |
+| Kibana DEV | http://localhost:5601 (login: `elastic` + senha em `deploy/observability/.env.observability`) |
+| Kibana PRD | https://kibana.quivercloud.com.br — **Cloudflare Access** (OTP + allowlist) depois login Kibana (`quiver-obs-admin`; `elastic` = break-glass). Alternativa Tailscale `:5601`. |
+| Elasticsearch DEV | http://localhost:9200 (xpack.security habilitado) |
+| Elasticsearch PRD | **nunca público** — só `127.0.0.1:9200` no VPS / Tailscale |
+| Credenciais DEV | Copie `deploy/observability/.env.observability.example` → `.env.observability` |
 | Collector OTel | `npm run obs:up` |
 | Configurar data views | `npm run obs:configure` |
 

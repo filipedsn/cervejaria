@@ -40,7 +40,7 @@ git switch -c <prefixo>/descricao-curta origin/main
 | Máquina | PC Windows do Filipe | VPS Hostinger (KVM) |
 | App Quiver Tap | Node **nativo** hoje | Docker `cervejaria-api` |
 | Postgres | Docker no PC (`docker-compose.yml`) | Docker no VPS |
-| Elasticsearch + Kibana | **Cluster Docker no PC** | **Outro cluster** no VPS |
+| Elasticsearch + Kibana | **Cluster Docker no PC** | **Outro cluster** no VPS; Kibana HTTPS público só com Access (`kibana.quivercloud.com.br`); ES nunca público |
 | URL que cliente usa | Nenhuma (só local) | `https://tap.quivercloud.com.br` |
 | Como chega o HTTPS | — | Cloudflare **proxy** → nginx VPS `:443` → app `127.0.0.1:3001` |
 | SSH admin | — | **Só Tailscale**; porta 22 **fechada** na internet |
@@ -120,7 +120,7 @@ Produção não foi alterada.
 7. **Plane:** WI só com autorização / indicação; não criar épico sozinho; não bloquear missão no Plane.
 8. **Secrets Tailscale / aprovar deploy PRD / ensaio de rollback / restore do arquivo OneDrive / Docker API DEV**: só se a missão do usuário pedir. Senão, anote em próximos passos.
 9. Dúvida clone vs GitHub → **`origin/main` + handoff + este arquivo**.
-10. Não reabrir 22 / 3001 / 5432 / 9200 / 5601 na internet.  
+10. Não reabrir 22 / 3001 / 5432 / 9200 / 5601 na internet. Kibana público só via `kibana.quivercloud.com.br` + Cloudflare Access (TAP-192); Elasticsearch permanece localhost/Tailscale.  
 11. Não commitar `.env`, chaves, senhas, tokens, `rclone.conf`.  
 12. Não comandos destrutivos no VPS sem autorização explícita.  
 13. Idioma: mantenha o do arquivo; não traduza o repo inteiro.  

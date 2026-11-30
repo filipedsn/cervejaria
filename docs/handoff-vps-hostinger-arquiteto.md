@@ -1,9 +1,9 @@
 # Handoff arquiteto / IA — Quiver Tap no VPS Hostinger
 
-**Data:** 2026-10-24 (cutover + hardening + CI/CD + segregação Dev/PRD + checklist canônico) · atualizado 2026-10-26 (esteira ativa, painel Ops, pasta única)  
+**Data:** 2026-10-24 (cutover + hardening + CI/CD + segregação Dev/PRD + checklist canônico) · atualizado 2026-10-26 (esteira ativa, painel Ops, pasta única) · atualizado 2026-11-29 (TAP-192: Kibana público com Cloudflare Access)  
 **Repo:** `filipedsn/cervejaria` (**público**) · clone típico `C:\Users\Papai\Documents\Desenvolvimento\Cervejaria`  
 **Escopo:** operação PRD no VPS Hostinger + Cloudflare + CI/CD + mapa Dev/PRD + postura de segurança  
-**Estado:** **PRD** só no VPS (`https://tap.quivercloud.com.br`) · **DEV** só no PC · clusters Elastic **separados** · CI Actions + branch protection em `main` · PC **não** serve clientes
+**Estado:** **PRD** só no VPS (`https://tap.quivercloud.com.br`) · **DEV** só no PC · clusters Elastic **separados** · CI Actions + branch protection em `main` · PC **não** serve clientes · Kibana PRD em `https://kibana.quivercloud.com.br` **somente** atrás de Cloudflare Access (ES nunca público)
 
 **Classificação:** documento **interno / restrito**. Contém topologia, paths e *localização* de credenciais (não as senhas). **Não** colar o arquivo inteiro em chat público, issue aberta, e-mail externo ou PR de terceiros. Em respostas a humanos, resumir o estado **sem** reproduzir IPs Tailscale, paths de `.env`/rclone nem inventário de chaves.
 
@@ -37,9 +37,9 @@
 | **Onde vive** | Máquina do Filipe | VPS `2093568` · `200.141.28.26` / Tailscale `100.120.170.89` |
 | **Aplicação** | Node **nativo** (scripts locais) — ver §0.1 sobre equalizar em Docker | Docker `cervejaria-api` (`network_mode: host`) |
 | **Banco Postgres** | Docker local (`cervejaria-db` / `cervejaria-db-dev` em `docker-compose.yml`) | Docker `cervejaria-db` · só `127.0.0.1:5432` |
-| **Elasticsearch / Kibana** | **Cluster local** (Docker no PC) | **Cluster aparte no VPS** · `127.0.0.1` + Tailscale |
-| **Ingress público** | Nenhum (não é origem de clientes) | Cloudflare **proxy** → nginx `:443` → app `:3001` |
-| **URL canônica** | localhost / portas de dev | `https://tap.quivercloud.com.br` |
+| **Elasticsearch / Kibana** | **Cluster local** (Docker no PC) | **Cluster aparte no VPS** · ES `127.0.0.1:9200` (+ Tailscale) · Kibana `127.0.0.1:5601` + **público só via Access** |
+| **Ingress público** | Nenhum (não é origem de clientes) | Cloudflare **proxy** → nginx `:443` → app `:3001` **e** Kibana `:5601` (Access) |
+| **URL canônica** | localhost / portas de dev | App: `https://tap.quivercloud.com.br` · Kibana: `https://kibana.quivercloud.com.br` (Access) |
 | **Uploads** | pastas locais do repo | Volume `vps_uploads_data` |
 | **SSH admin** | — | **Somente Tailscale** · porta 22 **fechada** na internet |
 
@@ -68,7 +68,7 @@ Não é “o mesmo stack com `NODE_ENV` diferente”. São **hosts diferentes**,
 | **App Quiver Tap** | Processo Node no PC (hoje) | Container `cervejaria-api` | **NUNCA** apontar o binário local para URL/DB/ES de PRD “só pra testar” |
 | **Postgres** | Compose raiz `docker-compose.yml` → `cervejaria-db` (`:5432`) e/ou `cervejaria-db-dev` (`:5434`, DB `cervejaria_dev`) | Container `cervejaria-db` no VPS, só loopback | **NUNCA** `pg_dump`/`restore` DEV→PRD sem pedido explícito + backup. Exceção decidida pelo usuário (2026-10-26, TAP-129): cópia **PRD→DEV** completa, sem mascarar, só pelo botão do painel (§ Painel Ops); o DEV continua sem conexão com o Postgres/Elastic do VPS |
 | **Elasticsearch** | Cluster Docker **no PC** (rede típica `elasticsearch-kibana_elastic`, `:9200` local) | Cluster Docker **no VPS** em `/docker/elasticsearch-kibana/` · `127.0.0.1:9200` · Tailscale `100.120.170.89:9200` | **NUNCA** — dois clusters; índices `*.otel-dev` ≠ `*.otel-prd` |
-| **Kibana** | Local (PC) | VPS `:5601` via Tailscale | Idem |
+| **Kibana** | Local (PC) | `https://kibana.quivercloud.com.br` (Cloudflare Access) + Tailscale break-glass | Idem — Access ≠ permissão do app DEV indexar PRD |
 | **OTEL / EDOT Collector** | `docker-compose.observability.yml` → `quiver-edot-collector` · OTLP `127.0.0.1:4317/4318` · **só DEV** (`filter/dev-only`) | `deploy/tap-quiver/docker-compose.observability.yml` → `quiver-edot-collector-prd` · OTLP loopback · `filter/prd-only` → `*.otel-prd` | App DEV → ES **local**; app PRD → ES **VPS** |
 | **Backups DB** | Não são a retenção oficial | Cron VPS 01:00 BRT + rclone OneDrive `…/Backup banco/PRD` | Offsite PRD ≠ cópia do notebook |
 | **DNS / Cloudflare** | Não publica o Tap | `tap` → IP do VPS | Não recolocar tunnel do Tap no PC |
@@ -84,7 +84,7 @@ PRD  →  Elasticsearch no VPS    →  telemetria/ops de produção (ex.: *.otel
 1. **São clusters distintos.** Mesmo que a versão do ES seja a mesma (ex. 9.5.5), os dados **não** são compartilhados.  
 2. App em DEV deve usar `ELASTICSEARCH_URL` (ou equivalente) apontando para **127.0.0.1:9200 do PC**, nunca para `100.120.170.89`.  
 3. App em PRD (container no VPS, host network) fala com **127.0.0.1:9200 do VPS**.  
-4. Abrir Kibana PRD pelo browser do PC (`http://100.120.170.89:5601` com Tailscale) é **só leitura/ops** — não significa que o app DEV possa indexar lá.  
+4. Abrir Kibana PRD (`https://kibana.quivercloud.com.br` com Access, ou Tailscale `:5601`) é **só leitura/ops** — não significa que o app DEV possa indexar lá.  
 5. Scripts em `scripts/observability/` e inventários TAP-96: se o alvo não disser “VPS/PRD”, assuma **cluster local DEV**. Mutação em PRD exige confirmação humana explícita.  
 6. Histórico: quando DEV e “prod” compartilhavam um único ES no PC, havia pressão de shards/`*.otel-dev` misturado com `*.otel-prd`. **Essa era uma dívida; a segregação física no VPS existe para acabar com isso.** Não recriar o monólito.
 
@@ -177,18 +177,21 @@ Se for equalizar DEV em Docker, proponha PR pequeno (compose dev) sem tocar PRD.
 - Modo: **Full (strict)**
 - Always HTTPS: **on**
 - Origem Tap: certificado **Cloudflare Origin CA** em `/etc/ssl/cloudflare/tap.{pem,key}` (nginx)
+- Origem Kibana (TAP-192): Origin CA em `/etc/ssl/cloudflare/kibana.{pem,key}` (nginx)
 
 ### 2.2 DNS (A/CNAME relevantes)
 
 | Nome | Tipo | Destino | Proxy |
 |---|---|---|---|
-| `quivercloud.com.br` | A | `2.57.91.91` | laranja |
-| `www.quivercloud.com.br` | CNAME | `quivercloud.com.br` | laranja |
+| `quivercloud.com.br` | A | `200.141.28.26` (VPS) | laranja |
+| `www.quivercloud.com.br` | A | `200.141.28.26` (VPS) | laranja |
 | **`tap.quivercloud.com.br`** | **A** | **`200.141.28.26` (VPS)** | **laranja** |
+| **`kibana.quivercloud.com.br`** | **A** | **`200.141.28.26` (VPS)** | **laranja** (TAP-192; protegido por Access) |
 | `hostingermail-a/b/c._domainkey` | CNAME | Hostinger DKIM | **cinza** (e-mail) |
 
-**Removidos nesta sessão (DNS + tunnel):**  
-`app`, `daybyday`, `kibana`, `quiver`, `plane`, `tapdev`.
+**Removidos no cutover (DNS + tunnel):**  
+`app`, `daybyday`, `quiver`, `plane`, `tapdev`.  
+**`kibana` foi reintroduzido em 2026-11-29 (TAP-192)** com Cloudflare Access (não mais via Tunnel sem Access).
 
 ### 2.3 Tunnel Cloudflare `quiver`
 - ID: `edfe96ac-3ef6-4a44-a150-765b19777f97`
@@ -235,11 +238,12 @@ PC (Tailscale) → 100.120.170.89:9200 / :5601
 - Watchdog local: tarefas **QuiverTap-AtLogon** e **QuiverTap-AtStartup** excluídas.
 - Cloudflared de prod do Tap desnecessário; teste com **PC desligado** OK.
 
-### 3.4 Elasticsearch / Kibana + Tailscale
-- Stack vazia criada, depois **bind localhost**.
-- Tailscale no PC + VPS; `tailscale serve --tcp` para `:9200` e `:5601` (só tailnet).
+### 3.4 Elasticsearch / Kibana + Tailscale (+ Access TAP-192)
+- Stack com **bind localhost** (`127.0.0.1:9200/5601`); firewall fecha essas portas na internet.
+- Tailscale no PC + VPS; `tailscale serve --tcp` para `:9200` e `:5601` (só tailnet) — break-glass.
 - App no VPS alcança ES em `http://127.0.0.1:9200` (host network).
-- Script auxiliar local (opcional): `deploy/tap-quiver/tunnel-elastic.ps1` (SSH tunnel) — **preferir Tailscale**.
+- **Kibana público (TAP-192):** DNS `kibana.quivercloud.com.br` (proxy laranja) → Cloudflare Access (OTP e-mail, allowlist) → nginx → `127.0.0.1:5601`. `SERVER_PUBLICBASEURL=https://kibana.quivercloud.com.br`. **Sem** vhost/DNS para Elasticsearch.
+- Script auxiliar local (opcional): `deploy/tap-quiver/tunnel-elastic.ps1` (SSH tunnel) — **preferir Tailscale** ou Access para Kibana.
 
 ### 3.5 Hardening de segurança (concluído nesta sessão)
 | Ação | Detalhe |
@@ -272,7 +276,8 @@ PC (Tailscale) → 100.120.170.89:9200 / :5601
 | SSH senha | **PasswordAuthentication no** · root só com chave |
 | SSH público | timeout (fechado no firewall) |
 | JWT / APP_URL https | ok após rotação |
-| ES/Kibana | localhost + Tailscale Serve |
+| ES | localhost + Tailscale Serve (nunca público) |
+| Kibana | localhost + Tailscale Serve **e** HTTPS público só com Cloudflare Access (TAP-192) |
 | Backup diário 01:00 BRT · 30 dumps **locais** | ok |
 | Off-site OneDrive via rclone (`OFFSITE_ENABLED=1`) | **ok** (comprovado 2026-10-24: log `OFFSITE ok`) |
 | Headers app (Helmet) | HSTS/XFO/nosniff presentes na origem |
@@ -553,7 +558,7 @@ Emergência sem GitHub/Tailscale do runner (SSH humano via Tailscale):
 2. Cookies Secure apenas em HTTPS (`authCookiesShouldBeSecure` / `APP_URL`).
 3. Deploy prod exige confirmação humana explícita (skills).
 4. Migrations: sem rollback automático de schema — backup antes obrigatório; expand/contract (§7.1.G).
-5. ES/Kibana **nunca** expor na internet pública; ops via Tailscale.
+5. **Elasticsearch nunca** expor na internet pública (só `127.0.0.1:9200` + Tailscale). **Kibana** pode ser público **somente** em `https://kibana.quivercloud.com.br` atrás de **Cloudflare Access** (MFA/OTP + allowlist) + login nativo do Kibana; porta `:5601` permanece fechada na internet (nginx → localhost). Break-glass: Tailscale.
 6. SSH admin **via Tailscale**; não reabrir `:22` “any” sem necessidade.
 7. **Segregação Dev/PRD (§0.1):** app/DB/Elastic de DEV no PC; app/DB/Elastic de PRD no VPS. Clusters Elastic **não** são compartilhados. Não cruzar URLs nem credenciais entre mundos.
 8. **Não** voltar a servir o Tap público a partir do PC (tunnel/watchdog de prod).
@@ -575,8 +580,9 @@ Emergência sem GitHub/Tailscale do runner (SSH humano via Tailscale):
 | Snapshots Elasticsearch | SLM `quiver-daily-prd` (`deploy/observability/slm-policy-prd.json`): diário 06:30 UTC no repositório `quiver-fs`, 14 dias (mín. 3, máx. 14); conferido no `diagnose-prd.ps1` (SLM-01). Mesmo disco do VPS: protege contra erro/corrupção de índice, não contra perda do VPS (dados de observabilidade, não de negócio) |
 | DB | container `cervejaria-db` · project Banco de Dados |
 | API | container `cervejaria-api` · host network · health `:3001` |
-| ES/Kibana | `/docker/elasticsearch-kibana/` · ports `127.0.0.1:9200/5601` |
-| URL pública | `https://tap.quivercloud.com.br` |
+| ES/Kibana | `/docker/elasticsearch-kibana/` · ports `127.0.0.1:9200/5601` · `SERVER_PUBLICBASEURL=https://kibana.quivercloud.com.br` |
+| nginx Kibana | `/etc/nginx/sites-available/kibana.quivercloud.com.br` (template no repo: `deploy/tap-quiver/nginx/`) · Origin CA `kibana.{pem,key}` |
+| URL pública | App `https://tap.quivercloud.com.br` · Kibana `https://kibana.quivercloud.com.br` (Access) |
 | Diffs cookie/HSTS | `security-config.ts`, `session.ts`, `cliente-session.ts`, `public.ts`, `app.ts` |
 
 ### Acesso ops (para humanos / agentes)
@@ -584,10 +590,11 @@ Emergência sem GitHub/Tailscale do runner (SSH humano via Tailscale):
 | Destino | Como |
 |---|---|
 | App | https://tap.quivercloud.com.br |
+| Kibana (ops diário) | https://kibana.quivercloud.com.br — Cloudflare Access (OTP e-mail, allowlist `filipedsn@gmail.com`) + login Kibana (`quiver-obs-admin`; `elastic` = break-glass) |
 | SSH (humano) | chave GitHub `filipedsn@…` · Tailscale ligado · `ssh root@100.120.170.89` |
 | SSH (Cursor/agente) | chave `~/.ssh/quiver-vps/cursor-agent` · alias `ssh quiver-vps` · Tailscale ligado |
-| Elasticsearch | `http://100.120.170.89:9200` (credencial no `.env` do VPS) |
-| Kibana | `http://100.120.170.89:5601` |
+| Elasticsearch | `http://100.120.170.89:9200` (credencial no `.env` do VPS) — **nunca** DNS/nginx público |
+| Kibana (break-glass) | `http://100.120.170.89:5601` via Tailscale |
 
 ---
 
@@ -670,7 +677,9 @@ Contas que são break-glass além das chaves: **Hostinger**, **Cloudflare**, **T
 | Necessidade | Requisito |
 |---|---|
 | Admin no VPS (Docker, nginx, `.env`, backups) | Tailscale **ligado** + chave `cursor-agent` |
-| Elasticsearch / Kibana | Tailscale **ligado** + senha `elastic` (no `.env` do VPS; não no git) |
+| Elasticsearch | Tailscale **ligado** + credencial no `.env` do VPS (não no git) |
+| Kibana (ops) | Browser → `https://kibana.quivercloud.com.br` → Cloudflare Access + login Kibana (`quiver-obs-admin`) |
+| Kibana / ES break-glass | Tailscale **ligado** + senha `elastic` |
 | Ver o Tap como cliente | Só browser → Cloudflare; sem Tailscale |
 
 ---
