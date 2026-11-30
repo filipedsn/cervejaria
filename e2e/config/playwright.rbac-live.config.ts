@@ -8,7 +8,7 @@ const outputDir = process.env.RBAC_QA_OUTPUT_DIR ?? join(process.cwd(), 'artifac
 mkdirSync(outputDir, { recursive: true });
 
 export default defineConfig({
-  testDir: './e2e/rbac-live',
+  testDir: '../rbac-live',
   testMatch: '**/*.spec.ts',
   workers: 1,
   retries: 0,

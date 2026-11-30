@@ -1,4 +1,4 @@
-# TAP-76 — Enquadramento do fundo do portal
+﻿# TAP-76 — Enquadramento do fundo do portal
 
 ## Causa e correção
 
@@ -45,7 +45,7 @@ com o mesmo componente e gradiente do portal. A orientação exibida é:
 e service worker. Permanecem os avisos de tamanho de bundle e importação dinâmica
 que também aparecem no build do snapshot baseado em HEAD.
 
-`npx.cmd playwright test --config=playwright.portal-background.config.ts`:
+`npx.cmd playwright test --config=e2e/config/playwright.portal-background.config.ts`:
 16 testes aprovados, com Chromium, viewport e toques simulados.
 
 - Imagens PNG sintéticas geradas em memória: 3200 × 1600, 1600 × 3200 e

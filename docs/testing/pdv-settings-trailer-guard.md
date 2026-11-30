@@ -1,4 +1,4 @@
-# PDV único: configurações e bloqueio da gestão legada
+﻿# PDV único: configurações e bloqueio da gestão legada
 
 Correção vinculada ao TAP-76 em 09/10/2026. Título preservado:
 `[DEV/OPERAÇÃO] Certificar fluxos CAIXA/EVENTO após convergência de setembro`.
@@ -57,7 +57,7 @@ Nenhuma tabela, registro, vínculo histórico ou link QR antigo foi apagado.
 - `frontend/src/components/operacao/PainelCaixaOperacao.tsx`: sem dependência de Trailer na sessão canônica.
 - `frontend/src/components/OperationalSetupWizard.tsx`: orientação de TAPs pelo PDV canônico.
 - `frontend/src/pages/DashboardPage.tsx` e `EventoPage.tsx`: consultas de Trailer somente em LEGACY.
-- `e2e/pdv-settings.spec.ts` e `playwright.pdv-settings.config.ts`: UI com APIs simuladas.
+- `e2e/pdv-settings.spec.ts` e `e2e/config/playwright.pdv-settings.config.ts`: UI com APIs simuladas.
 - `backend/scripts/run-pdv-settings-disposable-qa.mjs` e `pdv-settings-trailer.isolated.test.mjs`: API com PostgreSQL descartável.
 - Este documento: evidência e roteiro DEV.
 
@@ -68,7 +68,7 @@ Executar na raiz, sem carregar ambiente PROD:
 ```powershell
 npm.cmd run build --prefix backend
 npm.cmd run build --prefix frontend
-npx.cmd playwright test --config playwright.pdv-settings.config.ts
+npx.cmd playwright test --config e2e/config/playwright.pdv-settings.config.ts
 Push-Location backend
 node --import ../scripts/node24-tsx-host.mjs --import tsx --test src/lib/canonical-pdv-operational-config.test.ts src/lib/pdv-tenant-activation.test.ts
 node --import ../scripts/node24-tsx-host.mjs scripts/run-pdv-settings-disposable-qa.mjs
@@ -152,7 +152,7 @@ Arquivos adicionais deste ajuste: `backend/src/routes/cervejaria.ts`,
 
 Validação executada: builds backend e frontend aprovados; 18 testes de
 `operational-config.test.ts` aprovados; 17 testes Playwright focados aprovados
-com `npx.cmd playwright test --config playwright.pdv-settings.config.ts`.
+com `npx.cmd playwright test --config e2e/config/playwright.pdv-settings.config.ts`.
 Os casos novos verificam seletor canônico ausente, LEGACY preservado, estados
 de carregamento/erro, payload de setup sem campos legados e conclusão do setup.
 
@@ -188,7 +188,7 @@ alterada. Os testes usam APIs simuladas e um diretório temporário próprio, se
 alterar dados reais: `test-results/pdv-settings-reorganization-20261009/`.
 
 Validação executada: `npm.cmd run build --prefix frontend` aprovado e
-`npx.cmd playwright test --config playwright.pdv-settings-reorg.config.ts`
+`npx.cmd playwright test --config e2e/config/playwright.pdv-settings-reorg.config.ts`
 aprovado (6 testes), em larguras 390px e 768px. Cobertura: abas e grupos,
 parâmetros únicos e posicionados, orientação por caixa, aliases/redirecionamento,
 rascunho ao recolher, endpoints de mesas/KPIs/layout/categorias/PIX/WhatsApp,

@@ -1,4 +1,4 @@
-# QA focado: restaurar agendamento cancelado — 2026-10-09
+﻿# QA focado: restaurar agendamento cancelado — 2026-10-09
 
 > Registro histórico de 09/10/2026: URL e evidências de publicação abaixo refletem o DEV daquele momento. O DEV oficial atual é local: frontend `http://localhost:5202`, API `http://localhost:3002`. Para repetir, use localhost.
 
@@ -13,7 +13,7 @@ Conflito ou intervalo incompleto devolve erro sem escrita e abre formulario com 
 - `backend`: `npm.cmd run build` — passou.
 - `frontend`: `npm.cmd run build` — passou.
 - `backend`: `node scripts/run-agenda-disposable-qa.mjs` — 24 verificacoes passaram contra PostgreSQL descartavel pelo `buildApp` real; container tmpfs removido. Cobriu rota/autenticacao, ID e auditoria, conflito sem escrita, complemento de horario legado, retry, ABERTA/FECHADA, vinculo de caixa, tenant/permissao e concorrencia de restauracao com nova reserva. Sem dados de clientes e sem migration.
-- Raiz: `npx.cmd playwright test --config=playwright.agenda.config.ts` — 20 testes passaram, incluindo restauracao/conflicto em 390px e 768px, confirmacao visual, campos preservados, envio com a mesma chave e retorno do detalhe atualizado. Nenhum dialogo nativo.
+- Raiz: `npx.cmd playwright test --config=e2e/config/playwright.agenda.config.ts` — 20 testes passaram, incluindo restauracao/conflicto em 390px e 768px, confirmacao visual, campos preservados, envio com a mesma chave e retorno do detalhe atualizado. Nenhum dialogo nativo.
 
 ## Capturas
 
