@@ -81,12 +81,63 @@ const FIELD_LABELS = {
   'attributes.metadata.apiCode': 'Codigo API',
   'attributes.error.type': 'Erro tecnico (classe)',
   'attributes.correlationId': 'Correlation ID',
+  'ui.vital.label': 'Metrica (Web Vital)',
 };
+
+/** Siglas Web Vitals → rótulo didático (Lens não tem tooltip HTML em célula). */
+export const VITAL_LABELS = {
+  LCP: 'LCP — Maior conteudo (Largest Contentful Paint)',
+  FCP: 'FCP — Primeiro conteudo (First Contentful Paint)',
+  TTFB: 'TTFB — Tempo ate o 1o byte',
+  CLS: 'CLS — Estabilidade de layout',
+  INP: 'INP — Resposta a interacao',
+};
+
+export const VITAL_LABEL_FIELD = 'ui.vital.label';
+
+const VITAL_LABEL_SCRIPT = `
+String n = '';
+if (doc.containsKey('attributes.ui.vital.name.keyword') && doc['attributes.ui.vital.name.keyword'].size() != 0) {
+  n = doc['attributes.ui.vital.name.keyword'].value;
+} else if (doc.containsKey('attributes.ui.vital.name') && doc['attributes.ui.vital.name'].size() != 0) {
+  n = doc['attributes.ui.vital.name'].value.toString();
+}
+if (n.equals('LCP')) {
+  emit('LCP — Maior conteudo (Largest Contentful Paint)');
+} else if (n.equals('FCP')) {
+  emit('FCP — Primeiro conteudo (First Contentful Paint)');
+} else if (n.equals('TTFB')) {
+  emit('TTFB — Tempo ate o 1o byte');
+} else if (n.equals('CLS')) {
+  emit('CLS — Estabilidade de layout');
+} else if (n.equals('INP')) {
+  emit('INP — Resposta a interacao');
+} else if (n.length() > 0) {
+  emit(n);
+} else {
+  emit('desconhecido');
+}
+`.trim();
+
+const WEB_VITALS_DESCRIPTION =
+  'LCP=maior conteudo; FCP=primeiro conteudo; TTFB=1o byte; CLS=estabilidade de layout; INP=resposta a interacao.';
+
+/**
+ * Centro padrão Grande Vitória-ES (GeoIP 30d PRD: Vila Velha > Vitória > Serra;
+ * região Espírito Santo ~98% dos eventos com geo).
+ */
+const MAP_CENTER_GRANDE_VITORIA = { lon: -40.30, lat: -20.30, zoom: 11 };
 
 function dataView(env) {
   const fieldAttrs = Object.fromEntries(
     Object.entries(FIELD_LABELS).map(([field, customLabel]) => [field, { customLabel }]),
   );
+  const runtimeFieldMap = {
+    [VITAL_LABEL_FIELD]: {
+      type: 'keyword',
+      script: { source: VITAL_LABEL_SCRIPT },
+    },
+  };
   return {
     type: 'index-pattern',
     id: dataViewId(env),
@@ -95,6 +146,7 @@ function dataView(env) {
       name: `Quiver Tap Jornada ${env.toUpperCase()}`,
       timeFieldName: '@timestamp',
       fieldAttrs: JSON.stringify(fieldAttrs),
+      runtimeFieldMap: JSON.stringify(runtimeFieldMap),
     },
     references: [],
     typeMigrationVersion: '8.0.0',
@@ -145,12 +197,13 @@ function terms(label, field, size, orderColumn) {
 
 const count = (label) => ({ label, dataType: 'number', operationType: 'count', sourceField: '___records___', isBucketed: false });
 
-function lens(env, slug, title, query, columns, visualizationType, visualization) {
+function lens(env, slug, title, query, columns, visualizationType, visualization, description = '') {
   return {
     type: 'lens',
     id: `quiver-tap-jornada-${env}-${slug}`,
     attributes: {
       title,
+      description,
       visualizationType,
       state: {
         datasourceStates: {
@@ -178,12 +231,12 @@ function horizontalBars(env, slug, title, query, field, fieldLabel, size) {
   });
 }
 
-function table(env, slug, title, query, columns) {
+function table(env, slug, title, query, columns, description = '') {
   return lens(env, slug, title, query, columns, 'lnsDatatable', {
     layerId: 'l1',
     layerType: 'data',
     columns: Object.keys(columns).map((columnId) => ({ columnId })),
-  });
+  }, description);
 }
 
 function cityMap(env) {
@@ -228,8 +281,16 @@ function cityMap(env) {
     id: `quiver-tap-jornada-${env}-mapa`,
     attributes: {
       title: `Jornada ${env.toUpperCase()} - Onde (mapa)`,
-      description: 'Eventos por localizacao aproximada (GeoIP do IP do cliente)',
-      mapStateJSON: JSON.stringify({ zoom: 3, center: { lon: -50, lat: -15 }, timeFilters: { from: 'now-24h', to: 'now' }, refreshConfig: { isPaused: true, interval: 0 }, query: { query: '', language: 'kuery' }, filters: [], settings: { autoFitToDataBounds: true } }),
+      description: 'Eventos por localizacao aproximada (GeoIP do IP). Centro padrao: Grande Vitoria-ES (Vila Velha/Vitoria/Serra).',
+      mapStateJSON: JSON.stringify({
+        zoom: MAP_CENTER_GRANDE_VITORIA.zoom,
+        center: { lon: MAP_CENTER_GRANDE_VITORIA.lon, lat: MAP_CENTER_GRANDE_VITORIA.lat },
+        timeFilters: { from: 'now-24h', to: 'now' },
+        refreshConfig: { isPaused: true, interval: 0 },
+        query: { query: '', language: 'kuery' },
+        filters: [],
+        settings: { autoFitToDataBounds: true },
+      }),
       layerListJSON: JSON.stringify(layers),
       uiStateJSON: JSON.stringify({ isLayerTOCOpen: true, openTOCDetails: [] }),
     },
@@ -428,11 +489,25 @@ export function buildJourneyObjects(env) {
     12,
   );
 
-  const webVitals = table(env, 'web-vitals-p75', `Jornada ${E} - Web vitals p75 por tela`, 'attributes.event.action : "ui.web_vital"', {
-    c1: terms('Tela', 'attributes.ui.route', 15, 'c3'),
-    c2: terms('Metrica', 'attributes.ui.vital.name', 5, 'c3'),
-    c3: { label: 'p75', dataType: 'number', operationType: 'percentile', sourceField: 'attributes.ui.vital.value', isBucketed: false, params: { percentile: 75 } },
-  });
+  const webVitals = table(
+    env,
+    'web-vitals-p75',
+    `Jornada ${E} - Web vitals p75 por tela`,
+    'attributes.event.action : "ui.web_vital"',
+    {
+      c1: terms('Tela', 'attributes.ui.route', 15, 'c3'),
+      c2: terms('Metrica', VITAL_LABEL_FIELD, 5, 'c3'),
+      c3: {
+        label: 'p75',
+        dataType: 'number',
+        operationType: 'percentile',
+        sourceField: 'attributes.ui.vital.value',
+        isBucketed: false,
+        params: { percentile: 75 },
+      },
+    },
+    WEB_VITALS_DESCRIPTION,
+  );
 
   const eventosPorCidade = horizontalBars(
     env,
@@ -467,9 +542,10 @@ export function buildJourneyObjects(env) {
     { ref: errosPorKind, type: 'lens', grid: { x: 24, y: 43, w: 24, h: 14 } },
     { ref: eventosPorTela, type: 'lens', grid: { x: 0, y: 57, w: 24, h: 14 } },
     { ref: eventosPorCidade, type: 'lens', grid: { x: 24, y: 57, w: 24, h: 14 } },
-    { ref: map, type: 'map', grid: { x: 0, y: 71, w: 30, h: 16 } },
-    { ref: webVitals, type: 'lens', grid: { x: 30, y: 71, w: 18, h: 16 } },
-    { ref: searches[2], type: 'search', grid: { x: 0, y: 87, w: 48, h: 12 } },
+    // Mapa full-width; Web vitals imediatamente abaixo (TAP-203).
+    { ref: map, type: 'map', grid: { x: 0, y: 71, w: 48, h: 16 } },
+    { ref: webVitals, type: 'lens', grid: { x: 0, y: 87, w: 48, h: 14 } },
+    { ref: searches[2], type: 'search', grid: { x: 0, y: 101, w: 48, h: 12 } },
   ];
 
   const userControlId = 'usuario-control';

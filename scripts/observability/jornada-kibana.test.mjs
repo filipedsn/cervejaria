@@ -11,6 +11,8 @@ import {
   journeyRuleName,
   main,
   toNdjson,
+  VITAL_LABEL_FIELD,
+  VITAL_LABELS,
 } from './jornada-kibana.mjs';
 
 test('buildJourneyObjects: data view, 4 buscas, 8 lens, mapa e dashboard por ambiente', () => {
@@ -58,10 +60,15 @@ test('buildJourneyObjects: paineis usam os campos emitidos pela auditoria', () =
   ]) {
     assert.ok(serialized.includes(field), field);
   }
-  const map = buildJourneyObjects('dev').find((object) => object.type === 'map');
+  const objects = buildJourneyObjects('dev');
+  const map = objects.find((object) => object.type === 'map');
   const layers = JSON.parse(map.attributes.layerListJSON);
   assert.equal(layers.find((layer) => layer.id === 'cidades').sourceDescriptor.geoField, 'attributes.client.geo.location');
-  const timeline = buildJourneyObjects('dev').find((object) => object.id === 'quiver-tap-jornada-dev-linha-tempo');
+  const mapState = JSON.parse(map.attributes.mapStateJSON);
+  assert.equal(mapState.center.lat, -20.30);
+  assert.equal(mapState.center.lon, -40.30);
+  assert.equal(mapState.zoom, 11);
+  const timeline = objects.find((object) => object.id === 'quiver-tap-jornada-dev-linha-tempo');
   assert.ok(timeline, 'busca linha do tempo');
   assert.match(timeline.attributes.kibanaSavedObjectMeta.searchSourceJSON, /ui\.submit/);
   assert.deepEqual(timeline.attributes.columns.slice(0, 5), [
@@ -71,11 +78,25 @@ test('buildJourneyObjects: paineis usam os campos emitidos pela auditoria', () =
     'attributes.metadata.intent.summary',
     'attributes.ui.route',
   ]);
-  const dataView = buildJourneyObjects('dev').find((object) => object.type === 'index-pattern');
+  const dataView = objects.find((object) => object.type === 'index-pattern');
   const fieldAttrs = JSON.parse(dataView.attributes.fieldAttrs);
   assert.equal(fieldAttrs['attributes.ui.route'].customLabel, 'Onde (tela)');
   assert.equal(fieldAttrs['attributes.user.name'].customLabel, 'Quem');
   assert.equal(fieldAttrs['attributes.event.outcome'].customLabel, 'Status');
+  const runtime = JSON.parse(dataView.attributes.runtimeFieldMap);
+  assert.equal(runtime[VITAL_LABEL_FIELD].type, 'keyword');
+  assert.match(runtime[VITAL_LABEL_FIELD].script.source, /Largest Contentful Paint/);
+  const vitals = objects.find((object) => object.id === 'quiver-tap-jornada-dev-web-vitals-p75');
+  assert.equal(vitals.attributes.state.datasourceStates.formBased.layers.l1.columns.c2.sourceField, VITAL_LABEL_FIELD);
+  assert.match(vitals.attributes.description, /LCP=/);
+  assert.ok(VITAL_LABELS.INP.includes('interacao'));
+  const dashboard = objects.find((object) => object.id === dashboardId('dev'));
+  const panels = JSON.parse(dashboard.attributes.panelsJSON);
+  const mapPanel = panels.find((panel) => panel.type === 'map');
+  const vitalsPanel = panels.find((panel) => panel.panelRefName === dashboard.references.find((r) => r.id === vitals.id)?.name);
+  assert.equal(mapPanel.gridData.w, 48);
+  assert.equal(vitalsPanel.gridData.y, mapPanel.gridData.y + mapPanel.gridData.h);
+  assert.equal(vitalsPanel.gridData.w, 48);
 });
 
 test('journeyRule: surto de ui.error agrupado por tela, sem acoes por padrao', () => {
