@@ -46,12 +46,26 @@
       "format": "percent"
     },
     "metrics.nodejs.eventloop.utilization": {
-      "label": "Event loop",
-      "format": "percent"
+      "label": "Event loop (0–1)",
+      "format": null,
+      "note": "Campo OTel cru; dashboards usam quiver.nodejs.eventloop_pct"
+    },
+    "quiver.nodejs.eventloop_pct": {
+      "label": "Ocupação do Event loop (%)",
+      "format": "number",
+      "runtime": true,
+      "sourceField": "metrics.nodejs.eventloop.utilization",
+      "note": "0–100%. >80% sustentado = risco de lentidão na API."
     },
     "metrics.process.cpu.utilization": {
-      "label": "CPU processo",
-      "format": "percent"
+      "label": "CPU processo (0–1)",
+      "format": null
+    },
+    "quiver.process.cpu_pct": {
+      "label": "CPU do processo (%)",
+      "format": "number",
+      "runtime": true,
+      "sourceField": "metrics.process.cpu.utilization"
     },
     "metrics.v8js.memory.heap.used": {
       "label": "Heap usado",

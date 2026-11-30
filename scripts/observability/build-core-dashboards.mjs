@@ -31,6 +31,8 @@ function lineVis({
   splitLabel = null,
   customLabel = null,
   query = '',
+  threshold = null,
+  yMax = null,
 }) {
   const seriesLabel = customLabel || title;
   const aggs = [
@@ -98,7 +100,11 @@ function lineVis({
           position: 'left',
           show: true,
           title: { text: seriesLabel },
-          scale: { type: 'linear', mode: 'normal' },
+          scale: {
+            type: 'linear',
+            mode: 'normal',
+            ...(yMax != null ? { max: yMax, min: 0 } : {}),
+          },
           labels: { show: true, rotate: 0, filter: false, truncate: 100 },
         },
       ],
@@ -119,7 +125,9 @@ function lineVis({
       legendPosition: 'right',
       times: [],
       addTimeMarker: false,
-      thresholdLine: { show: false, value: 10, width: 1, style: 'full', color: '#E7664C' },
+      thresholdLine: threshold
+        ? { show: true, value: threshold, width: 2, style: 'full', color: '#E7664C' }
+        : { show: false, value: 10, width: 1, style: 'full', color: '#E7664C' },
     },
   };
 
@@ -383,49 +391,58 @@ const infraViz = [
   }),
   lineVis({
     id: 'quiver-tap-viz-inf-cpu',
-    title: 'CPU host',
-    description: 'Utilização de CPU do host',
+    title: 'CPU host (%)',
+    description: 'Utilização de CPU do host (0–100%). Linha vermelha em 80%.',
     dataViewId: 'quiver-metrics-infra',
-    field: 'metrics.system.cpu.utilization',
+    field: 'quiver.system.cpu_pct',
     metricType: 'avg',
-    customLabel: 'CPU host',
+    customLabel: 'CPU host (%)',
+    threshold: 80,
+    yMax: 100,
   }),
   lineVis({
     id: 'quiver-tap-viz-inf-mem',
-    title: 'Memória host',
-    description: 'Utilização de memória do host',
+    title: 'Memória host (%)',
+    description: 'Utilização de memória do host (0–100%). Linha vermelha em 80%.',
     dataViewId: 'quiver-metrics-infra',
-    field: 'metrics.system.memory.utilization',
+    field: 'quiver.system.memory_pct',
     metricType: 'avg',
-    customLabel: 'Memória host',
+    customLabel: 'Memória host (%)',
+    threshold: 80,
+    yMax: 100,
   }),
 ];
 
 const perfViz = [
   lineVis({
     id: 'quiver-tap-viz-perf-eventloop',
-    title: 'Event loop',
-    description: 'Utilização do event loop Node.js (API PRD)',
+    title: 'Ocupação do Event loop (%)',
+    description:
+      'Quanto a fila do Node.js está ocupada (0–100%). Abaixo de ~50% = folgado; linha vermelha em 80% = risco de lentidão.',
     dataViewId: 'quiver-metrics-prd',
-    field: 'metrics.nodejs.eventloop.utilization',
+    field: 'quiver.nodejs.eventloop_pct',
     metricType: 'avg',
-    customLabel: 'Event loop',
+    customLabel: 'Ocupação (%)',
     query: perfQuery,
+    threshold: 80,
+    yMax: 100,
   }),
   lineVis({
     id: 'quiver-tap-viz-perf-cpu',
-    title: 'CPU processo',
-    description: 'CPU do processo da API PRD',
+    title: 'CPU do processo (%)',
+    description: 'CPU do processo da API PRD (0–100%). Linha vermelha em 80%.',
     dataViewId: 'quiver-metrics-prd',
-    field: 'metrics.process.cpu.utilization',
+    field: 'quiver.process.cpu_pct',
     metricType: 'avg',
-    customLabel: 'CPU processo',
+    customLabel: 'CPU processo (%)',
     query: perfQuery,
+    threshold: 80,
+    yMax: 100,
   }),
   lineVis({
     id: 'quiver-tap-viz-perf-heap',
     title: 'Heap usado',
-    description: 'Heap V8 da API PRD',
+    description: 'Memória heap V8 da API PRD (bytes)',
     dataViewId: 'quiver-metrics-prd',
     field: 'metrics.v8js.memory.heap.used',
     metricType: 'avg',
@@ -468,7 +485,8 @@ const dashInfra = dashboard({
 const dashPerf = dashboard({
   id: 'quiver-tap-dash-performance',
   title: 'Quiver Tap — Performance',
-  description: 'Event loop, CPU e heap da API PRD',
+  description:
+    'Saúde da API PRD: ocupação do Event loop (%), CPU do processo (%) e heap. Event loop = fila única do Node; >80% sustentado indica risco de lentidão.',
   panels: [
     { vizId: 'quiver-tap-viz-perf-eventloop', grid: { x: 0, y: 0, w: 24, h: 14, i: '1' } },
     { vizId: 'quiver-tap-viz-perf-cpu', grid: { x: 24, y: 0, w: 24, h: 14, i: '2' } },

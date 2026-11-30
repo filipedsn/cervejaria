@@ -4,20 +4,36 @@
     "title": "metrics-*.otel-infra*",
     "name": "Quiver Tap Metrics Infra",
     "timeFieldName": "@timestamp",
+    "runtimeFieldMap": {
+      "quiver.system.cpu_pct": {
+        "type": "double",
+        "script": {
+          "source": "if (doc.containsKey('metrics.system.cpu.utilization') && doc['metrics.system.cpu.utilization'].size() != 0) { emit(doc['metrics.system.cpu.utilization'].value * 100.0); }"
+        }
+      },
+      "quiver.system.memory_pct": {
+        "type": "double",
+        "script": {
+          "source": "if (doc.containsKey('metrics.system.memory.utilization') && doc['metrics.system.memory.utilization'].size() != 0) { emit(doc['metrics.system.memory.utilization'].value * 100.0); }"
+        }
+      }
+    },
     "fieldAttrs": {
       "metrics.httpcheck.status": { "customLabel": "Healthcheck (1=ok)" },
       "attributes.http.url": { "customLabel": "URL monitorada" },
-      "metrics.system.cpu.utilization": { "customLabel": "CPU host" },
-      "metrics.system.memory.utilization": { "customLabel": "Memória host" }
+      "metrics.system.cpu.utilization": { "customLabel": "CPU host (0–1)" },
+      "quiver.system.cpu_pct": { "customLabel": "CPU host (%)" },
+      "metrics.system.memory.utilization": { "customLabel": "Memória host (0–1)" },
+      "quiver.system.memory_pct": { "customLabel": "Memória host (%)" }
     },
     "fieldFormats": {
-      "metrics.system.cpu.utilization": {
-        "id": "percent",
-        "params": {}
+      "quiver.system.cpu_pct": {
+        "id": "number",
+        "params": { "pattern": "0.0" }
       },
-      "metrics.system.memory.utilization": {
-        "id": "percent",
-        "params": {}
+      "quiver.system.memory_pct": {
+        "id": "number",
+        "params": { "pattern": "0.0" }
       }
     }
   }
