@@ -75,14 +75,19 @@ if (-not $SkipDelete) {
   }
 }
 
-Write-Host '2. Importando quiver-tap-dashboards-core.ndjson...' -ForegroundColor Yellow
+Write-Host '2. Importando dashboards core + API...' -ForegroundColor Yellow
 Write-Host '   (Data Views semânticos: rode configure-kibana.ps1 -Target prd -ConfirmPrd)' -ForegroundColor Gray
 $authArgs = Get-ElasticCurlAuthArgs
-$import = & curl.exe -sS --max-time 120 -X POST "$KibanaBase/api/saved_objects/_import?overwrite=true" `
-  -H 'kbn-xsrf: true' @authArgs -F "file=@$ndjson"
-Write-Host $import
-if ($import -notmatch '"success"\s*:\s*true' -and $import -notmatch '"successCount"\s*:\s*[1-9]') {
-  throw "Import falhou: $import"
+node (Join-Path $PSScriptRoot 'build-api-dashboard.mjs') | Out-Null
+$apiNdjson = Join-Path $root 'deploy\observability\quiver-tap-dashboards-api.ndjson'
+foreach ($file in @($ndjson, $apiNdjson)) {
+  if (-not (Test-Path -LiteralPath $file)) { throw "NDJSON ausente: $file" }
+  $import = & curl.exe -sS --max-time 120 -X POST "$KibanaBase/api/saved_objects/_import?overwrite=true" `
+    -H 'kbn-xsrf: true' @authArgs -F "file=@$file"
+  Write-Host $import
+  if ($import -notmatch '"success"\s*:\s*true' -and $import -notmatch '"successCount"\s*:\s*[1-9]') {
+    throw "Import falhou ($file): $import"
+  }
 }
 
 Write-Host ''
@@ -90,3 +95,4 @@ Write-Host 'Dashboards:' -ForegroundColor Green
 Write-Host "  Negocio:      $KibanaBase/app/dashboards#/view/quiver-tap-dash-negocio"
 Write-Host "  Infra:        $KibanaBase/app/dashboards#/view/quiver-tap-dash-infra"
 Write-Host "  Performance:  $KibanaBase/app/dashboards#/view/quiver-tap-dash-performance"
+Write-Host "  API:          $KibanaBase/app/dashboards#/view/quiver-tap-dash-api"
