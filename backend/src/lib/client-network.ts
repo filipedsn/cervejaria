@@ -141,3 +141,17 @@ export function resolveClientNetwork(input: {
   }
   return { ip: realIp, source: 'nginx' };
 }
+
+/**
+ * Rate-limit bucket without enabling Fastify trustProxy.
+ * Uses resolveClientNetwork; falls back to the socket IP when headers are absent.
+ */
+export function rateLimitKeyFromRequest(input: {
+  remoteAddress?: string;
+  ip?: string;
+  headers: Record<string, HeaderValue>;
+  cloudflareRanges?: readonly ParsedCidr[];
+}): string {
+  const network = resolveClientNetwork(input);
+  return network.ip ?? normalizeIp(input.ip) ?? normalizeIp(input.remoteAddress) ?? 'unknown';
+}
