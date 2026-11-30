@@ -1,4 +1,4 @@
-# Configura Kibana: data view, dashboard e alertas para Quiver Tap OTel.
+﻿# Configura Kibana: data view, dashboard e alertas para Quiver Tap OTel.
 [CmdletBinding()]
 param([ValidateSet('dev', 'prd')][string]$Target = 'dev', [switch]$ConfirmPrd)
 
@@ -229,15 +229,13 @@ foreach ($vf in $viewFiles) {
   Set-QuiverDataView -JsonFile (Join-Path $ObsDir $vf) | Out-Null
 }
 
-# 2. Dashboards DEV + PRD
-Write-Host '2. Dashboards Quiver Tap (DEV / PRD)...' -ForegroundColor Yellow
-foreach ($dashFile in @('quiver-tap-dashboard-prd.ndjson', 'quiver-tap-dashboard-dev.ndjson', 'quiver-tap-dashboard-infra.ndjson', 'quiver-tap-dashboard-slo.ndjson', 'quiver-tap-dashboard-business.ndjson')) {
-  if (Test-SkipForTarget $dashFile) { Write-Host "   Pulado no alvo ${ObsTarget}: $dashFile" -ForegroundColor Gray; continue }
-  $ndjson = Join-Path $ObsDir $dashFile
-  if (-not (Test-Path $ndjson)) {
-    Write-Host "   Arquivo ausente: $dashFile" -ForegroundColor Red
-    continue
-  }
+# 2. Dashboards core (TAP-199): Negócio / Infra / Performance — aggs clássicas (não TSVB)
+Write-Host '2. Dashboards Quiver Tap core (negocio / infra / performance)...' -ForegroundColor Yellow
+$dashFile = 'quiver-tap-dashboards-core.ndjson'
+$ndjson = Join-Path $ObsDir $dashFile
+if (-not (Test-Path $ndjson)) {
+  Write-Host "   Arquivo ausente: $dashFile (rode scripts/observability/build-core-dashboards.mjs)" -ForegroundColor Red
+} else {
   $authArgs = Get-ElasticCurlAuthArgs
   $import = curl.exe -s -X POST "$KibanaBase/api/saved_objects/_import?overwrite=true" `
     -H 'kbn-xsrf: true' `
@@ -344,12 +342,9 @@ if ($fleet -match 'security must be enabled' -or $fleet -match 'Forbidden') {
 
 Write-Host ''
 Write-Host 'Links uteis:' -ForegroundColor Cyan
-Write-Host "  Dashboard PRD: $KibanaBase/app/dashboards#/view/quiver-tap-observability-prd" -ForegroundColor Gray
-Write-Host "  Dashboard DEV: $KibanaBase/app/dashboards#/view/quiver-tap-observability-dev" -ForegroundColor Gray
-Write-Host "  Dashboard Infra: $KibanaBase/app/dashboards#/view/quiver-tap-observability-infra" -ForegroundColor Gray
-Write-Host "  Dashboard SLO:   $KibanaBase/app/dashboards#/view/quiver-tap-observability-slo" -ForegroundColor Gray
-Write-Host "  Dashboard Biz:   $KibanaBase/app/dashboards#/view/quiver-tap-observability-business" -ForegroundColor Gray
-Write-Host "  Dashboard Agente: $KibanaBase/app/dashboards#/view/quiver-tap-observability-agente" -ForegroundColor Gray
+Write-Host "  Dashboard Negocio:     $KibanaBase/app/dashboards#/view/quiver-tap-dash-negocio" -ForegroundColor Gray
+Write-Host "  Dashboard Infra:       $KibanaBase/app/dashboards#/view/quiver-tap-dash-infra" -ForegroundColor Gray
+Write-Host "  Dashboard Performance: $KibanaBase/app/dashboards#/view/quiver-tap-dash-performance" -ForegroundColor Gray
 Write-Host "  Metrics PRD:   $KibanaBase/app/discover#/?_a=(index:'metrics-generic.otel-prd*')" -ForegroundColor Gray
 Write-Host "  Metrics DEV:   $KibanaBase/app/discover#/?_a=(index:'metrics-generic.otel-dev*')" -ForegroundColor Gray
   Write-Host "  4xx PRD:    $KibanaBase/app/discover#/?_a=(index:'logs-audit*.otel-prd')&_g=(filters:!(),query:(language:kuery,query:'attributes.event.outcome:%20failure'))" -ForegroundColor Gray
