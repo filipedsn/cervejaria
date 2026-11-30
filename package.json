@@ -108,6 +108,7 @@
     "analyst:health-smoke": "npm run analyst:health-smoke --prefix support-analyst",
     "analyst:triage": "npm run triage --prefix support-analyst --",
     "analyst:agent-once": "npm run agent:once --prefix support-analyst --",
+    "analyst:agent-pilot-cycle": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/support-analyst/run-agent-pilot-cycle.ps1",
     "analyst:agent-feedback": "npm run agent:feedback --prefix support-analyst --",
     "analyst:agent-feedback-summary": "npm run agent:feedback-summary --prefix support-analyst --",
     "analyst:pull-handoffs": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/support-analyst/pull-handoffs.ps1",
