@@ -30,6 +30,8 @@
     "journey": "node --import ../scripts/node24-tsx-host.mjs --import tsx src/journey/cli.ts",
     "triage": "node --import ../scripts/node24-tsx-host.mjs --import tsx src/triage/cli.ts",
     "agent:once": "node --import ../scripts/node24-tsx-host.mjs --import tsx src/agent/cli.ts",
+    "agent:feedback": "node --import ../scripts/node24-tsx-host.mjs --import tsx src/agent/feedback-cli.ts",
+    "agent:feedback-summary": "node --import ../scripts/node24-tsx-host.mjs --import tsx src/agent/feedback-cli.ts --summary",
     "watch-once": "tsx src/index.ts --watch-once",
     "start": "node dist/index.js"
   },
