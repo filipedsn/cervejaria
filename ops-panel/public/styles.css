@@ -336,6 +336,63 @@ button.ghost {
   gap: 16px;
 }
 
+.agent-panel {
+  margin-top: 16px;
+}
+
+.agent-panel .muted {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.agent-flags {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.agent-flags .pick {
+  display: block;
+  margin: 6px 0;
+}
+
+.agent-cases .linkish {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--run);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.agent-case-detail {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--bg) 55%, white);
+}
+
+.agent-case-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.agent-md {
+  max-height: 320px;
+  overflow: auto;
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: #f7f9fa;
+  font: 0.82em/1.45 var(--mono);
+  white-space: pre-wrap;
+}
+
 .area {
   padding: 18px 20px;
   border: 1px solid var(--rule);
