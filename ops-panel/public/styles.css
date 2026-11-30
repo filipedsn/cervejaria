@@ -367,6 +367,11 @@ button.ghost {
   text-align: left;
 }
 
+.agent-cases .linkish.is-open {
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 .agent-case-detail {
   margin-top: 14px;
   padding: 12px 14px;

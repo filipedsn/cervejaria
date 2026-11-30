@@ -54,6 +54,8 @@ let state = null;
 let uiBuild = null;
 let loading = false;
 let auditPage = 1;
+/** Caso do agente aberto: o refresh automático não pode apagar a leitura. */
+let openAgentCaseId = null;
 const registry = new Map();
 let seq = 0;
 
@@ -436,6 +438,7 @@ function renderAgent(agent) {
     card.innerHTML = '<header><h2 id="h-agent">Agente local</h2><span class="badge" data-level="off">sem dados</span></header><p class="sub">Aguardando leitura…</p>';
     return;
   }
+  const keepCaseId = openAgentCaseId;
   const flags = agent.flags ?? {};
   const task = agent.task ?? {};
   const cases = agent.cases?.items ?? [];
@@ -452,7 +455,7 @@ function renderAgent(agent) {
     ? `<ul class="rows agent-cases">${cases
         .map(
           (c) => `<li>
-            <button type="button" class="linkish" data-case="${esc(c.id)}">${esc(c.verdict ?? '—')} · ${esc(c.detectorId ?? c.id)}</button>
+            <button type="button" class="linkish${keepCaseId === c.id ? ' is-open' : ''}" data-case="${esc(c.id)}">${esc(c.verdict ?? '—')} · ${esc(c.detectorId ?? c.id)}</button>
             <span class="chip">${esc(c.confidence ?? '')}</span>
             <span class="muted">${esc(when(c.at))}</span>
             ${c.planeStatus ? `<span class="chip">plane:${esc(c.planeStatus)}</span>` : ''}
@@ -478,21 +481,29 @@ function renderAgent(agent) {
     ${flagRow}
     <h3>Casos recentes</h3>
     ${caseRows}
-    <div id="agent-case-detail" class="agent-case-detail" hidden></div>`;
+    <div id="agent-case-detail" class="agent-case-detail" ${keepCaseId ? '' : 'hidden'}></div>`;
   card.querySelectorAll('[data-case]').forEach((btn) => {
     btn.addEventListener('click', () => openAgentCase(btn.getAttribute('data-case')));
   });
+  if (keepCaseId) openAgentCase(keepCaseId, { quiet: true });
 }
 
-async function openAgentCase(id) {
+async function openAgentCase(id, { quiet = false } = {}) {
   const box = $('agent-case-detail');
-  if (!box) return;
+  if (!box || !id) return;
+  openAgentCaseId = id;
   box.hidden = false;
-  box.innerHTML = '<p class="hint">Carregando caso…</p>';
+  if (!quiet || !box.dataset.caseId || box.dataset.caseId !== id) {
+    box.innerHTML = '<p class="hint">Carregando caso…</p>';
+  }
   try {
     const data = await api(`/api/agent/cases/${encodeURIComponent(id)}`);
+    // Outro caso foi aberto enquanto este carregava.
+    if (openAgentCaseId !== id) return;
     const j = data.json ?? {};
     const handoffId = j.handoffId ?? j.handoff?.handoffId ?? '';
+    const scrollTop = quiet ? box.querySelector('.agent-md')?.scrollTop ?? 0 : 0;
+    box.dataset.caseId = id;
     box.innerHTML = `
       <header class="agent-case-head">
         <h3>${esc(j.verdict ?? 'Caso')} · ${esc(j.handoff?.detectorId ?? id)}</h3>
@@ -516,7 +527,11 @@ async function openAgentCase(id) {
             </div>`
           : ''
       }`;
+    const pre = box.querySelector('.agent-md');
+    if (pre && scrollTop) pre.scrollTop = scrollTop;
     $('agent-case-close')?.addEventListener('click', () => {
+      openAgentCaseId = null;
+      delete box.dataset.caseId;
       box.hidden = true;
       box.innerHTML = '';
     });
@@ -531,6 +546,7 @@ async function openAgentCase(id) {
       });
     });
   } catch (error) {
+    if (openAgentCaseId !== id) return;
     box.innerHTML = `<p class="error">Não foi possível abrir o caso: ${esc(error.message)}</p>`;
   }
 }
@@ -571,10 +587,12 @@ async function refresh(force = false) {
     const data = await api(`/api/state?auditPage=${askedPage}${force ? '&force=1' : ''}`);
     if (askedPage !== auditPage) data.audit = null;
     // A tela foi atualizada no PC: recarrega para não mostrar dados novos com código velho.
-    if (uiBuild && data.ui && data.ui !== uiBuild && !modal.open) {
+    // Não força reload se um modal ou um caso do agente está aberto (senão a leitura some).
+    if (uiBuild && data.ui && data.ui !== uiBuild && !modal.open && !openAgentCaseId) {
       location.reload();
       return;
     }
+    if (data.ui) uiBuild = data.ui;
     uiBuild ??= data.ui;
     render(data);
   } catch (error) {
