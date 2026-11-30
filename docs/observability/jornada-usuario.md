@@ -103,8 +103,9 @@ Campos de busca marcados com `data-audit-search`: busca de comandas (Comandas e 
 
 Kibana (DEV `http://localhost:5601`; PRD `https://kibana.quivercloud.com.br` via Cloudflare Access, ou Tailscale break-glass):
 
-- Dashboard **Jornada do usuário — quem, o quê, onde** (`quiver-tap-jornada-<env>`): usuários ativos, eventos por tela, top ações, erros por tela, mapa por local, eventos por cidade, web vitals p75 por tela e a busca por usuário.
-- Buscas salvas: **Jornada por usuário** (filtrar por `attributes.user.name` ou `attributes.session.id`), **Erros de interface**, **Buscas**.
+- Dashboard **Jornada** (`quiver-tap-jornada-<env>`, TAP-203): **quem / o quê / quando / onde (tela) / cenário / status**. Linha do tempo no topo + erros semântico/técnico; filtros **Quem** e **Onde (tela)**; depois sucessos/erros, top operações, tipo de erro, telas, mapa e web vitals.
+- Buscas salvas: **Linha do tempo**, **Erros — semântico e técnico**, **Jornada ampla por usuário**, **Buscas**.
+- Exemplo: `Filipe` · `cliente.criar` / “Cadastro de cliente” · tela `/clientes` · cliente Poliana Bueno / tel 27981283526 · Status sucesso — ou erro semântico (`error.message`) + técnico (`kind`/`scenario`/`httpStatus`/`apiCode`).
 - Data view `quiver-tap-audit-<env>` (`logs-audit*.otel-<env>`); convive com o data view anterior `quiver-audit-<env>`.
 - Regra `quiver-tap-ui-error-surge-<env>`: mais de 5 `ui.error` na mesma tela em 10 minutos. Criada sem ações; conectores são configurados à parte.
 

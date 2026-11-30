@@ -21,7 +21,72 @@ function assertEnv(env) {
   if (env !== 'dev' && env !== 'prd') throw new Error('Use --env dev ou --env prd');
 }
 
+/**
+ * Linha do tempo (TAP-203), ordem de leitura:
+ * quando → quem → o quê → onde (tela) → cenário → status → erro semântico → erro técnico
+ */
+export const TIMELINE_COLUMNS = [
+  '@timestamp',
+  'attributes.user.name',
+  'attributes.metadata.operation',
+  'attributes.metadata.intent.summary',
+  'attributes.ui.route',
+  'attributes.metadata.context.resumo',
+  'attributes.metadata.context.clienteNome',
+  'attributes.metadata.context.clienteTelefone',
+  'attributes.event.outcome',
+  'attributes.metadata.actionOutcome',
+  'attributes.error.message',
+  'attributes.metadata.kind',
+  'attributes.metadata.scenario',
+  'attributes.metadata.httpStatus',
+  'attributes.metadata.apiCode',
+  'attributes.error.type',
+];
+
+/** Falhas: mesmo eixo + correlationId. */
+export const ERROR_COLUMNS = [
+  '@timestamp',
+  'attributes.user.name',
+  'attributes.metadata.operation',
+  'attributes.metadata.intent.summary',
+  'attributes.ui.route',
+  'attributes.metadata.context.resumo',
+  'attributes.metadata.context.clienteNome',
+  'attributes.metadata.context.clienteTelefone',
+  'attributes.error.message',
+  'attributes.metadata.kind',
+  'attributes.metadata.scenario',
+  'attributes.metadata.httpStatus',
+  'attributes.metadata.apiCode',
+  'attributes.error.type',
+  'attributes.correlationId',
+];
+
+const FIELD_LABELS = {
+  '@timestamp': 'Quando',
+  'attributes.user.name': 'Quem',
+  'attributes.metadata.operation': 'O que (operacao)',
+  'attributes.metadata.intent.summary': 'O que (detalhe)',
+  'attributes.ui.route': 'Onde (tela)',
+  'attributes.metadata.context.resumo': 'Cenario',
+  'attributes.metadata.context.clienteNome': 'Cliente',
+  'attributes.metadata.context.clienteTelefone': 'Telefone',
+  'attributes.event.outcome': 'Status',
+  'attributes.metadata.actionOutcome': 'Status (acao)',
+  'attributes.error.message': 'Erro semantico',
+  'attributes.metadata.kind': 'Erro tecnico (tipo)',
+  'attributes.metadata.scenario': 'Erro tecnico (cenario)',
+  'attributes.metadata.httpStatus': 'HTTP',
+  'attributes.metadata.apiCode': 'Codigo API',
+  'attributes.error.type': 'Erro tecnico (classe)',
+  'attributes.correlationId': 'Correlation ID',
+};
+
 function dataView(env) {
+  const fieldAttrs = Object.fromEntries(
+    Object.entries(FIELD_LABELS).map(([field, customLabel]) => [field, { customLabel }]),
+  );
   return {
     type: 'index-pattern',
     id: dataViewId(env),
@@ -29,6 +94,7 @@ function dataView(env) {
       title: `logs-audit*.otel-${env}`,
       name: `Quiver Tap Jornada ${env.toUpperCase()}`,
       timeFieldName: '@timestamp',
+      fieldAttrs: JSON.stringify(fieldAttrs),
     },
     references: [],
     typeMigrationVersion: '8.0.0',
@@ -41,6 +107,11 @@ export const JOURNEY_COLUMNS = [
   'attributes.http.route', 'attributes.http.response.status_code', 'attributes.client.geo.city_name',
   'attributes.client.address', 'attributes.user_agent.name',
 ];
+
+const ACTION_QUERY = 'attributes.event.action : ("ui.submit" or "ui.error")';
+const SUCCESS_QUERY =
+  'attributes.event.action : "ui.submit" and (attributes.event.outcome : "success" or attributes.metadata.actionOutcome : "success")';
+const ERROR_QUERY = 'attributes.event.action : "ui.error"';
 
 function savedSearch(env, slug, title, description, query, columns) {
   return {
@@ -283,44 +354,133 @@ export function journeyRule(env, threshold = 5) {
 export function buildJourneyObjects(env) {
   assertEnv(env);
   const E = env.toUpperCase();
+  const dv = dataViewId(env);
+
   const searches = [
-    savedSearch(env, 'por-usuario', `Jornada por usuario ${E}`, 'Quem fez o que, onde: filtre por attributes.user.name ou attributes.session.id', 'attributes.event.category : audit', JOURNEY_COLUMNS),
-    savedSearch(env, 'erros', `Erros de interface ${E}`, 'ui.error com mensagem, tipo e dispositivo', 'attributes.event.action : "ui.error"', ['attributes.user.name', 'attributes.ui.route', 'attributes.error.message', 'attributes.error.type', 'attributes.user_agent.name', 'attributes.client.geo.city_name']),
-    savedSearch(env, 'buscas', `Buscas ${E}`, 'Termos digitados em campos de busca', 'attributes.event.action : "ui.search"', ['attributes.user.name', 'attributes.ui.route', 'attributes.ui.search.term', 'attributes.client.geo.city_name']),
+    savedSearch(
+      env,
+      'linha-tempo',
+      `Linha do tempo — quem / o quê / quando / onde / cenário / status (${E})`,
+      'TAP-203: Quem → O quê → Onde (tela) → Cenário (cliente) → Status; erro semântico + técnico',
+      ACTION_QUERY,
+      TIMELINE_COLUMNS,
+    ),
+    savedSearch(
+      env,
+      'erros',
+      `Erros — semântico e técnico (${E})`,
+      'Onde (tela) + mensagem ao usuário + kind/scenario/httpStatus/apiCode',
+      ERROR_QUERY,
+      ERROR_COLUMNS,
+    ),
+    savedSearch(
+      env,
+      'por-usuario',
+      `Jornada ampla por usuario ${E}`,
+      'Todos os eventos de audit (cliques, HTTP, etc.); filtre por attributes.user.name ou attributes.session.id',
+      'attributes.event.category : audit',
+      JOURNEY_COLUMNS,
+    ),
+    savedSearch(
+      env,
+      'buscas',
+      `Buscas ${E}`,
+      'Termos digitados em campos de busca',
+      'attributes.event.action : "ui.search"',
+      ['attributes.user.name', 'attributes.ui.route', 'attributes.ui.search.term', 'attributes.client.geo.city_name'],
+    ),
   ];
+
+  const metricSucesso = lens(env, 'metric-sucesso', `Jornada ${E} - Sucessos`, SUCCESS_QUERY, {
+    c1: count('Sucessos'),
+  }, 'lnsMetric', { layerId: 'l1', layerType: 'data', metricAccessor: 'c1' });
+
+  const metricErro = lens(env, 'metric-erro', `Jornada ${E} - Erros`, ERROR_QUERY, {
+    c1: count('Erros'),
+  }, 'lnsMetric', { layerId: 'l1', layerType: 'data', metricAccessor: 'c1' });
+
+  const metricUsers = lens(env, 'usuarios-ativos', `Jornada ${E} - Usuarios ativos`, 'attributes.user.id : *', {
+    c1: { label: 'Usuarios ativos', dataType: 'number', operationType: 'unique_count', sourceField: 'attributes.user.id', isBucketed: false },
+  }, 'lnsMetric', { layerId: 'l1', layerType: 'data', metricAccessor: 'c1' });
+
+  const topOperacoes = table(env, 'top-operacoes', `Jornada ${E} - Top operacoes`, ACTION_QUERY, {
+    c1: terms('Operacao', 'attributes.metadata.operation', 15, 'c2'),
+    c2: count('Vezes'),
+  });
+
+  const errosPorKind = horizontalBars(
+    env,
+    'erros-por-kind',
+    `Jornada ${E} - Erros por tipo`,
+    ERROR_QUERY,
+    'attributes.metadata.kind',
+    'Tipo (semantico)',
+    10,
+  );
+
+  const eventosPorTela = horizontalBars(
+    env,
+    'eventos-por-tela',
+    `Jornada ${E} - Eventos por tela`,
+    UI_EVENTS,
+    'attributes.ui.route',
+    'Tela',
+    12,
+  );
+
+  const webVitals = table(env, 'web-vitals-p75', `Jornada ${E} - Web vitals p75 por tela`, 'attributes.event.action : "ui.web_vital"', {
+    c1: terms('Tela', 'attributes.ui.route', 15, 'c3'),
+    c2: terms('Metrica', 'attributes.ui.vital.name', 5, 'c3'),
+    c3: { label: 'p75', dataType: 'number', operationType: 'percentile', sourceField: 'attributes.ui.vital.value', isBucketed: false, params: { percentile: 75 } },
+  });
+
+  const eventosPorCidade = horizontalBars(
+    env,
+    'eventos-por-cidade',
+    `Jornada ${E} - Eventos por cidade`,
+    'attributes.client.geo.city_name : *',
+    'attributes.client.geo.city_name',
+    'Cidade',
+    12,
+  );
+
   const visualizations = [
-    horizontalBars(env, 'eventos-por-tela', `Jornada ${E} - Eventos por tela`, UI_EVENTS, 'attributes.ui.route', 'Tela', 15),
-    table(env, 'top-acoes', `Jornada ${E} - Top acoes`, 'attributes.event.action : ("ui.click" or "ui.submit")', {
-      c1: terms('Acao', 'attributes.ui.label', 20, 'c2'), c2: count('Vezes'),
-    }),
-    horizontalBars(env, 'erros-por-tela', `Jornada ${E} - Erros por tela`, 'attributes.event.action : "ui.error"', 'attributes.ui.route', 'Tela', 10),
-    lens(env, 'usuarios-ativos', `Jornada ${E} - Usuarios ativos`, 'attributes.user.id : *', {
-      c1: { label: 'Usuarios ativos', dataType: 'number', operationType: 'unique_count', sourceField: 'attributes.user.id', isBucketed: false },
-    }, 'lnsMetric', { layerId: 'l1', layerType: 'data', metricAccessor: 'c1' }),
-    table(env, 'web-vitals-p75', `Jornada ${E} - Web vitals p75 por tela`, 'attributes.event.action : "ui.web_vital"', {
-      c1: terms('Tela', 'attributes.ui.route', 20, 'c3'),
-      c2: terms('Metrica', 'attributes.ui.vital.name', 5, 'c3'),
-      c3: { label: 'p75', dataType: 'number', operationType: 'percentile', sourceField: 'attributes.ui.vital.value', isBucketed: false, params: { percentile: 75 } },
-    }),
-    horizontalBars(env, 'eventos-por-cidade', `Jornada ${E} - Eventos por cidade`, 'attributes.client.geo.city_name : *', 'attributes.client.geo.city_name', 'Cidade', 15),
+    metricSucesso,
+    metricErro,
+    metricUsers,
+    topOperacoes,
+    errosPorKind,
+    eventosPorTela,
+    webVitals,
+    eventosPorCidade,
   ];
   const map = cityMap(env);
+
+  // Hero = linha do tempo; agregados e mapa em seguida.
   const panels = [
-    { ref: visualizations[3], type: 'lens', grid: { x: 0, y: 0, w: 12, h: 8 } },
-    { ref: visualizations[0], type: 'lens', grid: { x: 12, y: 0, w: 18, h: 16 } },
-    { ref: visualizations[1], type: 'lens', grid: { x: 30, y: 0, w: 18, h: 16 } },
-    { ref: visualizations[2], type: 'lens', grid: { x: 0, y: 8, w: 12, h: 16 } },
-    { ref: map, type: 'map', grid: { x: 0, y: 24, w: 30, h: 18 } },
-    { ref: visualizations[5], type: 'lens', grid: { x: 30, y: 24, w: 18, h: 18 } },
-    { ref: visualizations[4], type: 'lens', grid: { x: 0, y: 42, w: 48, h: 14 } },
-    { ref: searches[0], type: 'search', grid: { x: 0, y: 56, w: 48, h: 20 } },
+    { ref: metricSucesso, type: 'lens', grid: { x: 0, y: 0, w: 16, h: 7 } },
+    { ref: metricErro, type: 'lens', grid: { x: 16, y: 0, w: 16, h: 7 } },
+    { ref: metricUsers, type: 'lens', grid: { x: 32, y: 0, w: 16, h: 7 } },
+    { ref: searches[0], type: 'search', grid: { x: 0, y: 7, w: 48, h: 22 } },
+    { ref: searches[1], type: 'search', grid: { x: 0, y: 29, w: 48, h: 14 } },
+    { ref: topOperacoes, type: 'lens', grid: { x: 0, y: 43, w: 24, h: 14 } },
+    { ref: errosPorKind, type: 'lens', grid: { x: 24, y: 43, w: 24, h: 14 } },
+    { ref: eventosPorTela, type: 'lens', grid: { x: 0, y: 57, w: 24, h: 14 } },
+    { ref: eventosPorCidade, type: 'lens', grid: { x: 24, y: 57, w: 24, h: 14 } },
+    { ref: map, type: 'map', grid: { x: 0, y: 71, w: 30, h: 16 } },
+    { ref: webVitals, type: 'lens', grid: { x: 30, y: 71, w: 18, h: 16 } },
+    { ref: searches[2], type: 'search', grid: { x: 0, y: 87, w: 48, h: 12 } },
   ];
+
+  const userControlId = 'usuario-control';
+  const telaControlId = 'tela-control';
   const dashboard = {
     type: 'dashboard',
     id: dashboardId(env),
     attributes: {
-      title: `Jornada do usuario - quem, o que, onde (${E})`,
-      description: 'TAP-160: telas, acoes, buscas, erros, web vitals e local aproximado por usuario e sessao',
+      title: `Jornada do usuario - quem / o que / quando / onde / cenario / status (${E})`,
+      description:
+        'TAP-203: Quem fez o quê, quando, em qual tela, com qual cenário (cliente) e status. Erro semântico = mensagem ao usuário; técnico = kind/scenario/httpStatus/apiCode.',
       panelsJSON: JSON.stringify(panels.map((panel, index) => ({
         type: panel.type,
         gridData: { ...panel.grid, i: String(index + 1) },
@@ -333,8 +493,67 @@ export function buildJourneyObjects(env) {
       timeFrom: 'now-24h',
       timeTo: 'now',
       kibanaSavedObjectMeta: { searchSourceJSON: JSON.stringify({ query: { query: '', language: 'kuery' }, filter: [] }) },
+      controlGroupInput: {
+        controlStyle: 'oneLine',
+        chainingSystem: 'HIERARCHICAL',
+        showApplySelections: false,
+        ignoreParentSettingsJSON: JSON.stringify({
+          ignoreFilters: false,
+          ignoreQuery: false,
+          ignoreTimerange: false,
+          ignoreValidations: false,
+        }),
+        panelsJSON: JSON.stringify({
+          [userControlId]: {
+            type: 'optionsListControl',
+            order: 0,
+            grow: true,
+            width: 'medium',
+            explicitInput: {
+              id: userControlId,
+              dataViewId: dv,
+              fieldName: 'attributes.user.name',
+              title: 'Quem',
+              selectedOptions: [],
+              hideExclude: true,
+              hideExistsQuery: false,
+              existsSelected: false,
+              exclude: false,
+            },
+          },
+          [telaControlId]: {
+            type: 'optionsListControl',
+            order: 1,
+            grow: true,
+            width: 'medium',
+            explicitInput: {
+              id: telaControlId,
+              dataViewId: dv,
+              fieldName: 'attributes.ui.route',
+              title: 'Onde (tela)',
+              selectedOptions: [],
+              hideExclude: true,
+              hideExistsQuery: false,
+              existsSelected: false,
+              exclude: false,
+            },
+          },
+        }),
+      },
     },
-    references: panels.map((panel, index) => ({ name: `panel_${index + 1}`, type: panel.type, id: panel.ref.id })),
+    references: [
+      ...panels.map((panel, index) => ({ name: `panel_${index + 1}`, type: panel.type, id: panel.ref.id })),
+      {
+        name: `controlGroup_${userControlId}:panel_${userControlId}DataView`,
+        type: 'index-pattern',
+        id: dv,
+      },
+      {
+        name: `controlGroup_${telaControlId}:panel_${telaControlId}DataView`,
+        type: 'index-pattern',
+        id: dv,
+      },
+    ],
     typeMigrationVersion: '10.2.0',
     ...MIGRATION,
   };
