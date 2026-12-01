@@ -39,6 +39,7 @@ test('schedulesView: catálogo completo, BRT e travas de manage', () => {
   const report = {
     schedules: [
       { id: 'quiver-tap-backup', enabled: true, present: true, minute: '0', hour: '4', dow: '*' },
+      { id: 'quiver-tap-backup-uploads', enabled: true, present: true, minute: '15', hour: '4', dow: '*' },
       { id: 'docker-image-prune', enabled: true, present: true, minute: '23', hour: '5', dow: '*' },
       { id: 'docker-builder-prune', enabled: false, present: true, minute: '0', hour: '7', dow: '3' },
       { id: 'quiver-tap-docker-state', enabled: true, present: true, minute: '*', hour: '*', dow: '*' },
@@ -46,13 +47,18 @@ test('schedulesView: catálogo completo, BRT e travas de manage', () => {
   };
   const view = schedulesView(report, { manage: true });
   assert.equal(view.items.length, SCHEDULE_IDS.length);
-  assert.equal(view.summary, '3 de 4 ligados');
+  assert.equal(view.summary, '4 de 5 ligados');
+  assert.ok(SCHEDULE_IDS.includes('quiver-tap-backup-uploads'));
   const backup = view.items.find((s) => s.id === 'quiver-tap-backup');
   assert.equal(backup.brtTime, '01:00');
   assert.equal(backup.timeText, 'diário às 01:00');
   assert.equal(backup.canDisable, true);
   assert.equal(backup.canSetTime, true);
   assert.ok(backup.warnDisable);
+  const uploads = view.items.find((s) => s.id === 'quiver-tap-backup-uploads');
+  assert.equal(uploads.brtTime, '01:15');
+  assert.equal(uploads.timeText, 'diário às 01:15');
+  assert.ok(uploads.warnDisable);
   const state = view.items.find((s) => s.id === 'quiver-tap-docker-state');
   assert.equal(state.canSetTime, false);
   assert.equal(state.timeText, 'a cada minuto');
