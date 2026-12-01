@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * TAP-199 — gera 3 dashboards Kibana (aggs clássicas, não TSVB):
+ * TAP-199 / TAP-201 — gera 3 dashboards Kibana (aggs clássicas, não TSVB):
  *   Negócio (filtro por empresa), Infra, Performance.
+ * Labels semânticos via customLabel; vendas em R$ (runtime field).
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -10,18 +11,37 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'deploy', 'observability');
 mkdirSync(root, { recursive: true });
 
-function esc(obj) {
-  return JSON.stringify(JSON.stringify(obj));
+function metricParams(metricType, field, customLabel) {
+  if (metricType === 'count') {
+    return customLabel ? { customLabel } : {};
+  }
+  const p = { field };
+  if (customLabel) p.customLabel = customLabel;
+  return p;
 }
 
-function lineVis({ id, title, description, dataViewId, field, metricType = 'sum', splitField = null, query = '' }) {
+function lineVis({
+  id,
+  title,
+  description,
+  dataViewId,
+  field,
+  metricType = 'sum',
+  splitField = null,
+  splitLabel = null,
+  customLabel = null,
+  query = '',
+  threshold = null,
+  yMax = null,
+}) {
+  const seriesLabel = customLabel || title;
   const aggs = [
     {
       id: '1',
       enabled: true,
       type: metricType,
       schema: 'metric',
-      params: metricType === 'count' ? {} : { field },
+      params: metricParams(metricType, field, seriesLabel),
     },
     {
       id: '2',
@@ -34,6 +54,7 @@ function lineVis({ id, title, description, dataViewId, field, metricType = 'sum'
         min_doc_count: 1,
         customInterval: '2h',
         timeRangeMode: 'extended_bounds',
+        customLabel: 'Tempo',
       },
     },
   ];
@@ -43,7 +64,14 @@ function lineVis({ id, title, description, dataViewId, field, metricType = 'sum'
       enabled: true,
       type: 'terms',
       schema: 'group',
-      params: { field: splitField, size: 10, orderBy: '1', order: 'desc', otherBucket: false },
+      params: {
+        field: splitField,
+        size: 10,
+        orderBy: '1',
+        order: 'desc',
+        otherBucket: false,
+        customLabel: splitLabel || 'Empresa',
+      },
     });
   }
 
@@ -71,15 +99,19 @@ function lineVis({ id, title, description, dataViewId, field, metricType = 'sum'
           type: 'value',
           position: 'left',
           show: true,
-          title: { text: title },
-          scale: { type: 'linear', mode: 'normal' },
+          title: { text: seriesLabel },
+          scale: {
+            type: 'linear',
+            mode: 'normal',
+            ...(yMax != null ? { max: yMax, min: 0 } : {}),
+          },
           labels: { show: true, rotate: 0, filter: false, truncate: 100 },
         },
       ],
       seriesParams: [
         {
           type: 'line',
-          data: { id: '1', label: title },
+          data: { id: '1', label: seriesLabel },
           valueAxis: 'ValueAxis-1',
           drawLinesBetweenPoints: true,
           lineWidth: 2,
@@ -93,7 +125,9 @@ function lineVis({ id, title, description, dataViewId, field, metricType = 'sum'
       legendPosition: 'right',
       times: [],
       addTimeMarker: false,
-      thresholdLine: { show: false, value: 10, width: 1, style: 'full', color: '#E7664C' },
+      thresholdLine: threshold
+        ? { show: true, value: threshold, width: 2, style: 'full', color: '#E7664C' }
+        : { show: false, value: 10, width: 1, style: 'full', color: '#E7664C' },
     },
   };
 
@@ -124,7 +158,17 @@ function lineVis({ id, title, description, dataViewId, field, metricType = 'sum'
   };
 }
 
-function metricVis({ id, title, description, dataViewId, field, metricType = 'sum', query = '' }) {
+function metricVis({
+  id,
+  title,
+  description,
+  dataViewId,
+  field,
+  metricType = 'sum',
+  customLabel = null,
+  query = '',
+}) {
+  const seriesLabel = customLabel || title;
   const visState = {
     title,
     type: 'metric',
@@ -134,7 +178,7 @@ function metricVis({ id, title, description, dataViewId, field, metricType = 'su
         enabled: true,
         type: metricType,
         schema: 'metric',
-        params: metricType === 'count' ? {} : { field },
+        params: metricParams(metricType, field, seriesLabel),
       },
     ],
     params: {
@@ -264,60 +308,71 @@ function toNdjson(objects) {
   return objects.map((o) => JSON.stringify(o)).join('\n') + '\n';
 }
 
-const bizQuery = 'scope.name: "quiver-tap-business"';
+// Exclui tipo venda_avulsa: histórico duplicado (TAP-201). Emit único = recordComandaFechada.
+const bizQuery =
+  'scope.name: "quiver-tap-business" AND NOT attributes.quiver.evento.tipo: "venda_avulsa"';
 const perfQuery =
   'resource.attributes.service.name: "quiver-tap-api" AND resource.attributes.deployment.environment.name: "production"';
 
 const negocioViz = [
   metricVis({
     id: 'quiver-tap-viz-neg-comandas-total',
-    title: 'Negócio — Comandas (total)',
-    description: 'Soma de comandas fechadas no período',
+    title: 'Comandas fechadas',
+    description: 'Total de comandas fechadas no período (sem duplicata venda_avulsa)',
     dataViewId: 'quiver-metrics-prd',
     field: 'metrics.quiver.comandas.fechadas',
+    customLabel: 'Comandas fechadas',
     query: bizQuery,
   }),
   metricVis({
     id: 'quiver-tap-viz-neg-vendas-total',
-    title: 'Negócio — Vendas centavos (total)',
-    description: 'Soma de valor vendido em centavos',
+    title: 'Vendas (R$)',
+    description: 'Soma do valor vendido em reais (centavos OTel / 100)',
     dataViewId: 'quiver-metrics-prd',
-    field: 'metrics.quiver.vendas.valor_centavos',
+    field: 'quiver.vendas.valor_reais',
+    customLabel: 'Vendas (R$)',
     query: bizQuery,
   }),
   metricVis({
     id: 'quiver-tap-viz-neg-tx-total',
-    title: 'Negócio — Transações (total)',
-    description: 'Soma de transações registradas',
+    title: 'Transações',
+    description: 'Total de transações de negócio registradas',
     dataViewId: 'quiver-metrics-prd',
     field: 'metrics.quiver.transacao.total',
+    customLabel: 'Transações',
     query: bizQuery,
   }),
   lineVis({
     id: 'quiver-tap-viz-neg-comandas',
-    title: 'Negócio — Comandas no tempo',
+    title: 'Comandas no tempo',
     description: 'Comandas fechadas por empresa',
     dataViewId: 'quiver-metrics-prd',
     field: 'metrics.quiver.comandas.fechadas',
+    customLabel: 'Comandas fechadas',
     splitField: 'attributes.cervejaria.slug',
+    splitLabel: 'Empresa',
     query: bizQuery,
   }),
   lineVis({
     id: 'quiver-tap-viz-neg-vendas',
-    title: 'Negócio — Vendas no tempo',
-    description: 'Valor vendido (centavos) por empresa',
+    title: 'Vendas no tempo (R$)',
+    description: 'Valor vendido em reais por empresa',
     dataViewId: 'quiver-metrics-prd',
-    field: 'metrics.quiver.vendas.valor_centavos',
+    field: 'quiver.vendas.valor_reais',
+    customLabel: 'Vendas (R$)',
     splitField: 'attributes.cervejaria.slug',
+    splitLabel: 'Empresa',
     query: bizQuery,
   }),
   lineVis({
     id: 'quiver-tap-viz-neg-transacoes',
-    title: 'Negócio — Transações no tempo',
+    title: 'Transações no tempo',
     description: 'Transações por empresa',
     dataViewId: 'quiver-metrics-prd',
     field: 'metrics.quiver.transacao.total',
+    customLabel: 'Transações',
     splitField: 'attributes.cervejaria.slug',
+    splitLabel: 'Empresa',
     query: bizQuery,
   }),
 ];
@@ -325,57 +380,73 @@ const negocioViz = [
 const infraViz = [
   lineVis({
     id: 'quiver-tap-viz-inf-httpcheck',
-    title: 'Infra — Healthchecks',
-    description: 'Status HTTP check (1=ok)',
+    title: 'Healthchecks',
+    description: 'Status HTTP check (1 = ok)',
     dataViewId: 'quiver-metrics-infra',
     field: 'metrics.httpcheck.status',
     metricType: 'avg',
+    customLabel: 'Healthcheck (1=ok)',
     splitField: 'attributes.http.url',
+    splitLabel: 'URL monitorada',
   }),
   lineVis({
     id: 'quiver-tap-viz-inf-cpu',
-    title: 'Infra — CPU host',
-    description: 'Utilização de CPU do host',
+    title: 'CPU host (%)',
+    description: 'Utilização de CPU do host (0–100%). Linha vermelha em 80%.',
     dataViewId: 'quiver-metrics-infra',
-    field: 'metrics.system.cpu.utilization',
+    field: 'quiver.system.cpu_pct',
     metricType: 'avg',
+    customLabel: 'CPU host (%)',
+    threshold: 80,
+    yMax: 100,
   }),
   lineVis({
     id: 'quiver-tap-viz-inf-mem',
-    title: 'Infra — Memória host',
-    description: 'Utilização de memória do host',
+    title: 'Memória host (%)',
+    description: 'Utilização de memória do host (0–100%). Linha vermelha em 80%.',
     dataViewId: 'quiver-metrics-infra',
-    field: 'metrics.system.memory.utilization',
+    field: 'quiver.system.memory_pct',
     metricType: 'avg',
+    customLabel: 'Memória host (%)',
+    threshold: 80,
+    yMax: 100,
   }),
 ];
 
 const perfViz = [
   lineVis({
     id: 'quiver-tap-viz-perf-eventloop',
-    title: 'Performance — Event loop',
-    description: 'Utilização do event loop Node.js (API PRD)',
+    title: 'Ocupação do Event loop (%)',
+    description:
+      'Quanto a fila do Node.js está ocupada (0–100%). Abaixo de ~50% = folgado; linha vermelha em 80% = risco de lentidão.',
     dataViewId: 'quiver-metrics-prd',
-    field: 'metrics.nodejs.eventloop.utilization',
+    field: 'quiver.nodejs.eventloop_pct',
     metricType: 'avg',
+    customLabel: 'Ocupação (%)',
     query: perfQuery,
+    threshold: 80,
+    yMax: 100,
   }),
   lineVis({
     id: 'quiver-tap-viz-perf-cpu',
-    title: 'Performance — CPU processo',
-    description: 'CPU do processo da API PRD',
+    title: 'CPU do processo (%)',
+    description: 'CPU do processo da API PRD (0–100%). Linha vermelha em 80%.',
     dataViewId: 'quiver-metrics-prd',
-    field: 'metrics.process.cpu.utilization',
+    field: 'quiver.process.cpu_pct',
     metricType: 'avg',
+    customLabel: 'CPU processo (%)',
     query: perfQuery,
+    threshold: 80,
+    yMax: 100,
   }),
   lineVis({
     id: 'quiver-tap-viz-perf-heap',
-    title: 'Performance — Heap V8',
-    description: 'Heap usado da API PRD',
+    title: 'Heap usado',
+    description: 'Memória heap V8 da API PRD (bytes)',
     dataViewId: 'quiver-metrics-prd',
     field: 'metrics.v8js.memory.heap.used',
     metricType: 'avg',
+    customLabel: 'Heap usado',
     query: perfQuery,
   }),
 ];
@@ -383,7 +454,8 @@ const perfViz = [
 const dashNegocio = dashboard({
   id: 'quiver-tap-dash-negocio',
   title: 'Quiver Tap — Negócio',
-  description: 'Comandas, vendas e transações por empresa (attributes.cervejaria.slug)',
+  description:
+    'Comandas, vendas (R$) e transações por empresa. Exclui evento venda_avulsa (histórico duplicado).',
   control: {
     dataViewId: 'quiver-metrics-prd',
     fieldName: 'attributes.cervejaria.slug',
@@ -413,7 +485,8 @@ const dashInfra = dashboard({
 const dashPerf = dashboard({
   id: 'quiver-tap-dash-performance',
   title: 'Quiver Tap — Performance',
-  description: 'Event loop, CPU e heap da API PRD',
+  description:
+    'Saúde da API PRD: ocupação do Event loop (%), CPU do processo (%) e heap. Event loop = fila única do Node; >80% sustentado indica risco de lentidão.',
   panels: [
     { vizId: 'quiver-tap-viz-perf-eventloop', grid: { x: 0, y: 0, w: 24, h: 14, i: '1' } },
     { vizId: 'quiver-tap-viz-perf-cpu', grid: { x: 24, y: 0, w: 24, h: 14, i: '2' } },
@@ -425,4 +498,3 @@ const outFile = join(root, 'quiver-tap-dashboards-core.ndjson');
 const objects = [...negocioViz, ...infraViz, ...perfViz, dashNegocio, dashInfra, dashPerf];
 writeFileSync(outFile, toNdjson(objects), 'utf8');
 console.log(`Wrote ${objects.length} objects -> ${outFile}`);
-void esc;

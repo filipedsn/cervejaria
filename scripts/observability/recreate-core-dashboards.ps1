@@ -76,6 +76,7 @@ if (-not $SkipDelete) {
 }
 
 Write-Host '2. Importando quiver-tap-dashboards-core.ndjson...' -ForegroundColor Yellow
+Write-Host '   (Data Views semânticos: rode configure-kibana.ps1 -Target prd -ConfirmPrd)' -ForegroundColor Gray
 $authArgs = Get-ElasticCurlAuthArgs
 $import = & curl.exe -sS --max-time 120 -X POST "$KibanaBase/api/saved_objects/_import?overwrite=true" `
   -H 'kbn-xsrf: true' @authArgs -F "file=@$ndjson"

@@ -44,14 +44,6 @@ export function recordComandaFechada(valorCentavos: number, origem: 'cervejaria'
   });
 }
 
-export function recordVendaAvulsa(valorCentavos: number): void {
-  const attrs = businessAttrs('venda_avulsa');
-  afterTransactionCommit(() => {
-    comandasFechadas.add(1, attrs);
-    if (valorCentavos > 0) valorVendidoCentavos.add(valorCentavos, attrs);
-  });
-}
-
 export function recordTempoPreparoCozinha(durationMs: number): void {
   const attrs = businessAttrs('cozinha_preparo');
   afterTransactionCommit(() => tempoPreparoCozinhaMs.record(durationMs, attrs));
