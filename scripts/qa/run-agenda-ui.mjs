@@ -14,7 +14,7 @@ try {
     await delay(100);
   }
   if (!ready) throw new Error('Fixture preview failed readiness');
-  const runner = spawn(process.execPath, ['node_modules/playwright/cli.js', 'test', '--config=playwright.agenda-ui.config.ts', ...process.argv.slice(2)], { env: { ...process.env, E2E_SKIP_SERVER: '1' }, windowsHide: true, stdio: 'inherit' });
+  const runner = spawn(process.execPath, ['node_modules/playwright/cli.js', 'test', '--config=e2e/config/playwright.agenda-ui.config.ts', ...process.argv.slice(2)], { env: { ...process.env, E2E_SKIP_SERVER: '1' }, windowsHide: true, stdio: 'inherit' });
   const [code] = await once(runner, 'exit');
   process.exitCode = code ?? 1;
 } finally {

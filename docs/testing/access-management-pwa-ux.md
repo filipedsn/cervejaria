@@ -1,4 +1,4 @@
-# Gestão de acessos na PWA — TAP-76
+﻿# Gestão de acessos na PWA — TAP-76
 
 > Evidências de 09/10/2026: a origem tapdev citada nas capturas/execução é histórica. O DEV oficial atual é local: `http://localhost:5202` (API `http://localhost:3002`). Use localhost para repetir o teste.
 
@@ -29,7 +29,7 @@ o contrato booleano de desconto, com os mesmos endpoints e payloads legados.
 ## Validação focada
 
 - `npm.cmd run build --prefix frontend`: PASS, incluindo TypeScript e PWA.
-- `npx.cmd playwright test --config=playwright.permissions-ui.config.ts`: PASS,
+- `npx.cmd playwright test --config=e2e/config/playwright.permissions-ui.config.ts`: PASS,
   12/12 cenários, seis em 390px e seis em 768px.
 - Cobertura: lista compacta, proprietário sem editor, oito grupos/27 opções,
   contagens, seleção sem PATCH, descarte/cancelamento, fechamento/Escape,

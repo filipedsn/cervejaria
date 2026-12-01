@@ -1396,7 +1396,7 @@ const legacyBrowserEnv = {
 };
 const browserLogs = [];
 const runBrowser = async (args, env) => {
-  const browserRun = spawn(process.execPath, [path.join(repoRoot, 'node_modules/@playwright/test/cli.js'), 'test', '--config=playwright.rbac-live.config.ts', ...args], {
+  const browserRun = spawn(process.execPath, [path.join(repoRoot, 'node_modules/@playwright/test/cli.js'), 'test', '--config=e2e/config/playwright.rbac-live.config.ts', ...args], {
     cwd: repoRoot, env, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
   });
   let stdout = '';

@@ -10,6 +10,7 @@ BRT_UTC_OFFSET=3
 # Ordem estável na UI.
 SCHEDULE_IDS=(
   quiver-tap-backup
+  quiver-tap-backup-uploads
   docker-image-prune
   docker-builder-prune
   quiver-tap-docker-state

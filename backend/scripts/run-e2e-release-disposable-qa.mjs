@@ -150,7 +150,7 @@ try {
     console.log(`RELEASE_QA_CANONICAL_SETUP=${key}:CANONICAL_PDV`);
   }
 
-  const playwrightArgs = ['node_modules/playwright/cli.js', 'test', '--config=playwright.release.config.ts', ...process.argv.slice(2)];
+  const playwrightArgs = ['node_modules/playwright/cli.js', 'test', '--config=e2e/config/playwright.release.config.ts', ...process.argv.slice(2)];
   const testExitCode = await new Promise((resolve, reject) => {
     const child = spawn(process.execPath, playwrightArgs, { cwd: repoRoot, env: { ...process.env }, windowsHide: true, stdio: 'inherit' });
     child.once('error', reject);
