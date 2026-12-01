@@ -10,6 +10,7 @@ Guia prático para investigar **quem fez o quê**, em **qual tela**, via **qual 
 |------|-------|
 | Kibana DEV | http://localhost:5601 (login: `elastic` + senha em `deploy/observability/.env.observability`) |
 | Kibana PRD | https://kibana.quivercloud.com.br — **Cloudflare Access** (OTP + allowlist) depois login Kibana (`quiver-obs-admin`; `elastic` = break-glass). Alternativa Tailscale `:5601`. |
+| Dashboards core (TAP-199) | [Negócio](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-negocio) · [Infra](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-infra) · [Performance](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-performance) |
 | Elasticsearch DEV | http://localhost:9200 (xpack.security habilitado) |
 | Elasticsearch PRD | **nunca público** — só `127.0.0.1:9200` no VPS / Tailscale |
 | Credenciais DEV | Copie `deploy/observability/.env.observability.example` → `.env.observability` |
