@@ -471,7 +471,8 @@ function renderAgent(agent) {
     <p class="sub">${esc(agent.subtitle)}</p>
     ${facts([
       ['Tarefa Windows', agent.taskName ?? '—'],
-      ['Estado', task.state ?? (task.present === false ? 'ausente' : '—')],
+      ['Estado da tarefa', task.state ?? (task.present === false ? 'ausente' : '—')],
+      ['Interruptor soft', flags.enabled === false ? 'OFF (pausado)' : 'ON'],
       ['Última execução', task.lastRun ? when(task.lastRun) : 'ainda não rodou'],
       ['Resultado', task.lastResult == null ? '—' : String(task.lastResult)],
       ['Casos locais', String(agent.cases?.total ?? 0)],

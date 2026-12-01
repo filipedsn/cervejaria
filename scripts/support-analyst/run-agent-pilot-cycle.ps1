@@ -35,6 +35,14 @@ Get-Content $envFile | ForEach-Object {
   Set-Item -Path "Env:$name" -Value $value
 }
 
+# Soft kill-switch (Ops pode desligar sem admin na tarefa Windows).
+$agentEnabled = $env:SUPPORT_ANALYST_AGENT_ENABLED
+if (-not $agentEnabled) { $agentEnabled = 'true' }
+if ($agentEnabled -ne 'true') {
+  Write-Host "=== TAP agent pilot cycle ($EnvName) PAUSADO (SUPPORT_ANALYST_AGENT_ENABLED=$agentEnabled) ==="
+  exit 0
+}
+
 # Shadow hard-guard for the pilot cycle (even if env drifts).
 $env:SUPPORT_ANALYST_AGENT_PLANE_CREATE = 'false'
 $env:SUPPORT_ANALYST_AGENT_TELEGRAM = 'false'

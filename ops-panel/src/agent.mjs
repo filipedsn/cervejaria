@@ -20,6 +20,7 @@ export const AGENT_TASK_NAME = 'QuiverTap-SupportAnalyst-Agent-Pilot';
 export const AGENT_DISABLE_WORD = 'DESLIGAR';
 export const CASE_STEM_RE = /^case-\d{8}-\d{6}-[A-Za-z0-9_-]{1,64}$/;
 export const FLAG_KEYS = Object.freeze({
+  enabled: 'SUPPORT_ANALYST_AGENT_ENABLED',
   planeCreate: 'SUPPORT_ANALYST_AGENT_PLANE_CREATE',
   telegram: 'SUPPORT_ANALYST_AGENT_TELEGRAM',
   llm: 'SUPPORT_ANALYST_LLM_ENABLED',
@@ -48,6 +49,7 @@ function readEnvFlags() {
   if (!existsSync(file)) {
     return {
       present: false,
+      enabled: true,
       planeCreate: false,
       telegram: false,
       llm: false,
@@ -62,6 +64,8 @@ function readEnvFlags() {
   };
   return {
     present: true,
+    // Ausente = ligado (compatível com env antigo do piloto).
+    enabled: bool(FLAG_KEYS.enabled, true),
     planeCreate: bool(FLAG_KEYS.planeCreate, false),
     telegram: bool(FLAG_KEYS.telegram, false),
     llm: bool(FLAG_KEYS.llm, false),
@@ -208,17 +212,23 @@ export async function agentView() {
   }
   const flags = readEnvFlags();
   const cases = listCases();
-  const level = !task.present ? 'warn' : task.enabled ? 'ok' : 'off';
-  const title = !task.present
-    ? 'Agente local: tarefa não instalada'
-    : task.enabled
-      ? 'Agente local: ligado'
-      : 'Agente local: desligado';
-  const subtitle = !task.present
-    ? 'Instale a tarefa Windows do piloto (TAP-204) ou use “Instalar tarefa”.'
-    : task.enabled
-      ? 'A cada 15 min o PC puxa handoffs do VPS e processa em modo shadow (conforme as flags).'
-      : 'A tarefa existe, mas está desligada. Nenhum ciclo automático roda.';
+  const softOff = flags.enabled === false;
+  const taskOff = task.present && !task.enabled;
+  const level = !task.present && softOff ? 'off' : !task.present ? 'warn' : softOff || taskOff ? 'off' : 'ok';
+  const title = softOff
+    ? 'Agente local: pausado'
+    : !task.present
+      ? 'Agente local: tarefa não instalada'
+      : task.enabled
+        ? 'Agente local: ligado'
+        : 'Agente local: desligado';
+  const subtitle = softOff
+    ? 'Interruptor soft OFF (SUPPORT_ANALYST_AGENT_ENABLED=false). Mesmo com a tarefa Windows ligada, o ciclo não processa.'
+    : !task.present
+      ? 'Instale a tarefa Windows do piloto (TAP-204) ou use “Instalar tarefa”.'
+      : task.enabled
+        ? 'A cada 15 min o PC puxa handoffs do VPS e processa em modo shadow (conforme as flags).'
+        : 'A tarefa Windows está desligada. Nenhum ciclo automático roda.';
   return {
     taskName: AGENT_TASK_NAME,
     level,
@@ -241,16 +251,16 @@ export async function agentView() {
 
 function buildActions(task, flags) {
   const actions = [];
+  const running = Boolean(flags.enabled) && Boolean(task.present ? task.enabled : flags.enabled);
   if (!task.present && existsSync(INSTALL_SCRIPT())) {
     actions.push({ name: 'agent.installTask', label: 'Instalar tarefa', confirm: 'simple', primary: true });
   }
-  if (task.present && !task.enabled) {
+  if (!running) {
     actions.push({ name: 'agent.enable', label: 'Ligar agente', confirm: 'simple', primary: true });
-  }
-  if (task.present && task.enabled) {
+  } else {
     actions.push({ name: 'agent.disable', label: 'Desligar agente', confirm: 'agent-disable' });
   }
-  if (existsSync(CYCLE_SCRIPT())) {
+  if (existsSync(CYCLE_SCRIPT()) && flags.enabled !== false) {
     actions.push({ name: 'agent.runOnce', label: 'Rodar ciclo agora', confirm: 'simple' });
   }
   actions.push({
@@ -266,6 +276,43 @@ function buildActions(task, flags) {
   return actions;
 }
 
+/** Enable/Disable-ScheduledTask com UAC quando o ACL da tarefa exige admin. */
+async function toggleTaskElevated(enable) {
+  const verb = enable ? 'Enable-ScheduledTask' : 'Disable-ScheduledTask';
+  const check = enable
+    ? `if ((Get-ScheduledTask -TaskName '${AGENT_TASK_NAME}').State -eq 'Disabled') { throw 'ainda desligada' }`
+    : `if ((Get-ScheduledTask -TaskName '${AGENT_TASK_NAME}').State -ne 'Disabled') { throw 'ainda ligada' }`;
+  const log = join(ROOT, 'deploy', 'runtime', 'support-analyst', 'agent-task-toggle.log');
+  mkdirSync(join(ROOT, 'deploy', 'runtime', 'support-analyst'), { recursive: true });
+  const remote = `
+$ErrorActionPreference = 'Stop'
+try {
+  ${verb} -TaskName '${AGENT_TASK_NAME}' | Out-Null
+  ${check}
+  Set-Content -LiteralPath '${log.replace(/'/g, "''")}' -Value 'OK' -Encoding utf8
+  exit 0
+} catch {
+  Set-Content -LiteralPath '${log.replace(/'/g, "''")}' -Value $_.Exception.Message -Encoding utf8
+  exit 1
+}
+`.trim();
+  const result = await run(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-Command',
+      `Start-Process -FilePath powershell.exe -Verb RunAs -Wait -PassThru -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-Command', ${psQuote(remote)}) | ForEach-Object { exit $_.ExitCode }`,
+    ],
+    { timeoutMs: 120_000 },
+  );
+  if (result.code !== 0) {
+    const detail = existsSync(log) ? firstLine(readFileSync(log, 'utf8')) : firstLine(result.stderr);
+    throw new Error(detail || `Não foi possível ${enable ? 'ligar' : 'desligar'} a tarefa (UAC/admin).`);
+  }
+}
+
 async function mustPs(scriptPath, args, what, timeoutMs = 180_000) {
   if (!existsSync(scriptPath)) throw new Error(`${what}: script ausente. Atualize a pasta do projeto (git pull).`);
   const result = await run('powershell.exe', powershellCommand(scriptPath, args), { cwd: ROOT, timeoutMs });
@@ -274,35 +321,58 @@ async function mustPs(scriptPath, args, what, timeoutMs = 180_000) {
 }
 
 export async function enableAgentTask() {
-  const result = await run(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-Command',
-      `Enable-ScheduledTask -TaskName '${AGENT_TASK_NAME}'; if ((Get-ScheduledTask -TaskName '${AGENT_TASK_NAME}').State -eq 'Disabled') { throw 'ainda desligada' }`,
-    ],
-    { timeoutMs: 20_000 },
-  );
-  if (result.code !== 0) throw new Error(firstLine(result.stderr) || 'Não foi possível ligar a tarefa (tente PowerShell elevado).');
-  return 'Agente local ligado. A tarefa volta a rodar a cada 15 minutos.';
+  upsertEnvFlags({ [FLAG_KEYS.enabled]: 'true' });
+  const task = await queryTask().catch(() => ({ present: false, enabled: false }));
+  if (task.present && !task.enabled) {
+    const result = await run(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        `Enable-ScheduledTask -TaskName '${AGENT_TASK_NAME}'; if ((Get-ScheduledTask -TaskName '${AGENT_TASK_NAME}').State -eq 'Disabled') { throw 'ainda desligada' }`,
+      ],
+      { timeoutMs: 20_000 },
+    );
+    if (result.code !== 0) {
+      try {
+        await toggleTaskElevated(true);
+      } catch (error) {
+        throw new Error(
+          `${firstLine(result.stderr) || 'Sem permissão na tarefa Windows.'} Interruptor soft ligado; para a tarefa: ${error.message}`,
+        );
+      }
+    }
+  }
+  return 'Agente local ligado (env + tarefa quando possível). Ciclos a cada 15 min voltam a processar.';
 }
 
 export async function disableAgentTask() {
-  const result = await run(
-    'powershell.exe',
-    [
-      '-NoProfile',
-      '-ExecutionPolicy',
-      'Bypass',
-      '-Command',
-      `Disable-ScheduledTask -TaskName '${AGENT_TASK_NAME}'; if ((Get-ScheduledTask -TaskName '${AGENT_TASK_NAME}').State -ne 'Disabled') { throw 'ainda ligada' }`,
-    ],
-    { timeoutMs: 20_000 },
-  );
-  if (result.code !== 0) throw new Error(firstLine(result.stderr) || 'Não foi possível desligar a tarefa (tente PowerShell elevado).');
-  return 'Agente local desligado. Nenhum ciclo automático até você ligar de novo.';
+  // Sempre funciona sem admin: o ciclo agendado sai no início.
+  upsertEnvFlags({ [FLAG_KEYS.enabled]: 'false' });
+  const task = await queryTask().catch(() => ({ present: false, enabled: false }));
+  if (task.present && task.enabled) {
+    const result = await run(
+      'powershell.exe',
+      [
+        '-NoProfile',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-Command',
+        `Disable-ScheduledTask -TaskName '${AGENT_TASK_NAME}'; if ((Get-ScheduledTask -TaskName '${AGENT_TASK_NAME}').State -ne 'Disabled') { throw 'ainda ligada' }`,
+      ],
+      { timeoutMs: 20_000 },
+    );
+    if (result.code !== 0) {
+      try {
+        await toggleTaskElevated(false);
+      } catch {
+        return 'Agente pausado pelo interruptor soft (SUPPORT_ANALYST_AGENT_ENABLED=false). A tarefa Windows ainda aparece ligada — aceite o UAC na próxima tentativa ou ignore: o ciclo não processa nada.';
+      }
+    }
+  }
+  return 'Agente local desligado. Nenhum ciclo processa handoffs até você ligar de novo.';
 }
 
 export async function installAgentTask() {
