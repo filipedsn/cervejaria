@@ -1,4 +1,4 @@
-# TAP-76 — Controles da prévia do portal
+﻿# TAP-76 — Controles da prévia do portal
 
 Revisão de 09/10/2026, sobre o commit `7b305d9`.
 
@@ -89,7 +89,7 @@ Executar contra DEV, sempre com APIs simuladas:
 ```powershell
 $env:E2E_BASE_URL = 'http://127.0.0.1:5202'
 $env:E2E_SKIP_SERVER = '1'
-npx.cmd playwright test --config=playwright.portal-preview.config.ts
+npx.cmd playwright test --config=e2e/config/playwright.portal-preview.config.ts
 ```
 
 Sem as variáveis, o runner inicia somente um frontend local em :5197.
@@ -100,7 +100,7 @@ e ausência de overflow são verificados na página normal.
 `npm.cmd run build --prefix frontend`: aprovado, com os avisos existentes
 de tamanho de bundle e importação dinâmica.
 
-A regressão de `playwright.portal-background.config.ts` verifica as imagens
+A regressão de `e2e/config/playwright.portal-background.config.ts` verifica as imagens
 horizontal/vertical/quadrada, portais EVENTO/CAIXA, rolagem longa, rotação,
 quatro cantos por pixels e fallback. Uma execução teve timeout antes de exibir
 a primeira tela de indisponibilidade de um cenário; o mesmo cenário passou
