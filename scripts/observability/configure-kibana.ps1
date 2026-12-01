@@ -269,14 +269,15 @@ foreach ($vf in $viewFiles) {
   Set-QuiverDataView -JsonFile (Join-Path $ObsDir $vf) | Out-Null
 }
 
-# 2. Dashboards core (TAP-199): Negócio / Infra / Performance — aggs clássicas (não TSVB)
-Write-Host '2. Dashboards Quiver Tap core (negocio / infra / performance)...' -ForegroundColor Yellow
-$dashFile = 'quiver-tap-dashboards-core.ndjson'
-$ndjson = Join-Path $ObsDir $dashFile
-if (-not (Test-Path $ndjson)) {
-  Write-Host "   Arquivo ausente: $dashFile (rode scripts/observability/build-core-dashboards.mjs)" -ForegroundColor Red
-} else {
-  $authArgs = Get-ElasticCurlAuthArgs
+# 2. Dashboards core (TAP-199/201) + API HTTP (TAP-202)
+Write-Host '2. Dashboards Quiver Tap (negocio / infra / performance / api)...' -ForegroundColor Yellow
+$authArgs = Get-ElasticCurlAuthArgs
+foreach ($dashFile in @('quiver-tap-dashboards-core.ndjson', 'quiver-tap-dashboards-api.ndjson')) {
+  $ndjson = Join-Path $ObsDir $dashFile
+  if (-not (Test-Path $ndjson)) {
+    Write-Host "   Arquivo ausente: $dashFile" -ForegroundColor Red
+    continue
+  }
   $import = curl.exe -s -X POST "$KibanaBase/api/saved_objects/_import?overwrite=true" `
     -H 'kbn-xsrf: true' `
     @authArgs `

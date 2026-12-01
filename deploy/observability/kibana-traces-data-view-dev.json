@@ -1,7 +1,38 @@
 {
   "data_view": {
+    "id": "quiver-traces-dev",
     "title": "traces-*.otel-dev",
     "name": "Quiver Tap Traces DEV",
-    "timeFieldName": "@timestamp"
+    "timeFieldName": "@timestamp",
+    "runtimeFieldMap": {
+      "quiver.http.duration_ms": {
+        "type": "double",
+        "script": {
+          "source": "if (doc.containsKey('duration') && doc['duration'].size() != 0) { emit(doc['duration'].value / 1000000.0); }"
+        }
+      },
+      "quiver.http.route_template": {
+        "type": "keyword",
+        "script": {
+          "source": "if (!doc.containsKey('url.path') || doc['url.path'].size() == 0) { return; } String p = doc['url.path'].value; p = /\\/c[a-z0-9]{20,}/.matcher(p).replaceAll('/:id'); p = /\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/.matcher(p).replaceAll('/:id'); emit(p);"
+        }
+      }
+    },
+    "fieldAttrs": {
+      "url.path": { "customLabel": "Caminho HTTP" },
+      "quiver.http.route_template": { "customLabel": "Rota" },
+      "quiver.http.duration_ms": { "customLabel": "Latência (ms)" },
+      "attributes.http.response.status_code": { "customLabel": "Status HTTP" },
+      "http.response.status_code": { "customLabel": "Status HTTP" },
+      "attributes.http.request.method": { "customLabel": "Método" },
+      "service.name": { "customLabel": "Serviço" },
+      "duration": { "customLabel": "Duração (ns)" }
+    },
+    "fieldFormats": {
+      "quiver.http.duration_ms": {
+        "id": "number",
+        "params": { "pattern": "0.0" }
+      }
+    }
   }
 }

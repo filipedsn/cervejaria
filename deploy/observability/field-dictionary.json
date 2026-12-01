@@ -70,6 +70,32 @@
     "metrics.v8js.memory.heap.used": {
       "label": "Heap usado",
       "format": "bytes"
+    },
+    "url.path": {
+      "label": "Caminho HTTP",
+      "format": null
+    },
+    "quiver.http.route_template": {
+      "label": "Rota",
+      "format": null,
+      "runtime": true,
+      "sourceField": "url.path",
+      "note": "Normaliza IDs (cuid/uuid) para :id"
+    },
+    "quiver.http.duration_ms": {
+      "label": "Latência (ms)",
+      "format": "number",
+      "runtime": true,
+      "sourceField": "duration",
+      "note": "duration ns / 1e6"
+    },
+    "attributes.http.response.status_code": {
+      "label": "Status HTTP",
+      "format": null
+    },
+    "service.name": {
+      "label": "Serviço",
+      "format": null
     }
   }
 }

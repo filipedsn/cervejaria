@@ -10,7 +10,7 @@ Guia prático para investigar **quem fez o quê**, em **qual tela**, via **qual 
 |------|-------|
 | Kibana DEV | http://localhost:5601 (login: `elastic` + senha em `deploy/observability/.env.observability`) |
 | Kibana PRD | https://kibana.quivercloud.com.br — **Cloudflare Access** (OTP + allowlist) depois login Kibana (`quiver-obs-admin`; `elastic` = break-glass). Alternativa Tailscale `:5601`. |
-| Dashboards core (TAP-199/201) | [Negócio](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-negocio) · [Infra](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-infra) · [Performance](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-performance) |
+| Dashboards core (TAP-199/201/202) | [Negócio](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-negocio) · [Infra](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-infra) · [Performance](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-performance) · [API](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-api) |
 | Dicionário / máscaras | `deploy/observability/field-dictionary.json` — Empresa, Vendas (R$), %, bytes no Data View |
 | Integridade negócio | Filtro `NOT attributes.quiver.evento.tipo: "venda_avulsa"` (histórico 2×). Reconcile: `.\scripts\observability\reconcile-negocio-metrics.ps1 -Target prd -Days 7` |
 | Elasticsearch DEV | http://localhost:9200 (xpack.security habilitado) |
@@ -30,7 +30,7 @@ Use **Discover** e selecione o data view conforme o ambiente:
 | **Quiver Tap Metrics PRD** | Produção (`:3001`) | `metrics-generic.otel-prd*` |
 | **Quiver Tap Metrics DEV** | Desenvolvimento (`:3002`) | `metrics-generic.otel-dev*` |
 
-**Semântica (TAP-201):** o Data View de métricas expõe labels didáticos (Empresa, Comandas fechadas, Vendas (R$), …), formatter BRL no runtime field `quiver.vendas.valor_reais` (centavos÷100) e %/bytes em infra/performance. Fonte: `deploy/observability/field-dictionary.json`. Reaplicar com `npm run obs:configure` (ou `configure-kibana.ps1 -Target prd -ConfirmPrd`).
+**Semântica (TAP-201/202):** o Data View de métricas expõe labels didáticos (Empresa, Vendas (R$), %, bytes). O Data View de **traces** expõe Latência (ms) e Rota (template `:id`) para o dashboard **API**. Fonte: `deploy/observability/field-dictionary.json`. Reaplicar com `configure-kibana.ps1 -Target prd -ConfirmPrd`. Gerar API: `node scripts/observability/build-api-dashboard.mjs`.
 
 > **Dica:** no seletor de data views, digite `audit` no campo *Find a data view*.
 
