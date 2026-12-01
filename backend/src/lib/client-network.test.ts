@@ -5,6 +5,7 @@ import {
   ipInCidrs,
   isLoopbackIp,
   parseCidr,
+  rateLimitKeyFromRequest,
   resolveClientNetwork,
 } from './client-network.js';
 
@@ -97,4 +98,24 @@ test('TAP_CLOUDFLARE_IP_RANGES substitui as faixas embutidas', () => {
     cloudflareRanges: custom,
   }), { ip: cfEdgeV4, source: 'nginx' });
   assert.equal(cloudflareRangesFromEnv('').length, 22);
+});
+
+test('rate limit: visitante Cloudflare, nginx direto, spoof e sem header', () => {
+  assert.equal(rateLimitKeyFromRequest({
+    remoteAddress: '127.0.0.1',
+    headers: { 'x-real-ip': cfEdgeV4, 'cf-connecting-ip': '200.160.2.3' },
+  }), '200.160.2.3');
+  assert.equal(rateLimitKeyFromRequest({
+    remoteAddress: '127.0.0.1',
+    headers: { 'x-real-ip': '203.0.113.7', 'cf-connecting-ip': '200.160.2.3' },
+  }), '203.0.113.7');
+  assert.equal(rateLimitKeyFromRequest({
+    remoteAddress: '198.51.100.20',
+    headers: { 'x-real-ip': cfEdgeV4, 'cf-connecting-ip': '200.160.2.3' },
+  }), '198.51.100.20');
+  assert.equal(rateLimitKeyFromRequest({
+    remoteAddress: '127.0.0.1',
+    ip: '127.0.0.1',
+    headers: {},
+  }), '127.0.0.1');
 });

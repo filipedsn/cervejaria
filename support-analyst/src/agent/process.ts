@@ -4,12 +4,15 @@ import { evaluateTriage } from '../triage/heuristics.js';
 import type { TriageResult } from '../triage/types.js';
 import type { AgentActionsConfig } from './actions-config.js';
 import { writeAgentCase, writeSuggestedItem } from './case-store.js';
+import { buildFewShotFromFeedback } from './few-shot.js';
+import type { AgentFeedback } from './feedback-types.js';
 import { generateAgentNarrative } from './llm-narrative.js';
 import { handoffToTriageCase } from './map-handoff.js';
 import { maybeCreatePlaneWorkItem, type PlaneCreateResult } from './plane-create.js';
 import { writePrDraft } from './pr-draft.js';
 import type { AgentActionState } from './rate-limit.js';
 import { shouldUseLlm } from './selective-llm.js';
+import type { SelectiveLlmPolicy } from './selective-policy.js';
 
 export type ProcessHandoffResult = {
   triage: TriageResult;
@@ -32,6 +35,8 @@ export async function processHandoff(options: {
   actionState: AgentActionState;
   now?: Date;
   fetchImpl?: typeof fetch;
+  feedbackHistory?: readonly AgentFeedback[];
+  selectivePolicy?: SelectiveLlmPolicy;
 }): Promise<ProcessHandoffResult> {
   const now = options.now ?? new Date();
   const triage = evaluateTriage(handoffToTriageCase(options.handoff), now.toISOString());
@@ -39,6 +44,7 @@ export async function processHandoff(options: {
     verdict: triage.verdict,
     confidence: triage.confidence,
     detectorId: options.handoff.detectorId,
+    policy: options.selectivePolicy,
   });
 
   let llmUsed = false;
@@ -47,14 +53,16 @@ export async function processHandoff(options: {
   let llmValidated = false;
   if (useLlm) {
     llmUsed = true;
+    const fewShot = buildFewShotFromFeedback(options.feedbackHistory ?? []);
     const result = await generateAgentNarrative({
       config: options.llm,
       handoff: options.handoff,
       triage,
+      fewShot,
       fetchImpl: options.fetchImpl,
     });
     if (result.status === 'ok') {
-      llmStatus = 'ok';
+      llmStatus = `ok:${result.promptVersion}`;
       narrative = result.text;
       llmValidated = true;
     } else {
