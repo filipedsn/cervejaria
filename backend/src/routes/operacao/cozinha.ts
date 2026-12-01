@@ -314,8 +314,15 @@ export function criarRotasEstacao(estacao: EstacaoPreparo) {
       tipo: 'KITCHEN_ORDER_STATUS_CHANGED',
       usuarioId: user.sub,
       comandaId: pedido.comandaId,
+      entidadeTipo: 'PedidoOperacao',
       entidadeId: pedido.id,
-      metadata: { estacao, statusAnterior: pedido.status, status, ...(valorEstornado > 0 ? { valorEstornado, estornoNoCaixa: true } : {}) },
+      metadata: {
+        estacao,
+        statusAnterior: pedido.status,
+        status,
+        operation: 'cozinha.status.alterar',
+        ...(valorEstornado > 0 ? { valorEstornado, estornoNoCaixa: true } : {}),
+      },
       payload: resumo,
     });
 
