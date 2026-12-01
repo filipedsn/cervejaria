@@ -1,11 +1,11 @@
-# Agenda calendário — evidência focada em 09/10/2026
+﻿# Agenda calendário — evidência focada em 09/10/2026
 
 O layout anterior (47c86a8) foi substituído por Mês/Lista, seleção de dia, Hoje e navegação mensal. O formulário único salva agendamento avulso ou repetição semanal. As ações de editar, cancelar uma data e interromper a regra têm implementação backend; a UI mockada não é a única evidência desses contratos.
 
 ## Verificações
 
 - Builds TypeScript/backend e frontend/PWA aprovados. O frontend conserva os avisos já existentes de tamanho do bundle e importação estática/dinâmica de `auth-session`.
-- UI: `npx.cmd playwright test --config=playwright.agenda.config.ts`, 12 testes aprovados, com APIs interceptadas e nenhum request desconhecido permitido. Exercita 390px e 768px, Mês/Lista, navegação e contadores consistentes, período semanal, salvamento atômico pelo endpoint novo, retry com a mesma chave, envio único, rascunho/descarte (incluindo Voltar do navegador), repetições sem datas/inativas, edição/cancelamento, bloqueios de histórico, interrupção, LEGACY e permissão. Viewport reduzido verifica o rodapé com espaço equivalente ao teclado aberto.
+- UI: `npx.cmd playwright test --config=e2e/config/playwright.agenda.config.ts`, 12 testes aprovados, com APIs interceptadas e nenhum request desconhecido permitido. Exercita 390px e 768px, Mês/Lista, navegação e contadores consistentes, período semanal, salvamento atômico pelo endpoint novo, retry com a mesma chave, envio único, rascunho/descarte (incluindo Voltar do navegador), repetições sem datas/inativas, edição/cancelamento, bloqueios de histórico, interrupção, LEGACY e permissão. Viewport reduzido verifica o rodapé com espaço equivalente ao teclado aberto.
 - Backend: `node scripts/run-agenda-disposable-qa.mjs` em `backend`, 12 cenários aprovados em PostgreSQL 17 descartável. Falha real de inserção por trigger comprova rollback de regra, datas e recibo de auditoria. Retry concorrente usa uma só série. Há verificações de auditoria, cancelamento sem remoção física, histórico fechado, inatividade, recusa por tenant/PDV/permissão e disputa pelo mesmo advisory lock que protege a associação ao caixa.
 - O caso de concorrência executa o protocolo transacional de lock de caixa, lock de ocorrência, revalidação e inserção do vínculo, conforme `abrirCaixa`. Não abre cardápio, vende produtos ou altera dados financeiros.
 - O container é rotulado, usa tmpfs e porta exclusiva local validada; foi removido ao finalizar. Nenhuma migração/cutover, agenda real de cliente ou acesso a PROD foi usado.
