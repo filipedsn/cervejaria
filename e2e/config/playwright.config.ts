@@ -1,13 +1,13 @@
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
-import { assertTestProdWriteGuard } from './scripts/test-prod-write-guard.mjs';
+import { assertTestProdWriteGuard } from '../../scripts/test-prod-write-guard.mjs';
 
 const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:5202';
 assertTestProdWriteGuard({ apiBase: baseURL, context: 'E2E runner' });
 const authDir = path.join(process.cwd(), 'e2e/.auth');
 
 export default defineConfig({
-  testDir: './e2e',
+  testDir: '..',
   // The disposable release suite and retired specs have dedicated gates.
   testIgnore: [/release\//, /legacy\//, /rbac-live\//],
   // The full regression creates and changes shared QA fixtures (including
@@ -46,6 +46,7 @@ export default defineConfig({
     ? undefined
     : {
         command: 'npm run dev',
+        cwd: process.cwd(),
         url: 'http://127.0.0.1:3002/api/health',
         reuseExistingServer: true,
         timeout: 120_000,
