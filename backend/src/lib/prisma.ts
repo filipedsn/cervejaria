@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { PrismaClient } from '@prisma/client';
 import { observePrismaClient } from './observed-prisma.js';
+import { attachPrismaQueryAudit } from './prisma-query-audit.js';
 
 function databaseUrlWithPool(url: string | undefined): string | undefined {
   if (!url) return url;
@@ -37,10 +38,16 @@ const legacySchemaOmit = {
     ...(process.env.PDV_GAMIFIED_CATEGORY_CATALOG !== '1' && !canonicalActivationConfigured ? { categoriaPdvId: true } : {}),
   },
 };
+const prismaLog: Prisma.LogDefinition[] = [{ emit: 'event', level: 'query' }];
 const baseClient = new PrismaClient(
   databaseUrl
-    ? { datasources: { db: { url: databaseUrl } }, ...(legacySchemaOmit ? { omit: legacySchemaOmit } : {}) }
-    : undefined,
+    ? {
+        datasources: { db: { url: databaseUrl } },
+        log: prismaLog,
+        ...(legacySchemaOmit ? { omit: legacySchemaOmit } : {}),
+      }
+    : { log: prismaLog },
 );
+attachPrismaQueryAudit(baseClient);
 export const prisma = observePrismaClient(baseClient);
 export type DbClient = Prisma.TransactionClient | PrismaClient;

@@ -9,7 +9,14 @@ Gate 0 (TAP-208): FAIL em `intent.traces` e `db.aggregates`. Instrumentação de
 fica fora deste documento; este texto fecha o mapa as-is × alvo.
 
 Ambiente da evidência: DEV local (API `:3002`, Kibana `:5601`, Audit `logs-audit*.otel-dev`),
-empresa Churrasquinho do Thiago, tráfego P0 de 2026-12-01.
+empresa Churrasquinho do Thiago.
+
+**Prova P0 (2026-12-02):** após a instrumentação deste item, o Audit DEV indexou
+`Adicionado BATATA  FRITA 250g à comanda de Filipe Igarapé 47 / 27981283526` com
+tela `Adicionar itens`, e-mail do funcionário, `cliente.nome`/`cliente.telefone`,
+rota `POST /api/operacao/comandas/:id/pedidos` e SQL `INSERT INTO "public"."ItemComanda"…`
+no mesmo fluxo (`trace.id` `75a9f5ce1be836930cc540c5cf01b1d2`). Resumo em
+`artifacts/obs-tap209-semantic/summary.json`.
 
 ---
 

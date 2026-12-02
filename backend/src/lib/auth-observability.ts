@@ -24,6 +24,8 @@ type AuthAction =
 type AuthUser = Pick<JwtPayload, 'papel' | 'cervejariaId'> & {
   sub?: string;
   id?: string;
+  email?: string | null;
+  nome?: string | null;
   cervejaria?: { slug?: string | null } | null;
 };
 type AuditEmitter = (input: AuditEventInput) => void;
@@ -32,23 +34,46 @@ function route(request: FastifyRequest): string {
   return request.routeOptions?.url ?? request.url.split('?')[0];
 }
 
+function authMessage(action: AuthAction, email?: string | null): string {
+  if (action === 'auth.login.succeeded' && email) return `Login de ${email}`;
+  if (action === 'auth.login.failed' && email) return `Erro de login para ${email}`;
+  if (action === 'auth.login.rejected' && email) return `Login rejeitado para ${email}`;
+  if (action === 'auth.logout' && email) return `Logout de ${email}`;
+  return action;
+}
+
 export function emitAuthEvent(
   request: FastifyRequest,
   action: AuthAction,
-  options: { reasonCode?: AuthReasonCode; user?: AuthUser | null; role?: string; statusCode?: number } = {},
+  options: {
+    reasonCode?: AuthReasonCode;
+    user?: AuthUser | null;
+    role?: string;
+    statusCode?: number;
+    emailHint?: string;
+  } = {},
   emit: AuditEmitter = emitAuditEvent,
 ): void {
   const suppressRequestUser = Object.hasOwn(options, 'user') && options.user === null;
   const user = suppressRequestUser ? undefined : options.user ?? (request.user as AuthUser | undefined);
+  const email = user?.email ?? options.emailHint ?? undefined;
   emit({
     action,
-    message: action,
+    message: authMessage(action, email),
     outcome: action.endsWith('succeeded') || action === 'auth.logout' ? 'success' : 'failure',
-    actor: user ? { type: 'usuario', id: ('sub' in user ? user.sub : user.id) ?? undefined, role: user.papel } : (suppressRequestUser ? { type: 'anonymous' } : undefined),
+    actor: user
+      ? {
+          type: 'usuario',
+          id: ('sub' in user ? user.sub : user.id) ?? undefined,
+          role: user.papel,
+          email: user.email ?? undefined,
+          name: user.nome ?? undefined,
+        }
+      : (suppressRequestUser ? { type: 'anonymous' } : undefined),
     cervejariaId: suppressRequestUser ? null : user?.cervejariaId ?? undefined,
     slug: suppressRequestUser ? 'unknown' : user?.cervejaria?.slug ?? undefined,
     http: { method: request.method, route: route(request), statusCode: options.statusCode },
-    metadata: { reasonCode: options.reasonCode, role: options.role ?? user?.papel },
+    metadata: { reasonCode: options.reasonCode, role: options.role ?? user?.papel, email },
   });
 }
 

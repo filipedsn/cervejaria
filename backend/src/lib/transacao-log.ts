@@ -67,9 +67,11 @@ export async function registrarTransacao(
       metaObj.operacao === 'CAPABILITY_CHANGED'
         ? 'operacao.capacidade_alterada'
         : `transacao.${input.tipo.toLowerCase()}`;
+    // Frase semântica antes da redação: redactObject corta árvore profunda com [MAX_DEPTH]
+    // e apagaria nome de produto/cliente na mensagem.
     emitAuditEvent({
       action,
-      message: describeTransacao(input.tipo, redactObject(metaObj)),
+      message: describeTransacao(input.tipo, metaObj),
       outcome: 'success',
       entityType: input.entidadeTipo ?? undefined,
       entityId: input.entidadeId ?? undefined,
@@ -79,7 +81,7 @@ export async function registrarTransacao(
         tipo: input.tipo,
         eventoId: input.eventoId,
         comandaId: input.comandaId,
-        ...metaObj,
+        ...(redactObject(metaObj) as Record<string, unknown>),
       },
     });
 
@@ -96,7 +98,7 @@ export async function registrarTransacao(
         failMeta.operacao === 'CAPABILITY_CHANGED'
           ? 'operacao.capacidade_alterada'
           : `transacao.${input.tipo.toLowerCase()}`,
-      message: `${describeTransacao(input.tipo, redactObject(failMeta))} — falha ao persistir`,
+      message: `${describeTransacao(input.tipo, failMeta)} — falha ao persistir`,
       outcome: 'failure',
       cervejariaId: input.cervejariaId,
       slug,
@@ -104,7 +106,7 @@ export async function registrarTransacao(
         tipo: input.tipo,
         errorCategory: category,
         prismaCode: prismaErrorCode(err),
-        ...failMeta,
+        ...(redactObject(failMeta) as Record<string, unknown>),
       },
     });
     recordTransacaoMetric(input.tipo, 'failure', slug);

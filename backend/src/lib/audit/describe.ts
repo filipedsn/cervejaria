@@ -1,5 +1,5 @@
 import type { TransacaoTipo } from '@prisma/client';
-import { formatTransacaoDescricao } from '../transacao-log.js';
+import { formatSemanticFact } from './semantic-fact.js';
 
 export function describeHttpAction(method: string, route: string, statusCode: number): string {
   const mutating = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase());
@@ -29,7 +29,7 @@ export function describeUiAction(label: string, page: string): string {
 }
 
 export function describeTransacao(tipo: TransacaoTipo, metadata: unknown): string {
-  return formatTransacaoDescricao(tipo, metadata);
+  return formatSemanticFact(tipo, metadata);
 }
 
 export function describePageView(page: string): string {

@@ -35,6 +35,11 @@ export type TelemetryContext = {
   slug: string;
   env: 'dev' | 'prd';
   actor: TelemetryActor;
+  /** Rota parametrizada da request HTTP atual (ex.: /api/operacao/comandas/:id/pedidos). */
+  httpMethod?: string;
+  httpRoute?: string;
+  /** Nome de negócio da tela (TAP-209). */
+  uiScreen?: string;
   clientCountryCode?: string;
   /** Kept for access records (Marco Civil art. 15); never used for authorization. */
   clientIp?: string;

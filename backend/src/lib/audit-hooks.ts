@@ -9,7 +9,9 @@ import {
   enterTelemetryContext,
   resolveTelemetryFromRequest,
   runWithTelemetryContext,
+  type TelemetryContext,
 } from './telemetry-context.js';
+import { screenForHttp } from './audit/semantic-screen.js';
 
 /** Skip total — sem contexto de telemetria nem audit HTTP. */
 const SKIP_ALWAYS_PREFIXES = [
@@ -55,6 +57,17 @@ function shouldSkipHttpAudit(route: string, method: string, statusCode: number):
 
 function routeTemplate(request: FastifyRequest): string {
   return request.routeOptions?.url ?? request.url.split('?')[0] ?? request.url;
+}
+
+function withHttpRoute(ctx: TelemetryContext, request: FastifyRequest): TelemetryContext {
+  const httpMethod = request.method;
+  const httpRoute = routeTemplate(request);
+  return {
+    ...ctx,
+    httpMethod,
+    httpRoute,
+    uiScreen: screenForHttp(httpMethod, httpRoute),
+  };
 }
 
 export function buildHttpAuditMetadata(
@@ -103,7 +116,7 @@ export function registerAuditHooks(
   app.addHook('onRequest', async (request, reply) => {
     if (!shouldInitializeTelemetry(request.url, request.method)) return;
 
-    const ctx = await resolveTelemetryFromRequest(request);
+    const ctx = withHttpRoute(await resolveTelemetryFromRequest(request), request);
     enterTelemetryContext(ctx);
     applyTelemetryContext(ctx);
     (request as AuditRequest).telemetryCtx = ctx;
@@ -124,7 +137,9 @@ export function registerAuditHooks(
     if (!shouldInitializeTelemetry(request.url, request.method)) return;
 
     const req = request as AuditRequest;
-    const ctx = req.telemetryCtx ?? (await resolveTelemetryFromRequest(request));
+    // routeOptions fica disponível no preHandler — reaplica a tela semântica.
+    const base = req.telemetryCtx ?? (await resolveTelemetryFromRequest(request));
+    const ctx = withHttpRoute(base, request);
     req.telemetryCtx = ctx;
     enterTelemetryContext(ctx);
     applyTelemetryContext(ctx);
