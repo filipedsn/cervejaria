@@ -1,16 +1,16 @@
 # Cinco perguntas — inventário da aplicação
 
-Work item: TAP-209. Este documento é o mapa. A instrumentação que faz o Kibana responder estas frases fica fora daqui.
+Work item: TAP-209. Este documento é o inventário de telas. O relato as-is × alvo e a camada semântica estão em [RELATORIO-AS-IS-ALVO.md](./RELATORIO-AS-IS-ALVO.md). A instrumentação que faz o Kibana responder estas frases fica fora daqui.
 
-Contrato de toda ação que grava, altera ou falha. Consulta (GET) responde 1, 2 e 4.
+Contrato de toda ação que grava, altera ou falha. Consulta (GET) responde 1, 2 e 4. A leitura no Kibana é a frase e as colunas semânticas; o nome do campo abaixo é só armazenamento.
 
-| # | Pergunta | Campo | Forma |
-|---|---|---|---|
-| 1 | Qual tela | `ui.screen` | Nome de negócio: Comanda, Adicionar itens, Estoque, Pagamento, Cliente |
-| 2 | Quem | `user.email` ou `cliente.nome` + `cliente.telefone` | Funcionário: e-mail. Cliente do portal: nome e telefone |
-| 3 | SQL | `db.statement` | Texto do statement Prisma da requisição, também no erro |
-| 4 | Rota | `http.route` | Rota parametrizada, por exemplo `POST /api/operacao/comandas/:id/pedidos` |
-| 5 | Fato | `message` | Frase com o dado. Sucesso e erro |
+| # | Pergunta | Forma |
+|---|---|---|
+| 1 | Qual tela | Nome de negócio: Comanda, Adicionar itens, Estoque, Pagamento, Cliente |
+| 2 | Quem | Funcionário: e-mail. Cliente do portal: nome e telefone |
+| 3 | SQL | Comando do Postgres com parâmetros, no sucesso e no erro, no mesmo trace |
+| 4 | Rota | Rota por extenso, por exemplo `POST /api/operacao/comandas/:id/pedidos` |
+| 5 | Fato | Frase com o dado. Sucesso e erro |
 
 Exemplo de fato: "Adicionado Churrasquinho de boi à comanda do Filipe / 27981283526". Erro: "Erro ao editar o estoque de Água com gás".
 
@@ -102,6 +102,6 @@ Leitura de saúde (`/api/health`, `/api/ready`) não entra no fato de negócio.
 
 1. `ui.screen` em toda mutação, vindo da tela que disparou a ação.
 2. Cliente sempre com nome e telefone. Hoje o portal grava `actor.cliente_id`.
-3. `db.statement` no audit de cada query da requisição, sucesso e erro. O wrapper em `backend/src/lib/prisma-audit.ts` resume args do Prisma. No índice DEV deste ciclo não apareceu `db.create` nem `db.update`.
-4. `http.route` parametrizada em todo evento. Hoje só alguns logs trazem a rota.
-5. `message` com produto, pessoa e valor. O pedido P0 saiu sem o nome do item (`#?`).
+3. SQL do Postgres (comando + parâmetros) no mesmo trace, sucesso e erro. O cliente em `observed-prisma.ts` não captura SQL. `prisma-audit.ts` não está ligado e só resume args do Prisma.
+4. Rota por extenso na leitura. Hoje só alguns logs trazem a rota, fora da grade semântica.
+5. Frase com produto, pessoa e valor. O pedido P0 saiu sem o nome do item (`#?`).
