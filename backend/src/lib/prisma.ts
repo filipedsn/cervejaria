@@ -39,15 +39,12 @@ const legacySchemaOmit = {
   },
 };
 const prismaLog: Prisma.LogDefinition[] = [{ emit: 'event', level: 'query' }];
-const baseClient = new PrismaClient(
-  databaseUrl
-    ? {
-        datasources: { db: { url: databaseUrl } },
-        log: prismaLog,
-        ...(legacySchemaOmit ? { omit: legacySchemaOmit } : {}),
-      }
-    : { log: prismaLog },
-);
+// Um único literal: a união de dois literais com chaves diferentes quebrava a
+// inferência do genérico de PrismaClient (TS2345 em `datasources`).
+const baseClient = new PrismaClient({
+  log: prismaLog,
+  ...(databaseUrl ? { datasources: { db: { url: databaseUrl } }, omit: legacySchemaOmit } : {}),
+});
 attachPrismaQueryAudit(baseClient);
 export const prisma = observePrismaClient(baseClient);
 export type DbClient = Prisma.TransactionClient | PrismaClient;
