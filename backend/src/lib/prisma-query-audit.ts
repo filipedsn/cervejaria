@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { emitAuditEvent } from './audit/emit-audit-event.js';
-import { redactObject } from './audit/redact.js';
+import { redactSqlLiterals, redactSqlParams } from './audit/sql-param-redaction.js';
 import { getTelemetryContext } from './telemetry-context.js';
 
 type QueryEvent = {
@@ -38,14 +38,38 @@ function shouldSkipQuery(query: string): boolean {
   return false;
 }
 
-function formatParams(params: string): string {
+export type FormattedSql = {
+  statement: string;
+  params: string;
+  redactedPositions: number[];
+  statementState: 'complete' | 'literals_redacted';
+};
+
+/**
+ * Mascara texto e parâmetros antes de qualquer emissão. Fail-closed: parâmetros
+ * que não são uma lista JSON não saem (nunca o texto cru).
+ */
+export function formatSqlForAudit(query: string, rawParams: string): FormattedSql {
+  const literal = redactSqlLiterals(query);
+  const statement = literal.text.replace(/\s+/g, ' ').trim().slice(0, 4000);
+  let params = '[UNPARSEABLE_PARAMS]';
+  let redactedPositions: number[] = [];
   try {
-    const parsed = JSON.parse(params) as unknown;
-    const redacted = redactObject(parsed);
-    return JSON.stringify(redacted).slice(0, 2000);
+    const parsed = JSON.parse(rawParams) as unknown;
+    if (Array.isArray(parsed)) {
+      const redacted = redactSqlParams(query, parsed);
+      redactedPositions = redacted.redactedPositions;
+      params = JSON.stringify(redacted.values).slice(0, 2000);
+    }
   } catch {
-    return params.slice(0, 500);
+    // mantém o marcador
   }
+  return {
+    statement,
+    params,
+    redactedPositions,
+    statementState: literal.literalsRedacted ? 'literals_redacted' : 'complete',
+  };
 }
 
 /**
@@ -67,8 +91,7 @@ export function attachPrismaQueryAudit(client: PrismaClient): void {
     }
     // Sem contexto de request (boot, jobs sem enter): ainda emite com slug do ambiente.
     const ctx = getTelemetryContext();
-    const params = formatParams(event.params);
-    const statement = event.query.replace(/\s+/g, ' ').trim().slice(0, 4000);
+    const { statement, params, redactedPositions, statementState } = formatSqlForAudit(event.query, event.params);
     emitAuditEvent({
       action: isReadSql(event.query) ? 'db.query' : 'db.statement',
       message: statement,
@@ -83,6 +106,8 @@ export function attachPrismaQueryAudit(client: PrismaClient): void {
       metadata: {
         dbTarget: event.target,
         params,
+        statementState,
+        ...(redactedPositions.length > 0 ? { paramsRedacted: redactedPositions } : {}),
       },
     });
   });

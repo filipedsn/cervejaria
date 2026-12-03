@@ -18,25 +18,33 @@ const SENSITIVE_KEYS = new Set([
   'observacao', 'observacoes',
 ]);
 
-function redactValue(key: string, value: unknown): unknown {
+/** Política única de nome sensível: chave de objeto ou coluna de tabela. */
+export function isSensitiveKey(key: string): boolean {
   const lower = key.toLowerCase();
-  if (
-    SENSITIVE_KEYS.has(lower) ||
+  return SENSITIVE_KEYS.has(lower) ||
     lower.includes('senha') ||
     lower.includes('password') ||
     lower.includes('endereco') ||
     lower.includes('address')
-    || /token|secret|api[-_]?key|connection[-_]?string|database[-_]?url|card.?number|credit.?card|cvv|cvc/.test(lower)
-  ) {
-    return '[REDACTED]';
-  }
-  return value;
+    || /token|secret|api[-_]?key|connection[-_]?string|database[-_]?url|card.?number|credit.?card|cvv|cvc|passenc/.test(lower);
+}
+
+/** Valor com cara de credencial, independente do nome: bearer/basic, JWT, URL de banco, hash de senha. */
+export function looksLikeSecretValue(value: string): boolean {
+  return /\b(?:bearer|basic)\s+\S+|\beyJ[\w-]+\.[\w-]+\.[\w-]+|\b(?:postgres(?:ql)?|mysql|redis):\/\/\S+/i.test(value)
+    || /^\$2[abxy]?\$\d{2}\$[./A-Za-z0-9]{53}$/.test(value)
+    || /^\$argon2(?:id|i|d)\$/.test(value)
+    || /^\$scrypt\$|^pbkdf2[_$]/i.test(value);
+}
+
+function redactValue(key: string, value: unknown): unknown {
+  return isSensitiveKey(key) ? '[REDACTED]' : value;
 }
 
 export function redactObject(value: unknown, depth = 0): unknown {
   if (depth > 6) return '[MAX_DEPTH]';
   if (typeof value === 'string') {
-    if (/\b(?:bearer|basic)\s+\S+|\beyJ[\w-]+\.[\w-]+\.[\w-]+|\b(?:postgres(?:ql)?|mysql|redis):\/\/\S+/i.test(value)) return '[REDACTED]';
+    if (looksLikeSecretValue(value)) return '[REDACTED]';
     return value.length > 1000 ? value.slice(0, 1000) + '[TRUNCATED]' : value;
   }
   if (value == null || typeof value !== 'object') return value;
