@@ -16,6 +16,12 @@ export async function ensureMetricsFingerprint(request) {
   if (!result.acknowledged) throw new Error('Metrics fingerprint mapping failed');
 }
 
+export const FUNCTIONAL_MAPPINGS = {
+  properties: {
+    body: { properties: { structured: { type: 'flattened', ignore_above: 8191, depth_limit: 40 } } },
+  },
+};
+
 const days = {
   dev: { logs: 7, metrics: 7, traces: 3 },
   prd: { logs: 14, metrics: 30, traces: 7 },
@@ -29,6 +35,12 @@ export function retentionSpecifications() {
   }
   // Marco Civil da Internet, art. 15: registros de acesso (IP, data e hora) guardados por 6 meses.
   result.push({ name: 'quiver-tap-audit-prd', type: 'logs', namespace: 'prd', retention: 180, priority: 510, pattern: 'logs-audit.otel-prd', finalPipeline: AUDIT_ENRICH_PIPELINE });
+  // TAP-209: trilha funcional (um documento por ação). O corpo estruturado vai em
+  // body.structured (flattened); ignore_above evita que um SQL longo rejeite o
+  // documento inteiro (o texto continua no _source, só não é indexado).
+  for (const [namespace, retention] of [['dev', 7], ['prd', 30]]) {
+    result.push({ name: `quiver-tap-functional-${namespace}`, type: 'logs', namespace, retention, priority: 520, pattern: `logs-functional.otel-${namespace}`, mappings: FUNCTIONAL_MAPPINGS });
+  }
   return result;
 }
 
@@ -54,6 +66,18 @@ export async function planPlatformRebuild(request) {
   return { targets, bases, specifications: retentionSpecifications(), protected: 'Kibana/security/system indices and application databases are excluded' };
 }
 
+function mergeMappings(base, extra) {
+  const out = structuredClone(base);
+  const walk = (target, source) => {
+    for (const [key, value] of Object.entries(source)) {
+      if (value && typeof value === 'object' && !Array.isArray(value) && target[key] && typeof target[key] === 'object' && !('type' in value)) walk(target[key], value);
+      else target[key] = structuredClone(value);
+    }
+  };
+  walk(out, extra);
+  return out;
+}
+
 /** Non-destructive: ILM policies and index templates only. Shared by rebuildPlatform and apply-retention.mjs. */
 export async function applyRetentionTemplates(request, bases, specifications) {
   const applied = [];
@@ -63,6 +87,7 @@ export async function applyRetentionTemplates(request, bases, specifications) {
     if (!policyResult.acknowledged) throw new Error('Policy failed: ' + spec.name);
     const base = bases[spec.type];
     const template = structuredClone(base.template ?? {});
+    if (spec.mappings) template.mappings = mergeMappings(template.mappings ?? {}, spec.mappings);
     template.settings = { ...template.settings, index: { ...(template.settings?.index ?? {}), number_of_shards: 1, number_of_replicas: 0, refresh_interval: '10s', lifecycle: { name: spec.name }, ...(spec.finalPipeline ? { final_pipeline: spec.finalPipeline } : {}) } };
     // Preserve managed OTel mappings, TSDB settings and optional components.
     const body = { index_patterns: [spec.pattern], priority: spec.priority, composed_of: base.composed_of, data_stream: base.data_stream ?? {}, template, _meta: { owner: 'TAP-96', purpose: 'single-node bounded retention' }, ...(base.ignore_missing_component_templates ? { ignore_missing_component_templates: base.ignore_missing_component_templates } : {}) };

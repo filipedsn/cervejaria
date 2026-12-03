@@ -4,7 +4,10 @@ import { isResettableStream, retentionSpecifications, rebuildPlatform, ensureMet
 test('reset excludes system, malformed, wildcard and unrelated streams', () => {
   assert(isResettableStream('logs-audit_customer.otel-dev'));
   for (const name of ['.kibana_8', '.security-7', '*', 'logs-*', 'logs-audit.otel-dev,.security', 'metrics-system-default', 'logs-audit.otel-production']) assert(!isResettableStream(name));
-  assert.equal(retentionSpecifications().length, 10);
+  assert.equal(retentionSpecifications().length, 12);
+  const functional = retentionSpecifications().find(s => s.name === 'quiver-tap-functional-dev');
+  assert.equal(functional.pattern, 'logs-functional.otel-dev');
+  assert.equal(functional.mappings.properties.body.properties.structured.ignore_above, 8191);
   assert(retentionSpecifications().every(s => s.name === 'quiver-tap-audit-prd' || (s.retention > 0 && s.retention <= 30)));
   assert.equal(retentionSpecifications().find(s => s.name === 'quiver-tap-audit-prd').retention, 180);
 });
