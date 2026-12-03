@@ -5,7 +5,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import type pg from 'pg';
 import { createCapturingPool } from './db/capturing-pool.js';
 import { sqlCaptureMode } from './db/sql-capture-mode.js';
-import { recordExecution, type ActionScope } from './functional/action-scope.js';
+import { noteExecutionStart, recordExecution, type ActionScope } from './functional/action-scope.js';
 import { observePrismaClient } from './observed-prisma.js';
 import { attachPrismaQueryAudit } from './prisma-query-audit.js';
 import { getTelemetryContext } from './telemetry-context.js';
@@ -78,6 +78,7 @@ function createCaptureClient(url: string): PrismaClient {
     scope: currentScope,
     nextTx: (scope) => (scope ? (scope.txSeq += 1) : undefined),
     onExecution: recordExecution,
+    onStart: noteExecutionStart,
   });
   return new CaptureClient({ adapter: new PrismaPg(pool), omit: legacySchemaOmit } as unknown as Prisma.PrismaClientOptions) as PrismaClient;
 }

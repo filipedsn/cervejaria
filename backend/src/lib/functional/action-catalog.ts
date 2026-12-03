@@ -1,0 +1,158 @@
+import { addActionEntity, type ActionScope } from './action-scope.js';
+
+/**
+ * Catálogo das ações de negócio por rota (TAP-209): nome funcional (objeto.verbo),
+ * de onde tirar as entidades que ligam ações do mesmo fluxo e, quando a ação
+ * não gera frase de transação, uma frase curta a partir dos objetos.
+ *
+ * Precedência do nome: setActionName no handler > este catálogo > rota.
+ * Só ids e números entram na frase: nada de nome de cliente ou texto livre.
+ */
+
+type Source = 'input' | 'output' | 'filters';
+type EntityRule = { type: string; from: Source; path: string };
+type Describe = (objects: { input?: unknown; output?: unknown }) => string | undefined;
+export type ActionSpec = { name: string; entities?: EntityRule[]; describe?: Describe };
+
+const out = (type: string, path: string): EntityRule => ({ type, from: 'output', path });
+const inp = (type: string, path: string): EntityRule => ({ type, from: 'input', path });
+
+const get = (value: unknown, key: string): unknown =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>)[key] : undefined;
+
+/** `pedidos[].id`, `[].produtoId`, `comanda.id` → lista de strings. */
+export function pickPath(value: unknown, path: string): string[] {
+  let current: unknown[] = [value];
+  for (const raw of path.split('.')) {
+    const many = raw.endsWith('[]');
+    const key = many ? raw.slice(0, -2) : raw;
+    const next: unknown[] = [];
+    for (const item of current) {
+      const v = key ? get(item, key) : item;
+      if (many) { if (Array.isArray(v)) next.push(...v); } else if (v !== undefined && v !== null) next.push(v);
+    }
+    current = next;
+  }
+  return current.filter((v): v is string | number => typeof v === 'string' || typeof v === 'number').map(String).filter(Boolean);
+}
+
+const STATUS_PEDIDO: Record<string, string> = {
+  RECEBIDO: 'recebido', EM_PREPARO: 'em preparo', PRONTO: 'pronto', ENTREGUE: 'entregue',
+  CANCELAMENTO_PENDENTE: 'com cancelamento pendente', CANCELADO: 'cancelado',
+};
+
+function estacaoSpecs(estacao: 'cozinha' | 'bar'): Record<string, ActionSpec> {
+  const local = estacao === 'bar' ? 'no bar' : 'na cozinha';
+  return {
+    [`GET /api/operacao/${estacao}`]: { name: `${estacao}.consultar_fila` },
+    [`PATCH /api/operacao/${estacao}/:id/status`]: {
+      name: `${estacao}.avancar_pedido`,
+      entities: [out('comanda', 'comanda.id')],
+      describe: ({ output }) => {
+        const numero = get(output, 'numero');
+        const status = String(get(output, 'status') ?? '');
+        const comanda = get(get(output, 'comanda'), 'numero');
+        if (numero === undefined || !status) return undefined;
+        return `Pedido nº ${numero}${comanda !== undefined ? ` da comanda nº ${comanda}` : ''} ${STATUS_PEDIDO[status] ?? status} ${local}`;
+      },
+    },
+    [`PATCH /api/operacao/${estacao}/:pedidoId/itens/:itemId/confirmar-cancelamento`]: { name: `${estacao}.confirmar_cancelamento` },
+  };
+}
+
+function numero(v: unknown): string {
+  return typeof v === 'number' ? v.toFixed(2) : String(v);
+}
+
+const CATALOG: Record<string, ActionSpec> = {
+  'POST /api/auth/login': { name: 'sessao.login' },
+  'POST /api/auth/logout': { name: 'sessao.logout' },
+
+  'GET /api/cervejaria/configuracao-operacional': { name: 'configuracao.consultar_operacao' },
+  'PATCH /api/cervejaria/configuracao-operacional': { name: 'configuracao.alterar_operacao' },
+
+  'GET /api/operacao/caixa': { name: 'caixa.consultar' },
+  'POST /api/operacao/caixa/abrir': {
+    name: 'caixa.abrir',
+    entities: [out('caixa_sessao', 'id'), inp('ponto_venda', 'pontoVendaId')],
+    describe: ({ input }) => `Caixa aberto com troco inicial de R$ ${numero(get(input, 'trocoInicial'))}`,
+  },
+  'POST /api/operacao/caixa/fechar': {
+    name: 'caixa.fechar',
+    entities: [out('caixa_sessao', 'id'), inp('ponto_venda', 'pontoVendaId')],
+  },
+  'POST /api/operacao/caixa/movimentos': { name: 'caixa.registrar_movimento', entities: [out('caixa_sessao', 'id')] },
+  'POST /api/operacao/caixa/movimentos/:movimentoId/corrigir': { name: 'caixa.corrigir_movimento', entities: [out('caixa_sessao', 'id')] },
+  'POST /api/operacao/caixa/sessoes/:sessaoId/encerramento-administrativo': { name: 'caixa.encerrar_administrativo' },
+  'GET /api/operacao/caixa/sessoes/:sessaoId': { name: 'caixa.consultar_sessao' },
+  'GET /api/operacao/caixa/sessoes/:sessaoId/comandas': { name: 'caixa.listar_comandas' },
+  'GET /api/operacao/caixa/cardapio': { name: 'caixa.consultar_cardapio' },
+  'PUT /api/operacao/caixa/cardapio': { name: 'caixa.alterar_cardapio' },
+  'PATCH /api/operacao/caixa/cardapio/preco': { name: 'caixa.alterar_preco' },
+  'PUT /api/operacao/caixa/taps/:tapId/chope': { name: 'caixa.trocar_chope' },
+  'DELETE /api/operacao/caixa/taps/:tapId/chope': { name: 'caixa.remover_chope' },
+
+  'GET /api/operacao/estoque': { name: 'estoque.consultar' },
+  'POST /api/operacao/estoque/entrada': { name: 'estoque.entrada', entities: [inp('produto', 'produtoId'), inp('ponto_venda', 'pontoVendaId')] },
+  'POST /api/operacao/estoque/saida': { name: 'estoque.saida', entities: [inp('produto', 'produtoId'), inp('ponto_venda', 'pontoVendaId')] },
+  'POST /api/operacao/estoque/ajuste': { name: 'estoque.ajuste', entities: [inp('produto', 'produtoId'), inp('ponto_venda', 'pontoVendaId')] },
+  'PUT /api/operacao/estoque/minimo': { name: 'estoque.definir_minimo', entities: [inp('produto', 'produtoId')] },
+
+  ...estacaoSpecs('cozinha'),
+  ...estacaoSpecs('bar'),
+
+  'POST /api/operacao/comandas': { name: 'comanda.abrir', entities: [out('comanda', 'id'), inp('ponto_venda', 'pontoVendaId')] },
+  'POST /api/operacao/comandas/:id/pedidos': { name: 'comanda.lancar_itens', entities: [out('pedido', 'pedidos[].id')] },
+  'POST /api/operacao/comandas/:id/pagamentos': { name: 'comanda.fechar', entities: [out('pedido', 'pedidos[].id')] },
+  'POST /api/operacao/comandas/:id/cancelar': { name: 'comanda.cancelar' },
+  'PATCH /api/operacao/comandas/:id/desconto': { name: 'comanda.aplicar_desconto' },
+  'PATCH /api/operacao/comandas/:id/cliente': { name: 'comanda.vincular_cliente' },
+  'DELETE /api/operacao/comandas/:comandaId/itens/:itemId': { name: 'comanda.cancelar_item' },
+  'PATCH /api/operacao/comandas/:comandaId/itens/:itemId': { name: 'comanda.alterar_item' },
+  'POST /api/operacao/comandas/fechar-grupo': { name: 'comanda.fechar_grupo' },
+  'POST /api/operacao/comandas/:id/atendimento-balcao': { name: 'comanda.atender_balcao' },
+  'PATCH /api/operacao/comandas/:id/pedidos/:pedidoId/cliente-avisado': { name: 'comanda.avisar_cliente' },
+  'DELETE /api/operacao/comandas/:id/solicitacao-pagamento': { name: 'comanda.cancelar_solicitacao_pagamento' },
+  'GET /api/operacao/comandas/:id/espelho-turno': { name: 'comanda.espelho_turno' },
+
+  'GET /api/operacao/produtos': { name: 'produto.listar' },
+  'POST /api/operacao/produtos': {
+    name: 'produto.criar',
+    entities: [out('produto', 'id')],
+    describe: ({ output }) => (get(output, 'nome') ? `Produto cadastrado: ${String(get(output, 'nome'))}` : undefined),
+  },
+  'PUT /api/operacao/produtos/:id': { name: 'produto.alterar' },
+  'DELETE /api/operacao/produtos/:id': { name: 'produto.excluir' },
+  'GET /api/operacao/produtos/categorias': { name: 'produto.listar_categorias' },
+  'POST /api/operacao/produtos/categorias': { name: 'produto.criar_categoria' },
+};
+
+export function actionSpecFor(method: string, route: string): ActionSpec | undefined {
+  const normalized = route.length > 1 ? route.replace(/\/+$/, '') : route;
+  return CATALOG[`${method.toUpperCase()} ${normalized}`];
+}
+
+/** Aplica nome, entidades e frase do catálogo à ação (sem sobrescrever o que o handler declarou). */
+export function applyActionCatalog(scope: ActionScope, method: string, route: string): void {
+  const spec = actionSpecFor(method, route);
+  if (!spec) return;
+  if (!scope.name) {
+    scope.name = spec.name;
+    scope.nameSource = 'catalog';
+  }
+  const objects = {
+    input: scope.objects.input?.data,
+    output: scope.objects.output?.data,
+    filters: scope.objects.filters?.data,
+  };
+  for (const rule of spec.entities ?? []) {
+    for (const id of pickPath(objects[rule.from], rule.path)) addActionEntity(rule.type, id, scope);
+  }
+  if (!scope.description && spec.describe) {
+    try {
+      scope.description = spec.describe(objects);
+    } catch {
+      // frase é opcional
+    }
+  }
+}

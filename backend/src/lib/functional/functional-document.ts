@@ -29,7 +29,7 @@ export type FunctionalHttp = { method: string; route: string; statusCode: number
 
 export type FunctionalDocument = {
   /** Atributos planos, filtráveis (OTLP attributes). */
-  attributes: Record<string, string | number | boolean>;
+  attributes: Record<string, string | number | boolean | string[]>;
   /** Corpo estruturado (OTLP body → body.structured no Elasticsearch). */
   body: Record<string, unknown>;
   message: string;
@@ -253,6 +253,7 @@ export function buildFunctionalDocument(input: {
 
   const factsText = input.facts.join(' · ');
   const message = factsText
+    || scope.description
     || `${name} · ${screen ?? http.route} · ${http.statusCode} · ${scope.totalExecutions} comando(s) SQL`;
 
   const body: Record<string, unknown> = {
@@ -284,13 +285,14 @@ export function buildFunctionalDocument(input: {
         ...(scope.objects.output ? { output: scope.objects.output } : {}),
       },
       ...(scope.objects.filters ? { filters: { effective: scope.objects.filters } } : {}),
+      ...(Object.keys(scope.entities).length ? { entities: scope.entities } : {}),
       database,
       ...(input.traceId ? { trace: { id: input.traceId, sampled_link: true } } : {}),
       ...(ctx.correlationId ? { correlation_id: ctx.correlationId } : {}),
     },
   };
 
-  const attributes: Record<string, string | number | boolean> = {
+  const attributes: Record<string, string | number | boolean | string[]> = {
     'event.id': randomUUID(),
     'event.category': 'functional',
     'event.action': 'functional.action',
@@ -317,6 +319,10 @@ export function buildFunctionalDocument(input: {
   if (ctx.actor.email) attributes['user.email'] = ctx.actor.email;
   if (ctx.actor.name) attributes['user.name'] = ctx.actor.name;
   attributes['app.summary'] = message;
+  // Uma chave por tipo: filtrar `app.entity.comanda : X` traz todas as ações daquela comanda.
+  for (const [type, ids] of Object.entries(scope.entities)) {
+    if (ids.length) attributes[`app.entity.${type}`] = ids.length === 1 ? ids[0] : [...ids];
+  }
   const inputText = payloadText(scope.objects.input ?? scope.objects.filters);
   const outputText = payloadText(scope.objects.output);
   if (inputText) attributes['app.payload.input'] = inputText;

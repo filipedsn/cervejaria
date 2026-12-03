@@ -1,4 +1,5 @@
 import type { PaymentMethod, Prisma, SessaoCaixaOperacao } from '@prisma/client';
+import { addActionEntity } from '../functional/action-scope.js';
 import { prisma } from '../prisma.js';
 import { toNumber } from '../utils.js';
 import { centavos, diaOperacional, reais } from './venda.js';
@@ -287,6 +288,8 @@ export async function assertCaixaAberto(
   if (!sessao || sessao.status !== 'ABERTO') {
     throw new CaixaInvalidoError('Abra o caixa antes de registrar vendas');
   }
+  // Trilha funcional: toda ação que depende do caixa aberto fica ligada à sessão.
+  addActionEntity('caixa_sessao', sessao.id);
   return sessao;
 }
 

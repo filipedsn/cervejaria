@@ -17,6 +17,8 @@ export type CaptureHooks<S> = {
   /** Escopo da ação no momento da chamada (AsyncLocalStorage). */
   scope: () => S | undefined;
   onExecution: (scope: S | undefined, execution: CapturedExecution) => void;
+  /** Início do comando (antes do resultado). */
+  onStart?: (scope: S | undefined) => void;
   /** Sequencial de transação dentro do escopo. */
   nextTx?: (scope: S | undefined) => number | undefined;
 };
@@ -57,6 +59,7 @@ async function capture<S, R extends { rowCount?: number | null }>(
       });
     } catch { /* fail-open: a captura nunca derruba o comando */ }
   };
+  try { hooks.onStart?.(scope); } catch { /* fail-open */ }
   try {
     const result = await run();
     emit({ outcome: 'success', rowCount: result?.rowCount ?? null });

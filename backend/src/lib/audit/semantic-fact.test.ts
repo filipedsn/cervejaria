@@ -36,3 +36,13 @@ test('tela semântica a partir da rota de pedidos', () => {
   assert.equal(screenForHttp('POST', '/api/operacao/estoque/entrada'), 'Estoque');
   assert.equal(screenForHttp('POST', '/api/auth/login'), 'Login');
 });
+
+test('estoque: a frase cita o produto movimentado, não todos os saldos do payload', () => {
+  assert.equal(
+    formatSemanticFact('INVENTORY_MOVEMENT', {
+      operacao: 'entrada', produtoNome: 'Porção QA',
+      payload: { saldos: [{ nome: 'Porção QA' }, { nome: 'Água' }, { nome: 'Cerveja' }] },
+    }),
+    'Estoque entrada de Porção QA',
+  );
+});

@@ -14,7 +14,8 @@ import {
   type TelemetryContext,
 } from './telemetry-context.js';
 import { screenForHttp } from './audit/semantic-screen.js';
-import { createActionScope, type ActionScope } from './functional/action-scope.js';
+import { addActionEntity, createActionScope, settleAction, type ActionScope } from './functional/action-scope.js';
+import { applyActionCatalog } from './functional/action-catalog.js';
 import { emitFunctionalRecord } from './functional/emit-functional.js';
 import { buildFunctionalDocument, type FunctionalDocument } from './functional/functional-document.js';
 import { snapshotObject } from './functional/object-snapshot.js';
@@ -159,6 +160,34 @@ function parseResponseError(payload: unknown): Record<string, unknown> | undefin
   return undefined;
 }
 
+/** Segmento da rota (ou nome do parâmetro) → entidade de negócio. */
+const ROUTE_ENTITY: Record<string, string> = {
+  comandas: 'comanda', comanda: 'comanda',
+  pedidos: 'pedido', pedido: 'pedido', cozinha: 'pedido', bar: 'pedido',
+  sessoes: 'caixa_sessao', sessao: 'caixa_sessao',
+  produtos: 'produto', produto: 'produto',
+  itens: 'item_comanda', item: 'item_comanda',
+  clientes: 'cliente', cliente: 'cliente',
+  movimentos: 'caixa_movimento', movimento: 'caixa_movimento',
+  eventos: 'evento', evento: 'evento',
+};
+
+/** `/api/operacao/comandas/:id/pedidos` + `{id}` → comanda; `:pedidoId` → pedido. */
+export function addRouteEntities(scope: ActionScope, route: string, params: unknown): void {
+  if (!params || typeof params !== 'object') return;
+  const values = params as Record<string, unknown>;
+  const segments = route.split('/');
+  segments.forEach((segment, i) => {
+    if (!segment.startsWith(':')) return;
+    const name = segment.slice(1);
+    const value = values[name];
+    if (typeof value !== 'string' || !value) return;
+    const key = name === 'id' ? segments[i - 1] : name.replace(/Id$/, '');
+    const entity = ROUTE_ENTITY[key ?? ''];
+    if (entity) addActionEntity(entity, value, scope);
+  });
+}
+
 export function buildFunctionalForRequest(
   ctx: TelemetryContext,
   scope: ActionScope,
@@ -167,14 +196,17 @@ export function buildFunctionalForRequest(
   route: string,
   statusCode: number,
   elapsedMs: number,
+  traceId: string | undefined = trace.getActiveSpan()?.spanContext().traceId,
 ): FunctionalDocument {
   fillDefaultObjects(scope, request, route);
+  addRouteEntities(scope, route, request.params);
+  applyActionCatalog(scope, method, route);
   return buildFunctionalDocument({
     ctx,
     scope,
     http: { method, route, statusCode, durationMs: Math.round(elapsedMs) },
     facts: scope.facts,
-    traceId: trace.getActiveSpan()?.spanContext().traceId,
+    traceId,
     captureMode: sqlCaptureMode(),
   });
 }
@@ -228,13 +260,16 @@ export function registerAuditHooks(
     const req = request as AuditRequest;
     const ctx = req.telemetryCtx ?? (await resolveTelemetryFromRequest(request));
 
+    const functionalRoute = routeTemplate(request);
+    const functionalScope = ctx.action && functionalRoute.startsWith('/api/') ? ctx.action : undefined;
+    const functionalTraceId = functionalScope ? trace.getActiveSpan()?.spanContext().traceId : undefined;
+    const functionalStatus = reply.statusCode;
+    const functionalElapsed = reply.elapsedTime;
+
     runWithTelemetryContext(ctx, () => {
       const method = request.method;
       const route = routeTemplate(request);
       const statusCode = reply.statusCode;
-      if (ctx.action && route.startsWith('/api/')) {
-        emitFunctional(buildFunctionalForRequest(ctx, ctx.action, request, method, route, statusCode, reply.elapsedTime));
-      }
       const mutating = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase());
       const isApi = route.startsWith('/api/');
 
@@ -269,5 +304,14 @@ export function registerAuditHooks(
         });
       }
     });
+
+    if (functionalScope) {
+      // A resposta já saiu: espera o trabalho da ação que roda depois dela
+      // (ex.: `void registrarTransacao(...)`) para o documento ter a frase e o SQL completos.
+      await settleAction(functionalScope);
+      runWithTelemetryContext(ctx, () => {
+        emitFunctional(buildFunctionalForRequest(ctx, functionalScope, request, request.method, functionalRoute, functionalStatus, functionalElapsed, functionalTraceId));
+      });
+    }
   });
 }

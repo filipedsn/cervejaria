@@ -24,7 +24,9 @@ export type CapturedExecution = {
 export type ActionScope = {
   id: string;
   name?: string;
-  nameSource?: 'explicit' | 'route';
+  nameSource?: 'explicit' | 'catalog' | 'route';
+  /** Frase curta derivada dos objetos (catálogo), usada quando não há frase de transação. */
+  description?: string;
   startedAt: number;
   executions: CapturedExecution[];
   totalExecutions: number;
@@ -33,12 +35,20 @@ export type ActionScope = {
   objects: { input?: ObjectSnapshot; output?: ObjectSnapshot; filters?: ObjectSnapshot };
   /** Frases de negócio já confirmadas (eventos transacao.*). */
   facts: string[];
+  /** Entidades de negócio tocadas pela ação (comanda, caixa_sessao, pedido…), para ligar ações do mesmo fluxo. */
+  entities: Record<string, string[]>;
+  /** Trabalho da ação que termina depois da resposta (ex.: `void registrarTransacao(...)`). */
+  pending: Set<Promise<unknown>>;
+  /** Comandos SQL em andamento atribuídos à ação. */
+  inflight: number;
+  lastActivityAt: number;
 };
 
 export const MAX_EXECUTIONS_PER_ACTION = 300;
 
 export function createActionScope(id: string): ActionScope {
-  return { id, startedAt: Date.now(), executions: [], totalExecutions: 0, droppedExecutions: 0, txSeq: 0, objects: {}, facts: [] };
+  const now = Date.now();
+  return { id, startedAt: now, executions: [], totalExecutions: 0, droppedExecutions: 0, txSeq: 0, objects: {}, facts: [], entities: {}, pending: new Set(), inflight: 0, lastActivityAt: now };
 }
 
 let unattributed = 0;
@@ -48,8 +58,17 @@ export function unattributedStatementCount(): number {
   return unattributed;
 }
 
+/** Chamado quando um comando começa (antes do resultado), para a ação saber que ainda há trabalho. */
+export function noteExecutionStart(scope: ActionScope | undefined): void {
+  if (!scope) return;
+  scope.inflight += 1;
+  scope.lastActivityAt = Date.now();
+}
+
 export function recordExecution(scope: ActionScope | undefined, execution: CapturedExecution): void {
   if (!scope) { unattributed += 1; return; }
+  scope.inflight = Math.max(0, scope.inflight - 1);
+  scope.lastActivityAt = Date.now();
   scope.totalExecutions += 1;
   if (scope.executions.length >= MAX_EXECUTIONS_PER_ACTION) { scope.droppedExecutions += 1; return; }
   scope.executions.push(execution);
@@ -82,4 +101,42 @@ export function setActionFilters(value: unknown, type?: string): void {
 export function setActionOutput(value: unknown, type?: string): void {
   const scope = currentActionScope();
   if (scope) scope.objects.output = snapshotObject(value, type);
+}
+
+/** Liga a ação a uma entidade de negócio (`comanda`, `caixa_sessao`, `pedido`, `produto`…). */
+export function addActionEntity(type: string, id: string | null | undefined, scope: ActionScope | undefined = currentActionScope()): void {
+  if (!scope || !id) return;
+  const list = scope.entities[type] ?? (scope.entities[type] = []);
+  if (!list.includes(id) && list.length < 50) list.push(id);
+}
+
+/** Registra trabalho da ação que pode terminar depois da resposta; o documento espera por ele. */
+export function trackActionWork<T>(work: Promise<T>, scope: ActionScope | undefined = currentActionScope()): Promise<T> {
+  if (!scope) return work;
+  scope.pending.add(work);
+  scope.lastActivityAt = Date.now();
+  const done = () => { scope.pending.delete(work); scope.lastActivityAt = Date.now(); };
+  work.then(done, done);
+  return work;
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Espera a ação ficar quieta: sem trabalho pendente, sem SQL em andamento e
+ * sem atividade por `quietMs`. Limitado a `maxMs` (fail-open: emite com o que tiver).
+ */
+export async function settleAction(scope: ActionScope, { quietMs = 40, maxMs = 3000 } = {}): Promise<void> {
+  const deadline = Date.now() + maxMs;
+  for (;;) {
+    const now = Date.now();
+    if (now >= deadline) return;
+    if (scope.pending.size > 0) {
+      await Promise.race([Promise.allSettled([...scope.pending]), sleep(deadline - now)]);
+      continue;
+    }
+    const idle = now - scope.lastActivityAt;
+    if (scope.inflight === 0 && idle >= quietMs) return;
+    await sleep(Math.min(quietMs, deadline - now));
+  }
 }

@@ -4,7 +4,8 @@ import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { registerAuditHooks } from '../audit-hooks.js';
 import { registerCorrelationContext } from '../correlation-context.js';
-import { createActionScope, recordExecution, setActionFilters, setActionName, type CapturedExecution } from './action-scope.js';
+import { actionSpecFor, applyActionCatalog, pickPath } from './action-catalog.js';
+import { addActionEntity, createActionScope, recordExecution, settleAction, setActionFilters, setActionName, trackActionWork, type CapturedExecution } from './action-scope.js';
 import { buildDatabaseSection, buildFunctionalDocument, readableSqlScript, routeActionName, type FunctionalDocument } from './functional-document.js';
 
 process.env.FUNCTIONAL_TRAIL = '1';
@@ -104,6 +105,60 @@ test('roteiro SQL legível: valores no lugar de $n, sensíveis mascarados, ordem
   assert.doesNotMatch(script, /\$2b\$10\$/);
 });
 
+test('catálogo: nome de negócio, entidades da entrada/saída e frase sem dado pessoal', () => {
+  const scope = createActionScope('a1');
+  scope.objects.output = { type: 'x', data: { id: 'p9', numero: 12, status: 'EM_PREPARO', comanda: { id: 'c7', numero: 4, identificador: 'Mesa da Ana' } }, bytes: 1 };
+  applyActionCatalog(scope, 'PATCH', '/api/operacao/bar/:id/status');
+  assert.equal(scope.name, 'bar.avancar_pedido');
+  assert.equal(scope.nameSource, 'catalog');
+  assert.deepEqual(scope.entities, { comanda: ['c7'] });
+  assert.equal(scope.description, 'Pedido nº 12 da comanda nº 4 em preparo no bar');
+
+  const explicit = createActionScope('a2');
+  explicit.name = 'comanda.lancar_itens';
+  explicit.nameSource = 'explicit';
+  explicit.objects.output = { type: 'x', data: { pedidos: [{ id: 'p1' }, { id: 'p2' }] }, bytes: 1 };
+  applyActionCatalog(explicit, 'POST', '/api/operacao/comandas/:id/pedidos');
+  assert.equal(explicit.name, 'comanda.lancar_itens');
+  assert.deepEqual(explicit.entities, { pedido: ['p1', 'p2'] });
+
+  assert.deepEqual(pickPath([{ produtoId: 'a' }, { produtoId: 'b' }], '[].produtoId'), ['a', 'b']);
+  assert.equal(actionSpecFor('GET', '/api/operacao/caixa/')?.name, 'caixa.consultar');
+});
+
+test('entidades viram atributos filtráveis app.entity.<tipo>', () => {
+  const scope = createActionScope('a3');
+  addActionEntity('comanda', 'c1', scope);
+  addActionEntity('pedido', 'p1', scope);
+  addActionEntity('pedido', 'p2', scope);
+  addActionEntity('pedido', 'p1', scope);
+  const doc = buildFunctionalDocument({
+    ctx: { slug: 's', env: 'dev', actor: { type: 'usuario' }, correlationId: 'a3' },
+    scope,
+    http: { method: 'POST', route: '/api/x', statusCode: 200, durationMs: 1 },
+    facts: [],
+    captureMode: 'driver',
+  });
+  assert.equal(doc.attributes['app.entity.comanda'], 'c1');
+  assert.deepEqual(doc.attributes['app.entity.pedido'], ['p1', 'p2']);
+  assert.deepEqual((doc.body.app as Record<string, unknown>).entities, { comanda: ['c1'], pedido: ['p1', 'p2'] });
+});
+
+test('settleAction espera trabalho que termina depois da resposta, com limite', async () => {
+  const scope = createActionScope('a4');
+  let done = false;
+  trackActionWork(new Promise<void>((r) => setTimeout(() => { done = true; scope.facts.push('Caixa aberto'); r(); }, 60)), scope);
+  await settleAction(scope, { quietMs: 10, maxMs: 1000 });
+  assert.equal(done, true);
+  assert.deepEqual(scope.facts, ['Caixa aberto']);
+
+  const stuck = createActionScope('a5');
+  trackActionWork(new Promise(() => undefined), stuck);
+  const t0 = Date.now();
+  await settleAction(stuck, { quietMs: 10, maxMs: 80 });
+  assert.ok(Date.now() - t0 < 500);
+});
+
 test('nome derivado da rota quando o handler não declara', () => {
   assert.equal(routeActionName('GET', '/api/operacao/comandas'), 'comandas.consultar');
   assert.equal(routeActionName('POST', '/api/operacao/comandas/:id/pedidos'), 'pedidos.criar');
@@ -133,6 +188,8 @@ test('hooks: uma ação = um documento, com filtros efetivos, saída e chave = c
     assert.equal(res.statusCode, 200);
     await app.inject({ method: 'POST', url: '/api/operacao/comandas/c1/pedidos', payload: { itens: [{ produtoId: 'p1', quantidade: 2, observacao: 'sem cebola' }], token: 'abc' } });
 
+    // O documento sai depois da resposta (espera o trabalho pós-resposta da ação).
+    for (let i = 0; i < 100 && docs.length < 2; i += 1) await new Promise((r) => setTimeout(r, 20));
     assert.equal(docs.length, 2);
     const [listar, lancar] = docs;
     assert.equal(listar.attributes['app.action.id'], correlationId);
@@ -145,7 +202,8 @@ test('hooks: uma ação = um documento, com filtros efetivos, saída e chave = c
     assert.equal(JSON.parse(String(listar.attributes['app.payload.output']))[0].numero, 7);
     assert.equal(typeof listar.attributes['app.summary'], 'string');
 
-    assert.equal(lancar.attributes['app.action.name'], 'pedidos.criar');
+    assert.equal(lancar.attributes['app.action.name'], 'comanda.lancar_itens');
+    assert.equal(lancar.attributes['app.entity.comanda'], 'c1');
     const input = ((lancar.body.app as Record<string, Record<string, unknown>>).objects.input as { data: unknown; redacted_paths: string[] });
     assert.deepEqual(input.data, { itens: [{ produtoId: 'p1', quantidade: 2, observacao: '[REDACTED]' }], token: '[REDACTED]' });
     assert.deepEqual(input.redacted_paths, ['itens[0].observacao', 'token']);

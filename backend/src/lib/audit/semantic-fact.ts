@@ -119,9 +119,11 @@ export function formatSemanticFact(tipo: TransacaoTipo, metadata: unknown): stri
     }
     case 'INVENTORY_MOVEMENT': {
       const op = str(m.operacao) ?? 'movimento';
-      if (produto) {
-        if (m._errorMessage) return `Erro ao editar o estoque de ${produto}: ${String(m._errorMessage)}`;
-        return `Estoque ${op} de ${produto}`;
+      // O produto movimentado vem em produtoNome; o payload traz os saldos de todo o estoque.
+      const alvo = str(m.produtoNome) ?? produto;
+      if (alvo) {
+        if (m._errorMessage) return `Erro ao editar o estoque de ${alvo}: ${String(m._errorMessage)}`;
+        return `Estoque ${op} de ${alvo}`;
       }
       break;
     }

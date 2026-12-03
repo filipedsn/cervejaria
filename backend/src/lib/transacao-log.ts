@@ -9,6 +9,7 @@ import { afterTransactionCommit } from './transaction-telemetry.js';
 import { redactObject } from './audit/redact.js';
 import { logger } from './logger.js';
 import { classifyDbError, prismaErrorCode } from './prisma-observability.js';
+import { addActionEntity, trackActionWork } from './functional/action-scope.js';
 
 export type RegistrarTransacaoInput = {
   cervejariaId: string;
@@ -34,7 +35,24 @@ async function auditSlugForTransacao(cervejariaId: string): Promise<string | und
   } catch { return 'unknown'; }
 }
 
-export async function registrarTransacao(
+/** Tipo de entidade (nome do modelo) → chave curta usada na trilha funcional. */
+function entityKey(tipo: string): string {
+  const base = tipo.replace(/(Operacao|Quiosque)$/, '');
+  if (/^SessaoCaixa/.test(base)) return 'caixa_sessao';
+  return base.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+}
+
+export function registrarTransacao(
+  input: RegistrarTransacaoInput,
+  tx?: Prisma.TransactionClient,
+) {
+  // Trilha funcional: a transação pertence à ação corrente, mesmo quando roda depois da resposta.
+  addActionEntity('comanda', input.comandaId);
+  if (input.entidadeTipo && input.entidadeId) addActionEntity(entityKey(input.entidadeTipo), input.entidadeId);
+  return trackActionWork(registrarTransacaoAgora(input, tx));
+}
+
+async function registrarTransacaoAgora(
   input: RegistrarTransacaoInput,
   tx?: Prisma.TransactionClient,
 ) {
@@ -240,7 +258,7 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
     case 'COMANDA_GRUPO_FECHADO':
       return `Grupo de comandas fechado — ${num(m.qtdComandas) ?? '?'} conta(s), R$ ${(num(m.totalGrupo) ?? 0).toFixed(2)}`;
     case 'KITCHEN_ORDER_STATUS_CHANGED':
-      return `Pedido cozinha ${str(m.statusAnterior) ?? '?'} → ${str(m.status) ?? '?'}`;
+      return `Pedido ${str(m.estacao) === 'BAR' ? 'bar' : 'cozinha'} ${str(m.statusAnterior) ?? '?'} → ${str(m.status) ?? '?'}`;
     case 'INVENTORY_MOVEMENT':
       return `Estoque ${str(m.operacao) ?? 'movimento'} — ${str(m.produtoNome) ?? 'produto'}`;
     case 'COMANDA_DESCONTO_APLICADO':

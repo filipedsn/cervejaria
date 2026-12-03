@@ -2,6 +2,7 @@
 
 const RULES: Array<{ match: RegExp; screen: string }> = [
   { match: /^POST \/api\/auth\/login$/i, screen: 'Login' },
+  { match: /\/api\/cervejaria\/configuracao-operacional$/i, screen: 'Configurações da operação' },
   { match: /^POST \/api\/auth\/forgot-password$/i, screen: 'Esqueci a senha' },
   { match: /^POST \/api\/auth\/reset-password$/i, screen: 'Nova senha' },
   { match: /\/api\/operacao\/comandas\/[^/]+\/pedidos$/i, screen: 'Adicionar itens' },
