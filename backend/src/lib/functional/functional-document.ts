@@ -1,0 +1,265 @@
+import { randomUUID } from 'node:crypto';
+import { redactSqlLiterals, redactSqlParams } from '../audit/sql-param-redaction.js';
+import type { TelemetryContext } from '../telemetry-context.js';
+import type { ActionScope, CapturedExecution } from './action-scope.js';
+import { typeName } from './object-snapshot.js';
+import { sqlFingerprint, sqlOperation, sqlTables } from './sql-fingerprint.js';
+
+/**
+ * UM documento funcional por ação de negócio (especificação funcional, seção 3).
+ * Não depende de trace amostrado nem de commit: a ação aparece com o resultado
+ * real, inclusive quando a transação foi revertida.
+ */
+
+export const MAX_STATEMENT_TEXT = 8_000;
+const MAX_PARAM_STRING = 2_000;
+/** Parâmetros por execução; além disso fica só a contagem (ex.: listas IN de centenas de ids). */
+export const MAX_PARAMS_PER_EXECUTION = 50;
+/** Orçamento (bytes JSON) para os parâmetros de todas as execuções da ação. */
+export const PARAMS_BUDGET_BYTES = 128 * 1024;
+/** Orçamento (bytes) para o texto de todos os comandos distintos; além disso o texto é encurtado. */
+export const STATEMENTS_BUDGET_BYTES = 128 * 1024;
+const STATEMENT_TEXT_OVER_BUDGET = 1_000;
+
+export type FunctionalHttp = { method: string; route: string; statusCode: number; durationMs: number };
+
+export type FunctionalDocument = {
+  /** Atributos planos, filtráveis (OTLP attributes). */
+  attributes: Record<string, string | number | boolean>;
+  /** Corpo estruturado (OTLP body → body.structured no Elasticsearch). */
+  body: Record<string, unknown>;
+  message: string;
+  outcome: 'success' | 'failure';
+};
+
+function paramValue(value: unknown): unknown {
+  if (value === null || value === undefined) return null;
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  if (value instanceof Uint8Array) return { $binary: { length: value.byteLength } };
+  if (typeof value === 'bigint') return value.toString();
+  if (typeof value === 'number') return Number.isSafeInteger(value) || !Number.isInteger(value) ? value : String(value);
+  if (typeof value === 'string') return value.length > MAX_PARAM_STRING ? value.slice(0, MAX_PARAM_STRING) : value;
+  if (typeof value === 'boolean') return value;
+  try {
+    const text = JSON.stringify(value);
+    return text.length > MAX_PARAM_STRING ? text.slice(0, MAX_PARAM_STRING) : text;
+  } catch {
+    return { $unsupported: typeof value };
+  }
+}
+
+type StatementEntry = {
+  ref: string;
+  fingerprint: string;
+  operation: string;
+  tables: string[];
+  text: string;
+  statement_state: 'complete' | 'literals_redacted' | 'truncated';
+  count: number;
+};
+
+export type CaptureMode = 'driver' | 'none';
+
+export function buildDatabaseSection(
+  executions: CapturedExecution[],
+  totals: { total: number; dropped: number },
+  mode: CaptureMode = 'driver',
+): Record<string, unknown> {
+  if (mode === 'none') {
+    return { capture: 'none', capture_reason: 'PRISMA_SQL_CAPTURE != driver', system: 'postgresql', query_count: 0 };
+  }
+  const byText = new Map<string, StatementEntry>();
+  const out: Array<Record<string, unknown>> = [];
+  const fingerprints = new Map<string, number>();
+  const tables = new Set<string>();
+  const operations = new Set<string>();
+  let failed = 0;
+  let committed = 0;
+  let rolledBack = 0;
+  let paramsBytes = 0;
+  let statementsBytes = 0;
+  let paramsTruncated = 0;
+  let paramsOmitted = 0;
+
+  executions.forEach((execution, index) => {
+    let entry = byText.get(execution.text);
+    if (!entry) {
+      const literal = redactSqlLiterals(execution.text);
+      const cap = statementsBytes >= STATEMENTS_BUDGET_BYTES ? STATEMENT_TEXT_OVER_BUDGET : MAX_STATEMENT_TEXT;
+      const truncated = literal.text.length > cap;
+      statementsBytes += Math.min(literal.text.length, cap);
+      entry = {
+        ref: `s${byText.size + 1}`,
+        fingerprint: sqlFingerprint(execution.text),
+        operation: sqlOperation(execution.text),
+        tables: sqlTables(execution.text),
+        text: truncated ? literal.text.slice(0, cap) : literal.text,
+        statement_state: truncated ? 'truncated' : literal.literalsRedacted ? 'literals_redacted' : 'complete',
+        count: 0,
+      };
+      byText.set(execution.text, entry);
+    }
+    entry.count += 1;
+    fingerprints.set(entry.fingerprint, (fingerprints.get(entry.fingerprint) ?? 0) + 1);
+    operations.add(entry.operation);
+    entry.tables.forEach((t) => tables.add(t));
+    if (execution.outcome === 'failure') failed += 1;
+    if (entry.operation === 'COMMIT') committed += 1;
+    if (entry.operation === 'ROLLBACK') rolledBack += 1;
+
+    const paramCount = execution.values.length;
+    let params: Array<Record<string, unknown>> | undefined;
+    let paramsState: 'complete' | 'truncated' | 'omitted_budget' = 'complete';
+    if (paramsBytes >= PARAMS_BUDGET_BYTES && paramCount > 0) {
+      paramsState = 'omitted_budget';
+      paramsOmitted += 1;
+    } else {
+      // A redação olha o SQL inteiro (coluna de cada $n), então roda antes do corte.
+      const redacted = redactSqlParams(execution.text, execution.values);
+      const redactedSet = new Set(redacted.redactedPositions);
+      params = execution.values.slice(0, MAX_PARAMS_PER_EXECUTION).map((raw, i) => (redactedSet.has(i + 1)
+        ? { position: i + 1, type: typeName(raw), state: 'redacted' }
+        : { position: i + 1, type: typeName(raw), value: paramValue(redacted.values[i]) }));
+      if (paramCount > MAX_PARAMS_PER_EXECUTION) { paramsState = 'truncated'; paramsTruncated += 1; }
+      paramsBytes += JSON.stringify(params).length;
+    }
+    out.push({
+      seq: index + 1,
+      statement_ref: entry.ref,
+      started_at: new Date(execution.startedAt).toISOString(),
+      duration_ms: execution.durationMs,
+      outcome: execution.outcome,
+      ...(execution.rowCount !== undefined && execution.rowCount !== null ? { rows: execution.rowCount } : {}),
+      ...(execution.error ? { error: execution.error } : {}),
+      connection: execution.connection,
+      ...(execution.tx !== undefined ? { tx: execution.tx } : {}),
+      param_count: paramCount,
+      ...(paramsState !== 'complete' ? { params_state: paramsState } : {}),
+      ...(params ? { params } : {}),
+    });
+  });
+
+  const maxRepeats = Math.max(0, ...fingerprints.values());
+  return {
+    capture: 'in_process',
+    capture_method: 'pg_driver',
+    system: 'postgresql',
+    query_count: totals.total,
+    distinct_statements: fingerprints.size,
+    max_repeats: maxRepeats,
+    failed_count: failed,
+    transactions: { committed, rolled_back: rolledBack },
+    operations: [...operations],
+    tables: [...tables],
+    fingerprints: [...fingerprints.keys()],
+    ...(totals.dropped > 0 ? { dropped_executions: totals.dropped } : {}),
+    ...(paramsTruncated > 0 ? { executions_params_truncated: paramsTruncated } : {}),
+    ...(paramsOmitted > 0 ? { executions_params_omitted: paramsOmitted } : {}),
+    statements: [...byText.values()],
+    executions: out,
+  };
+}
+
+const VERB: Record<string, string> = { GET: 'consultar', POST: 'criar', PUT: 'alterar', PATCH: 'alterar', DELETE: 'excluir' };
+
+/** Nome derivado da rota quando o handler não declarou um: `<último segmento>.<verbo>`. */
+export function routeActionName(method: string, route: string): string {
+  const segments = route.split('?')[0].split('/').filter((s) => s && !s.startsWith(':') && s !== 'api');
+  const object = segments[segments.length - 1] ?? 'raiz';
+  return `${object}.${VERB[method.toUpperCase()] ?? method.toLowerCase()}`;
+}
+
+function resultFor(statusCode: number): 'accepted' | 'rejected' | 'error' {
+  if (statusCode >= 500) return 'error';
+  if (statusCode >= 400) return 'rejected';
+  return 'accepted';
+}
+
+export function buildFunctionalDocument(input: {
+  ctx: TelemetryContext;
+  scope: ActionScope;
+  http: FunctionalHttp;
+  facts: string[];
+  traceId?: string;
+  now?: number;
+  captureMode?: CaptureMode;
+}): FunctionalDocument {
+  const { ctx, scope, http } = input;
+  const endedAt = input.now ?? Date.now();
+  const name = scope.name ?? routeActionName(http.method, http.route);
+  const nameSource = scope.name ? (scope.nameSource ?? 'explicit') : 'route';
+  const result = resultFor(http.statusCode);
+  const outcome = result === 'accepted' ? 'success' : 'failure';
+  const database = buildDatabaseSection(scope.executions, { total: scope.totalExecutions, dropped: scope.droppedExecutions }, input.captureMode);
+  const screen = ctx.uiScreen;
+
+  const factsText = input.facts.join(' · ');
+  const message = factsText
+    || `${name} · ${screen ?? http.route} · ${http.statusCode} · ${scope.totalExecutions} comando(s) SQL`;
+
+  const body: Record<string, unknown> = {
+    app: {
+      action: {
+        id: scope.id,
+        name,
+        name_source: nameSource,
+        result,
+        started_at: new Date(scope.startedAt).toISOString(),
+        ended_at: new Date(endedAt).toISOString(),
+        duration_ms: http.durationMs,
+        ...(input.facts.length ? { facts: input.facts } : {}),
+      },
+      actor: {
+        type: ctx.actor.type,
+        ...(ctx.actor.id ? { id: ctx.actor.id } : {}),
+        ...(ctx.actor.role ? { role: ctx.actor.role } : {}),
+        ...(ctx.actor.name ? { name: ctx.actor.name } : {}),
+        ...(ctx.actor.email ? { email: ctx.actor.email } : {}),
+        ...(ctx.actor.clienteId ? { cliente_id: ctx.actor.clienteId } : {}),
+        identity_source: 'server_session',
+      },
+      tenant: { ...(ctx.cervejariaId ? { id: ctx.cervejariaId } : {}), slug: ctx.slug },
+      screen: screen ? { name: screen, source: 'route_derived' } : { source: 'unresolved' },
+      integration: { method: http.method, route: http.route, status_code: http.statusCode },
+      objects: {
+        ...(scope.objects.input ? { input: scope.objects.input } : {}),
+        ...(scope.objects.output ? { output: scope.objects.output } : {}),
+      },
+      ...(scope.objects.filters ? { filters: { effective: scope.objects.filters } } : {}),
+      database,
+      ...(input.traceId ? { trace: { id: input.traceId, sampled_link: true } } : {}),
+      ...(ctx.correlationId ? { correlation_id: ctx.correlationId } : {}),
+    },
+  };
+
+  const attributes: Record<string, string | number | boolean> = {
+    'event.id': randomUUID(),
+    'event.category': 'functional',
+    'event.action': 'functional.action',
+    'event.outcome': outcome,
+    'data_stream.namespace': ctx.env,
+    'app.action.id': scope.id,
+    'app.action.name': name,
+    'app.action.result': result,
+    'app.action.duration_ms': http.durationMs,
+    'app.database.query_count': scope.totalExecutions,
+    'app.database.capture': String(database.capture),
+    'app.database.distinct_statements': Number(database.distinct_statements ?? 0),
+    'app.database.max_repeats': Number(database.max_repeats ?? 0),
+    'app.database.failed_count': Number(database.failed_count ?? 0),
+    'cervejaria.slug': ctx.slug,
+    'actor.type': ctx.actor.type,
+    'http.request.method': http.method,
+    'http.route': http.route,
+    'http.response.status_code': http.statusCode,
+    'ui.screen': screen ?? 'unresolved',
+  };
+  if (ctx.cervejariaId) attributes['cervejaria.id'] = ctx.cervejariaId;
+  if (ctx.actor.id) attributes['user.id'] = ctx.actor.id;
+  if (ctx.actor.email) attributes['user.email'] = ctx.actor.email;
+  if (ctx.actor.name) attributes['user.name'] = ctx.actor.name;
+  if (ctx.correlationId) attributes.correlationId = ctx.correlationId;
+  if (input.traceId) attributes.trace_id = input.traceId;
+
+  return { attributes, body, message, outcome };
+}

@@ -207,6 +207,8 @@ export function emitAuditEvent(input: AuditEventInput): void {
     // Single sink: the pino instrumentation also forwards logger.* to OTLP, so logging the payload
     // here as well would index every audit event twice.
     try { emitAuditLogRecord(payload, input.message, input.outcome ?? 'success'); } catch { /* fail open */ }
+    // Trilha funcional: a frase de negócio confirmada entra no documento da ação.
+    if (input.action.startsWith('transacao.')) getTelemetryContextOrDefault().action?.facts.push(input.message);
   };
   if ((input.outcome ?? 'success') === 'success') afterTransactionCommit(publish);
   else publish();

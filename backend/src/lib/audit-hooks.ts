@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { trace } from '@opentelemetry/api';
 import { redactObject } from './audit/redact.js';
 import { summarizeRequestPayload } from './audit/request-payload.js';
 import { describeHttpAction } from './audit/describe.js';
@@ -12,6 +14,11 @@ import {
   type TelemetryContext,
 } from './telemetry-context.js';
 import { screenForHttp } from './audit/semantic-screen.js';
+import { createActionScope, type ActionScope } from './functional/action-scope.js';
+import { emitFunctionalRecord } from './functional/emit-functional.js';
+import { buildFunctionalDocument, type FunctionalDocument } from './functional/functional-document.js';
+import { snapshotObject } from './functional/object-snapshot.js';
+import { sqlCaptureMode } from './db/sql-capture-mode.js';
 
 /** Skip total — sem contexto de telemetria nem audit HTTP. */
 const SKIP_ALWAYS_PREFIXES = [
@@ -90,6 +97,49 @@ type AuditRequest = FastifyRequest & {
   auditResponseError?: Record<string, unknown>;
 };
 
+/** Trilha funcional (um documento por ação). Só com FUNCTIONAL_TRAIL=1: o merge não muda PRD. */
+export function functionalTrailEnabled(): boolean {
+  const flag = process.env.FUNCTIONAL_TRAIL;
+  return flag === '1' || flag === 'true';
+}
+
+const MAX_OUTPUT_PAYLOAD_CHARS = 512 * 1024;
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function objectTypeForRoute(route: string, suffix: string): string {
+  const segments = route.split('/').filter((s) => s && !s.startsWith(':') && s !== 'api');
+  return `${segments[segments.length - 1] ?? 'resposta'}.${suffix}`;
+}
+
+/** Entrada e filtros quando o handler não declarou: corpo e query da requisição (com mascaramento). */
+function fillDefaultObjects(scope: ActionScope, request: FastifyRequest, route: string): void {
+  if (!scope.objects.filters && isPlainRecord(request.query) && Object.keys(request.query).length > 0) {
+    scope.objects.filters = snapshotObject(request.query, objectTypeForRoute(route, 'filtros'));
+  }
+  if (!scope.objects.input && request.body !== undefined && request.body !== null) {
+    scope.objects.input = snapshotObject(request.body, objectTypeForRoute(route, 'entrada'));
+  }
+}
+
+function captureOutput(scope: ActionScope, payload: unknown, route: string, contentType: unknown): void {
+  if (scope.objects.output) return;
+  if (typeof payload !== 'string' || payload.length === 0) return;
+  if (typeof contentType === 'string' && !contentType.includes('json')) return;
+  if (payload.length > MAX_OUTPUT_PAYLOAD_CHARS) {
+    // Resposta grande demais para fotografar: registra que existiu, com o tamanho.
+    scope.objects.output = { type: objectTypeForRoute(route, 'saida'), data: null, truncated: true, bytes: Buffer.byteLength(payload, 'utf8') };
+    return;
+  }
+  try {
+    scope.objects.output = snapshotObject(JSON.parse(payload), objectTypeForRoute(route, 'saida'));
+  } catch {
+    /* resposta não-JSON: sem fotografia de saída */
+  }
+}
+
 function parseResponseError(payload: unknown): Record<string, unknown> | undefined {
   if (!payload) return undefined;
   try {
@@ -109,14 +159,39 @@ function parseResponseError(payload: unknown): Record<string, unknown> | undefin
   return undefined;
 }
 
+export function buildFunctionalForRequest(
+  ctx: TelemetryContext,
+  scope: ActionScope,
+  request: FastifyRequest,
+  method: string,
+  route: string,
+  statusCode: number,
+  elapsedMs: number,
+): FunctionalDocument {
+  fillDefaultObjects(scope, request, route);
+  return buildFunctionalDocument({
+    ctx,
+    scope,
+    http: { method, route, statusCode, durationMs: Math.round(elapsedMs) },
+    facts: scope.facts,
+    traceId: trace.getActiveSpan()?.spanContext().traceId,
+    captureMode: sqlCaptureMode(),
+  });
+}
+
 export function registerAuditHooks(
   app: FastifyInstance,
   emit: (input: AuditEventInput) => void = emitAuditEvent,
+  emitFunctional: (doc: FunctionalDocument) => void = emitFunctionalRecord,
 ): void {
   app.addHook('onRequest', async (request, reply) => {
     if (!shouldInitializeTelemetry(request.url, request.method)) return;
 
-    const ctx = withHttpRoute(await resolveTelemetryFromRequest(request), request);
+    const base = await resolveTelemetryFromRequest(request);
+    const ctx = withHttpRoute(
+      functionalTrailEnabled() ? { ...base, action: createActionScope(request.correlationId ?? randomUUID()) } : base,
+      request,
+    );
     enterTelemetryContext(ctx);
     applyTelemetryContext(ctx);
     (request as AuditRequest).telemetryCtx = ctx;
@@ -127,6 +202,8 @@ export function registerAuditHooks(
       const err = parseResponseError(payload);
       if (err) (request as AuditRequest).auditResponseError = err;
     }
+    const scope = (request as AuditRequest).telemetryCtx?.action;
+    if (scope) captureOutput(scope, payload, routeTemplate(request), reply.getHeader('content-type'));
     return payload;
   });
 
@@ -155,6 +232,9 @@ export function registerAuditHooks(
       const method = request.method;
       const route = routeTemplate(request);
       const statusCode = reply.statusCode;
+      if (ctx.action && route.startsWith('/api/')) {
+        emitFunctional(buildFunctionalForRequest(ctx, ctx.action, request, method, route, statusCode, reply.elapsedTime));
+      }
       const mutating = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method.toUpperCase());
       const isApi = route.startsWith('/api/');
 

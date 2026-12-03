@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import cookie from '@fastify/cookie';
+import Fastify from 'fastify';
+import { registerAuditHooks } from '../audit-hooks.js';
+import { registerCorrelationContext } from '../correlation-context.js';
+import { createActionScope, recordExecution, setActionFilters, setActionName, type CapturedExecution } from './action-scope.js';
+import { buildDatabaseSection, buildFunctionalDocument, routeActionName, type FunctionalDocument } from './functional-document.js';
+
+process.env.FUNCTIONAL_TRAIL = '1';
+
+const FAKE_BCRYPT = '$2b$10$' + 'a'.repeat(53);
+
+function exec(text: string, values: unknown[], extra: Partial<CapturedExecution> = {}): CapturedExecution {
+  return { text, values, startedAt: Date.UTC(2026, 11, 2, 10), durationMs: 1.5, outcome: 'success', connection: 'pool', rowCount: 1, ...extra };
+}
+
+test('seção de banco: texto único por comando, execuções com parâmetros, agregados e transação revertida', () => {
+  const select = 'SELECT "public"."Item"."id" FROM "public"."Item" WHERE "public"."Item"."comandaId" = $1';
+  const section = buildDatabaseSection([
+    exec('BEGIN', [], { connection: 'transaction', tx: 1 }),
+    exec('INSERT INTO "public"."Usuario" ("id","email","senhaHash") VALUES ($1,$2,$3)', ['u1', 'g@example.test', FAKE_BCRYPT], { connection: 'transaction', tx: 1 }),
+    exec(select, ['c1']),
+    exec(select, ['c2']),
+    exec(select, ['c3'], { outcome: 'failure', error: { code: '57014', message: 'canceling statement due to statement timeout' } }),
+    exec('ROLLBACK', [], { connection: 'transaction', tx: 1 }),
+  ], { total: 6, dropped: 0 });
+
+  assert.equal(section.capture, 'in_process');
+  assert.equal(section.query_count, 6);
+  assert.equal(section.max_repeats, 3);
+  assert.equal(section.failed_count, 1);
+  assert.deepEqual(section.transactions, { committed: 0, rolled_back: 1 });
+  assert.deepEqual(section.tables, ['public.Usuario', 'public.Item']);
+  const statements = section.statements as Array<{ ref: string; count: number; text: string }>;
+  assert.equal(statements.length, 4);
+  assert.equal(statements.find((s) => s.text === select)?.count, 3);
+  const executions = section.executions as Array<Record<string, unknown>>;
+  assert.equal(executions.length, 6);
+  assert.deepEqual(executions[1].params, [
+    { position: 1, type: 'string', value: 'u1' },
+    { position: 2, type: 'string', value: 'g@example.test' },
+    { position: 3, type: 'string', state: 'redacted' },
+  ]);
+  assert.equal(executions[4].outcome, 'failure');
+  assert.doesNotMatch(JSON.stringify(section), /\$2b\$10\$/);
+});
+
+test('documento funcional: nome explícito, resultado rejeitado, frase de negócio e chave da ação', () => {
+  const scope = createActionScope('123e4567-e89b-42d3-a456-426614174099');
+  scope.name = 'comanda.lancar_itens';
+  scope.nameSource = 'explicit';
+  scope.facts.push('Adicionado BATATA FRITA à comanda');
+  recordExecution(scope, exec('SELECT 1', []));
+  const doc = buildFunctionalDocument({
+    ctx: { slug: 'casa-teste', env: 'dev', cervejariaId: 'cerv-1', actor: { type: 'usuario', id: 'u1', email: 'op@example.test' }, uiScreen: 'Adicionar itens', correlationId: scope.id },
+    scope,
+    http: { method: 'POST', route: '/api/operacao/comandas/:id/pedidos', statusCode: 409, durationMs: 12 },
+    facts: scope.facts,
+    captureMode: 'driver',
+  });
+  assert.equal(doc.outcome, 'failure');
+  assert.equal(doc.attributes['app.action.id'], scope.id);
+  assert.equal(doc.attributes['app.action.name'], 'comanda.lancar_itens');
+  assert.equal(doc.attributes['app.action.result'], 'rejected');
+  assert.equal(doc.attributes['event.category'], 'functional');
+  assert.equal(doc.message, 'Adicionado BATATA FRITA à comanda');
+  const app = doc.body.app as Record<string, Record<string, unknown>>;
+  assert.deepEqual(app.screen, { name: 'Adicionar itens', source: 'route_derived' });
+  assert.equal(app.actor.identity_source, 'server_session');
+});
+
+test('seção de banco limitada: listas IN enormes viram contagem e o orçamento corta parâmetros, nunca a execução', () => {
+  const ids = Array.from({ length: 2000 }, (_, i) => `id-${String(i).padStart(30, '0')}`);
+  const inList = `SELECT "public"."Item"."id" FROM "public"."Item" WHERE "public"."Item"."comandaId" IN (${ids.map((_, i) => `$${i + 1}`).join(',')})`;
+  const section = buildDatabaseSection(
+    Array.from({ length: 200 }, () => exec(inList, ids)),
+    { total: 200, dropped: 0 },
+  );
+  const executions = section.executions as Array<{ param_count: number; params_state?: string; params?: unknown[] }>;
+  assert.equal(executions.length, 200);
+  assert.ok(executions.every((e) => e.param_count === 2000));
+  assert.equal(executions[0].params_state, 'truncated');
+  assert.equal(executions[0].params?.length, 50);
+  assert.equal(executions.at(-1)?.params_state, 'omitted_budget');
+  assert.equal(executions.at(-1)?.params, undefined);
+  assert.ok((section.executions_params_omitted as number) > 0);
+  const statement = (section.statements as Array<{ text: string; statement_state: string }>)[0];
+  assert.equal(statement.statement_state, 'truncated');
+  assert.ok(JSON.stringify(section).length < 400 * 1024, `seção com ${JSON.stringify(section).length} bytes`);
+});
+
+test('nome derivado da rota quando o handler não declara', () => {
+  assert.equal(routeActionName('GET', '/api/operacao/comandas'), 'comandas.consultar');
+  assert.equal(routeActionName('POST', '/api/operacao/comandas/:id/pedidos'), 'pedidos.criar');
+});
+
+test('sem captura no driver o documento declara capture=none em vez de inventar SQL', () => {
+  const section = buildDatabaseSection([], { total: 0, dropped: 0 }, 'none');
+  assert.equal(section.capture, 'none');
+});
+
+test('hooks: uma ação = um documento, com filtros efetivos, saída e chave = correlationId', async () => {
+  const docs: FunctionalDocument[] = [];
+  const app = Fastify();
+  await app.register(cookie);
+  registerCorrelationContext(app);
+  registerAuditHooks(app, () => undefined, (doc) => docs.push(doc));
+  app.get('/api/operacao/comandas', async (request) => {
+    setActionName('comanda.filtrar');
+    const query = request.query as Record<string, string>;
+    setActionFilters({ status: query.status ?? 'ABERTA', dia: query.dia }, 'ComandaFiltro');
+    return [{ id: 'c1', numero: 7, cliente: { nome: 'Cliente Teste', telefone: '27999990000' } }];
+  });
+  app.post('/api/operacao/comandas/:id/pedidos', async () => ({ ok: true }));
+  try {
+    const correlationId = '123e4567-e89b-42d3-a456-426614174077';
+    const res = await app.inject({ method: 'GET', url: '/api/operacao/comandas?dia=2026-12-02', headers: { 'x-correlation-id': correlationId } });
+    assert.equal(res.statusCode, 200);
+    await app.inject({ method: 'POST', url: '/api/operacao/comandas/c1/pedidos', payload: { itens: [{ produtoId: 'p1', quantidade: 2, observacao: 'sem cebola' }], token: 'abc' } });
+
+    assert.equal(docs.length, 2);
+    const [listar, lancar] = docs;
+    assert.equal(listar.attributes['app.action.id'], correlationId);
+    assert.equal(listar.attributes['app.action.name'], 'comanda.filtrar');
+    const app1 = listar.body.app as Record<string, Record<string, unknown>>;
+    assert.deepEqual((app1.filters.effective as { data: unknown }).data, { status: 'ABERTA', dia: '2026-12-02' });
+    const output = (app1.objects.output as { data: Array<{ numero: number }> });
+    assert.equal(output.data[0].numero, 7);
+
+    assert.equal(lancar.attributes['app.action.name'], 'pedidos.criar');
+    const input = ((lancar.body.app as Record<string, Record<string, unknown>>).objects.input as { data: unknown; redacted_paths: string[] });
+    assert.deepEqual(input.data, { itens: [{ produtoId: 'p1', quantidade: 2, observacao: '[REDACTED]' }], token: '[REDACTED]' });
+    assert.deepEqual(input.redacted_paths, ['itens[0].observacao', 'token']);
+  } finally {
+    await app.close();
+  }
+});

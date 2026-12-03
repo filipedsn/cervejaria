@@ -10,6 +10,8 @@ const RULES: Array<{ match: RegExp; screen: string }> = [
   { match: /\/api\/operacao\/comandas\/[^/]+\/solicitacao-pagamento$/i, screen: 'Pagamento' },
   { match: /\/api\/operacao\/comandas\/fechar-grupo$/i, screen: 'Pagamento' },
   { match: /\/api\/operacao\/comandas\/venda-avulsa$/i, screen: 'Venda avulsa' },
+  // GET da lista = tela Comandas (filtro); POST = abrir comanda.
+  { match: /^GET \/api\/operacao\/comandas$/i, screen: 'Comandas' },
   { match: /\/api\/operacao\/comandas$/i, screen: 'Nova comanda' },
   { match: /\/api\/operacao\/comandas\//i, screen: 'Comanda' },
   { match: /\/api\/operacao\/estoque/i, screen: 'Estoque' },

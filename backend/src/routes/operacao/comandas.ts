@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
+import { setActionFilters, setActionInput, setActionName } from '../../lib/functional/action-scope.js';
 import { getAuthUser } from '../../types/auth.js';
 import { allocatePagamentosToComandas, type PagamentoInput } from '../../lib/fechar-comanda.js';
 import {
@@ -136,7 +137,8 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
 
   app.get('/', { preHandler: [requirePermissao(app, 'command.read')] }, async (request, reply) => {
     const { cervejariaId } = request.operacao;
-    const { status, pontoVendaId, dia, sessaoCaixaId } = z
+    setActionName('comanda.filtrar');
+    const filtros = z
       .object({
         status: z.enum(['ABERTA', 'FECHADA', 'CANCELADA']).default('ABERTA'),
         pontoVendaId: z.string().optional(),
@@ -152,6 +154,9 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
         }
       })
       .parse(request.query);
+    // Filtros efetivos (após default do status), não a query string crua.
+    setActionFilters(filtros, 'ComandaFiltro');
+    const { status, pontoVendaId, dia, sessaoCaixaId } = filtros;
 
     let filtroSessao: Prisma.ComandaWhereInput | undefined;
     if (sessaoCaixaId) {
@@ -533,6 +538,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
   app.get('/:id', { preHandler: [requirePermissao(app, 'command.read')] }, async (request, reply) => {
     const { cervejariaId } = request.operacao;
     const { id } = request.params as { id: string };
+    setActionName('comanda.consultar');
 
     const comanda = await prisma.comanda.findFirst({
       where: whereComandaOperacao(cervejariaId, { id }),
@@ -802,7 +808,9 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
     const { cervejariaId, temCozinha, temBar, controlaEstoque, tapsEnabled } = request.operacao;
     const user = getAuthUser(request);
     const { id } = request.params as { id: string };
+    setActionName('comanda.lancar_itens');
     const body = adicionarPedidoSchema.parse(request.body);
+    setActionInput({ comandaId: id, ...body }, 'PedidoComanda');
 
     const comanda = await prisma.comanda.findFirst({
       where: whereComandaOperacao(cervejariaId, { id }),
