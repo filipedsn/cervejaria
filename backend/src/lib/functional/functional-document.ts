@@ -20,6 +20,10 @@ export const PARAMS_BUDGET_BYTES = 128 * 1024;
 /** Orçamento (bytes) para o texto de todos os comandos distintos; além disso o texto é encurtado. */
 export const STATEMENTS_BUDGET_BYTES = 128 * 1024;
 const STATEMENT_TEXT_OVER_BUDGET = 1_000;
+/** Roteiro SQL legível (atributo app.sql.text) e objetos em JSON (app.payload.*). */
+export const MAX_SQL_SCRIPT = 64 * 1024;
+const MAX_BOUND_STATEMENT = 6_000;
+export const MAX_PAYLOAD_TEXT = 32 * 1024;
 
 export type FunctionalHttp = { method: string; route: string; statusCode: number; durationMs: number };
 
@@ -59,6 +63,60 @@ type StatementEntry = {
 };
 
 export type CaptureMode = 'driver' | 'none';
+
+function sqlLiteral(value: unknown): string {
+  const v = paramValue(value);
+  if (v === null) return 'NULL';
+  if (typeof v === 'number') return String(v);
+  if (typeof v === 'boolean') return v ? 'TRUE' : 'FALSE';
+  const text = typeof v === 'string' ? v : JSON.stringify(v);
+  return `'${text.replace(/'/g, "''")}'`;
+}
+
+function cut(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max)} … [+${text.length - max} caracteres]` : text;
+}
+
+/**
+ * Roteiro SQL para leitura humana: cada execução, na ordem, com os valores já
+ * no lugar de $n (sensíveis como '[REDACTED]'). Não é para reexecutar; a forma
+ * estruturada continua em body.structured.app.database.
+ */
+export function readableSqlScript(executions: CapturedExecution[]): string {
+  const parts: string[] = [];
+  let size = 0;
+  for (let i = 0; i < executions.length; i += 1) {
+    const e = executions[i];
+    const redacted = redactSqlParams(e.text, e.values);
+    const hidden = new Set(redacted.redactedPositions);
+    const bound = redactSqlLiterals(e.text).text.replace(/\$(\d+)/g, (m, n: string) => {
+      const pos = Number(n);
+      if (pos < 1 || pos > e.values.length) return m;
+      return hidden.has(pos) ? "'[REDACTED]'" : sqlLiteral(redacted.values[pos - 1]);
+    });
+    const meta = [`#${i + 1}`, `${e.durationMs.toFixed(1)} ms`];
+    if (e.rowCount !== undefined && e.rowCount !== null) meta.push(`${e.rowCount} linha(s)`);
+    if (e.tx !== undefined) meta.push(`tx ${e.tx}`);
+    if (e.outcome === 'failure') meta.push(`FALHOU${e.error?.code ? ` ${e.error.code}` : ''}: ${e.error?.message ?? ''}`);
+    const part = `-- ${meta.join(' · ')}\n${cut(bound.trim(), MAX_BOUND_STATEMENT)};`;
+    if (size + part.length > MAX_SQL_SCRIPT) {
+      parts.push(`-- … mais ${executions.length - i} comando(s) não exibidos aqui (ver body.structured.app.database)`);
+      break;
+    }
+    parts.push(part);
+    size += part.length + 2;
+  }
+  return parts.join('\n\n');
+}
+
+function payloadText(snapshot: { data: unknown } | undefined): string | undefined {
+  if (!snapshot || snapshot.data === null || snapshot.data === undefined) return undefined;
+  try {
+    return cut(JSON.stringify(snapshot.data, null, 2), MAX_PAYLOAD_TEXT);
+  } catch {
+    return undefined;
+  }
+}
 
 export function buildDatabaseSection(
   executions: CapturedExecution[],
@@ -258,6 +316,12 @@ export function buildFunctionalDocument(input: {
   if (ctx.actor.id) attributes['user.id'] = ctx.actor.id;
   if (ctx.actor.email) attributes['user.email'] = ctx.actor.email;
   if (ctx.actor.name) attributes['user.name'] = ctx.actor.name;
+  attributes['app.summary'] = message;
+  const inputText = payloadText(scope.objects.input ?? scope.objects.filters);
+  const outputText = payloadText(scope.objects.output);
+  if (inputText) attributes['app.payload.input'] = inputText;
+  if (outputText) attributes['app.payload.output'] = outputText;
+  if (input.captureMode !== 'none' && scope.executions.length) attributes['app.sql.text'] = readableSqlScript(scope.executions);
   if (ctx.correlationId) attributes.correlationId = ctx.correlationId;
   if (input.traceId) attributes.trace_id = input.traceId;
 

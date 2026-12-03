@@ -5,7 +5,7 @@ import Fastify from 'fastify';
 import { registerAuditHooks } from '../audit-hooks.js';
 import { registerCorrelationContext } from '../correlation-context.js';
 import { createActionScope, recordExecution, setActionFilters, setActionName, type CapturedExecution } from './action-scope.js';
-import { buildDatabaseSection, buildFunctionalDocument, routeActionName, type FunctionalDocument } from './functional-document.js';
+import { buildDatabaseSection, buildFunctionalDocument, readableSqlScript, routeActionName, type FunctionalDocument } from './functional-document.js';
 
 process.env.FUNCTIONAL_TRAIL = '1';
 
@@ -90,6 +90,20 @@ test('seção de banco limitada: listas IN enormes viram contagem e o orçamento
   assert.ok(JSON.stringify(section).length < 400 * 1024, `seção com ${JSON.stringify(section).length} bytes`);
 });
 
+test('roteiro SQL legível: valores no lugar de $n, sensíveis mascarados, ordem e transação', () => {
+  const script = readableSqlScript([
+    exec('BEGIN', [], { connection: 'transaction', tx: 1 }),
+    exec('INSERT INTO "public"."Usuario" ("id","email","senhaHash","idade") VALUES ($1,$2,$3,$4)', ["o'neil", 'g@example.test', FAKE_BCRYPT, 42], { connection: 'transaction', tx: 1 }),
+    exec('SELECT * FROM "public"."Item" WHERE "id" IN ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) LIMIT $11', [...Array.from({ length: 10 }, (_, i) => `i${i + 1}`), 5]),
+    exec('ROLLBACK', [], { connection: 'transaction', tx: 1 }),
+  ]);
+  assert.match(script, /-- #1 · 1\.5 ms · 1 linha\(s\) · tx 1\nBEGIN;/);
+  assert.match(script, /VALUES \('o''neil','g@example\.test','\[REDACTED\]',42\);/);
+  assert.match(script, /IN \('i1','i2','i3','i4','i5','i6','i7','i8','i9','i10'\) LIMIT 5;/);
+  assert.match(script, /-- #4 .*\nROLLBACK;$/);
+  assert.doesNotMatch(script, /\$2b\$10\$/);
+});
+
 test('nome derivado da rota quando o handler não declara', () => {
   assert.equal(routeActionName('GET', '/api/operacao/comandas'), 'comandas.consultar');
   assert.equal(routeActionName('POST', '/api/operacao/comandas/:id/pedidos'), 'pedidos.criar');
@@ -127,11 +141,15 @@ test('hooks: uma ação = um documento, com filtros efetivos, saída e chave = c
     assert.deepEqual((app1.filters.effective as { data: unknown }).data, { status: 'ABERTA', dia: '2026-12-02' });
     const output = (app1.objects.output as { data: Array<{ numero: number }> });
     assert.equal(output.data[0].numero, 7);
+    assert.deepEqual(JSON.parse(String(listar.attributes['app.payload.input'])), { status: 'ABERTA', dia: '2026-12-02' });
+    assert.equal(JSON.parse(String(listar.attributes['app.payload.output']))[0].numero, 7);
+    assert.equal(typeof listar.attributes['app.summary'], 'string');
 
     assert.equal(lancar.attributes['app.action.name'], 'pedidos.criar');
     const input = ((lancar.body.app as Record<string, Record<string, unknown>>).objects.input as { data: unknown; redacted_paths: string[] });
     assert.deepEqual(input.data, { itens: [{ produtoId: 'p1', quantidade: 2, observacao: '[REDACTED]' }], token: '[REDACTED]' });
     assert.deepEqual(input.redacted_paths, ['itens[0].observacao', 'token']);
+    assert.doesNotMatch(String(lancar.attributes['app.payload.input']), /sem cebola|abc/);
   } finally {
     await app.close();
   }
