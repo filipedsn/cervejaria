@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { assertTestProdWriteGuard } from './scripts/test-prod-write-guard.mjs';
+import { assertTestProdWriteGuard } from '../../scripts/test-prod-write-guard.mjs';
 
 const baseURL = process.env.RELEASE_QA_BASE_URL;
 const releaseSha = process.env.RELEASE_SHA;
@@ -10,8 +10,8 @@ if (process.env.PDV_ISOLATED_QA !== '1') throw new Error('Release E2E requires P
 assertTestProdWriteGuard({ apiBase: baseURL, context: 'release E2E runner' });
 
 export default defineConfig({
-  globalSetup: './e2e/release/support/global-setup.ts',
-  testDir: './e2e/release',
+  globalSetup: '../release/support/global-setup.ts',
+  testDir: '../release',
   fullyParallel: false,
   forbidOnly: true,
   retries: 0,

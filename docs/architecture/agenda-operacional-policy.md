@@ -1,4 +1,4 @@
-# Agenda operacional — calendário, repetição e cancelamento
+﻿# Agenda operacional — calendário, repetição e cancelamento
 
 ## Domínio
 
@@ -79,7 +79,7 @@ Esta aprovação cobre cancelar somente agendamento programado sem história e i
 ## Verificação focada
 
 - `npm.cmd run build --prefix frontend` e `npm.cmd run build --prefix backend`.
-- `npx.cmd playwright test --config=playwright.agenda.config.ts`: APIs simuladas, 390px/768px, Mês/Lista, Hoje, seleção, navegação, vazio/erro/retry, formulário único, período semanal, envio único, rascunho/descarte, edição, bloqueios, interrupção, LEGACY e permissão. Viewport reduzido simula o espaço disponível com teclado, verificando rodapé e overflow.
+- `npx.cmd playwright test --config=e2e/config/playwright.agenda.config.ts`: APIs simuladas, 390px/768px, Mês/Lista, Hoje, seleção, navegação, vazio/erro/retry, formulário único, período semanal, envio único, rascunho/descarte, edição, bloqueios, interrupção, LEGACY e permissão. Viewport reduzido simula o espaço disponível com teclado, verificando rodapé e overflow.
 - Em `backend`: `node scripts/run-agenda-disposable-qa.mjs`. PostgreSQL 17 exclusivo em container rotulado, porta local permitida e armazenamento tmpfs; schema provisionado somente nesse banco, sem rodar migração/cutover. Verifica rollback com falha real de inserção, retries concorrentes, auditoria, edição/inatividade, histórico, escopo/permissão e disputa transacional com vínculo ao caixa. Remove seu container ao terminar.
 - O runner agora usa `buildApp` real, autenticação JWT/sessão persistida, prefixo completo `/api/operacao/agenda` e os hooks de módulo/permissão reais; não registra o router isoladamente nem substitui autenticação/contexto por stubs.
 - Aplicação mínima em DEV: `node scripts/apply-agenda-archive-dev.mjs` em `backend`. Usa o runner de ambiente existente e credenciais de migração DEV, com validação de alvo exato `cervejaria_dev:5434` e bundle temporário contendo somente esta migração. Migrações locais de outros trabalhos não são aplicadas.

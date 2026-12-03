@@ -8,7 +8,7 @@ mkdirSync(artifacts, { recursive: true });
 const baseURL = 'http://127.0.0.1:5197';
 
 export default defineConfig({
-  testDir: './e2e/current-model',
+  testDir: '../current-model',
   testMatch: 'individual-permissions-ui.spec.ts',
   workers: 1,
   retries: 0,
@@ -23,6 +23,7 @@ export default defineConfig({
   },
   webServer: {
     command: 'npm.cmd run dev --prefix frontend -- --host 127.0.0.1 --port 5197 --strictPort',
+    cwd: process.cwd(),
     url: baseURL,
     reuseExistingServer: false,
     timeout: 120_000,

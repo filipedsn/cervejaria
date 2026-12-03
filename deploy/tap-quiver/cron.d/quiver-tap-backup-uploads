@@ -1,0 +1,7 @@
+# Quiver Tap — backup do volume de uploads diário 01:15 America/Sao_Paulo (04:15 UTC).
+# Instalado no VPS em /etc/cron.d/quiver-tap-backup-uploads (TAP-197; autorizacao humana).
+# O servidor está em UTC e o cron do Ubuntu ignora CRON_TZ: horários abaixo são UTC.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+# min hora dom mes dow user comando
+15 4 * * * root BACKUP_ENV_FILE=/opt/quiver-tap/deploy/tap-quiver/backup-postgres.env /opt/quiver-tap/deploy/tap-quiver/backup-uploads.sh >/dev/null 2>&1

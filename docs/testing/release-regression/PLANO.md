@@ -1,4 +1,4 @@
-# Plano de Regressão E2E — Certificação de Release do PDV Único
+﻿# Plano de Regressão E2E — Certificação de Release do PDV Único
 
 - **Work item:** TAP-98 — "[QA] Refazer suíte de regressão E2E para o modelo PDV único (certificação de release)" (Plane, projeto Tap Quiver, In Progress, `Quality`, `high`).
 - **Branch:** `chore/tap-98-e2e-release-regression` (criada a partir de `origin/main` em `dfe94abe`).
@@ -24,7 +24,7 @@ flowchart LR
   runner --> build["vite build em pasta temporaria"]
   seed --> api["API buildApp em 127.0.0.1 porta livre, FRONTEND_DIST temporario"]
   build --> api
-  api --> pw["playwright.release.config.ts"]
+  api --> pw["e2e/config/playwright.release.config.ts"]
   pw --> evid["Evidencias: trace, screenshots, video, JSON API, snapshots de banco"]
   evid --> report["RELATORIO-CERTIFICACAO.md com parecer GO ou NO-GO"]
   runner --> cleanup["Remocao do container e da pasta temporaria"]
@@ -212,7 +212,7 @@ Prioridade: **P0** bloqueia a release, **P1** é grave, **P2** é desejável. M�
   - `portal-comanda`, `portal-pedido`, `portal-staff-confirma`, `portal-staff-recusa` (todos da arena);
   - `ranking-tv-live`, `onboarding-frontend`.
 - **Reescrever no novo modelo**, aproveitando a lógica que serve: `quiosque-capacidades`, `attendant-transaction-parity` (sem o ramo EVENTO), `rbac-live/*`, `pdv-settings*`, `onboarding-readiness`, `login-dono`, `auth-troca-offline`, `quiosque-estoque-critico`.
-- **Remover** a senha real do ADMIN de [e2e/helpers/auth.ts](../../../e2e/helpers/auth.ts) (passar a ler de variável de ambiente) e incluir `testIgnore` para `rbac-live/` e `legacy/` em [playwright.config.ts](../../../playwright.config.ts).
+- **Remover** a senha real do ADMIN de [e2e/helpers/auth.ts](../../../e2e/helpers/auth.ts) (passar a ler de variável de ambiente) e incluir `testIgnore` para `rbac-live/` e `legacy/` em [e2e/config/playwright.config.ts](../../../e2e/config/playwright.config.ts).
 - **Atualizar** [docs/testing/e2e-current-model.md](../e2e-current-model.md) e [docs/testing/E2E-REGRESSION-MATRIX.md](../E2E-REGRESSION-MATRIX.md) para o modelo único.
 - `data-testid` (hoje só existem 7): acrescentar apenas onde não houver seletor estável por papel ou rótulo. Isso muda o frontend, então exige publicar no DEV e é `PROD_DEPLOY_REQUIRED`.
 
@@ -220,7 +220,7 @@ Prioridade: **P0** bloqueia a release, **P1** é grave, **P2** é desejável. M�
 
 - `e2e/release/<modulo>/*.spec.ts`, com um arquivo por módulo e IDs dos casos no título (`test('CMD-X05 desconto maior que subtotal', ...)`).
 - `e2e/release/support/`: fixtures de persona (storageState por persona), cliente de API, coletor de evidências (screenshot, JSON da API, snapshot do banco), monitor de console e de 5xx, e page objects enxutos por tela.
-- [playwright.release.config.ts](../../../playwright.release.config.ts) (novo): recusa rodar sem `RELEASE_QA_BASE_URL` apontando para a API descartável e reusa o `assertTestProdWriteGuard`.
+- [e2e/config/playwright.release.config.ts](../../../e2e/config/playwright.release.config.ts) (novo): recusa rodar sem `RELEASE_QA_BASE_URL` apontando para a API descartável e reusa o `assertTestProdWriteGuard`.
 
 ## 9. Fluxo Git, Plane e DEV
 
@@ -294,13 +294,13 @@ Prioridade: **P0** bloqueia a release, **P1** é grave, **P2** é desejável. M�
 - Novos:
   - `backend/scripts/run-e2e-release-disposable-qa.mjs`
   - `backend/qa/release/seed-release.ts`
-  - `playwright.release.config.ts`
+  - `e2e/config/playwright.release.config.ts`
   - `e2e/release/support/*` (fixtures, evidências, monitor, page objects)
   - `e2e/release/<modulo>/*.spec.ts`
   - `scripts/qa/build-release-report.mjs` (gera o relatório a partir do JSON do Playwright e das evidências)
 - Alterados:
   - `backend/package.json` (`qa:release-e2e`) e `package.json` da raiz (atalho);
-  - `playwright.config.ts` (`testIgnore`), `e2e/helpers/auth.ts` (sem senha fixa);
+  - `e2e/config/playwright.config.ts` (`testIgnore`), `e2e/helpers/auth.ts` (sem senha fixa);
   - `docs/testing/e2e-current-model.md`, `docs/testing/E2E-REGRESSION-MATRIX.md`.
 - `artifacts/` já está no `.gitignore`; não é preciso alterá-lo.
 
@@ -350,7 +350,7 @@ Use um prompt por etapa e revise o resultado antes de seguir. Todos assumem que 
 Leia docs/testing/release-regression/PLANO.md inteiro, com atenção às seções 10.1 a 10.3.
 Trabalhe na branch chore/tap-98-e2e-release-regression e responda em português.
 Implemente a etapa 1 da seção 10.7: backend/scripts/run-e2e-release-disposable-qa.mjs,
-backend/qa/release/seed-release.ts, playwright.release.config.ts e e2e/release/smoke/smk.spec.ts
+backend/qa/release/seed-release.ts, e2e/config/playwright.release.config.ts e e2e/release/smoke/smk.spec.ts
 com os casos SMK-S01 a SMK-S04. Use como referência
 backend/scripts/run-pdv-individual-permissions-disposable-qa.mjs e
 backend/scripts/pdv-individual-permissions.isolated.test.mjs.
@@ -390,7 +390,7 @@ Mesmas regras da etapa 3, para os módulos AUT, ONB, CFG, CAT, EST, POR, AGD, CL
 
 ```text
 Execute a seção 7 de docs/testing/release-regression/PLANO.md: git mv dos specs obsoletos para
-e2e/legacy/, testIgnore em playwright.config.ts, senha do ADMIN fora do código, documentação
+e2e/legacy/, testIgnore em e2e/config/playwright.config.ts, senha do ADMIN fora do código, documentação
 de testes atualizada para o modelo único. Rode npm run ci. Commit com "Refs: TAP-98" e push.
 ```
 

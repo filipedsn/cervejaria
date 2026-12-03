@@ -81,7 +81,7 @@ export async function buildPdvCommerceQaManifest(options = {}) {
     'e2e/current-model/shift-price-permission-ui.spec.ts',
     'e2e/agenda-operacional.spec.ts',
     'e2e/independent-kitchen-orders.spec.ts',
-    'playwright.independent-ui.config.ts',
+    'e2e/config/playwright.independent-ui.config.ts',
     'frontend/src/pages/operacao/OperacaoConfiguracoesPage.tsx',
     'backend/scripts/pdv-unico-provisioning-compatibility.isolated.test.mjs',
     'backend/scripts/run-pdv-unico-provisioning-compatibility-qa.mjs',
