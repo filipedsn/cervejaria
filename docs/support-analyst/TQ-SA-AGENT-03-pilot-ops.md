@@ -70,6 +70,18 @@ Se o plantão está OK (todos os detectores `OK`, `firingsSinceDigest` zero), a 
 
 O worker do PC tria o handoff **sem** enriquecimento Elastic (só o JSON sanitizado do VPS). Por isso muitos detectores `[ANALISTA]` caem em `REDE_CLIENTE` / `INCONCLUSIVO (low)` e o LLM fica `skipped` — política deliberada. O ciclo shadow ainda gera caso + review humano. Enriquecer o agente com histórico Elastic é fatia seguinte (Suggested Plane Item), não bloqueia o piloto.
 
+## Gestão no Ops Panel (TAP-205)
+
+Em `http://127.0.0.1:3099`, seção **Agente local**:
+
+- Status da tarefa Windows e última execução
+- Ligar / desligar / instalar tarefa / rodar ciclo agora
+- Flags shadow (Plane create, Telegram [AGENTE], LLM)
+- Lista e leitura de `deploy/runtime/support-analyst/agent-cases/`
+- Feedback USEFUL / PARTIAL / WRONG no detalhe do caso
+
+Todas as ações passam pela auditoria do painel.
+
 ## Segurança
 
 - Sem deploy/restart/merge/escrita Elastic.

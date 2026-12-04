@@ -7,6 +7,15 @@ import { isOnMain } from './collectors/git.mjs';
 import { fetchPendingDeployments, fetchPr, reviewDeployment } from './collectors/github.mjs';
 import { collectPrd, vpsReport } from './collectors/prd.mjs';
 import { BACKUP_NAME_RE, backupsView, schedulesView } from './infra.mjs';
+import {
+  AGENT_DISABLE_WORD,
+  disableAgentTask,
+  enableAgentTask,
+  installAgentTask,
+  runAgentOnce,
+  setAgentFlags,
+  submitAgentFeedback,
+} from './agent.mjs';
 import { disableSchedule, enableSchedule, SCHEDULE_ID_RE, setScheduleTime, TIME_RE } from './schedules.mjs';
 import { isMergeReady, needsUpdate, ver } from './state.mjs';
 
@@ -237,6 +246,26 @@ export const ACTIONS = {
   'schedule.enable': { label: 'Ligar agendamento do servidor', run: scheduleEnable },
   'schedule.disable': { label: 'Desligar agendamento do servidor', run: scheduleDisable },
   'schedule.setTime': { label: 'Alterar horário do agendamento', run: scheduleSetTime },
+  'agent.enable': { label: 'Ligar agente local', run: enableAgentTask },
+  'agent.disable': {
+    label: 'Desligar agente local',
+    run: async (params) => {
+      if (String(params.confirm ?? '').trim().toUpperCase() !== AGENT_DISABLE_WORD) {
+        throw new ActionError(`Para confirmar, digite ${AGENT_DISABLE_WORD}.`);
+      }
+      return disableAgentTask();
+    },
+  },
+  'agent.installTask': { label: 'Instalar tarefa do agente local', run: installAgentTask },
+  'agent.runOnce': { label: 'Rodar ciclo do agente agora', run: runAgentOnce },
+  'agent.setFlags': {
+    label: 'Salvar flags do agente local',
+    run: async (params) => setAgentFlags(params ?? {}),
+  },
+  'agent.feedback': {
+    label: 'Registrar feedback do caso do agente',
+    run: async (params) => submitAgentFeedback(params ?? {}),
+  },
   'deploy.approve': { label: 'Autorizar publicação', run: (params) => review(params, 'approved') },
   'deploy.reject': { label: 'Recusar publicação', run: (params) => review(params, 'rejected') },
   'deploy.dispatch': {

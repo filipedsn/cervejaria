@@ -41,6 +41,7 @@ test('marcador do código do DEV: só aceita versão e motivo válidos', () => {
 
 test('lista fechada de ações', () => {
   assert.deepEqual(Object.keys(ACTIONS).sort(), [
+    'agent.disable', 'agent.enable', 'agent.feedback', 'agent.installTask', 'agent.runOnce', 'agent.setFlags',
     'backup.delete', 'backup.download', 'deploy.approve', 'deploy.dispatch', 'deploy.reject', 'dev.copyPrd', 'dev.matchPrd', 'dev.restart', 'dev.start', 'dev.stop', 'dev.sync', 'dev.testPr', 'pr.merge', 'pr.update',
     'schedule.disable', 'schedule.enable', 'schedule.setTime',
   ].sort());
@@ -69,6 +70,10 @@ test('parâmetros inválidos são recusados antes de qualquer comando', async ()
   }
   await assert.rejects(executeAction('schedule.setTime', { id: 'quiver-tap-backup', time: '25:00', confirm: '25:00' }), /não estão configurados|Horário inválido|Agendamento/);
   await assert.rejects(executeAction('deploy.dispatch', { sha: 'main; rm -rf /' }), /Versão inválida/);
+  await assert.rejects(executeAction('agent.disable', {}), /digite DESLIGAR/);
+  await assert.rejects(executeAction('agent.disable', { confirm: 'nao' }), /digite DESLIGAR/);
+  await assert.rejects(executeAction('agent.feedback', { handoffId: '../x', rating: 'USEFUL' }), /handoffId inválido/);
+  await assert.rejects(executeAction('agent.feedback', { handoffId: 'fixture00000001', rating: 'MAYBE' }), /Avaliação inválida/);
 });
 
 test('toda tentativa vai para a auditoria, inclusive falhas', () => {
@@ -77,8 +82,9 @@ test('toda tentativa vai para a auditoria, inclusive falhas', () => {
   assert.ok(lines.every((l) => l.ok === false && l.at && l.action));
   const first = readAudit(1, 2);
   assert.equal(first.items.length, 2);
-  assert.equal(first.items[0].action, 'deploy.dispatch');
-  assert.equal(first.items[0].label, 'Iniciar a esteira');
+  assert.equal(first.items[0].action, 'agent.feedback');
+  assert.equal(first.items[0].label, 'Registrar feedback do caso do agente');
+  assert.ok(lines.some((l) => l.action === 'deploy.dispatch'));
 });
 
 test('histórico paginado: mais recentes primeiro, página fora do intervalo cai na mais próxima', () => {
