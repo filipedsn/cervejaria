@@ -135,6 +135,21 @@ receivers:
         field: attributes["data_stream.dataset"]
         value: docker_state
 
+  # Rede do VPS (entrada/saída), do cron host-net.sh: o collector em contêiner não vê a rede do host (TAP-209).
+  filelog/host_net:
+    include: [/var/log/host/quiver-host-net.log]
+    start_at: end
+    operators:
+      - type: json_parser
+        timestamp:
+          parse_from: attributes.ts
+          layout_type: gotime
+          layout: '2006-01-02T15:04:05Z07:00'
+        on_error: send_quiet
+      - type: add
+        field: attributes["data_stream.dataset"]
+        value: host_net
+
   filelog/backup:
     include: [/var/log/host/quiver-backup-status.log]
     start_at: end
@@ -301,6 +316,6 @@ service:
       processors: [transform/namespace, filter/prd-only, transform/dataset, batch]
       exporters: [elasticsearch]
     logs/infra:
-      receivers: [filelog/nginx, filelog/ssh, filelog/docker, filelog/backup]
+      receivers: [filelog/nginx, filelog/ssh, filelog/docker, filelog/backup, filelog/host_net]
       processors: [transform/infra-logs, batch]
       exporters: [elasticsearch]

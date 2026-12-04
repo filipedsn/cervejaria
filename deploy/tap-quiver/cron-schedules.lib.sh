@@ -14,6 +14,7 @@ SCHEDULE_IDS=(
   docker-image-prune
   docker-builder-prune
   quiver-tap-docker-state
+  quiver-tap-host-net
 )
 
 schedule_allowed() {

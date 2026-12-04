@@ -21,6 +21,7 @@ import type { PermissaoOperacao } from '../../lib/operacao/permissoes.js';
 import { kitchenService } from '../../services/kitchen-service.js';
 import { registrarTransacao } from '../../lib/transacao-log.js';
 import { recordTempoPreparoCozinha } from '../../lib/business-metrics.js';
+import { setActionLabel } from '../../lib/functional/action-scope.js';
 import { estornarEstoqueItemPedido } from '../../lib/operacao/estoque.js';
 import { recalcComandaTotalOperacao } from '../../lib/operacao/comanda-adapter.js';
 import { lockComandaItemsInTx } from '../../lib/comanda-service.js';
@@ -306,6 +307,11 @@ export function criarRotasEstacao(estacao: EstacaoPreparo) {
 
     if (status === 'ENTREGUE' && estacao === 'COZINHA') {
       recordTempoPreparoCozinha(Date.now() - pedido.createdAt.getTime());
+    }
+    // Alerta "cozinha/bar atrasado" (TAP-209): conta uma vez por pedido — no pronto, ou na entrega
+    // quando a estação pula o pronto.
+    if (status === 'PRONTO' || (status === 'ENTREGUE' && pedido.status !== 'PRONTO')) {
+      setActionLabel('app.pedido.tempo_preparo_min', Math.round((Date.now() - pedido.createdAt.getTime()) / 60_000));
     }
 
     const resumo = resumoPedidoCozinha(atualizado);

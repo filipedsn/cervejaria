@@ -281,7 +281,8 @@ function isFailureLog(log: ParsedLog): boolean {
 }
 
 function is401SurgeRule(ruleName?: string): boolean {
-  return (ruleName ?? '').toLowerCase().includes('401-surge');
+  const key = (ruleName ?? '').toLowerCase();
+  return key.includes('401-surge') || key.includes('login-recusado');
 }
 
 function isUiErrorRule(ruleName?: string): boolean {
@@ -866,6 +867,8 @@ function buildFailureSearchBody(ruleName: string | undefined, from: string, to: 
             { range: { '@timestamp': { gte: from, lte: to } } },
             { term: { 'attributes.http.response.status_code': 401 } },
           ],
+          // Mesmo recorte da regra login-recusado: o portal do cliente (QR code) fica de fora.
+          must_not: [{ prefix: { 'attributes.http.route': '/api/public' } }],
         },
       },
       sort: [{ '@timestamp': 'desc' }],

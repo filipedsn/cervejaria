@@ -306,117 +306,8 @@ function cityMap(env) {
   };
 }
 
-export function journeyRuleName(env) {
-  return `quiver-tap-ui-error-surge-${env}`;
-}
-
-/** Alertable ui.error tecnico: unhandled/legacy or unexpected kind (TAP-177). */
-export function uiErrorAlertFilter() {
-  return {
-    bool: {
-      should: [
-        { term: { 'attributes.metadata.handled': false } },
-        { bool: { must_not: [{ exists: { field: 'attributes.metadata.handled' } }] } },
-        { terms: { 'attributes.metadata.kind': ['network', 'api_server', 'ui_bug'] } },
-      ],
-      minimum_should_match: 1,
-    },
-  };
-}
-
-/** Avisos leves de negocio no Telegram (TAP-188). */
-export function uiNegocioAlertFilter() {
-  return {
-    bool: {
-      must: [
-        { term: { 'attributes.metadata.handled': true } },
-        { terms: { 'attributes.metadata.kind': ['validation', 'api_client'] } },
-      ],
-    },
-  };
-}
-
-export function journeyNegocioRuleName(env) {
-  return `quiver-tap-ui-negocio-${env}`;
-}
-
-export function journeyNegocioRule(env) {
-  assertEnv(env);
-  return {
-    name: journeyNegocioRuleName(env),
-    tags: ['quiver-tap', 'TAP-188', env === 'prd' ? 'production' : 'development', 'functional', 'negocio'],
-    rule_type_id: '.es-query',
-    consumer: 'stackAlerts',
-    schedule: { interval: '5m' },
-    enabled: true,
-    params: {
-      index: [`logs-audit*.otel-${env}`],
-      timeField: '@timestamp',
-      esQuery: JSON.stringify({
-        query: {
-          bool: {
-            must: [
-              { term: { 'attributes.event.action': 'ui.error' } },
-              { term: { 'attributes.event.outcome': 'failure' } },
-              ...uiNegocioAlertFilter().bool.must,
-            ],
-          },
-        },
-      }),
-      size: 20,
-      timeWindowSize: 15,
-      timeWindowUnit: 'm',
-      thresholdComparator: '>',
-      threshold: [0],
-      aggType: 'count',
-      groupBy: 'all',
-      searchType: 'esQuery',
-      excludeHitsFromPreviousRun: true,
-    },
-    actions: [],
-    notify_when: 'onActiveAlert',
-  };
-}
-
-/** .es-query: more than `threshold` alertable ui.error events per screen within 10 minutes. */
-export function journeyRule(env, threshold = 5) {
-  assertEnv(env);
-  return {
-    name: journeyRuleName(env),
-    tags: ['quiver-tap', 'TAP-160', env === 'prd' ? 'production' : 'development', 'functional'],
-    rule_type_id: '.es-query',
-    consumer: 'stackAlerts',
-    schedule: { interval: '5m' },
-    enabled: true,
-    params: {
-      index: [`logs-audit*.otel-${env}`],
-      timeField: '@timestamp',
-      esQuery: JSON.stringify({
-        query: {
-          bool: {
-            filter: [
-              { term: { 'attributes.event.action': 'ui.error' } },
-              uiErrorAlertFilter(),
-            ],
-          },
-        },
-      }),
-      size: 10,
-      timeWindowSize: 10,
-      timeWindowUnit: 'm',
-      thresholdComparator: '>',
-      threshold: [threshold],
-      aggType: 'count',
-      groupBy: 'top',
-      termField: 'attributes.ui.route',
-      termSize: 10,
-      searchType: 'esQuery',
-      excludeHitsFromPreviousRun: false,
-    },
-    actions: [],
-    notify_when: 'onActionGroupChange',
-  };
-}
+// TAP-209: as regras de ui.error (surto e negocio) sairam daqui; o surto agora fica em
+// backend/scripts/obs/kibana-alerts.ts (ui-error-surge) e o aviso de negocio foi aposentado.
 
 export function buildJourneyObjects(env) {
   assertEnv(env);
@@ -650,14 +541,6 @@ export function ndjsonPath(env) {
   return join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'deploy', 'observability', `kibana-jornada-dashboard-${env}.ndjson`);
 }
 
-export function rulePath(env) {
-  return join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'deploy', 'observability', `kibana-alert-ui-error-surge-${env}.json`);
-}
-
-export function negocioRulePath(env) {
-  return join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'deploy', 'observability', `kibana-alert-ui-negocio-${env}.json`);
-}
-
 export function main(argv, { log = console.log } = {}) {
   let env;
   let write = false;
@@ -670,9 +553,7 @@ export function main(argv, { log = console.log } = {}) {
   const ndjson = toNdjson(buildJourneyObjects(env));
   if (!write) { log(ndjson); return; }
   writeFileSync(ndjsonPath(env), ndjson);
-  writeFileSync(rulePath(env), `${JSON.stringify(journeyRule(env), null, 2)}\n`);
-  writeFileSync(negocioRulePath(env), `${JSON.stringify(journeyNegocioRule(env), null, 2)}\n`);
-  log(`Gravados ${ndjsonPath(env)}, ${rulePath(env)} e ${negocioRulePath(env)}`);
+  log(`Gravado ${ndjsonPath(env)}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

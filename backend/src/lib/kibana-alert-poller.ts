@@ -9,7 +9,17 @@ import {
   type AlertPollerState,
 } from './alert-poller-state.js';
 import { handleKibanaAlertWebhook, isAlertNotifyConfigured, type AlertNotifyResult } from './kibana-alert-email.js';
-import { isTelegramAlertConfigured } from './telegram-alert.js';
+import { isTelegramAlertConfigured, sendTelegramText } from './telegram-alert.js';
+import {
+  brtParts,
+  buildDailyDigest,
+  buildHeartbeatBackText,
+  buildHeartbeatStaleText,
+  digestDue,
+  heartbeatStale,
+  isHeartbeatRule,
+  type AlertCount,
+} from './alert-digest.js';
 
 const DEFAULT_ES_URL = 'http://127.0.0.1:9200';
 const DEFAULT_INDEX = 'quiver-tap-alert-events';
@@ -163,7 +173,63 @@ export function getAlertPollerHealth(now = Date.now()): AlertPollerHealth {
 export type PollOnceDependencies = {
   notify?: (body: unknown, alertId?: string) => Promise<AlertNotifyResult>;
   now?: () => Date;
+  /** Texto pronto para o Telegram (resumo diário, batimento parado). */
+  sendText?: (text: string) => Promise<void>;
+  fetchAlertCounts?: (since: Date) => Promise<AlertCount[] | undefined>;
 };
+
+/** Quantos alertas cada regra disparou desde `since` (lê o próprio índice de eventos). */
+async function fetchAlertCountsFromEs(since: Date): Promise<AlertCount[] | undefined> {
+  try {
+    const res = await fetch(`${esUrl()}/${encodeURIComponent(esIndex())}/_search`, {
+      method: 'POST',
+      headers: esAuthHeaders(),
+      body: JSON.stringify({
+        size: 0,
+        query: { bool: { filter: [{ range: { '@timestamp': { gte: since.toISOString() } } }, { term: { alertState: 'active' } }] } },
+        aggs: { regras: { terms: { field: 'ruleName', size: 50 } } },
+      }),
+    });
+    if (!res.ok) return undefined;
+    const data = (await res.json()) as { aggregations?: { regras?: { buckets?: { key: string; doc_count: number }[] } } };
+    return (data.aggregations?.regras?.buckets ?? []).map((b) => ({ ruleName: b.key, count: b.doc_count }));
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * TAP-209: batimento parado (>3h) e resumo diário das 9h. Falha aqui nunca derruba o poll:
+ * o resumo tenta de novo em 5 min; o aviso de batimento, no próximo ciclo.
+ */
+async function housekeeping(
+  log: { warn: (obj: unknown, msg?: string) => void; info: (obj: unknown, msg?: string) => void },
+  now: Date,
+  deps: PollOnceDependencies,
+): Promise<void> {
+  if (!isTelegramAlertConfigured() && !deps.sendText) return;
+  const send = deps.sendText ?? sendTelegramText;
+  if (heartbeatStale(now, state) && !state.heartbeatStaleNotifiedAt) {
+    try {
+      await send(buildHeartbeatStaleText(now, state));
+      state = { ...state, heartbeatStaleNotifiedAt: now.toISOString() };
+      log.warn({ lastHeartbeatAt: state.lastHeartbeatAt }, 'Kibana alert poller: batimento do Kibana parado; aviso enviado');
+    } catch (err) {
+      log.warn({ err: summarizeAlertPollerError(err) }, 'Kibana alert poller: falha ao avisar batimento parado');
+    }
+  }
+  if (digestDue(now, state)) {
+    state = { ...state, lastDigestAttemptAt: now.toISOString() };
+    try {
+      const alertCounts = await (deps.fetchAlertCounts ?? fetchAlertCountsFromEs)(new Date(now.getTime() - 24 * 60 * 60_000));
+      await send(buildDailyDigest({ now, state, alertCounts, pendingRetries: Object.keys(state.deliveryFailures ?? {}).length }));
+      state = { ...state, lastDigestDate: brtParts(now).date };
+      log.info({ date: state.lastDigestDate }, 'Kibana alert poller: resumo diário enviado');
+    } catch (err) {
+      log.warn({ err: summarizeAlertPollerError(err) }, 'Kibana alert poller: falha ao enviar resumo diário; nova tentativa em 5 min');
+    }
+  }
+}
 
 export async function pollOnce(log: {
   warn: (obj: unknown, msg?: string) => void;
@@ -206,6 +272,7 @@ export async function pollOnce(log: {
     const hits = data.hits?.hits ?? [];
     state = { ...state, lastSuccessfulPollAt: now().toISOString(), lastPollErrorAt: undefined, lastPollError: undefined };
     if (!hits.length) {
+      await housekeeping(log, now(), dependencies);
       saveAlertPollerState(state);
       return;
     }
@@ -224,6 +291,29 @@ export async function pollOnce(log: {
         continue;
       }
       const alertId = hit._id;
+
+      // Batimento do Kibana: não vai para o Telegram; alimenta o resumo diário e o aviso de parada.
+      if (isHeartbeatRule(src.ruleName)) {
+        const wasStale = Boolean(state.heartbeatStaleNotifiedAt);
+        state = {
+          ...state,
+          lastHeartbeatAt: ts ?? now().toISOString(),
+          lastHeartbeatEnv: typeof src.environment === 'string' ? src.environment : state.lastHeartbeatEnv,
+          lastHeartbeatRows: typeof src.rows === 'string' ? src.rows.slice(0, 250_000) : state.lastHeartbeatRows,
+          heartbeatStaleNotifiedAt: undefined,
+        };
+        if (wasStale) {
+          try {
+            await (dependencies.sendText ?? sendTelegramText)(buildHeartbeatBackText(state));
+          } catch (err) {
+            log.warn({ err: summarizeAlertPollerError(err) }, 'Kibana alert poller: falha ao avisar volta do batimento');
+          }
+        }
+        state = markAlertProcessed(state, alertId);
+        void markProcessedInEs(alertId);
+        advance(ts);
+        continue;
+      }
 
       try {
         state = { ...state, lastDeliveryAttemptAt: now().toISOString() };
@@ -261,6 +351,7 @@ export async function pollOnce(log: {
     }
 
     state = { ...state, lastPollIso: safeCursor };
+    await housekeeping(log, now(), dependencies);
     saveAlertPollerState(state);
   } catch (err) {
     const msg = summarizeAlertPollerError(err);

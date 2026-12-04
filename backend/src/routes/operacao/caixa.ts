@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { addActionFact } from '../../lib/functional/action-scope.js';
+import { addActionFact, setActionLabel } from '../../lib/functional/action-scope.js';
 import { fraseCardapioTurno, frasePrecoCardapio, fraseRemocaoChope, fraseTrocaChope } from '../../lib/functional/frases-operacao.js';
 import { prisma } from '../../lib/prisma.js';
 import { getAuthUser } from '../../types/auth.js';
@@ -689,6 +689,7 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
         Math.abs(centavos(dif.cartaoCredito))
       : 0;
     recordFechamentoCaixa(divCent);
+    setActionLabel('app.caixa.divergencia', divCent / 100);
     void caixaAuditNomes(cervejariaId, body.pontoVendaId).then((nomes) => registrarTransacao({
       cervejariaId,
       tipo: 'CASH_REGISTER_CLOSED',

@@ -4,7 +4,7 @@
 #   2. cria no VPS (ssh, superusuario de la) a API key de docs\support-analyst\prd-heartbeat-writer-role.json
 #      (create_doc so nesse data stream) se o env do analista ainda nao tiver uma (-RotateKey forca outra) e grava
 #      SUPPORT_ANALYST_REMOTE_HEARTBEAT_API_KEY em deploy\runtime\support-analyst-prd.env sem imprimir o valor.
-# A regra Kibana vem do configure-kibana.ps1 + wire-alert-actions.ps1. Reinicie a tarefa do analista depois.
+# A regra Kibana vem do backend/scripts/obs/kibana-alerts-apply.ts (TAP-209). Reinicie a tarefa do analista depois.
 [CmdletBinding()]
 param([switch]$Apply, [switch]$ConfirmPrd, [switch]$RotateKey)
 

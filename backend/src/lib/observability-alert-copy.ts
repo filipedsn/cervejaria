@@ -1,14 +1,19 @@
 import type { KibanaAlertPayload } from './kibana-alert-email.js';
 
-export type AlertSeverity = 'critical' | 'high' | 'medium';
+export type AlertSeverity = 'critical' | 'high' | 'medium' | 'info';
 
 export type AlertCopy = {
   title: string;
   severity: AlertSeverity;
-  category: 'app' | 'infra' | 'slo';
+  category: 'app' | 'infra' | 'slo' | 'business';
   summary: string;
   impact: string;
   actions: string[];
+  /**
+   * event: fato pontual (caixa aberto, erro numa ação) — sem mensagem de "recuperado".
+   * heartbeat: batimento do monitoramento; o poller não repassa, só registra (resumo diário).
+   */
+  kind?: 'event' | 'heartbeat';
 };
 
 const DEFAULT_COPY: AlertCopy = {
@@ -127,7 +132,7 @@ const RULE_COPY: Record<string, AlertCopy> = {
     severity: 'critical',
     category: 'infra',
     summary:
-      'O health check /api/ready na porta 3001 nao respondeu OK por pelo menos 3 minutos.',
+      'O health check /api/ready na porta 3001 falhou em 3 checagens seguidas (cerca de 2 minutos). Uma falha isolada no restart do deploy nao dispara.',
     impact:
       'O Quiver Tap em producao fica indisponivel — ninguem consegue usar o sistema.',
     actions: [
@@ -141,7 +146,7 @@ const RULE_COPY: Record<string, AlertCopy> = {
     severity: 'critical',
     category: 'infra',
     summary:
-      'O endereco publico (tap.quivercloud.com.br) nao respondeu como esperado no monitoramento.',
+      'O endereco publico (tap.quivercloud.com.br/api/ready) falhou em 3 checagens seguidas (cerca de 2 minutos).',
     impact:
       'Clientes e equipe nao conseguem abrir o app pela internet.',
     actions: [
@@ -366,6 +371,177 @@ const RULE_COPY: Record<string, AlertCopy> = {
       'Verifique se ha pico de pedidos ou problema de rede no local.',
     ],
   },
+
+  // ---- TAP-209: alertas da operação (regras em backend/scripts/obs/kibana-alerts.ts) ----
+  // Uma entrada -prd vale também para a regra -dev de mesmo nome (resolveAlertCopy).
+  'quiver-tap-ui-error-surge-prd': {
+    title: 'Erros de tela para varias pessoas',
+    severity: 'high',
+    category: 'app',
+    summary: 'Pelo menos 3 pessoas diferentes viram erro de rede, de servidor ou falha da tela em 10 minutos.',
+    impact: 'Pode ser queda de rede no bar, API instavel ou bug numa versao nova do app.',
+    actions: [
+      'Veja abaixo a empresa e a tela do erro mais recente.',
+      'Se varios bares aparecem juntos, confira a saude da API e o ultimo deploy.',
+      'Se e um bar so, provavelmente e a internet do local.',
+    ],
+  },
+  'quiver-tap-login-recusado-prd': {
+    title: 'Tentativas de login recusadas',
+    severity: 'high',
+    category: 'app',
+    summary: '10 ou mais acessos recusados (401) no login ou nas telas internas em 10 minutos. O portal do cliente (QR code) fica de fora.',
+    impact: 'Pode ser alguem da equipe sem conseguir entrar ou tentativa de adivinhar senha.',
+    actions: [
+      'Veja abaixo a empresa e o motivo dominante.',
+      'Se forem muitos IPs ou e-mails diferentes, trate como tentativa de invasao e confira o fail2ban.',
+    ],
+  },
+  'quiver-tap-backup-uploads-failed-prd': {
+    title: 'Backup das imagens (uploads) falhou',
+    severity: 'critical',
+    category: 'infra',
+    summary: 'O backup diario do volume de uploads (fotos de produtos e logos) terminou com erro nas ultimas 26 horas.',
+    impact: 'Sem backup recente, uma perda do disco apaga as imagens enviadas pelos bares.',
+    actions: [
+      'No VPS: tail -50 do log backup-uploads.log na pasta de logs do backup.',
+      'Rode o backup de uploads de novo pelo painel Ops (schedules) ou manualmente.',
+    ],
+  },
+  'quiver-tap-backup-uploads-missing-prd': {
+    title: 'Backup das imagens (uploads) nao rodou',
+    severity: 'critical',
+    category: 'infra',
+    summary: 'Nenhum backup do volume de uploads terminou com sucesso nas ultimas 26 horas.',
+    impact: 'Sem backup recente, uma perda do disco apaga as imagens enviadas pelos bares.',
+    actions: [
+      'No painel Ops, confira se o agendamento quiver-tap-backup-uploads esta ligado.',
+      'Se esta ligado, veja o log backup-uploads.log no VPS.',
+    ],
+  },
+  'quiver-tap-acao-5xx-prd': {
+    title: 'Acao falhou no servidor',
+    severity: 'critical',
+    category: 'app',
+    kind: 'event',
+    summary: 'Uma acao do sistema deu erro interno (5xx) para quem estava usando.',
+    impact: 'A pessoa nao conseguiu concluir o que tentava fazer.',
+    actions: [
+      'No Kibana, abra a trilha funcional filtrando a acao e a empresa abaixo e veja o erro no log tecnico pelo correlationId.',
+      'Se repetir com varias pessoas, avalie rollback do ultimo deploy.',
+    ],
+  },
+  'quiver-tap-recusa-em-serie-prd': {
+    title: 'Bug suspeito: mesma acao recusada varias vezes',
+    severity: 'high',
+    category: 'app',
+    kind: 'event',
+    summary: 'A mesma acao foi recusada 5 vezes ou mais, por 2 pessoas ou mais, em 15 minutos.',
+    impact: 'Quando varias pessoas esbarram na mesma recusa, costuma ser regra errada ou bug, nao erro de uso.',
+    actions: [
+      'Leia o motivo e o exemplo abaixo e reproduza no DEV.',
+      'Fale com o bar se a recusa for de configuracao (modulo desligado, permissao).',
+    ],
+  },
+  'quiver-tap-bar-parado-prd': {
+    title: 'Bar parado no horario de pico',
+    severity: 'high',
+    category: 'business',
+    kind: 'event',
+    summary: 'Um bar que costuma operar neste dia nao registrou nenhuma acao nos ultimos 45 minutos (entre 18h45 e 22h).',
+    impact: 'Pode ser internet do bar, app travado ou o bar fechado hoje.',
+    actions: [
+      'Ligue ou mande mensagem para o bar e pergunte se o sistema esta funcionando.',
+      'Se outros bares tambem pararam, o problema e da plataforma: confira a saude da API.',
+    ],
+  },
+  'quiver-tap-cozinha-atrasada-prd': {
+    title: 'Cozinha ou bar atrasado',
+    severity: 'high',
+    category: 'business',
+    summary: '3 ou mais pedidos levaram mais de 25 minutos para ficar prontos na ultima meia hora.',
+    impact: 'Clientes esperando demais; pode ser pico de pedidos ou a tela da cozinha sem atualizar.',
+    actions: [
+      'Confira com o bar se a tela da cozinha/bar esta atualizando.',
+      'Se for pico, avise o dono para reforcar a equipe.',
+    ],
+  },
+  'quiver-tap-caixa-movimento-prd': {
+    title: 'Caixa aberto ou fechado',
+    severity: 'info',
+    category: 'business',
+    kind: 'event',
+    summary: 'Um bar abriu ou fechou o caixa.',
+    impact: 'Informativo: mostra quem esta operando agora.',
+    actions: [],
+  },
+  'quiver-tap-caixa-esquecido-prd': {
+    title: 'Caixa esquecido aberto',
+    severity: 'medium',
+    category: 'business',
+    summary: 'Um caixa esta aberto ha mais de 16 horas.',
+    impact: 'As vendas do dia seguinte entram no turno anterior e o fechamento fica errado.',
+    actions: ['Avise o bar para fechar o caixa (ou faca o encerramento administrativo).'],
+  },
+  'quiver-tap-caixa-divergencia-prd': {
+    title: 'Caixa fechado com diferenca',
+    severity: 'medium',
+    category: 'business',
+    kind: 'event',
+    summary: 'Um caixa foi fechado com diferenca acima de R$ 50 entre o contado e o esperado.',
+    impact: 'Pode ser erro de contagem, pagamento lancado na forma errada ou falta de dinheiro.',
+    actions: ['Confira com o bar o fechamento e os movimentos do caixa.'],
+  },
+  'quiver-tap-trilha-parou-prd': {
+    title: 'Trilha funcional parou',
+    severity: 'high',
+    category: 'infra',
+    summary: 'A API recebeu chamadas nos ultimos 30 minutos, mas nenhuma acao foi registrada na trilha funcional.',
+    impact: 'Os dashboards e os alertas da operacao ficam cegos ate a trilha voltar.',
+    actions: [
+      'Confira se o collector (quiver-edot-collector-prd) esta de pe e sem erro.',
+      'Confira se FUNCTIONAL_TRAIL=1 continua no ambiente da API.',
+    ],
+  },
+  'quiver-tap-cpu-alta-prd': {
+    title: 'CPU do servidor alta',
+    severity: 'high',
+    category: 'infra',
+    summary: 'O processador do VPS ficou acima de 85% em media por 10 minutos.',
+    impact: 'O sistema fica lento para todos os bares.',
+    actions: [
+      'No VPS: docker stats --no-stream e top para ver quem esta consumindo.',
+      'Se for o Elasticsearch ou um build, espere terminar; se for a API, veja os logs.',
+    ],
+  },
+  'quiver-tap-memoria-alta-prd': {
+    title: 'Memoria do servidor alta',
+    severity: 'high',
+    category: 'infra',
+    summary: 'A memoria em uso no VPS (sem contar cache) ficou acima de 90% em media por 10 minutos.',
+    impact: 'Risco de o sistema matar containers por falta de memoria (OOM).',
+    actions: ['No VPS: docker stats --no-stream e free -m para ver quem esta consumindo.'],
+  },
+  'quiver-tap-rede-alta-prd': {
+    title: 'Trafego de rede alto no servidor',
+    severity: 'high',
+    category: 'infra',
+    summary: 'A entrada ou a saida de rede do VPS ficou acima de 50 Mbit/s em media por 10 minutos.',
+    impact: 'Pode ser ataque, robo baixando dados ou backup grande. O normal do sistema e muito menor.',
+    actions: [
+      'Veja no nginx (access.log) quais IPs e rotas concentram o trafego.',
+      'Se for ataque, ative o modo de ataque da Cloudflare.',
+    ],
+  },
+  'quiver-tap-monitoramento-ativo-prd': {
+    title: 'Monitoramento ativo',
+    severity: 'info',
+    category: 'infra',
+    kind: 'heartbeat',
+    summary: 'Batimento do monitoramento: o Kibana esta avaliando as regras.',
+    impact: 'Informativo.',
+    actions: [],
+  },
 };
 
 function normalizeRuleName(ruleName?: string): string | undefined {
@@ -396,7 +572,8 @@ export function isOperationalAlertRule(ruleName?: string): boolean {
     key.includes('ui-error') ||
     key.includes('ui-negocio') ||
     key.includes('5xx-rate') ||
-    key.includes('401-surge')
+    key.includes('401-surge') ||
+    key.includes('login-recusado')
   );
 }
 
@@ -411,10 +588,21 @@ export function isInfraAlertRule(ruleName?: string): boolean {
   return copy.category === 'infra' || copy.category === 'slo';
 }
 
+/** Entrada própria da regra ou, para uma regra -dev sem entrada, a da -prd de mesmo nome. */
+function findRuleCopy(key: string): AlertCopy | undefined {
+  return RULE_COPY[key] ?? (key.endsWith('-dev') ? RULE_COPY[key.replace(/-dev$/, '-prd')] : undefined);
+}
+
+/** true quando a regra tem texto próprio no catálogo (o guard test exige isso de toda regra). */
+export function hasExplicitAlertCopy(ruleName?: string): boolean {
+  const key = normalizeRuleName(ruleName);
+  return Boolean(key && findRuleCopy(key));
+}
+
 export function resolveAlertCopy(ruleName?: string): AlertCopy {
   const key = normalizeRuleName(ruleName);
   if (!key) return DEFAULT_COPY;
-  return RULE_COPY[key] ?? {
+  return findRuleCopy(key) ?? {
     ...DEFAULT_COPY,
     title: humanizeRuleId(key),
   };

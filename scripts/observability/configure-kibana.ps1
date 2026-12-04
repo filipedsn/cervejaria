@@ -132,7 +132,7 @@ function Set-QuiverAlertRule {
   $existing = $find.data | Where-Object { $_.name -eq $name } | Select-Object -First 1
 
   if ($existing) {
-    # Atualiza no lugar (PUT) para preservar as acoes ja ligadas pelo wire-alert-actions.ps1.
+    # Atualiza no lugar (PUT) para preservar as acoes ja ligadas (hoje pelo kibana-alerts-apply.ts, TAP-209).
     $detail = Invoke-Kibana -Method GET -Path "/api/alerting/rule/$($existing.id)" | ConvertFrom-Json
     $actions = @(@($detail.actions) | Where-Object { $_ } | ForEach-Object {
       $a = [ordered]@{ group = $_.group; id = $_.id; params = $_.params }
@@ -284,48 +284,18 @@ Write-Host '2. Dashboards: use backend/scripts/obs/kibana-dashboards-apply.ts (T
 # 3. Alertas: telemetria prod/dev + uptime API
 Write-Host '3. Alertas observabilidade...' -ForegroundColor Yellow
 Disable-LegacyAlert -SearchName 'quiver-tap-api-down'
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-telemetry-gap-prd.json') -SearchName 'quiver-tap-telemetry-gap-prd' | Out-Null
+# TAP-209: as regras de alerta e as acoes que levam ao Telegram vem de backend/scripts/obs/kibana-alerts.ts,
+# aplicadas por backend/scripts/obs/kibana-alerts-apply.ts (dev | prd --confirm-prd). Ele tambem apaga as aposentadas.
+Write-Host '   Regras: use backend/scripts/obs/kibana-alerts-apply.ts (TAP-209)' -ForegroundColor Gray
 Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-telemetry-gap-dev.json') -SearchName 'quiver-tap-telemetry-gap-dev' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-api-ready-down-prd.json') -SearchName 'quiver-tap-api-ready-down-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-public-ready-down-prd.json') -SearchName 'quiver-tap-public-ready-down-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-public-ready-down-dev.json') -SearchName 'quiver-tap-public-ready-down-dev' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-postgres-tcp-down-prd.json') -SearchName 'quiver-tap-postgres-tcp-down-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-disk-high-prd.json') -SearchName 'quiver-tap-disk-high-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-ssh-bruteforce-prd.json') -SearchName 'quiver-tap-ssh-bruteforce-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-ssh-login-prd.json') -SearchName 'quiver-tap-ssh-login-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-nginx-5xx-surge-prd.json') -SearchName 'quiver-tap-nginx-5xx-surge-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-container-restart-prd.json') -SearchName 'quiver-tap-container-restart-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-backup-failed-prd.json') -SearchName 'quiver-tap-backup-failed-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-backup-missing-prd.json') -SearchName 'quiver-tap-backup-missing-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-analyst-heartbeat-missing-prd.json') -SearchName 'quiver-tap-analyst-heartbeat-missing-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-postgres-tcp-down-dev.json') -SearchName 'quiver-tap-postgres-tcp-down-dev' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-es-cluster.json') -SearchName 'quiver-tap-es-cluster-not-green' | Out-Null
 
 # 3b. Uptime monitors (URLs publicas)
 Write-Host '3b. Uptime monitors (Synthetics)...' -ForegroundColor Yellow
 Set-UptimeMonitor -JsonFile (Join-Path $ObsDir 'kibana-uptime-monitor-prd.json') | Out-Null
 Set-UptimeMonitor -JsonFile (Join-Path $ObsDir 'kibana-uptime-monitor-dev.json') | Out-Null
 
-# 4. Alertas: event loop por ambiente
-Write-Host '4. Alertas event loop delay (DEV / PRD)...' -ForegroundColor Yellow
+# 4. Regra legada do event loop (a atual vem do kibana-alerts-apply.ts)
 Disable-LegacyAlert -SearchName 'quiver-tap-eventloop-high'
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-eventloop-prd.json') -SearchName 'quiver-tap-eventloop-high-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-eventloop-dev.json') -SearchName 'quiver-tap-eventloop-high-dev' | Out-Null
-
-# 4a. Alertas funcionais PRD
-Write-Host '4a. Alertas funcionais (PRD)...' -ForegroundColor Yellow
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-5xx-rate-prd.json') -SearchName 'quiver-tap-5xx-rate-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-401-surge-prd.json') -SearchName 'quiver-tap-401-surge-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-ui-error-prd.json') -SearchName 'quiver-tap-ui-error-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-ui-negocio-prd.json') -SearchName 'quiver-tap-ui-negocio-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-transacao-failure-prd.json') -SearchName 'quiver-tap-transacao-failure-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-api-latency-p95-prd.json') -SearchName 'quiver-tap-api-latency-p95-prd' | Out-Null
-
-# 4c. Alertas SLO
-Write-Host '4c. Alertas SLO (PRD)...' -ForegroundColor Yellow
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-slo-availability-burn-prd.json') -SearchName 'quiver-tap-slo-availability-burn-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-slo-transacao-failure-rate-prd.json') -SearchName 'quiver-tap-slo-transacao-failure-rate-prd' | Out-Null
-Set-QuiverAlertRule -JsonFile (Join-Path $ObsDir 'kibana-alert-slo-cozinha-slow-prd.json') -SearchName 'quiver-tap-slo-cozinha-slow-prd' | Out-Null
 
 # 4b. Saved search 4xx UX
 Write-Host '4b. Saved search 4xx PRD...' -ForegroundColor Yellow
