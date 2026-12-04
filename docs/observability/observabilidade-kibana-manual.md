@@ -10,7 +10,7 @@ Guia prático para investigar **quem fez o quê**, em **qual tela**, via **qual 
 |------|-------|
 | Kibana DEV | http://localhost:5601 (login: `elastic` + senha em `deploy/observability/.env.observability`) |
 | Kibana PRD | https://kibana.quivercloud.com.br — **Cloudflare Access** (OTP + allowlist) depois login Kibana (`quiver-obs-admin`; `elastic` = break-glass). Alternativa Tailscale `:5601`. |
-| Dashboards core (TAP-199/201/202) | [Negócio](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-negocio) · [Infra](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-infra) · [Performance](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-performance) · [API](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-dash-api) |
+| Dashboards (TAP-209) | [Operação](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-operacao-prd) · [Investigar um atendimento](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-atendimento-prd) · [Negócio](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-negocio-prd) · [Saúde da plataforma](https://kibana.quivercloud.com.br/app/dashboards#/view/quiver-tap-saude-prd). Em DEV, troque `-prd` por `-dev`. Publicar: `backend/scripts/obs/kibana-dashboards-apply.ts dev` (ou `prd --confirm-prd`, só com autorização). Os antigos (Negócio, Infra, Performance, API e Jornada PRD) foram apagados em 2026-12-04. |
 | Dicionário / máscaras | `deploy/observability/field-dictionary.json` — Empresa, Vendas (R$), %, bytes no Data View |
 | Integridade negócio | Filtro `NOT attributes.quiver.evento.tipo: "venda_avulsa"` (histórico 2×). Reconcile: `.\scripts\observability\reconcile-negocio-metrics.ps1 -Target prd -Days 7` |
 | Elasticsearch DEV | http://localhost:9200 (xpack.security habilitado) |
@@ -30,7 +30,9 @@ Use **Discover** e selecione o data view conforme o ambiente:
 | **Quiver Tap Metrics PRD** | Produção (`:3001`) | `metrics-generic.otel-prd*` |
 | **Quiver Tap Metrics DEV** | Desenvolvimento (`:3002`) | `metrics-generic.otel-dev*` |
 
-**Semântica (TAP-201/202):** o Data View de métricas expõe labels didáticos (Empresa, Vendas (R$), %, bytes). O Data View de **traces** expõe Latência (ms) e Rota (template `:id`) para o dashboard **API**. Fonte: `deploy/observability/field-dictionary.json`. Reaplicar com `configure-kibana.ps1 -Target prd -ConfirmPrd`. Gerar API: `node scripts/observability/build-api-dashboard.mjs`.
+**Semântica (TAP-201/202):** o Data View de métricas expõe labels didáticos (Empresa, Vendas (R$), %, bytes). O Data View de **traces** expõe Latência (ms) e Rota (template `:id`) para o dashboard **API**. Fonte: `deploy/observability/field-dictionary.json`. Reaplicar com `configure-kibana.ps1 -Target prd -ConfirmPrd`.
+
+**PRD desde 2026-12-04 (TAP-209):** as data views *Audit PRD*, *Metrics PRD*, *Metrics infra* e *Traces PRD* foram aposentadas junto com os dashboards antigos, e o `configure-kibana.ps1` não as recria em PRD. Para navegar a trilha, use a data view **Quiver Tap Trilha Funcional PRD** (`logs-functional.otel-prd`; campos em [DICIONARIO-TRILHA-FUNCIONAL.md](DICIONARIO-TRILHA-FUNCIONAL.md)). Para outros índices, use ES|QL no Discover.
 
 > **Dica:** no seletor de data views, digite `audit` no campo *Find a data view*.
 
