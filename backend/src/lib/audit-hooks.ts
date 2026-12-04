@@ -16,7 +16,7 @@ import {
 import { screenForHttp } from './audit/semantic-screen.js';
 import { addActionEntity, createActionScope, settleAction, type ActionScope } from './functional/action-scope.js';
 import { applyActionCatalog } from './functional/action-catalog.js';
-import { addCaixaSessaoEntity, prismaCaixaLookup, type CaixaLookup } from './functional/caixa-entity.js';
+import { enrichAction, prismaEnrichmentLookup, type EnrichmentLookup } from './functional/action-enrichment.js';
 import { emitFunctionalRecord } from './functional/emit-functional.js';
 import { buildFunctionalDocument, type FunctionalDocument } from './functional/functional-document.js';
 import { snapshotObject } from './functional/object-snapshot.js';
@@ -221,7 +221,7 @@ export function registerAuditHooks(
   app: FastifyInstance,
   emit: (input: AuditEventInput) => void = emitAuditEvent,
   emitFunctional: (doc: FunctionalDocument) => void = emitFunctionalRecord,
-  caixaLookup: CaixaLookup = prismaCaixaLookup,
+  enrichmentLookup: EnrichmentLookup = prismaEnrichmentLookup,
 ): void {
   app.addHook('onRequest', async (request, reply) => {
     if (!shouldInitializeTelemetry(request.url, request.method)) return;
@@ -316,9 +316,9 @@ export function registerAuditHooks(
       // A resposta já saiu: espera o trabalho da ação que roda depois dela
       // (ex.: `void registrarTransacao(...)`) para o documento ter a frase e o SQL completos.
       await settleAction(functionalScope);
-      // Ação de comanda sempre leva a sessão de caixa (suporte filtra o turno inteiro).
+      // Empresa, sessão de caixa e cliente da comanda, para o suporte (fora do SQL da ação).
       prepareFunctionalScope(functionalScope, request, request.method, functionalRoute);
-      await addCaixaSessaoEntity(ctx, functionalScope, caixaLookup);
+      await enrichAction(ctx, functionalScope, enrichmentLookup);
       runWithTelemetryContext(ctx, () => {
         emitFunctional(buildFunctionalForRequest(ctx, functionalScope, request, request.method, functionalRoute, functionalStatus, functionalElapsed, functionalTraceId));
       });

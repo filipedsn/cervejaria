@@ -2,7 +2,7 @@
  * TAP-209 — cenário ponta a ponta da trilha funcional no DEV (API :3002).
  *
  * Estoque de 3 produtos (cozinha, bar, entrega direta) → abre caixa → abre
- * comanda → lança os 3 itens → cozinha e bar avançam até ENTREGUE → fecha a
+ * comanda com cliente fictício → lança os 3 itens → cozinha e bar avançam até ENTREGUE → fecha a
  * comanda em 2 formas de pagamento → fecha o caixa. Cada passo é uma ação
  * real da API e vira um documento em logs-functional.otel-dev.
  *
@@ -107,7 +107,11 @@ async function main(pontoVendaArg?: string) {
     const trocoInicial = 100;
     await call('caixa.abrir', 'POST', '/api/operacao/caixa/abrir', { pontoVendaId: pv, trocoInicial, produtoIds: produtos.map((p) => p.id), confirmarDataDiferente: true });
 
-    const comanda = await call<{ id: string }>('comanda.abrir', 'POST', '/api/operacao/comandas', { pontoVendaId: pv, tipo: 'APELIDO', identificador: `QA Trilha ${sufixo}` });
+    // Cliente fictício (nome QA, telefone aleatório) para a trilha mostrar nome e telefone.
+    const clienteTelefone = `2790000${String(randomBytes(2).readUInt16BE(0) % 10000).padStart(4, '0')}`;
+    const comanda = await call<{ id: string }>('comanda.abrir', 'POST', '/api/operacao/comandas', {
+      pontoVendaId: pv, tipo: 'APELIDO', identificador: `QA Trilha ${sufixo}`, clienteNome: `Cliente Fictício QA ${sufixo}`, clienteTelefone,
+    });
     await call('comanda.lancar_itens', 'POST', `/api/operacao/comandas/${comanda.id}/pedidos`, {
       idempotencyKey: randomUUID(),
       itens: [

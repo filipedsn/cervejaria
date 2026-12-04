@@ -277,7 +277,7 @@ export function buildFunctionalDocument(input: {
         ...(ctx.actor.clienteId ? { cliente_id: ctx.actor.clienteId } : {}),
         identity_source: 'server_session',
       },
-      tenant: { ...(ctx.cervejariaId ? { id: ctx.cervejariaId } : {}), slug: ctx.slug },
+      tenant: { ...(ctx.cervejariaId ? { id: ctx.cervejariaId } : {}), slug: ctx.slug, ...(typeof scope.labels?.['empresa.name'] === 'string' ? { name: scope.labels['empresa.name'] } : {}) },
       screen: screen ? { name: screen, source: 'route_derived' } : { source: 'unresolved' },
       integration: { method: http.method, route: http.route, status_code: http.statusCode },
       objects: {
@@ -318,6 +318,9 @@ export function buildFunctionalDocument(input: {
   if (ctx.actor.id) attributes['user.id'] = ctx.actor.id;
   if (ctx.actor.email) attributes['user.email'] = ctx.actor.email;
   if (ctx.actor.name) attributes['user.name'] = ctx.actor.name;
+  for (const [key, value] of Object.entries(scope.labels ?? {})) {
+    if (Array.isArray(value) ? value.length : value) attributes[key] = Array.isArray(value) && value.length === 1 ? value[0] : value;
+  }
   attributes['app.summary'] = message;
   // Uma chave por tipo: filtrar `app.entity.comanda : X` traz todas as ações daquela comanda.
   for (const [type, ids] of Object.entries(scope.entities)) {

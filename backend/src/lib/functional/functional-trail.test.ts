@@ -5,7 +5,7 @@ import Fastify from 'fastify';
 import { registerAuditHooks } from '../audit-hooks.js';
 import { registerCorrelationContext } from '../correlation-context.js';
 import { actionSpecFor, applyActionCatalog, pickPath } from './action-catalog.js';
-import { addCaixaSessaoEntity, type CaixaLookup } from './caixa-entity.js';
+import { enrichAction, type EnrichmentLookup } from './action-enrichment.js';
 import { addActionEntity, createActionScope, currentActionScope, recordExecution, settleAction, setActionFilters, setActionName, trackActionWork, type CapturedExecution } from './action-scope.js';
 import { buildDatabaseSection, buildFunctionalDocument, readableSqlScript, routeActionName, type FunctionalDocument } from './functional-document.js';
 
@@ -176,11 +176,13 @@ test('hooks: uma ação = um documento, com filtros efetivos, saída e chave = c
   await app.register(cookie);
   registerCorrelationContext(app);
   const lookupScopes: unknown[] = [];
-  const caixaLookup: CaixaLookup = {
+  const lookup: EnrichmentLookup = {
+    empresaNome: async () => undefined,
     comandasDosPedidos: async () => [],
-    sessoesDasComandas: async (ids) => { lookupScopes.push(currentActionScope()); return ids.includes('c1') ? ['s1'] : []; },
+    daComanda: async (ids) => { lookupScopes.push(currentActionScope()); return ids.includes('c1') ? { sessoes: ['s1'], clientes: ['cl1'] } : { sessoes: [], clientes: [] }; },
+    clientes: async () => [{ id: 'cl1', nome: 'Cliente Teste', telefone: '27999990000' }],
   };
-  registerAuditHooks(app, () => undefined, (doc) => docs.push(doc), caixaLookup);
+  registerAuditHooks(app, () => undefined, (doc) => docs.push(doc), lookup);
   app.get('/api/operacao/comandas', async (request) => {
     setActionName('comanda.filtrar');
     const query = request.query as Record<string, string>;
@@ -214,6 +216,9 @@ test('hooks: uma ação = um documento, com filtros efetivos, saída e chave = c
     assert.equal(lancar.attributes['app.entity.caixa_sessao'], 's1');
     assert.equal(listar.attributes['app.entity.caixa_sessao'], undefined);
     assert.deepEqual(lookupScopes, [undefined]);
+    assert.equal(lancar.attributes['app.entity.cliente'], 'cl1');
+    assert.equal(lancar.attributes['app.cliente.nome'], 'Cliente Teste');
+    assert.equal(lancar.attributes['app.cliente.telefone'], '27999990000');
     const input = ((lancar.body.app as Record<string, Record<string, unknown>>).objects.input as { data: unknown; redacted_paths: string[] });
     assert.deepEqual(input.data, { itens: [{ produtoId: 'p1', quantidade: 2, observacao: '[REDACTED]' }], token: '[REDACTED]' });
     assert.deepEqual(input.redacted_paths, ['itens[0].observacao', 'token']);
@@ -223,33 +228,56 @@ test('hooks: uma ação = um documento, com filtros efetivos, saída e chave = c
   }
 });
 
-test('caixa_sessao: pedido → comanda → sessão; respeita o que a ação já declarou; fail-open', async () => {
-  const ctx = { correlationId: 'x' } as never;
-  const lookup: CaixaLookup = {
+function fakeLookup(over: Partial<EnrichmentLookup> = {}): EnrichmentLookup {
+  return {
+    empresaNome: async (id) => (id === 'e1' ? 'Empresa Teste' : undefined),
     comandasDosPedidos: async (ids) => (ids.includes('p1') ? ['c9'] : []),
-    sessoesDasComandas: async (ids) => (ids.includes('c9') ? ['s9'] : []),
+    daComanda: async (ids) => (ids.includes('c9') ? { sessoes: ['s9'], clientes: ['cl9'] } : { sessoes: [], clientes: [] }),
+    clientes: async (ids) => ids.map((id) => ({ id, nome: `Nome ${id}`, telefone: id === 'cl9' ? '27900000000' : null })),
+    ...over,
   };
+}
 
-  const viaPedido = createActionScope('a');
-  addActionEntity('pedido', 'p1', viaPedido);
-  await addCaixaSessaoEntity(ctx, viaPedido, lookup);
-  assert.deepEqual(viaPedido.entities.comanda, ['c9']);
-  assert.deepEqual(viaPedido.entities.caixa_sessao, ['s9']);
+test('enriquecimento: empresa, pedido → comanda → sessão e cliente; vira atributo', async () => {
+  const ctx = { slug: 's', env: 'dev', actor: { type: 'usuario' }, cervejariaId: 'e1' } as never;
+  const scope = createActionScope('a');
+  addActionEntity('pedido', 'p1', scope);
+  await enrichAction(ctx, scope, fakeLookup());
+  assert.deepEqual(scope.entities.comanda, ['c9']);
+  assert.deepEqual(scope.entities.caixa_sessao, ['s9']);
+  assert.deepEqual(scope.entities.cliente, ['cl9']);
+  assert.equal(scope.labels['empresa.name'], 'Empresa Teste');
+
+  const doc = buildFunctionalDocument({ ctx, scope, http: { method: 'PATCH', route: '/api/operacao/bar/:id/status', statusCode: 200, durationMs: 5 }, facts: [], captureMode: 'driver' });
+  assert.equal(doc.attributes['empresa.name'], 'Empresa Teste');
+  assert.equal(doc.attributes['app.cliente.nome'], 'Nome cl9');
+  assert.equal(doc.attributes['app.cliente.telefone'], '27900000000');
+  assert.equal(((doc.body.app as Record<string, Record<string, unknown>>).tenant).name, 'Empresa Teste');
+});
+
+test('enriquecimento: sessão declarada pela ação prevalece; sem comanda não consulta; cliente sem telefone; fail-open', async () => {
+  const ctx = { slug: 's', env: 'dev', actor: { type: 'usuario' } } as never;
 
   const declarada = createActionScope('b');
   addActionEntity('comanda', 'c9', declarada);
   addActionEntity('caixa_sessao', 's-handler', declarada);
-  let chamadas = 0;
-  await addCaixaSessaoEntity(ctx, declarada, { comandasDosPedidos: async () => [], sessoesDasComandas: async () => { chamadas += 1; return ['outra']; } });
-  assert.equal(chamadas, 0);
+  await enrichAction(ctx, declarada, fakeLookup());
   assert.deepEqual(declarada.entities.caixa_sessao, ['s-handler']);
+  assert.deepEqual(declarada.entities.cliente, ['cl9']);
 
+  const boom = async () => { throw new Error('não devia'); };
   const semComanda = createActionScope('c');
-  await addCaixaSessaoEntity(ctx, semComanda, { comandasDosPedidos: async () => { throw new Error('não devia'); }, sessoesDasComandas: async () => { throw new Error('não devia'); } });
-  assert.equal(semComanda.entities.caixa_sessao, undefined);
+  await enrichAction(ctx, semComanda, fakeLookup({ comandasDosPedidos: boom, daComanda: boom, clientes: boom }));
+  assert.deepEqual(semComanda.entities, {});
+  assert.deepEqual(semComanda.labels, {});
 
-  const falha = createActionScope('d');
+  const vinculo = createActionScope('d');
+  addActionEntity('cliente', 'cl2', vinculo);
+  await enrichAction(ctx, vinculo, fakeLookup());
+  assert.deepEqual(vinculo.labels, { 'app.cliente.nome': ['Nome cl2'] });
+
+  const falha = createActionScope('e');
   addActionEntity('comanda', 'c9', falha);
-  await addCaixaSessaoEntity(ctx, falha, { comandasDosPedidos: async () => [], sessoesDasComandas: async () => { throw new Error('db fora'); } });
+  await enrichAction(ctx, falha, fakeLookup({ daComanda: async () => { throw new Error('db fora'); } }));
   assert.equal(falha.entities.caixa_sessao, undefined);
 });

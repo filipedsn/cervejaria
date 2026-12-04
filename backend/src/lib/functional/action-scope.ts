@@ -37,6 +37,8 @@ export type ActionScope = {
   facts: string[];
   /** Entidades de negócio tocadas pela ação (comanda, caixa_sessao, pedido…), para ligar ações do mesmo fluxo. */
   entities: Record<string, string[]>;
+  /** Rótulos legíveis resolvidos depois da resposta (empresa.name, app.cliente.nome…), viram atributos. */
+  labels: Record<string, string | string[]>;
   /** Trabalho da ação que termina depois da resposta (ex.: `void registrarTransacao(...)`). */
   pending: Set<Promise<unknown>>;
   /** Comandos SQL em andamento atribuídos à ação. */
@@ -48,7 +50,7 @@ export const MAX_EXECUTIONS_PER_ACTION = 300;
 
 export function createActionScope(id: string): ActionScope {
   const now = Date.now();
-  return { id, startedAt: now, executions: [], totalExecutions: 0, droppedExecutions: 0, txSeq: 0, objects: {}, facts: [], entities: {}, pending: new Set(), inflight: 0, lastActivityAt: now };
+  return { id, startedAt: now, executions: [], totalExecutions: 0, droppedExecutions: 0, txSeq: 0, objects: {}, facts: [], entities: {}, labels: {}, pending: new Set(), inflight: 0, lastActivityAt: now };
 }
 
 let unattributed = 0;
