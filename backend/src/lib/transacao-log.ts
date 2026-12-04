@@ -162,7 +162,7 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
 
   switch (tipo) {
     case 'COMANDA_CRIADA':
-      return `Comanda aberta — ${str(m.clienteNome) ?? 'cliente'}`;
+      return `Comanda aberta — ${str(m.clienteNome) ?? 'Avulsa'}`;
     case 'COMANDA_ITEM_ADICIONADO': {
       const q = num(m.quantidade) ?? 1;
       const vol = num(m.volumeMl);
