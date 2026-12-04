@@ -18,7 +18,11 @@ const tempoPreparoCozinhaMs = meter.createHistogram('quiver.cozinha.tempo_prepar
 });
 
 const divergenciaCaixaCentavos = meter.createCounter('quiver.caixa.divergencia_centavos', {
-  description: 'Divergencia absoluta no fechamento de caixa em centavos',
+  description: 'Divergencia absoluta no fechamento de caixa em centavos (0 quando o caixa bate)',
+});
+
+const fechamentosCaixa = meter.createCounter('quiver.caixa.fechamentos', {
+  description: 'Caixas fechados; atributo quiver.caixa.com_divergencia = sim|nao',
 });
 
 const transacaoTotal = meter.createCounter('quiver.transacao.total', {
@@ -49,10 +53,18 @@ export function recordTempoPreparoCozinha(durationMs: number): void {
   afterTransactionCommit(() => tempoPreparoCozinhaMs.record(durationMs, attrs));
 }
 
-export function recordDivergenciaCaixa(absCentavos: number): void {
-  if (absCentavos <= 0) return;
-  const attrs = businessAttrs('caixa_divergencia');
-  afterTransactionCommit(() => divergenciaCaixaCentavos.add(absCentavos, attrs));
+/**
+ * Todo fechamento de caixa, com ou sem diferença. O fechamento sem diferença também conta:
+ * é o denominador do SLO "divergência == 0 em fechamentos" (deploy/observability/sli-slo.yml)
+ * e faz o campo de divergência existir no índice mesmo quando tudo bate (valor 0).
+ */
+export function recordFechamentoCaixa(divergenciaAbsCentavos: number): void {
+  const divergencia = Math.max(0, Math.round(divergenciaAbsCentavos));
+  const attrs = { ...businessAttrs('caixa_fechamento'), 'quiver.caixa.com_divergencia': divergencia > 0 ? 'sim' : 'nao' };
+  afterTransactionCommit(() => {
+    fechamentosCaixa.add(1, attrs);
+    divergenciaCaixaCentavos.add(divergencia, attrs);
+  });
 }
 
 export function recordTransacaoMetric(

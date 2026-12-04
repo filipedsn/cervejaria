@@ -23,7 +23,7 @@ import { getProdutoIdsFromCardapioOperacao, validateProdutosCardapioOperacao } f
 import { applyBusinessSpanContext } from '../../lib/journey-span.js';
 import { registrarTransacao } from '../../lib/transacao-log.js';
 import { caixaAuditNomes } from '../../lib/operacao/caixa-audit.js';
-import { recordDivergenciaCaixa } from '../../lib/business-metrics.js';
+import { recordFechamentoCaixa } from '../../lib/business-metrics.js';
 import { centavos } from '../../lib/operacao/venda.js';
 import { diaOperacional } from '../../lib/operacao/venda.js';
 import { resumoComanda } from '../../lib/operacao/venda.js';
@@ -688,7 +688,7 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
         Math.abs(centavos(dif.cartaoDebito)) +
         Math.abs(centavos(dif.cartaoCredito))
       : 0;
-    if (divCent > 0) recordDivergenciaCaixa(divCent);
+    recordFechamentoCaixa(divCent);
     void caixaAuditNomes(cervejariaId, body.pontoVendaId).then((nomes) => registrarTransacao({
       cervejariaId,
       tipo: 'CASH_REGISTER_CLOSED',
