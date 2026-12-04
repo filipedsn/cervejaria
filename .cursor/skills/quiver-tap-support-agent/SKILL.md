@@ -15,15 +15,16 @@ Arquitetura: **VPS** só observa e grava handoff sanitizado; **PC/GPU** analisa 
 
 ## Procedimento
 
-1. Puxar handoffs (Tailscale):
+1. Ciclo piloto shadow (recomendado, TAP-204):
+
+   ```powershell
+   .\scripts\support-analyst\run-agent-pilot-cycle.ps1 -EnvName prd
+   ```
+
+2. Ou em etapas — puxar handoffs (Tailscale + volume Docker) e processar:
 
    ```powershell
    npm run analyst:pull-handoffs
-   ```
-
-2. Processar inbox no PC:
-
-   ```powershell
    npm run analyst:agent-once
    # ou offline:
    npm run analyst:agent-once -- --fixture support-analyst\test\fixtures\handoff-site-down.json
@@ -62,5 +63,6 @@ Arquitetura: **VPS** só observa e grava handoff sanitizado; **PC/GPU** analisa 
 
 - Runbook híbrido: `docs/support-analyst/TQ-SA-AGENT-01-hybrid.md`
 - Runbook aprendizado: `docs/support-analyst/TQ-SA-AGENT-02-learning-loop.md`
+- Piloto ops shadow: `docs/support-analyst/TQ-SA-AGENT-03-pilot-ops.md`
 - Triagem pontual: skill `quiver-tap-alert-triage`
-- TAP-194 / TAP-195
+- TAP-194 / TAP-195 / TAP-204

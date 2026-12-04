@@ -4,10 +4,12 @@ import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
 import { ActionError, executeAction, readAudit } from './actions.mjs';
+import { agentView, readCase } from './agent.mjs';
 import { previewRange, versionsFor } from './collectors/git.mjs';
 import { fetchPr } from './collectors/github.mjs';
 import { collectPrd, vpsHistory, vpsReport } from './collectors/prd.mjs';
 import { config, PANEL_DIR } from './config.mjs';
+import { collect } from './exec.mjs';
 import { infraView } from './infra.mjs';
 import { isAllowedAction, isTrustedLocalOperator } from './local-auth.mjs';
 import { collectSnapshot } from './snapshot.mjs';
@@ -45,7 +47,26 @@ app.get('/api/health', async () => ({ ok: true, app: 'quiver-tap-ops', version: 
 
 app.get('/api/state', async (request) => {
   const snapshot = await collectSnapshot({ force: request.query.force === '1' });
-  return { ...deriveState(snapshot), audit: readAudit(request.query.auditPage), repo: config.repo, ui: uiBuild() };
+  const agent = await collect(agentView);
+  return {
+    ...deriveState(snapshot),
+    agent: agent.ok ? agent.data : { level: 'off', title: 'Agente local: sem informação', subtitle: agent.error, task: { present: false }, flags: {}, cases: { total: 0, items: [] }, actions: [] },
+    audit: readAudit(request.query.auditPage),
+    repo: config.repo,
+    ui: uiBuild(),
+  };
+});
+
+app.get('/api/agent', async () => {
+  const agent = await collect(agentView);
+  if (!agent.ok) return { level: 'off', title: 'Agente local: sem informação', subtitle: agent.error, task: { present: false }, flags: {}, cases: { total: 0, items: [] }, actions: [] };
+  return agent.data;
+});
+
+app.get('/api/agent/cases/:id', async (request, reply) => {
+  const item = readCase(String(request.params.id ?? ''));
+  if (!item) return reply.code(404).send({ error: 'Caso não encontrado.' });
+  return item;
 });
 
 app.get('/api/audit', async (request) => readAudit(request.query.page));
