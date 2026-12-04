@@ -81,12 +81,15 @@ slis:
 
   - id: caixa_divergencia
     name: Divergência caixa
-    formula: quiver.caixa.divergencia_centavos == 0 em fechamentos
+    # Todo fechamento conta (TAP-209): quiver.caixa.fechamentos com quiver.caixa.com_divergencia = sim|nao.
+    formula: sum(quiver.caixa.fechamentos where com_divergencia = nao) / sum(quiver.caixa.fechamentos)
     slo_target: 100%
     window: 30d
     source:
       index: metrics-generic.otel-prd*
-      metric: metrics.quiver.caixa.divergencia_centavos
+      metric: metrics.quiver.caixa.fechamentos
+      split_by: attributes.quiver.caixa.com_divergencia
+      amount: metrics.quiver.caixa.divergencia_centavos
 
 error_budget:
   report_script: scripts/observability/report-slo.ps1
