@@ -3,7 +3,7 @@
 Work item: TAP-209. Gerado por `backend/scripts/obs/functional-dictionary.ts md` a partir de
 `backend/src/lib/functional/field-dictionary.ts`. Não edite à mão: altere o dicionário no código e gere de novo.
 
-Índice: `logs-functional.otel-<ambiente>`. Data view no Kibana (DEV): **Quiver Tap Trilha Funcional DEV**. Cada documento é uma ação de negócio
+Índice: `logs-functional.otel-<ambiente>`. Data view no Kibana: **Quiver Tap Trilha Funcional DEV** e **Quiver Tap Trilha Funcional PRD** (rótulos e descrições aplicados por `functional-dictionary.ts kibana [prd]`). Cada documento é uma ação de negócio
 (uma requisição à API): quem fez, onde, o que aconteceu, com quais dados e qual SQL rodou.
 
 No Kibana as colunas aparecem com o **Rótulo**; o **Campo** é o nome técnico, usado em filtros KQL.
@@ -434,4 +434,4 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 
 Nome e telefone do cliente, nome e e-mail do usuário, o e-mail digitado no login/esqueci a senha e o motivo do cancelamento ficam visíveis por decisão de produto (2026-12-03). Senha, token (inclusive o link de redefinição), CPF/CNPJ,
 cartão, endereço e observação são mascarados como `[REDACTED]` em **Dados enviados**, **Resposta** e **SQL executado**.
-Retenção do índice e acesso ao Kibana de produção: pendentes (P2-10).
+Retenção do índice: 7 dias em DEV e 30 em PRD (template `quiver-tap-functional-<ambiente>`). Acesso ao Kibana de produção: pendente (P2-10).

@@ -83,9 +83,12 @@ node --import ../scripts/node24-tsx-host.mjs --import tsx scripts/obs/functional
 # o mesmo sem gravar, falhando se o inventário estiver desatualizado (é o que o CI roda)
 npm run obs:route-coverage
 
-# dicionário: página + rótulos no Kibana DEV
+# dicionário: página + rótulos no Kibana (só grava os campos que diferem; --dry-run só mostra)
 node --import ../scripts/node24-tsx-host.mjs --import tsx scripts/obs/functional-dictionary.ts md
 node --import ../scripts/node24-tsx-host.mjs --import tsx scripts/obs/functional-dictionary.ts kibana
+# PRD: depois do merge, quando field-dictionary.ts mudar. Mutação em produção: só com autorização do usuário.
+# Só altera a data view quiver-tap-functional-prd (título logs-functional.otel-prd); recusa host local.
+node --import ../scripts/node24-tsx-host.mjs --import tsx scripts/obs/functional-dictionary.ts kibana prd --dry-run
 ```
 
 A prova no DEV (simulação do dia, cenários por área, validação no Elastic e limpeza) está em [references/validacao-dev.md](references/validacao-dev.md).
