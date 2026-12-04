@@ -1,5 +1,5 @@
 import type { TransacaoTipo } from '@prisma/client';
-import { formatTransacaoDescricao } from '../transacao-log.js';
+import { brl, formatTransacaoDescricao } from '../transacao-log.js';
 
 function str(v: unknown): string | undefined {
   return typeof v === 'string' && v.length > 0 ? v : undefined;
@@ -80,6 +80,14 @@ function productNamesFromPayload(metadata: Record<string, unknown>): string[] {
   return names;
 }
 
+/** Saldo do produto movimentado depois da movimentação (payload.saldos da resposta). */
+function saldoDoProduto(m: Record<string, unknown>): number | undefined {
+  const saldos = asRecord(m.payload)?.saldos;
+  if (!Array.isArray(saldos)) return undefined;
+  const row = saldos.map(asRecord).find((r) => r?.produtoId === m.produtoId);
+  return typeof row?.quantidade === 'number' ? row.quantidade : undefined;
+}
+
 function clienteLabel(metadata: Record<string, unknown>): string | undefined {
   const c = extractClienteFromMeta(metadata);
   if (c.nome && c.telefone) return `${c.nome} / ${c.telefone}`;
@@ -122,7 +130,7 @@ export function formatSemanticFact(tipo: TransacaoTipo, metadata: unknown): stri
       const primeiro = asRecord(pagamentos[0]);
       const forma = str(primeiro?.forma) ?? 'pagamento';
       const valor = typeof primeiro?.valor === 'number' ? primeiro.valor : undefined;
-      const valorTxt = valor != null ? ` R$ ${valor.toFixed(2)}` : '';
+      const valorTxt = valor != null ? ` ${brl(valor)}` : '';
       if (cliente) return `Recebeu ${forma}${valorTxt} da comanda de ${cliente}`;
       break;
     }
@@ -132,6 +140,15 @@ export function formatSemanticFact(tipo: TransacaoTipo, metadata: unknown): stri
       const alvo = str(m.produtoNome) ?? produto;
       if (alvo) {
         if (m._errorMessage) return `Erro ao editar o estoque de ${alvo}: ${String(m._errorMessage)}`;
+        const qtd = typeof m.quantidade === 'number' ? m.quantidade : undefined;
+        const saldo = saldoDoProduto(m);
+        const depois = saldo != null ? ` (saldo: ${saldo})` : '';
+        if (op === 'entrada' && qtd != null) return `Entrada de ${qtd} no estoque de ${alvo}${depois}`;
+        if (op === 'saida' && qtd != null) {
+          const detalhes = [str(m.tipo)?.toLocaleLowerCase('pt-BR').replaceAll('_', ' '), saldo != null ? `saldo: ${saldo}` : undefined].filter(Boolean);
+          return `Saída de ${qtd} do estoque de ${alvo}${detalhes.length ? ` (${detalhes.join('; ')})` : ''}`;
+        }
+        if (op === 'ajuste' && typeof m.quantidadeNova === 'number') return `Estoque de ${alvo} ajustado para ${m.quantidadeNova}`;
         return `Estoque ${op} de ${alvo}`;
       }
       break;

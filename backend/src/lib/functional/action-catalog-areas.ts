@@ -36,6 +36,12 @@ const nomeado = (frase: string, embrulho?: string) => (objects: Objects) => {
   return nome ? `${frase}: ${nome}` : frase;
 };
 const fixo = (frase: string) => () => frase;
+/** "Torneira 1 cadastrada com Pilsen". Número e chope vêm da resposta (a tap salva). */
+const fraseTorneira = (verbo: string) => ({ output, input }: Objects) => {
+  const numero = get(output, 'numero') ?? get(input, 'numero');
+  const chope = get(get(output, 'produto'), 'nome');
+  return `Torneira${typeof numero === 'number' ? ` ${numero}` : ''} ${verbo}${typeof chope === 'string' && chope ? ` com ${chope}` : ''}`;
+};
 
 const ativo = (objects: Objects, objeto: string) => {
   const valor = get(objects.input, 'ativo');
@@ -231,8 +237,8 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
 
   // Torneiras e trailers.
   'GET /api/taps': { name: 'tap.listar' },
-  'POST /api/taps': { name: 'tap.criar', entities: [out('tap', 'id')], describe: nomeado('Torneira cadastrada') },
-  'PUT /api/taps/:id': { name: 'tap.alterar', describe: nomeado('Torneira alterada') },
+  'POST /api/taps': { name: 'tap.criar', entities: [out('tap', 'id')], describe: fraseTorneira('cadastrada') },
+  'PUT /api/taps/:id': { name: 'tap.alterar', describe: fraseTorneira('alterada') },
   'DELETE /api/taps/:id': { name: 'tap.excluir', describe: fixo('Torneira excluída') },
   'PATCH /api/taps/:id/ativo': { name: 'tap.ativar_desativar', describe: (o) => ativo(o, 'Torneira') },
   'GET /api/operacao/caixa/taps': { name: 'caixa.listar_taps' },

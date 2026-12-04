@@ -633,7 +633,7 @@ test('balcão: confirmação de pedido servido diz quantos pedidos e liga os ped
 test('frases de transação: pedido do portal com número da comanda, pagamento sem jargão, logout', () => {
   assert.equal(formatTransacaoDescricao('PORTAL_PEDIDO_CRIADO', { comandaId: 'cm1', numero: 32, pedidoNumero: 140 }), 'Pedido nº 140 feito pelo portal na comanda nº 32');
   assert.equal(formatTransacaoDescricao('PORTAL_PEDIDO_CRIADO', { comandaId: 'cm1' }), 'Pedido feito pelo portal — comanda cm1');
-  assert.equal(formatTransacaoDescricao('SALE_PAYMENT_RECORDED', { pagamentos: [{ forma: 'PIX', valor: 31 }] }), 'Pagamento recebido (PIX R$ 31.00)');
+  assert.equal(formatTransacaoDescricao('SALE_PAYMENT_RECORDED', { pagamentos: [{ forma: 'PIX', valor: 31 }] }), 'Pagamento recebido (PIX R$ 31,00)');
   const logout = createActionScope('logout');
   applyActionCatalog(logout, 'POST', '/api/auth/logout', 200);
   assert.equal(logout.description, 'Saiu do sistema (sessão encerrada neste aparelho)');
@@ -772,4 +772,18 @@ test('portal: abertura da comanda diz o número e se o cliente voltou a ela', ()
   assert.equal(formatTransacaoDescricao('COMANDA_CRIADA', { origem: 'PORTAL_PDV', numero: 7, reused: false }), 'Cliente abriu a comanda nº 7 pelo portal');
   assert.equal(formatTransacaoDescricao('COMANDA_CRIADA', { origem: 'PORTAL_PDV', numero: 7, reused: true }), 'Cliente voltou à comanda nº 7 pelo portal');
   assert.equal(formatTransacaoDescricao('COMANDA_CRIADA', { clienteNome: 'Mesa 3' }), 'Comanda aberta — Mesa 3');
+});
+
+test('TAP-209 rodada 4: frases de comanda aberta, estoque, torneira e valores em reais', () => {
+  assert.equal(formatTransacaoDescricao('COMANDA_CRIADA', { identificador: 'Mesa do canto', tipo: 'APELIDO', numero: 7 }), 'Comanda nº 7 aberta — Mesa do canto');
+  assert.equal(formatTransacaoDescricao('COMANDA_CRIADA', { identificador: '5', tipo: 'MESA', numero: 8 }), 'Comanda nº 8 aberta — mesa 5');
+  assert.equal(formatTransacaoDescricao('COMANDA_CRIADA', {}), 'Comanda aberta — avulsa');
+  assert.equal(formatTransacaoDescricao('CASH_REGISTER_OPENED', { trocoInicial: 100 }), 'Caixa aberto — troco R$ 100,00');
+  const saldos = [{ produtoId: 'p1', nome: 'Água', quantidade: 62 }, { produtoId: 'p2', nome: 'Coco', quantidade: 3 }];
+  assert.equal(formatSemanticFact('INVENTORY_MOVEMENT', { operacao: 'entrada', produtoId: 'p1', quantidade: 50, produtoNome: 'Água', payload: { saldos } }), 'Entrada de 50 no estoque de Água (saldo: 62)');
+  assert.equal(formatSemanticFact('INVENTORY_MOVEMENT', { operacao: 'saida', tipo: 'CONSUMO_INTERNO', produtoId: 'p2', quantidade: 1, produtoNome: 'Coco', payload: { saldos } }), 'Saída de 1 do estoque de Coco (consumo interno; saldo: 3)');
+  assert.equal(formatSemanticFact('INVENTORY_MOVEMENT', { operacao: 'ajuste', produtoId: 'p1', quantidadeNova: 40, produtoNome: 'Água' }), 'Estoque de Água ajustado para 40');
+  const tap = actionSpecFor('POST', '/api/taps')!;
+  assert.equal(tap.describe!({ input: { numero: 1 }, output: { numero: 1, produto: { nome: 'Pilsen' } } }), 'Torneira 1 cadastrada com Pilsen');
+  assert.equal(tap.describe!({ input: { numero: 2 } }), 'Torneira 2 cadastrada');
 });

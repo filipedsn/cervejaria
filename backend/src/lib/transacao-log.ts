@@ -160,6 +160,9 @@ function num(v: unknown): number | undefined {
   return undefined;
 }
 
+/** Valor em reais com vírgula, como a tela mostra: 31 vira "R$ 31,00". */
+export const brl = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+
 export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown): string {
   const m = (metadata && typeof metadata === 'object' ? metadata : {}) as Record<string, unknown>;
 
@@ -173,7 +176,13 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
         const n = num(m.numero);
         return `Cliente ${m.reused ? 'voltou à' : 'abriu a'} comanda${n != null ? ` nº ${n}` : ''} pelo portal`;
       }
-      return `Comanda aberta — ${str(m.clienteNome) ?? 'Avulsa'}`;
+      {
+        // Abertura pelo balcão: número visível e como a equipe identificou a comanda.
+        const n = num(m.numero);
+        const ident = str(m.identificador);
+        const quem = str(m.clienteNome) ?? (m.tipo === 'MESA' && ident ? `mesa ${ident}` : ident);
+        return `Comanda${n != null ? ` nº ${n}` : ''} aberta — ${quem ?? 'avulsa'}`;
+      }
     case 'COMANDA_ITEM_ADICIONADO': {
       const q = num(m.quantidade) ?? 1;
       const vol = num(m.volumeMl);
@@ -186,7 +195,7 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
       return `− ${q}x ${prod} removido`;
     }
     case 'COMANDA_DESCONTO_APLICADO':
-      return `Desconto de R$ ${(num(m.desconto) ?? 0).toFixed(2)} na comanda`;
+      return `Desconto de ${brl((num(m.desconto) ?? 0))} na comanda`;
     case 'COMANDA_FECHADA': {
       const total = num(m.total);
       const pagamentos = Array.isArray(m.pagamentos) ? m.pagamentos : [];
@@ -195,10 +204,10 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
           const row = p as Record<string, unknown>;
           const forma = PAYMENT_LABELS[String(row.forma)] ?? String(row.forma);
           const valor = num(row.valor);
-          return valor != null ? `${forma} R$ ${valor.toFixed(2)}` : forma;
+          return valor != null ? `${forma} ${brl(valor)}` : forma;
         })
         .join(', ');
-      return `Comanda fechada${total != null ? ` — R$ ${total.toFixed(2)}` : ''}${formas ? ` (${formas})` : ''}`;
+      return `Comanda fechada${total != null ? ` — ${brl(total)}` : ''}${formas ? ` (${formas})` : ''}`;
     }
     case 'COMANDA_CANCELADA':
       return `Comanda cancelada${str(m.clienteNome) ? ` — ${m.clienteNome}` : ''}`;
@@ -217,9 +226,9 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
     case 'EVENTO_CARDAPIO_ATUALIZADO':
       return `Cardápio do evento atualizado`;
     case 'EVENTO_CAIXA_ABERTO':
-      return `Caixa do evento aberto — troco R$ ${(num(m.trocoInicial) ?? 0).toFixed(2)}`;
+      return `Caixa do evento aberto — troco ${brl((num(m.trocoInicial) ?? 0))}`;
     case 'EVENTO_CAIXA_MOVIMENTO':
-      return `${str(m.tipo) ?? 'Movimento'} no caixa do evento — R$ ${(num(m.valor) ?? 0).toFixed(2)}`;
+      return `${str(m.tipo) ?? 'Movimento'} no caixa do evento — ${brl((num(m.valor) ?? 0))}`;
     case 'EVENTO_CAIXA_FECHADO':
       return `Caixa do evento fechado`;
     case 'TAP_CHOPE_POSICIONADO': {
@@ -235,19 +244,19 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
     case 'TAP_ATIVO_ALTERADO':
       return `Tap ${num(m.tapNumero) ?? '?'} ${m.ativo === false ? 'inativado' : 'reativado'}`;
     case 'CASH_REGISTER_OPENED':
-      return `Caixa aberto — troco R$ ${(num(m.trocoInicial) ?? 0).toFixed(2)}`;
+      return `Caixa aberto — troco ${brl((num(m.trocoInicial) ?? 0))}`;
     case 'CASH_MOVEMENT_RECORDED':
-      return `${str(m.tipo) ?? 'Movimento'} R$ ${(num(m.valor) ?? 0).toFixed(2)}`;
+      return `${str(m.tipo) ?? 'Movimento'} ${brl((num(m.valor) ?? 0))}`;
     case 'CASH_MOVEMENT_CORRECTED':
-      return `Movimento de caixa corrigido — R$ ${(num(m.valorOriginal) ?? 0).toFixed(2)} → R$ ${(num(m.valorCorrigido) ?? 0).toFixed(2)}`;
+      return `Movimento de caixa corrigido — ${brl((num(m.valorOriginal) ?? 0))} → ${brl((num(m.valorCorrigido) ?? 0))}`;
     case 'CASH_REGISTER_CLOSED':
-      return `Caixa fechado${num(m.divergenciaCentavos) != null ? ` — divergência R$ ${((num(m.divergenciaCentavos) ?? 0) / 100).toFixed(2)}` : ''}`;
+      return `Caixa fechado${num(m.divergenciaCentavos) != null ? ` — divergência ${brl(((num(m.divergenciaCentavos) ?? 0) / 100))}` : ''}`;
     case 'CASH_REGISTER_ADMINISTRATIVE_CLOSED':
       return `Caixa encerrado administrativamente — conferência financeira pendente`;
     case 'COMANDA_CRIADA':
       return `Comanda operacao ${str(m.identificador) ?? ''}`.trim();
     case 'COMANDA_FECHADA':
-      return `Comanda operacao fechada — R$ ${(num(m.total) ?? 0).toFixed(2)}`;
+      return `Comanda operacao fechada — ${brl((num(m.total) ?? 0))}`;
     case 'COMANDA_CANCELADA':
       return `Comanda operacao cancelada — ${str(m.identificador) ?? ''}`;
     case 'KITCHEN_ORDER_CREATED': {
@@ -261,13 +270,13 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
           const row = p as Record<string, unknown>;
           const forma = PAYMENT_LABELS[String(row.forma)] ?? String(row.forma);
           const valor = num(row.valor);
-          return valor != null ? `${forma} R$ ${valor.toFixed(2)}` : forma;
+          return valor != null ? `${forma} ${brl(valor)}` : forma;
         })
         .join(', ');
       return `Pagamento recebido${formas ? ` (${formas})` : ''}`;
     }
     case 'COMANDA_GRUPO_FECHADO':
-      return `Grupo de comandas fechado — ${num(m.qtdComandas) ?? '?'} conta(s), R$ ${(num(m.totalGrupo) ?? 0).toFixed(2)}`;
+      return `Grupo de comandas fechado — ${num(m.qtdComandas) ?? '?'} conta(s), ${brl((num(m.totalGrupo) ?? 0))}`;
     case 'KITCHEN_ORDER_STATUS_CHANGED':
       return `Pedido ${str(m.estacao) === 'BAR' ? 'bar' : 'cozinha'} ${str(m.statusAnterior) ?? '?'} → ${str(m.status) ?? '?'}`;
     case 'INVENTORY_MOVEMENT':
@@ -275,7 +284,7 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
     case 'COMANDA_DESCONTO_APLICADO':
       return `Desconto ${num(m.desconto) ?? 0}% na comanda`;
     case 'SALE_COMPLETED':
-      return `Venda avulsa — R$ ${(num(m.total) ?? 0).toFixed(2)}`;
+      return `Venda avulsa — ${brl((num(m.total) ?? 0))}`;
     case 'PORTAL_PEDIDO_CRIADO':
       return num(m.numero) != null
         ? `Pedido${num(m.pedidoNumero) != null ? ` nº ${num(m.pedidoNumero)}` : ''} feito pelo portal na comanda nº ${num(m.numero)}${num(m.itemCount) != null ? ` — ${num(m.itemCount)} item(ns)` : ''}`
