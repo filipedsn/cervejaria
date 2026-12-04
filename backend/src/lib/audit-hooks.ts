@@ -16,6 +16,7 @@ import {
 import { screenForHttp } from './audit/semantic-screen.js';
 import { addActionEntity, createActionScope, settleAction, type ActionScope } from './functional/action-scope.js';
 import { applyActionCatalog } from './functional/action-catalog.js';
+import { addCaixaSessaoEntity, prismaCaixaLookup, type CaixaLookup } from './functional/caixa-entity.js';
 import { emitFunctionalRecord } from './functional/emit-functional.js';
 import { buildFunctionalDocument, type FunctionalDocument } from './functional/functional-document.js';
 import { snapshotObject } from './functional/object-snapshot.js';
@@ -188,6 +189,13 @@ export function addRouteEntities(scope: ActionScope, route: string, params: unkn
   });
 }
 
+/** Objetos padrão, entidades da rota e catálogo. Idempotente. */
+function prepareFunctionalScope(scope: ActionScope, request: FastifyRequest, method: string, route: string): void {
+  fillDefaultObjects(scope, request, route);
+  addRouteEntities(scope, route, request.params);
+  applyActionCatalog(scope, method, route);
+}
+
 export function buildFunctionalForRequest(
   ctx: TelemetryContext,
   scope: ActionScope,
@@ -198,9 +206,7 @@ export function buildFunctionalForRequest(
   elapsedMs: number,
   traceId: string | undefined = trace.getActiveSpan()?.spanContext().traceId,
 ): FunctionalDocument {
-  fillDefaultObjects(scope, request, route);
-  addRouteEntities(scope, route, request.params);
-  applyActionCatalog(scope, method, route);
+  prepareFunctionalScope(scope, request, method, route);
   return buildFunctionalDocument({
     ctx,
     scope,
@@ -215,6 +221,7 @@ export function registerAuditHooks(
   app: FastifyInstance,
   emit: (input: AuditEventInput) => void = emitAuditEvent,
   emitFunctional: (doc: FunctionalDocument) => void = emitFunctionalRecord,
+  caixaLookup: CaixaLookup = prismaCaixaLookup,
 ): void {
   app.addHook('onRequest', async (request, reply) => {
     if (!shouldInitializeTelemetry(request.url, request.method)) return;
@@ -309,6 +316,9 @@ export function registerAuditHooks(
       // A resposta já saiu: espera o trabalho da ação que roda depois dela
       // (ex.: `void registrarTransacao(...)`) para o documento ter a frase e o SQL completos.
       await settleAction(functionalScope);
+      // Ação de comanda sempre leva a sessão de caixa (suporte filtra o turno inteiro).
+      prepareFunctionalScope(functionalScope, request, request.method, functionalRoute);
+      await addCaixaSessaoEntity(ctx, functionalScope, caixaLookup);
       runWithTelemetryContext(ctx, () => {
         emitFunctional(buildFunctionalForRequest(ctx, functionalScope, request, request.method, functionalRoute, functionalStatus, functionalElapsed, functionalTraceId));
       });

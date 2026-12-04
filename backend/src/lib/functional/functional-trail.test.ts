@@ -5,7 +5,8 @@ import Fastify from 'fastify';
 import { registerAuditHooks } from '../audit-hooks.js';
 import { registerCorrelationContext } from '../correlation-context.js';
 import { actionSpecFor, applyActionCatalog, pickPath } from './action-catalog.js';
-import { addActionEntity, createActionScope, recordExecution, settleAction, setActionFilters, setActionName, trackActionWork, type CapturedExecution } from './action-scope.js';
+import { addCaixaSessaoEntity, type CaixaLookup } from './caixa-entity.js';
+import { addActionEntity, createActionScope, currentActionScope, recordExecution, settleAction, setActionFilters, setActionName, trackActionWork, type CapturedExecution } from './action-scope.js';
 import { buildDatabaseSection, buildFunctionalDocument, readableSqlScript, routeActionName, type FunctionalDocument } from './functional-document.js';
 
 process.env.FUNCTIONAL_TRAIL = '1';
@@ -174,7 +175,12 @@ test('hooks: uma ação = um documento, com filtros efetivos, saída e chave = c
   const app = Fastify();
   await app.register(cookie);
   registerCorrelationContext(app);
-  registerAuditHooks(app, () => undefined, (doc) => docs.push(doc));
+  const lookupScopes: unknown[] = [];
+  const caixaLookup: CaixaLookup = {
+    comandasDosPedidos: async () => [],
+    sessoesDasComandas: async (ids) => { lookupScopes.push(currentActionScope()); return ids.includes('c1') ? ['s1'] : []; },
+  };
+  registerAuditHooks(app, () => undefined, (doc) => docs.push(doc), caixaLookup);
   app.get('/api/operacao/comandas', async (request) => {
     setActionName('comanda.filtrar');
     const query = request.query as Record<string, string>;
@@ -204,6 +210,10 @@ test('hooks: uma ação = um documento, com filtros efetivos, saída e chave = c
 
     assert.equal(lancar.attributes['app.action.name'], 'comanda.lancar_itens');
     assert.equal(lancar.attributes['app.entity.comanda'], 'c1');
+    // Ação de comanda leva a sessão de caixa; a consulta roda fora da ação (não entra no SQL dela).
+    assert.equal(lancar.attributes['app.entity.caixa_sessao'], 's1');
+    assert.equal(listar.attributes['app.entity.caixa_sessao'], undefined);
+    assert.deepEqual(lookupScopes, [undefined]);
     const input = ((lancar.body.app as Record<string, Record<string, unknown>>).objects.input as { data: unknown; redacted_paths: string[] });
     assert.deepEqual(input.data, { itens: [{ produtoId: 'p1', quantidade: 2, observacao: '[REDACTED]' }], token: '[REDACTED]' });
     assert.deepEqual(input.redacted_paths, ['itens[0].observacao', 'token']);
@@ -211,4 +221,35 @@ test('hooks: uma ação = um documento, com filtros efetivos, saída e chave = c
   } finally {
     await app.close();
   }
+});
+
+test('caixa_sessao: pedido → comanda → sessão; respeita o que a ação já declarou; fail-open', async () => {
+  const ctx = { correlationId: 'x' } as never;
+  const lookup: CaixaLookup = {
+    comandasDosPedidos: async (ids) => (ids.includes('p1') ? ['c9'] : []),
+    sessoesDasComandas: async (ids) => (ids.includes('c9') ? ['s9'] : []),
+  };
+
+  const viaPedido = createActionScope('a');
+  addActionEntity('pedido', 'p1', viaPedido);
+  await addCaixaSessaoEntity(ctx, viaPedido, lookup);
+  assert.deepEqual(viaPedido.entities.comanda, ['c9']);
+  assert.deepEqual(viaPedido.entities.caixa_sessao, ['s9']);
+
+  const declarada = createActionScope('b');
+  addActionEntity('comanda', 'c9', declarada);
+  addActionEntity('caixa_sessao', 's-handler', declarada);
+  let chamadas = 0;
+  await addCaixaSessaoEntity(ctx, declarada, { comandasDosPedidos: async () => [], sessoesDasComandas: async () => { chamadas += 1; return ['outra']; } });
+  assert.equal(chamadas, 0);
+  assert.deepEqual(declarada.entities.caixa_sessao, ['s-handler']);
+
+  const semComanda = createActionScope('c');
+  await addCaixaSessaoEntity(ctx, semComanda, { comandasDosPedidos: async () => { throw new Error('não devia'); }, sessoesDasComandas: async () => { throw new Error('não devia'); } });
+  assert.equal(semComanda.entities.caixa_sessao, undefined);
+
+  const falha = createActionScope('d');
+  addActionEntity('comanda', 'c9', falha);
+  await addCaixaSessaoEntity(ctx, falha, { comandasDosPedidos: async () => [], sessoesDasComandas: async () => { throw new Error('db fora'); } });
+  assert.equal(falha.entities.caixa_sessao, undefined);
 });
