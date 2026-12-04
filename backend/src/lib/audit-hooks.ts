@@ -6,6 +6,7 @@ import { summarizeRequestPayload } from './audit/request-payload.js';
 import { describeHttpAction } from './audit/describe.js';
 import { emitAuditEvent } from './audit/emit-audit-event.js';
 import type { AuditEventInput } from './audit/emit-audit-event.js';
+import { beginDbAggregateScope, flushDbAggregatesToActiveSpan, type DbAggregateState } from './journey-span.js';
 import {
   applyTelemetryContext,
   enterTelemetryContext,
@@ -102,6 +103,7 @@ export function buildHttpAuditMetadata(
 type AuditRequest = FastifyRequest & {
   telemetryCtx?: Awaited<ReturnType<typeof resolveTelemetryFromRequest>>;
   auditResponseError?: Record<string, unknown>;
+  dbAgg?: DbAggregateState;
 };
 
 /** Trilha funcional (um documento por ação). Só com FUNCTIONAL_TRAIL=1: o merge não muda PRD. */
@@ -264,8 +266,10 @@ export function registerAuditHooks(
       request,
     );
     enterTelemetryContext(ctx);
+    const req = request as AuditRequest;
+    req.dbAgg = beginDbAggregateScope(req.dbAgg);
     applyTelemetryContext(ctx);
-    (request as AuditRequest).telemetryCtx = ctx;
+    req.telemetryCtx = ctx;
   });
 
   app.addHook('onSend', async (request, reply, payload) => {
@@ -297,10 +301,17 @@ export function registerAuditHooks(
     const ctx = withHttpRoute(base, request);
     req.telemetryCtx = ctx;
     enterTelemetryContext(ctx);
+    req.dbAgg = beginDbAggregateScope(req.dbAgg);
     applyTelemetryContext(ctx);
   });
 
   app.addHook('onResponse', async (request, reply) => {
+    if (shouldInitializeTelemetry(request.url, request.method)) {
+      const req = request as AuditRequest;
+      if (req.dbAgg) beginDbAggregateScope(req.dbAgg);
+      try { flushDbAggregatesToActiveSpan(); } catch { /* fail open */ }
+    }
+
     if (shouldSkipFunctional(request.url, request.method)) return;
     const polling = isPollingGet(request.url, request.method);
 

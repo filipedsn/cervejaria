@@ -94,12 +94,17 @@ async function registrarTransacaoAgora(
         : `transacao.${input.tipo.toLowerCase()}`;
     // Frase semântica antes da redação: redactObject corta árvore profunda com [MAX_DEPTH]
     // e apagaria nome de produto/cliente na mensagem.
+    const entityType =
+      input.entidadeTipo
+      ?? (input.comandaId ? 'comanda' : undefined)
+      ?? (input.tipo.startsWith('CASH_REGISTER') ? 'SessaoCaixaOperacao' : undefined);
+    const entityId = input.entidadeId ?? input.comandaId ?? undefined;
     emitAuditEvent({
       action,
       message: describeTransacao(input.tipo, metaObj),
       outcome: 'success',
-      entityType: input.entidadeTipo ?? undefined,
-      entityId: input.entidadeId ?? undefined,
+      entityType,
+      entityId,
       cervejariaId: input.cervejariaId,
       slug,
       metadata: {

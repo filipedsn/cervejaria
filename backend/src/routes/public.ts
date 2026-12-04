@@ -540,6 +540,7 @@ export async function publicRoutes(app: FastifyInstance) {
           comandaId: session.comandaId,
           numero: resultado.comanda.numero ?? null,
           pedidoNumero: pedido.numero ?? null,
+          operation: 'portal.pedido.criar',
         },
       });
     }
@@ -617,7 +618,7 @@ export async function publicRoutes(app: FastifyInstance) {
       });
       // Trilha funcional: o cliente que se identificou no QR code é o autor da ação.
       setActionIdentity({ actor: { type: 'cliente-pdv', id: result.clienteId, clienteId: result.clienteId }, cervejariaId: cervejaria.id });
-      void registrarTransacao({ cervejariaId: cervejaria.id, tipo: 'COMANDA_CRIADA', comandaId: result.comanda.id, metadata: { origem: 'PORTAL_PDV', pontoVendaId, ocorrenciaId: result.comanda.ocorrenciaId ?? null, reused: result.reused, numero: result.comanda.numero }, payload: { numero: result.comanda.numero, identificador: result.comanda.identificador, ocorrenciaId: result.comanda.ocorrenciaId ?? null } });
+      void registrarTransacao({ cervejariaId: cervejaria.id, tipo: 'COMANDA_CRIADA', comandaId: result.comanda.id, entidadeTipo: 'comanda', entidadeId: result.comanda.id, metadata: { origem: 'PORTAL_PDV', pontoVendaId, ocorrenciaId: result.comanda.ocorrenciaId ?? null, reused: result.reused, numero: result.comanda.numero, operation: 'portal.comanda.abrir' }, payload: { numero: result.comanda.numero, identificador: result.comanda.identificador, ocorrenciaId: result.comanda.ocorrenciaId ?? null } });
       if (!result.reused) {
         emitToCervejaria(app.io, cervejaria.id, { type: 'comanda:created', data: result.comanda });
       }

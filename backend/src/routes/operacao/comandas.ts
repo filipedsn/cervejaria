@@ -803,8 +803,9 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
         tipo: 'KITCHEN_ORDER_CREATED',
         usuarioId: user.sub,
         comandaId: comanda.id,
-        entidadeId: pedido.id,
-        metadata: { pedidoNumero: pedido.numero, qtdItens: body.itens.length, abertura: true },
+        entidadeTipo: 'comanda',
+        entidadeId: comanda.id,
+        metadata: { operation: 'comanda.itens.incluir', pedidoNumero: pedido.numero, qtdItens: body.itens.length, abertura: true },
         payload: { comanda: resumo, pedido, observacao: body.observacao ?? null },
       });
     }
@@ -923,8 +924,13 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       tipo: 'KITCHEN_ORDER_CREATED',
       usuarioId: user.sub,
       comandaId: comanda.id,
-      entidadeId: pedidos[0]?.id,
-      metadata: { pedidos: pedidos.map((pedido) => ({ id: pedido.id, numero: pedido.numero })), qtdItens: body.itens.length },
+      entidadeTipo: 'comanda',
+      entidadeId: comanda.id,
+      metadata: {
+        operation: 'comanda.itens.incluir',
+        pedidos: pedidos.map((pedido) => ({ id: pedido.id, numero: pedido.numero })),
+        qtdItens: body.itens.length,
+      },
       payload: { comanda: resumo, pedidos, observacao: body.observacao ?? null },
     });
 
@@ -1144,7 +1150,9 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
         tipo: 'SALE_PAYMENT_RECORDED',
         usuarioId: user.sub,
         comandaId: comanda.id,
-        metadata: { pagamentos, total: resumoFechada.total },
+        entidadeTipo: 'comanda',
+        entidadeId: comanda.id,
+        metadata: { operation: 'comanda.fechar', pagamentos, total: resumoFechada.total },
         payload: resumoFechada,
       });
     }

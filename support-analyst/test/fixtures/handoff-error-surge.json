@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "handoffId": "fixture00000002",
+  "kind": "FIRING",
+  "detectorId": "error-log-surge",
+  "title": "Surto de erros na API",
+  "severity": "SEV2",
+  "environment": "prd",
+  "detail": "48 logs ERROR nos últimos 5 min (limite 20)",
+  "firingSince": "2026-11-30T23:00:00.000Z",
+  "eventAt": "2026-11-30T23:05:00.000Z",
+  "nextStep": "Abrir a jornada no Kibana e conferir correlationId recente no Elastic PRD."
+}

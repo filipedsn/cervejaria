@@ -2,6 +2,7 @@ import { metrics } from '@opentelemetry/api';
 import { isPrismaError } from './prisma-errors.js';
 
 import { logger } from './logger.js';
+import { recordDbStatement } from './journey-span.js';
 import {
   getTelemetryContext,
   runWithTelemetryContext,
@@ -221,6 +222,7 @@ export async function observeDbOperation<T>(
   try {
     const result = await execute();
     const durationMs = Math.max(0, now() - start);
+    try { recordDbStatement(durationMs); } catch { /* fail open */ }
     if (durationMs >= slowDbThresholdMs()) {
       safeLog(contextLogger, 'warn',
         { event: 'db.operation.slow', model: operation.model, operation: operation.operation, durationMs },
@@ -229,7 +231,9 @@ export async function observeDbOperation<T>(
     }
     return result;
   } catch (error) {
-    logDbOperationFailure(operation, Math.max(0, now() - start), error, contextLogger);
+    const durationMs = Math.max(0, now() - start);
+    try { recordDbStatement(durationMs); } catch { /* fail open */ }
+    logDbOperationFailure(operation, durationMs, error, contextLogger);
     throw error;
   }
 }

@@ -20,6 +20,7 @@ import {
 } from '../../lib/operacao/caixa.js';
 import { getCardapioTurno, salvarCardapioTurno, alterarPrecoCardapioTurno } from '../../lib/operacao/sessao-cardapio.js';
 import { getProdutoIdsFromCardapioOperacao, validateProdutosCardapioOperacao } from '../../lib/operacao/cardapio.js';
+import { applyBusinessSpanContext } from '../../lib/journey-span.js';
 import { registrarTransacao } from '../../lib/transacao-log.js';
 import { caixaAuditNomes } from '../../lib/operacao/caixa-audit.js';
 import { recordDivergenciaCaixa } from '../../lib/business-metrics.js';
@@ -479,6 +480,13 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
       const result = await posicionarChopeNoPdv({ sessaoCaixaId: sessao.id, pontoVendaId: body.pontoVendaId, tapId, produtoId: body.produtoId, cervejariaId });
       if ('error' in result) return reply.status(400).send({ error: result.error });
       addActionFact(fraseTrocaChope(result.tapNumero, result.chopeAnterior, result.chopeNovo));
+      applyBusinessSpanContext({
+        action: 'tap.chope_posicionado',
+        entityType: 'Tap',
+        entityId: tapId,
+        operation: 'caixa.tap.chope.posicionar',
+        metadata: { pontoVendaId: body.pontoVendaId, produtoId: body.produtoId },
+      });
       return { pontoVendaId: body.pontoVendaId, taps: await listTapsComChopeAtualPdv(sessao.id, body.pontoVendaId, cervejariaId), message: 'Montagem atualizada'};
     }
     const trailerId = await resolverTrailerSessao(sessao, cervejariaId);
@@ -492,6 +500,13 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
     });
     if ('error' in result) return reply.status(400).send({ error: result.error });
     addActionFact(fraseTrocaChope(result.tapNumero, result.chopeAnterior, result.chopeNovo));
+    applyBusinessSpanContext({
+      action: 'tap.chope_posicionado',
+      entityType: 'Tap',
+      entityId: tapId,
+      operation: 'caixa.tap.chope.posicionar',
+      metadata: { trailerId, produtoId: body.produtoId },
+    });
     return {
       trailerId,
       taps: await listTapsComChopeAtualSessaoCaixa(sessao.id, trailerId),
@@ -566,8 +581,16 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
       cervejariaId,
       tipo: 'CASH_REGISTER_OPENED',
       usuarioId: user.sub,
+      entidadeTipo: 'SessaoCaixaOperacao',
       entidadeId: sessao.id,
-      metadata: { ...nomes, pontoVendaId: body.pontoVendaId, trocoInicial: body.trocoInicial, ocorrenciaId: sessao.ocorrenciaId ?? null, abertoEm: new Date(sessao.abertoEm).toISOString() },
+      metadata: {
+        ...nomes,
+        pontoVendaId: body.pontoVendaId,
+        trocoInicial: body.trocoInicial,
+        ocorrenciaId: sessao.ocorrenciaId ?? null,
+        abertoEm: new Date(sessao.abertoEm).toISOString(),
+        operation: 'caixa.abrir',
+      },
       payload: sessao,
     }));
     if (!(await usuarioPode(user, 'cash.values.read'))) {
@@ -670,10 +693,13 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
       cervejariaId,
       tipo: 'CASH_REGISTER_CLOSED',
       usuarioId: user.sub,
+      entidadeTipo: 'SessaoCaixaOperacao',
+      entidadeId: resumo.id,
       metadata: {
         ...nomes,
         pontoVendaId: body.pontoVendaId,
         divergenciaCentavos: divCent,
+        operation: 'caixa.fechar',
         ...(resumo.fechadoEm ? { fechadoEm: new Date(resumo.fechadoEm).toISOString() } : {}),
       },
       payload: resumo,

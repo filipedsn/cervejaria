@@ -15,7 +15,8 @@ test('payment request transitions have semantic audit actions distinct from paym
   assert.equal(paymentRequestAuditInput('resolved', input).action, 'payment.request_resolved');
   assert.equal(paymentRequestAuditInput('requested', input).entityId, input.comandaId);
   assert.equal(paymentRequestAuditInput('requested', input).cervejariaId, input.cervejariaId);
-  assert.equal(paymentRequestAuditInput('requested', input).metadata, undefined);
+  assert.equal(paymentRequestAuditInput('requested', input).metadata?.operation, 'portal.pagamento.solicitar');
+  assert.equal(paymentRequestAuditInput('resolved', input).metadata?.operation, 'comanda.pagamento.solicitacao.resolver');
 });
 
 test('each committed request-state transition emits one event and one distinct metric sample', () => {
