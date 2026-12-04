@@ -30,7 +30,21 @@ const SIMPLE_CONFIRM = {
     title: 'Não publicar agora?',
     body: 'A nova versão não será publicada. O site dos clientes continua exatamente como está. Se mudar de ideia, o painel mostra o botão "Publicar a versão mais recente".',
   },
+  'agent.enable': {
+    title: 'Ligar o agente local?',
+    body: 'A tarefa Windows volta a rodar a cada 15 minutos (puxa handoffs e processa no PC). Não altera o site dos clientes.',
+  },
+  'agent.installTask': {
+    title: 'Instalar a tarefa do agente local?',
+    body: 'Cria a tarefa QuiverTap-SupportAnalyst-Agent-Pilot neste PC (a cada 15 min + no logon). Pode pedir elevação do Windows.',
+  },
+  'agent.runOnce': {
+    title: 'Rodar um ciclo do agente agora?',
+    body: 'Puxa handoffs do VPS e processa no PC (pode levar alguns minutos se o LLM estiver ligado). O site dos clientes não muda.',
+  },
 };
+
+const AGENT_DISABLE_WORD = 'DESLIGAR';
 
 const COPY_WORD = 'COPIAR';
 const CI_TEXT = { success: 'testes ok', failure: 'testes falharam', pending: 'testando…', none: 'sem testes' };
@@ -40,6 +54,8 @@ let state = null;
 let uiBuild = null;
 let loading = false;
 let auditPage = 1;
+/** Caso do agente aberto: o refresh automático não pode apagar a leitura. */
+let openAgentCaseId = null;
 const registry = new Map();
 let seq = 0;
 
@@ -410,8 +426,130 @@ function render(data) {
   area('pipeline', 'Esteira', data.cards.pipeline, runList(data.cards.pipeline.runs));
   area('prd', 'Site dos clientes', data.cards.prd, infraBlock(data.cards.prd, deployList(data.cards.prd)));
   $('card-prd').classList.toggle('wide', Boolean(data.cards.prd.infra));
+  renderAgent(data.agent);
 
   if (data.audit) renderAudit(data.audit);
+}
+
+function renderAgent(agent) {
+  const card = $('card-agent');
+  if (!card) return;
+  if (!agent) {
+    card.innerHTML = '<header><h2 id="h-agent">Agente local</h2><span class="badge" data-level="off">sem dados</span></header><p class="sub">Aguardando leitura…</p>';
+    return;
+  }
+  const keepCaseId = openAgentCaseId;
+  const flags = agent.flags ?? {};
+  const task = agent.task ?? {};
+  const cases = agent.cases?.items ?? [];
+  const flagRow = `
+    <div class="agent-flags" id="agent-flags">
+      <h3>Controles shadow</h3>
+      <p class="hint">Piloto: Plane e Telegram do agente devem ficar desligados até você liberar. LLM só no loopback deste PC.</p>
+      <label class="pick"><input type="checkbox" id="flag-plane" ${flags.planeCreate ? 'checked' : ''} /> <span><strong>Criar WI no Plane</strong> automaticamente</span></label>
+      <label class="pick"><input type="checkbox" id="flag-telegram" ${flags.telegram ? 'checked' : ''} /> <span><strong>Telegram [AGENTE]</strong></span></label>
+      <label class="pick"><input type="checkbox" id="flag-llm" ${flags.llm ? 'checked' : ''} /> <span><strong>LLM local (Ollama)</strong></span></label>
+      <div class="actions">${control({ name: 'agent.setFlags', label: 'Salvar flags', confirm: 'agent-flags' })}</div>
+    </div>`;
+  const caseRows = cases.length
+    ? `<ul class="rows agent-cases">${cases
+        .map(
+          (c) => `<li>
+            <button type="button" class="linkish${keepCaseId === c.id ? ' is-open' : ''}" data-case="${esc(c.id)}">${esc(c.verdict ?? '—')} · ${esc(c.detectorId ?? c.id)}</button>
+            <span class="chip">${esc(c.confidence ?? '')}</span>
+            <span class="muted">${esc(when(c.at))}</span>
+            ${c.planeStatus ? `<span class="chip">plane:${esc(c.planeStatus)}</span>` : ''}
+          </li>`,
+        )
+        .join('')}</ul>`
+    : '<p class="empty">Nenhum caso ainda. Quando houver FIRING no plantão (ou um ciclo com fixture), aparece aqui.</p>';
+  card.innerHTML = `
+    <header>
+      <h2 id="h-agent">Agente local</h2>
+      <span class="badge" data-level="${esc(agent.level)}">${esc(agent.title)}</span>
+    </header>
+    <p class="sub">${esc(agent.subtitle)}</p>
+    ${facts([
+      ['Tarefa Windows', agent.taskName ?? '—'],
+      ['Estado da tarefa', task.state ?? (task.present === false ? 'ausente' : '—')],
+      ['Interruptor soft', flags.enabled === false ? 'OFF (pausado)' : 'ON'],
+      ['Última execução', task.lastRun ? when(task.lastRun) : 'ainda não rodou'],
+      ['Resultado', task.lastResult == null ? '—' : String(task.lastResult)],
+      ['Casos locais', String(agent.cases?.total ?? 0)],
+      ['Env shadow', flags.present === false ? 'arquivo ausente' : 'configurado'],
+    ])}
+    <div class="actions">${(agent.actions ?? []).filter((a) => a.name !== 'agent.setFlags').map(control).join('')}</div>
+    ${flagRow}
+    <h3>Casos recentes</h3>
+    ${caseRows}
+    <div id="agent-case-detail" class="agent-case-detail" ${keepCaseId ? '' : 'hidden'}></div>`;
+  card.querySelectorAll('[data-case]').forEach((btn) => {
+    btn.addEventListener('click', () => openAgentCase(btn.getAttribute('data-case')));
+  });
+  if (keepCaseId) openAgentCase(keepCaseId, { quiet: true });
+}
+
+async function openAgentCase(id, { quiet = false } = {}) {
+  const box = $('agent-case-detail');
+  if (!box || !id) return;
+  openAgentCaseId = id;
+  box.hidden = false;
+  if (!quiet || !box.dataset.caseId || box.dataset.caseId !== id) {
+    box.innerHTML = '<p class="hint">Carregando caso…</p>';
+  }
+  try {
+    const data = await api(`/api/agent/cases/${encodeURIComponent(id)}`);
+    // Outro caso foi aberto enquanto este carregava.
+    if (openAgentCaseId !== id) return;
+    const j = data.json ?? {};
+    const handoffId = j.handoffId ?? j.handoff?.handoffId ?? '';
+    const scrollTop = quiet ? box.querySelector('.agent-md')?.scrollTop ?? 0 : 0;
+    box.dataset.caseId = id;
+    box.innerHTML = `
+      <header class="agent-case-head">
+        <h3>${esc(j.verdict ?? 'Caso')} · ${esc(j.handoff?.detectorId ?? id)}</h3>
+        <button type="button" class="ghost" id="agent-case-close">Fechar</button>
+      </header>
+      <p class="sub">${esc(j.handoff?.title ?? '')}</p>
+      ${facts([
+        ['Confiança', j.confidence ?? '—'],
+        ['LLM', j.llmStatus ?? '—'],
+        ['Plane', j.plane?.status ?? '—'],
+        ['Handoff', handoffId || '—'],
+        ['Gerado em', when(j.generatedAt)],
+      ])}
+      <pre class="agent-md">${esc(data.markdown ?? JSON.stringify(j, null, 2))}</pre>
+      ${
+        handoffId
+          ? `<div class="actions agent-feedback">
+              <button type="button" data-fb="USEFUL">USEFUL</button>
+              <button type="button" data-fb="PARTIAL">PARTIAL</button>
+              <button type="button" data-fb="WRONG">WRONG</button>
+            </div>`
+          : ''
+      }`;
+    const pre = box.querySelector('.agent-md');
+    if (pre && scrollTop) pre.scrollTop = scrollTop;
+    $('agent-case-close')?.addEventListener('click', () => {
+      openAgentCaseId = null;
+      delete box.dataset.caseId;
+      box.hidden = true;
+      box.innerHTML = '';
+    });
+    box.querySelectorAll('[data-fb]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+          await runAction({ name: 'agent.feedback', params: { handoffId, rating: btn.getAttribute('data-fb') } });
+        } catch (error) {
+          toast(`Não deu certo: ${error.message}`, false);
+        }
+      });
+    });
+  } catch (error) {
+    if (openAgentCaseId !== id) return;
+    box.innerHTML = `<p class="error">Não foi possível abrir o caso: ${esc(error.message)}</p>`;
+  }
 }
 
 function renderAudit(audit) {
@@ -450,10 +588,12 @@ async function refresh(force = false) {
     const data = await api(`/api/state?auditPage=${askedPage}${force ? '&force=1' : ''}`);
     if (askedPage !== auditPage) data.audit = null;
     // A tela foi atualizada no PC: recarrega para não mostrar dados novos com código velho.
-    if (uiBuild && data.ui && data.ui !== uiBuild && !modal.open) {
+    // Não força reload se um modal ou um caso do agente está aberto (senão a leitura some).
+    if (uiBuild && data.ui && data.ui !== uiBuild && !modal.open && !openAgentCaseId) {
       location.reload();
       return;
     }
+    if (data.ui) uiBuild = data.ui;
     uiBuild ??= data.ui;
     render(data);
   } catch (error) {
@@ -576,6 +716,39 @@ async function handle(action, button) {
   if (action.confirm === 'simple') {
     const text = SIMPLE_CONFIRM[action.name] ?? { title: `${action.label}?`, body: '' };
     openModal(text.title, `<p>${esc(text.body)}</p>`, action.label, () => runAction(action));
+    return;
+  }
+
+  if (action.confirm === 'agent-disable') {
+    openModal(
+      'Desligar o agente local?',
+      `<p class="lead">A tarefa Windows para de rodar sozinha. Os casos já gravados permanecem neste PC.</p>
+       <p class="note">O plantão no VPS (Telegram [ANALISTA]) continua independente.</p>
+       <label class="typed">Para confirmar, digite <strong>${AGENT_DISABLE_WORD}</strong> <input id="agent-off-word" autocomplete="off" spellcheck="false" /></label>`,
+      'Desligar agente',
+      null,
+    );
+    const input = $('agent-off-word');
+    input.addEventListener('input', () => {
+      const ok = input.value.trim().toUpperCase() === AGENT_DISABLE_WORD;
+      onConfirm = ok ? () => runAction(action, { confirm: AGENT_DISABLE_WORD }) : null;
+      $('modal-confirm').disabled = !ok;
+    });
+    input.focus();
+    return;
+  }
+
+  if (action.confirm === 'agent-flags') {
+    const plane = $('flag-plane')?.checked === true;
+    const telegram = $('flag-telegram')?.checked === true;
+    const llm = $('flag-llm')?.checked === true;
+    openModal(
+      'Salvar flags do agente?',
+      `<p class="lead">Plane create: <strong>${plane ? 'ON' : 'OFF'}</strong> · Telegram [AGENTE]: <strong>${telegram ? 'ON' : 'OFF'}</strong> · LLM: <strong>${llm ? 'ON' : 'OFF'}</strong></p>
+       <p class="note warn">No piloto do Churrasquinho, mantenha Plane e Telegram desligados até revisar casos.</p>`,
+      'Salvar flags',
+      () => runAction(action, { planeCreate: plane, telegram, llm }),
+    );
     return;
   }
 
