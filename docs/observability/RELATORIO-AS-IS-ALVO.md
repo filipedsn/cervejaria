@@ -12,7 +12,7 @@ Ambiente da evidência: DEV local (API `:3002`, Kibana `:5601`, Audit `logs-audi
 empresa Churrasquinho do Thiago.
 
 **Prova P0 (2026-12-02):** após a instrumentação deste item, o Audit DEV indexou
-`Adicionado BATATA  FRITA 250g à comanda de Filipe Igarapé 47 / 27981283526` com
+`Adicionado BATATA  FRITA 250g à comanda de Cliente Exemplo / 27900000000` com
 tela `Adicionar itens`, e-mail do funcionário, `cliente.nome`/`cliente.telefone`,
 rota `POST /api/operacao/comandas/:id/pedidos` e SQL `INSERT INTO "public"."ItemComanda"…`
 no mesmo fluxo (`trace.id` `75a9f5ce1be836930cc540c5cf01b1d2`). Resumo em
@@ -91,15 +91,15 @@ Isso é o estado a substituir.
 | 2 | Quem | E-mail do funcionário no audit. Portal: só `actor.cliente_id` | Na frase: e-mail, ou nome + telefone |
 | 3 | SQL | Nenhum comando Postgres no índice. Código guarda “SQL create em …” + args Prisma (e a extensão `prisma-audit` nem está ligada) | Coluna SQL: `INSERT INTO … VALUES ($1,…)` + parâmetros |
 | 4 | Integração | Rota no documento técnico; fora da leitura | Coluna Integração com a rota por extenso |
-| 5 | Fato | `Pedido operacao #? — 1 item(ns)` | `Adicionado Churrasquinho de boi à comanda de Filipe / 27981283526` ou `Erro ao editar o estoque de Água com gás` |
+| 5 | Fato | `Pedido operacao #? — 1 item(ns)` | `Adicionado Churrasquinho de boi à comanda de Cliente Exemplo / 27900000000` ou `Erro ao editar o estoque de Água com gás` |
 
 ---
 
 ## 5. Jornada exemplo: lançar item na comanda
 
 Evidência as-is: pedido de cozinha P0, Audit DEV, ação `transacao.kitchen_order_created`.
-Mensagem real: `Pedido operacao #? — 1 item(ns)`. Ator: Thiago Rosseto /
-`thiago.rosseto@gmail.com`. Sem produto, sem cliente, sem SQL na linha.
+Mensagem real: `Pedido operacao #? — 1 item(ns)`. Ator: o dono da empresa /
+`dono@exemplo.invalid`. Sem produto, sem cliente, sem SQL na linha.
 
 ### 5.1 As-is (o que o Kibana mostra hoje)
 
@@ -107,7 +107,7 @@ Mensagem real: `Pedido operacao #? — 1 item(ns)`. Ator: Thiago Rosseto /
 |---|---|
 | Frase | Pedido operacao #? — 1 item(ns) |
 | Tela | (vazia / POST) |
-| Quem | thiago.rosseto@gmail.com (campo técnico; cliente ausente) |
+| Quem | dono@exemplo.invalid (campo técnico; cliente ausente) |
 | SQL | (vazio) |
 | Integração | (fora da grade) |
 | Resultado | sucesso implícito |
@@ -125,10 +125,10 @@ na frase.
 
 | Marco | Frase | Tela | Quem | SQL | Integração | Resultado |
 |---|---|---|---|---|---|---|
-| Início | Thiago (thiago.rosseto@gmail.com) iniciou o lançamento de Churrasquinho de boi na comanda de Filipe / 27981283526 | Adicionar itens | thiago.rosseto@gmail.com; Filipe / 27981283526 | — | POST /api/operacao/comandas/:id/pedidos | em andamento |
+| Início | Dono (dono@exemplo.invalid) iniciou o lançamento de Churrasquinho de boi na comanda de Cliente Exemplo / 27900000000 | Adicionar itens | dono@exemplo.invalid; Cliente Exemplo / 27900000000 | — | POST /api/operacao/comandas/:id/pedidos | em andamento |
 | Meio (só se houver regra) | Estoque de Churrasquinho de boi aceitou a baixa de 1 un. | Adicionar itens | (mesmo) | UPDATE … / INSERT … | (mesma) | aceito |
-| Fim | Adicionado Churrasquinho de boi à comanda de Filipe / 27981283526 | Adicionar itens | (mesmo) | INSERT INTO "ItemComanda" (…) VALUES ($1, …) + parâmetros | POST /api/operacao/comandas/:id/pedidos | aceito |
-| Erro (alternativa) | Erro ao adicionar Churrasquinho de boi à comanda de Filipe / 27981283526: {motivo} | Adicionar itens | (mesmo) | o comando que falhou + parâmetros | (mesma) | exceção |
+| Fim | Adicionado Churrasquinho de boi à comanda de Cliente Exemplo / 27900000000 | Adicionar itens | (mesmo) | INSERT INTO "ItemComanda" (…) VALUES ($1, …) + parâmetros | POST /api/operacao/comandas/:id/pedidos | aceito |
+| Erro (alternativa) | Erro ao adicionar Churrasquinho de boi à comanda de Cliente Exemplo / 27900000000: {motivo} | Adicionar itens | (mesmo) | o comando que falhou + parâmetros | (mesma) | exceção |
 
 Tudo no mesmo número de transação. Meio só quando a regra decide (estoque, cozinha,
 permissão, preço). Sem log por helper.
