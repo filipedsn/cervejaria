@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { addActionFact } from '../lib/functional/action-scope.js';
+import { fraseConfiguracaoOperacional } from '../lib/functional/frases-operacao.js';
 import { prisma } from '../lib/prisma.js';
 import { getAuthUser } from '../types/auth.js';
 import {
@@ -248,6 +250,7 @@ export async function cervejariaRoutes(app: FastifyInstance) {
     if (body.tapsEnabled !== undefined) {
       await syncCategoriaChopeComTorneiras(user.cervejariaId!, body.tapsEnabled);
     }
+    addActionFact(fraseConfiguracaoOperacional(body));
     return updated;
   });
 

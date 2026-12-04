@@ -154,10 +154,16 @@ function dataView(env) {
   };
 }
 
+/** Colunas da camada semântica (TAP-209): frase, tela, quem, SQL, integração. */
 export const JOURNEY_COLUMNS = [
-  'attributes.user.name', 'attributes.event.action', 'attributes.ui.route', 'attributes.ui.label',
-  'attributes.http.route', 'attributes.http.response.status_code', 'attributes.client.geo.city_name',
-  'attributes.client.address', 'attributes.user_agent.name',
+  'message',
+  'attributes.ui.screen',
+  'attributes.user.email',
+  'attributes.cliente.nome',
+  'attributes.cliente.telefone',
+  'attributes.db.query',
+  'attributes.http.route',
+  'trace.id',
 ];
 
 const ACTION_QUERY = 'attributes.event.action : ("ui.submit" or "ui.error")';

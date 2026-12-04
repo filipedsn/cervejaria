@@ -1,5 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { addActionFact } from '../../lib/functional/action-scope.js';
+import { fraseEstoqueMinimo } from '../../lib/functional/frases-operacao.js';
 import { prisma } from '../../lib/prisma.js';
 import { getAuthUser } from '../../types/auth.js';
 import {
@@ -11,6 +13,15 @@ import {
 } from '../../lib/operacao/estoque.js';
 import { registrarTransacao } from '../../lib/transacao-log.js';
 import { requirePermissao } from '../../lib/operacao/permissoes.js';
+import { emitAuditEvent } from '../../lib/audit/emit-audit-event.js';
+
+async function nomeProdutoEstoque(cervejariaId: string, produtoId: string): Promise<string | undefined> {
+  const row = await prisma.produto.findFirst({
+    where: { id: produtoId, cervejariaId },
+    select: { nome: true },
+  });
+  return row?.nome ?? undefined;
+}
 
 const pontoVendaQuery = z.object({
   pontoVendaId: z.string().min(1),
@@ -67,81 +78,130 @@ export async function estoqueOperacaoRoutes(app: FastifyInstance) {
     const { cervejariaId } = request.operacao;
     const user = getAuthUser(request);
     const body = entradaSchema.parse(request.body);
+    const produtoNome = await nomeProdutoEstoque(cervejariaId, body.produtoId);
 
-    const saldos = await registrarEntrada({
-      cervejariaId,
-      pontoVendaId: body.pontoVendaId,
-      produtoId: body.produtoId,
-      quantidade: body.quantidade,
-      observacao: body.observacao,
-      registradoPorId: user.sub,
-    });
+    try {
+      const saldos = await registrarEntrada({
+        cervejariaId,
+        pontoVendaId: body.pontoVendaId,
+        produtoId: body.produtoId,
+        quantidade: body.quantidade,
+        observacao: body.observacao,
+        registradoPorId: user.sub,
+      });
 
-    void registrarTransacao({
-      cervejariaId,
-      tipo: 'INVENTORY_MOVEMENT',
-      usuarioId: user.sub,
-      metadata: { operacao: 'entrada', produtoId: body.produtoId, quantidade: body.quantidade },
-      payload: { request: body, saldos },
-    });
+      void registrarTransacao({
+        cervejariaId,
+        tipo: 'INVENTORY_MOVEMENT',
+        usuarioId: user.sub,
+        metadata: { operacao: 'entrada', produtoId: body.produtoId, quantidade: body.quantidade, produtoNome },
+        payload: { request: body, saldos },
+      });
 
-    return reply.status(201).send(saldos);
+      return reply.status(201).send(saldos);
+    } catch (err) {
+      emitAuditEvent({
+        action: 'transacao.inventory_movement',
+        message: `Erro ao editar o estoque de ${produtoNome ?? 'produto'}: ${err instanceof Error ? err.message : String(err)}`,
+        outcome: 'failure',
+        cervejariaId,
+        metadata: { operacao: 'entrada', produtoId: body.produtoId, produtoNome },
+      });
+      throw err;
+    }
   });
 
   app.post('/saida', { preHandler: [requirePermissao(app, 'inventory.adjust')] }, async (request, reply) => {
     const { cervejariaId } = request.operacao;
     const user = getAuthUser(request);
     const body = saidaSchema.parse(request.body);
+    const produtoNome = await nomeProdutoEstoque(cervejariaId, body.produtoId);
 
-    const saldos = await registrarSaidaManual({
-      cervejariaId,
-      pontoVendaId: body.pontoVendaId,
-      produtoId: body.produtoId,
-      tipo: body.tipo,
-      quantidade: body.quantidade,
-      observacao: body.observacao,
-      registradoPorId: user.sub,
-    });
+    try {
+      const saldos = await registrarSaidaManual({
+        cervejariaId,
+        pontoVendaId: body.pontoVendaId,
+        produtoId: body.produtoId,
+        tipo: body.tipo,
+        quantidade: body.quantidade,
+        observacao: body.observacao,
+        registradoPorId: user.sub,
+      });
 
-    void registrarTransacao({
-      cervejariaId,
-      tipo: 'INVENTORY_MOVEMENT',
-      usuarioId: user.sub,
-      metadata: { operacao: 'saida', tipo: body.tipo, produtoId: body.produtoId, quantidade: body.quantidade },
-      payload: { request: body, saldos },
-    });
+      void registrarTransacao({
+        cervejariaId,
+        tipo: 'INVENTORY_MOVEMENT',
+        usuarioId: user.sub,
+        metadata: {
+          operacao: 'saida',
+          tipo: body.tipo,
+          produtoId: body.produtoId,
+          quantidade: body.quantidade,
+          produtoNome,
+        },
+        payload: { request: body, saldos },
+      });
 
-    return reply.status(201).send(saldos);
+      return reply.status(201).send(saldos);
+    } catch (err) {
+      emitAuditEvent({
+        action: 'transacao.inventory_movement',
+        message: `Erro ao editar o estoque de ${produtoNome ?? 'produto'}: ${err instanceof Error ? err.message : String(err)}`,
+        outcome: 'failure',
+        cervejariaId,
+        metadata: { operacao: 'saida', produtoId: body.produtoId, produtoNome },
+      });
+      throw err;
+    }
   });
 
   app.post('/ajuste', { preHandler: [requirePermissao(app, 'inventory.adjust')] }, async (request, reply) => {
     const { cervejariaId } = request.operacao;
     const user = getAuthUser(request);
     const body = ajusteSchema.parse(request.body);
+    const produtoNome = await nomeProdutoEstoque(cervejariaId, body.produtoId);
 
-    const saldos = await ajustarSaldo({
-      cervejariaId,
-      pontoVendaId: body.pontoVendaId,
-      produtoId: body.produtoId,
-      quantidadeNova: body.quantidadeNova,
-      observacao: body.observacao,
-      registradoPorId: user.sub,
-    });
+    try {
+      const saldos = await ajustarSaldo({
+        cervejariaId,
+        pontoVendaId: body.pontoVendaId,
+        produtoId: body.produtoId,
+        quantidadeNova: body.quantidadeNova,
+        observacao: body.observacao,
+        registradoPorId: user.sub,
+      });
 
-    void registrarTransacao({
-      cervejariaId,
-      tipo: 'INVENTORY_MOVEMENT',
-      usuarioId: user.sub,
-      metadata: { operacao: 'ajuste', produtoId: body.produtoId, quantidadeNova: body.quantidadeNova },
-      payload: { request: body, saldos },
-    });
+      void registrarTransacao({
+        cervejariaId,
+        tipo: 'INVENTORY_MOVEMENT',
+        usuarioId: user.sub,
+        metadata: {
+          operacao: 'ajuste',
+          produtoId: body.produtoId,
+          quantidadeNova: body.quantidadeNova,
+          produtoNome,
+        },
+        payload: { request: body, saldos },
+      });
 
-    return reply.status(201).send(saldos);
+      return reply.status(201).send(saldos);
+    } catch (err) {
+      emitAuditEvent({
+        action: 'transacao.inventory_movement',
+        message: `Erro ao editar o estoque de ${produtoNome ?? 'produto'}: ${err instanceof Error ? err.message : String(err)}`,
+        outcome: 'failure',
+        cervejariaId,
+        metadata: { operacao: 'ajuste', produtoId: body.produtoId, produtoNome },
+      });
+      throw err;
+    }
   });
 
   app.put('/minimo', { preHandler: [app.requireDono] }, async (request) => {
     const { cervejariaId } = request.operacao;
     const body = estoqueMinimoSchema.parse(request.body);
-    return atualizarEstoqueMinimo({ cervejariaId, ...body });
+    const saldos = await atualizarEstoqueMinimo({ cervejariaId, ...body });
+    addActionFact(fraseEstoqueMinimo(saldos.find((s) => s.produtoId === body.produtoId)?.nome, body.estoqueMinimo));
+    return saldos;
   });
 }

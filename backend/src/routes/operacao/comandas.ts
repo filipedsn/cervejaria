@@ -2,6 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
+import { addActionFact, setActionFilters, setActionInput, setActionName } from '../../lib/functional/action-scope.js';
+import { fraseAvisoCliente, fraseClienteComanda, fraseQuantidadeItem, fraseSolicitacaoPagamentoAtendida } from '../../lib/functional/frases-operacao.js';
 import { getAuthUser } from '../../types/auth.js';
 import { allocatePagamentosToComandas, type PagamentoInput } from '../../lib/fechar-comanda.js';
 import {
@@ -34,6 +36,7 @@ import {
   updateItemQuantidadeComandaOperacao,
 } from '../../lib/operacao/comanda-itens.js';
 import { registrarTransacao } from '../../lib/transacao-log.js';
+import { registrarCancelamentoComanda } from '../../lib/functional/cancelamento.js';
 import { recordPaymentRequestTransition } from '../../lib/payment-request-observability.js';
 import {
   INCLUDE_COMANDA_OPERACAO,
@@ -122,7 +125,9 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       where: whereComandaOperacao(cervejariaId, { id, status: 'ABERTA', solicitacaoPagamentoEm: { not: null } }),
       data: { solicitacaoPagamentoEm: null },
     });
-    if (!result.count) return reply.status(404).send({ error: 'SolicitaÃ§Ã£o pendente nÃ£o encontrada' });
+    if (!result.count) return reply.status(404).send({ error: 'Solicitação pendente não encontrada' });
+    const numeroComanda = await prisma.comanda.findFirst({ where: whereComandaOperacao(cervejariaId, { id }), select: { numero: true } });
+    addActionFact(fraseSolicitacaoPagamentoAtendida(numeroComanda?.numero));
     recordPaymentRequestTransition('resolved', {
       cervejariaId,
       comandaId: id,
@@ -136,7 +141,8 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
 
   app.get('/', { preHandler: [requirePermissao(app, 'command.read')] }, async (request, reply) => {
     const { cervejariaId } = request.operacao;
-    const { status, pontoVendaId, dia, sessaoCaixaId } = z
+    setActionName('comanda.filtrar');
+    const filtros = z
       .object({
         status: z.enum(['ABERTA', 'FECHADA', 'CANCELADA']).default('ABERTA'),
         pontoVendaId: z.string().optional(),
@@ -152,6 +158,9 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
         }
       })
       .parse(request.query);
+    // Filtros efetivos (após default do status), não a query string crua.
+    setActionFilters(filtros, 'ComandaFiltro');
+    const { status, pontoVendaId, dia, sessaoCaixaId } = filtros;
 
     let filtroSessao: Prisma.ComandaWhereInput | undefined;
     if (sessaoCaixaId) {
@@ -533,6 +542,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
   app.get('/:id', { preHandler: [requirePermissao(app, 'command.read')] }, async (request, reply) => {
     const { cervejariaId } = request.operacao;
     const { id } = request.params as { id: string };
+    setActionName('comanda.consultar');
 
     const comanda = await prisma.comanda.findFirst({
       where: whereComandaOperacao(cervejariaId, { id }),
@@ -581,7 +591,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
     }
     const pedidoEstacao = await prisma.pedidoOperacao.findFirst({
       where: { id: pedidoId, comandaId, cervejariaId },
-      select: { itensComanda: { select: { exigePreparo: true, estacaoPreparo: true } } },
+      select: { numero: true, itensComanda: { select: { exigePreparo: true, estacaoPreparo: true } } },
     });
     // Quando o aviso é feito na tela da estação, a comanda não marca o envio.
     const estacaoAviso = pedidoEstacao ? estacaoDoPedido(pedidoEstacao.itensComanda) : null;
@@ -591,7 +601,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
 
     const comanda = await prisma.comanda.findFirst({
       where: whereComandaOperacao(cervejariaId, { id: comandaId, status: 'ABERTA' }),
-      select: { id: true, cliente: { select: { telefone: true } } },
+      select: { id: true, numero: true, cliente: { select: { telefone: true } } },
     });
     if (!comanda) return reply.status(404).send({ error: 'Comanda não encontrada ou já fechada.' });
     if (!comanda.cliente?.telefone) {
@@ -623,10 +633,12 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       });
       if (!pedidoAtual) return reply.status(409).send({ error: 'Este pedido não está mais pronto.' });
       if (!pedidoAtual.clienteAvisadoEm) return reply.status(409).send({ error: 'Não foi possível atualizar o aviso.' });
+      addActionFact(fraseAvisoCliente({ pedidoNumero: pedidoEstacao?.numero, comandaNumero: comanda.numero, repetido: true }));
       return { clienteAvisadoEm: pedidoAtual.clienteAvisadoEm };
     }
 
     notificarComandaOperacaoAtualizada(app, cervejariaId, comandaId);
+    addActionFact(fraseAvisoCliente({ pedidoNumero: pedidoEstacao?.numero, comandaNumero: comanda.numero }));
     return { clienteAvisadoEm: agora };
   });
 
@@ -654,6 +666,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       include: INCLUDE_COMANDA_OPERACAO,
     });
     notificarComandaOperacaoAtualizada(app, cervejariaId, comanda.id);
+    addActionFact(fraseClienteComanda(atualizada.numero, Boolean(body.clienteId)));
     return resumoComanda(atualizada, request.operacao.cobrancaAoLancar);
   });
 
@@ -677,7 +690,8 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       try {
         const cliente = await resolveClienteParaComanda({
           cervejariaId,
-          nome: body.clienteNome ?? 'Cliente',
+          // Só com clienteId: mantém o nome do cadastro (antes virava "Cliente").
+          ...(body.clienteNome ? { nome: body.clienteNome } : {}),
           ...(telefone ? { telefone } : {}),
           ...(body.clienteId ? { clienteId: body.clienteId } : {}),
           cadastradoVia: 'COMANDA',
@@ -803,7 +817,9 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
     const { cervejariaId, temCozinha, temBar, controlaEstoque, tapsEnabled } = request.operacao;
     const user = getAuthUser(request);
     const { id } = request.params as { id: string };
+    setActionName('comanda.lancar_itens');
     const body = adicionarPedidoSchema.parse(request.body);
+    setActionInput({ comandaId: id, ...body }, 'PedidoComanda');
 
     const comanda = await prisma.comanda.findFirst({
       where: whereComandaOperacao(cervejariaId, { id }),
@@ -980,6 +996,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       return reply.status(status).send({ error: result.error });
     }
 
+    addActionFact(fraseQuantidadeItem({ nome: result.item.nome, de: result.item.quantidade, para: body.quantidade, comandaNumero: result.comanda.numero }));
     return result.comanda;
   });
 
@@ -1160,6 +1177,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       return reply.status(409).send({ error: 'Comanda com pagamento registrado não pode ser cancelada' });
     }
 
+    let pedidosAguardando = 0;
     const cancelada = await prisma.$transaction(async (tx) => {
       await inventoryService.reverseComanda(tx, {
         context: 'CAIXA',
@@ -1178,6 +1196,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
         where: { comandaId: comanda.id, status: { in: STATUS_NA_FILA } },
         data: { status: 'CANCELAMENTO_PENDENTE' },
       });
+      pedidosAguardando = pedidosParaCancelar.length;
       if (pedidosParaCancelar.length) {
         await tx.pedidoOperacaoStatusHistorico.createMany({
           data: pedidosParaCancelar.map(({ id }) => ({ pedidoId: id, status: 'CANCELAMENTO_PENDENTE' })),
@@ -1191,6 +1210,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       });
     });
 
+    registrarCancelamentoComanda({ comandaNumero: comanda.numero, pedidosAguardando });
     notificarComandaOperacaoAtualizada(app, cervejariaId, comanda.id);
     if (temCozinha || temBar) await notificarPedidosDaComanda(app, cervejariaId, comanda.id);
 

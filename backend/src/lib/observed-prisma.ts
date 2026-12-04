@@ -15,8 +15,8 @@ export function observePrismaClient(client: PrismaClient): PrismaClient {
         const context = getTelemetryContext();
         const started = Date.now();
         const result = await observeDbOperation({ model, operation }, () => query(args));
-        // Never capture SQL/arguments/results wholesale. TransacaoLog already has
-        // a semantic event; raw SQL remains a technical signal, not a write receipt.
+        // SQL do Postgres sai pelo evento `query` em prisma-query-audit (TAP-209).
+        // Aqui só o recibo curto de escrita para correlação operacional.
         if (model && model !== 'TransacaoLog' && WRITES.has(operation) && context) {
           const row = result && typeof result === 'object' && !Array.isArray(result)
             ? result as Record<string, unknown> : undefined;

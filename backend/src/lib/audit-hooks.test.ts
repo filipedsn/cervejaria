@@ -40,7 +40,11 @@ test('audits successful API reads with route template and duration but no query 
     assert.equal(Number.isFinite(events[0]?.input.http?.durationMs), true);
     assert.equal(events[0]?.context?.correlationId, '123e4567-e89b-42d3-a456-426614174010');
     assert.equal(Object.hasOwn(events[0]?.input ?? {}, 'metadata'), false);
-    const serialized = JSON.stringify(events[0]);
+    // O evento de auditoria continua sem query nem resposta. O acumulador da trilha
+    // funcional (context.action) guarda filtros e saída de propósito, mascarados,
+    // e é coberto em functional-trail.test.ts.
+    const { action: _functional, ...auditContext } = events[0]?.context ?? {};
+    const serialized = JSON.stringify({ input: events[0]?.input, context: auditContext });
     assert.equal(serialized.includes('private-record-987'), false);
     assert.equal(serialized.includes('private@example.test'), false);
     assert.equal(serialized.includes('secret-value'), false);

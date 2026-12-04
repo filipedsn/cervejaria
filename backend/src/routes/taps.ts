@@ -99,7 +99,7 @@ export async function tapsRoutes(app: FastifyInstance) {
       if (chopeError) return reply.status(400).send({ error: chopeError });
       const duplicate = await prisma.tap.findFirst({ where: { pontoVendaId: canonical.pointId, numero: body.numero } });
       if (duplicate) return reply.status(409).send({ error: `Já existe um Tap ${body.numero} neste PDV` });
-      const tap = await prisma.tap.create({ data: { numero: body.numero, nome: body.nome, produtoId: body.produtoId, cervejariaId: user.cervejariaId!, pontoVendaId: canonical.pointId } });
+      const tap = await prisma.tap.create({ data: { numero: body.numero, nome: body.nome, produtoId: body.produtoId, cervejariaId: user.cervejariaId!, pontoVendaId: canonical.pointId }, include: { produto: { select: { id: true, nome: true } } } });
       return reply.status(201).send(tap);
     }
 

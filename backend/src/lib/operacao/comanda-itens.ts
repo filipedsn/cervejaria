@@ -23,6 +23,7 @@ import {
 } from './comanda-adapter.js';
 import { lockComandaItemsInTx } from '../comanda-service.js';
 import type { JwtPayload } from '../../types/auth.js';
+import { registrarCancelamentoItem } from '../functional/cancelamento.js';
 import { usuarioPode, usuarioPodeCancelarItemEntregue } from './permissoes.js';
 import { readCanonicalPdvOperationalSettingsIfEnabled } from '../canonical-pdv-operational-config.js';
 import { assertCaixaAberto, lockCaixaEmTx } from './caixa.js';
@@ -174,6 +175,8 @@ export async function removeItemFromComandaOperacao(params: {
   }
 
   const pedidoId = item.pedidoCozinhaId!;
+  let quantidadeRegistrada = 0;
+  let pedidoCancelado = false;
 
   const atualizada = await prisma.$transaction(async (tx) => {
     await lockComandaItemsInTx(tx, params.comandaId);
@@ -274,8 +277,10 @@ export async function removeItemFromComandaOperacao(params: {
       });
     } else {
       await tx.itemComanda.delete({ where: { id: itemAtual.id } });
-      await cancelarPedidoSeVazio(tx, pedidoId);
+      const pedidoApos = await cancelarPedidoSeVazio(tx, pedidoId);
+      pedidoCancelado = itemAtual.pedidoCozinha.status !== 'CANCELADO' && pedidoApos?.status === 'CANCELADO';
     }
+    quantidadeRegistrada = quantidadeCancelada;
 
     const comandaFresh = await tx.comanda.findUniqueOrThrow({
       where: { id: params.comandaId },
@@ -291,6 +296,13 @@ export async function removeItemFromComandaOperacao(params: {
     }), chargeKitchenAtLaunch };
   });
 
+  registrarCancelamentoItem({
+    tipo: item.pedidoCozinhaId && item.exigePreparo ? 'pendente' : 'imediato',
+    itemId: item.id, produtoId: item.produtoId, pedidoId,
+    nome: item.nome ?? item.produto?.nome, quantidade: quantidadeRegistrada,
+    comandaNumero: comanda.numero, pedidoNumero: item.pedidoCozinha.numero,
+    estacao: item.exigePreparo ? item.estacaoPreparo : null, pedidoCancelado,
+  });
   notificarComandaOperacaoAtualizada(params.app, params.cervejariaId, params.comandaId);
   await notificarMudancaCozinha(params.app, params.cervejariaId, item.exigePreparo, pedidoId);
 
@@ -328,7 +340,7 @@ async function cancelarItemEntregueOperacao(
         throw Object.assign(new Error('Identificador já utilizado em outra operação'), { statusCode: 409 });
       }
       const comanda = await tx.comanda.findUniqueOrThrow({ where: { id: params.comandaId }, include: INCLUDE_COMANDA_OPERACAO });
-      return { comanda, quantidade: anterior.quantidade, valor: toNumber(anterior.valorRetirado), repetido: true };
+      return { comanda, quantidade: anterior.quantidade, valor: toNumber(anterior.valorRetirado), repetido: true, estoqueEstornado: anterior.tratamentoEstoque === 'REVERSAO_BAIXA_EXISTENTE' };
     }
     if (item.pedidoCozinha.comanda.status !== 'ABERTA') throw Object.assign(new Error('Comanda não encontrada ou fechada'), { statusCode: 409 });
     if (!itemFoiEntregueAoLancar(item)) throw Object.assign(new Error('O pedido não está mais marcado como entregue'), { statusCode: 409 });
@@ -406,9 +418,17 @@ async function cancelarItemEntregueOperacao(
     const chargeKitchenAtLaunch = await cobrancaAoLancarEmpresa(tx, params.cervejariaId);
     await recalcComandaTotalOperacao(tx, params.comandaId, { cobrancaAoLancar: chargeKitchenAtLaunch });
     const comanda = await tx.comanda.findUniqueOrThrow({ where: { id: params.comandaId }, include: INCLUDE_COMANDA_OPERACAO });
-    return { comanda, quantidade, valor: toNumber(valorRetirado), repetido: false };
+    return { comanda, quantidade, valor: toNumber(valorRetirado), repetido: false, estoqueEstornado };
   });
 
+  registrarCancelamentoItem({
+    tipo: 'entregue',
+    itemId: itemInicial.id, produtoId: itemInicial.produtoId, pedidoId: itemInicial.pedidoCozinhaId,
+    nome: itemInicial.nome ?? itemInicial.produto?.nome, quantidade: resultado.quantidade,
+    comandaNumero: itemInicial.pedidoCozinha?.comanda.numero, estacao: itemInicial.exigePreparo ? itemInicial.estacaoPreparo : null,
+    motivo: params.motivo, tratamentoEstoque: params.tratamentoEstoque,
+    estoqueEstornado: resultado.estoqueEstornado, valorRetirado: resultado.valor, repetido: resultado.repetido,
+  });
   if (!resultado.repetido) notificarComandaOperacaoAtualizada(params.app, params.cervejariaId, params.comandaId);
   const chargeKitchenAtLaunch = await cobrancaAoLancarEmpresa(prisma, params.cervejariaId);
   return {
@@ -435,14 +455,14 @@ export async function confirmarCancelamentoItemComandaOperacao(params: {
       ...(params.estacao ? { estacaoPreparo: params.estacao } : {}),
       pedidoCozinha: { cervejariaId: params.cervejariaId },
     },
-    include: { pedidoCozinha: true, comanda: { select: { eventoId: true } } },
+    include: { pedidoCozinha: true, comanda: { select: { eventoId: true, numero: true } } },
   });
   if (!item?.pedidoCozinha) return { error: 'Item não encontrado' as const };
   if (!item.cancelamentoPendenteEm || item.canceladoEm) {
     return { error: 'Este item não possui cancelamento pendente' as const };
   }
 
-  await prisma.$transaction(async (tx) => {
+  const pedidoCancelado = await prisma.$transaction(async (tx) => {
     await lockComandaItemsInTx(tx, item.comandaId);
     const atual = await tx.itemComanda.findFirst({
       where: {
@@ -464,11 +484,21 @@ export async function confirmarCancelamentoItemComandaOperacao(params: {
     const itensAtivosDoPedido = await tx.itemComanda.count({
       where: { pedidoCozinhaId: params.pedidoId, exigePreparo: true, canceladoEm: null },
     });
-    if (itensAtivosDoPedido === 0 && atual.pedidoCozinha.status !== 'CANCELADO') {
+    const cancelarPedido = itensAtivosDoPedido === 0 && atual.pedidoCozinha.status !== 'CANCELADO';
+    if (cancelarPedido) {
       await aplicarStatusPedidoCozinha(tx, atual.pedidoCozinha, 'CANCELADO');
     }
 
     await recalcComandaTotalOperacao(tx, atual.comandaId);
+    return cancelarPedido;
+  });
+
+  registrarCancelamentoItem({
+    tipo: 'confirmado',
+    itemId: item.id, produtoId: item.produtoId, pedidoId: params.pedidoId,
+    nome: item.nome, quantidade: item.quantidade,
+    comandaNumero: item.comanda.numero, pedidoNumero: item.pedidoCozinha.numero,
+    estacao: item.estacaoPreparo, pedidoCancelado,
   });
 
   notificarComandaOperacaoAtualizada(params.app, params.cervejariaId, item.comandaId);

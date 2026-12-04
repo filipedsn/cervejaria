@@ -2,6 +2,15 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// TAP-209: client sem Rust para a captura de SQL no driver (nível 1 da trilha
+// funcional). Só é usado com PRISMA_SQL_CAPTURE=driver (src/lib/prisma.ts); o
+// client padrão acima continua sendo o de scripts, seeds e testes.
+generator capture {
+  provider   = "prisma-client-js"
+  engineType = "client"
+  output     = "../node_modules/.prisma-capture/client"
+}
+
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")

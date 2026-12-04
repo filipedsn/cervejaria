@@ -19,7 +19,8 @@ export class TelefoneConflitoError extends Error {
 
 export type ResolveClienteParams = {
   cervejariaId: string;
-  nome: string;
+  /** Opcional só com clienteId: sem nome, o cadastro existente mantém o nome que tem. */
+  nome?: string;
   telefone?: string;
   clienteId?: string;
   cadastradoVia?: CadastroOrigem;
@@ -75,7 +76,7 @@ async function resolveByTelefone(
   });
 
   if (cliente) {
-    if (!namesMatch(cliente.nome, nome)) {
+    if (nome && !namesMatch(cliente.nome, nome)) {
       cliente = await prisma.cliente.update({
         where: { id: cliente.id },
         data: { nome },
@@ -122,8 +123,8 @@ async function resolveByNomeLegado(
 
 /** Resolve ou cria cliente para nova comanda. */
 export async function resolveClienteParaComanda(params: ResolveClienteParams) {
-  const nome = formatPersonName(params.nome);
-  if (!nome) throw new Error('Nome do cliente é obrigatório');
+  const nome = params.nome ? formatPersonName(params.nome) : '';
+  if (!nome && !params.clienteId) throw new Error('Nome do cliente é obrigatório');
 
   const cadastradoVia = params.cadastradoVia ?? 'COMANDA';
   const telefone = params.telefone ? normalizePhone(params.telefone) : null;
@@ -146,7 +147,7 @@ export async function resolveClienteParaComanda(params: ResolveClienteParams) {
       cliente = await vincularTelefoneSeVazio(cliente.id, telefone, params.cervejariaId);
     }
 
-    if (!namesMatch(cliente.nome, nome)) {
+    if (nome && !namesMatch(cliente.nome, nome)) {
       cliente = await prisma.cliente.update({
         where: { id: cliente.id },
         data: { nome },

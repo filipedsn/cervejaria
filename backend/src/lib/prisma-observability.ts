@@ -1,5 +1,5 @@
 import { metrics } from '@opentelemetry/api';
-import { Prisma } from '@prisma/client';
+import { isPrismaError } from './prisma-errors.js';
 
 import { logger } from './logger.js';
 import { recordDbStatement } from './journey-span.js';
@@ -110,7 +110,7 @@ function postgresCode(error: unknown): string | undefined {
  * codes. Message text is deliberately not used as evidence or emitted.
  */
 export function classifyDbError(error: unknown): DbErrorCategory {
-  if (error instanceof Prisma.PrismaClientInitializationError) return 'CONNECTION';
+  if (isPrismaError(error, 'PrismaClientInitializationError')) return 'CONNECTION';
 
   const pgCode = postgresCode(error);
   if (pgCode === '40P01') return 'DEADLOCK';
@@ -129,10 +129,10 @@ export function classifyDbError(error: unknown): DbErrorCategory {
 }
 
 export function isDbTechnicalError(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError
-    || error instanceof Prisma.PrismaClientUnknownRequestError
-    || error instanceof Prisma.PrismaClientInitializationError
-    || error instanceof Prisma.PrismaClientRustPanicError
+  return isPrismaError(error, 'PrismaClientKnownRequestError')
+    || isPrismaError(error, 'PrismaClientUnknownRequestError')
+    || isPrismaError(error, 'PrismaClientInitializationError')
+    || isPrismaError(error, 'PrismaClientRustPanicError')
     || databaseErrorCode(error) !== undefined;
 }
 

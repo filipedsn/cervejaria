@@ -115,9 +115,11 @@ export async function posicionarChopeNoPdv(params: { sessaoCaixaId: string; pont
     const produto = await tx.produto.findFirst({ where: { id: produtoId, cervejariaId, pontoVendaId, ativo: true }, include: { precos: { select: { volumeMl: true } } } });
     if (!produto || !isChopeConfiguravelNaTapOperacao(produto)) return { error: 'Chope inválido para esta empresa' as const };
     const anterior = await tx.tapMontagem.findFirst({ where: { sessaoCaixaId, tapId, encerradoEm: null }, include: { produto: { select: { nome: true } } } });
+    // Tap esvaziada neste turno: o anterior é "vazio", não o chope do cadastro.
+    const esvaziada = !anterior && (await tx.tapMontagem.count({ where: { sessaoCaixaId, tapId } })) > 0;
     await tx.tapMontagem.updateMany({ where: { sessaoCaixaId, tapId, encerradoEm: null }, data: { encerradoEm: new Date() } });
     await tx.tapMontagem.create({ data: { tapId, produtoId, sessaoCaixaId } });
-    return { ok: true as const, tapNumero: tap.numero, chopeAnterior: anterior?.produto.nome ?? tap.produto?.nome ?? null, chopeNovo: produto.nome };
+    return { ok: true as const, tapNumero: tap.numero, chopeAnterior: anterior?.produto.nome ?? (esvaziada ? null : tap.produto?.nome ?? null), chopeNovo: produto.nome };
   }, { maxWait: 15_000, timeout: 20_000 });
 }
 
@@ -132,7 +134,7 @@ export async function removerChopeDoPdv(params: { sessaoCaixaId: string; pontoVe
     const tap = await tx.tap.findFirst({ where: { id: tapId, pontoVendaId, cervejariaId }, select: { numero: true } });
     if (!tap) return { error: 'Tap não encontrado neste PDV' as const };
     const updated = await tx.tapMontagem.updateMany({ where: { sessaoCaixaId, tapId, encerradoEm: null }, data: { encerradoEm: new Date() } });
-    if (!updated.count) return { error: 'Este tap n?o possui chope montado no turno' as const };
+    if (!updated.count) return { error: 'Este tap não possui chope montado no turno' as const };
     return { ok: true as const, tapNumero: tap.numero };
   }, { maxWait: 15_000, timeout: 20_000 });
 }
@@ -262,6 +264,8 @@ export async function posicionarChopeNoTap(params: {
     where: { eventoId, tapId, encerradoEm: null },
     include: { produto: { select: { nome: true } } },
   });
+  // Tap esvaziada neste evento: o anterior é "vazio", não o chope do cadastro.
+  const esvaziada = !chopeAnterior && (await prisma.tapMontagem.count({ where: { eventoId, tapId } })) > 0;
 
   await prisma.$transaction(async (tx) => {
     await tx.tapMontagem.updateMany({
@@ -277,7 +281,7 @@ export async function posicionarChopeNoTap(params: {
   return {
     ok: true as const,
     tapNumero: tap.numero,
-    chopeAnterior: chopeAnterior?.produto.nome ?? tap.produto?.nome ?? null,
+    chopeAnterior: chopeAnterior?.produto.nome ?? (esvaziada ? null : tap.produto?.nome ?? null),
     chopeNovo: produto.nome,
   };
 }
@@ -317,6 +321,8 @@ export async function posicionarChopeNoTurno(params: {
     where: { sessaoCaixaId, tapId, encerradoEm: null },
     include: { produto: { select: { nome: true } } },
   });
+  // Tap esvaziada neste turno: o anterior é "vazio", não o chope do cadastro.
+  const esvaziada = !chopeAnterior && (await prisma.tapMontagem.count({ where: { sessaoCaixaId, tapId } })) > 0;
 
   await prisma.$transaction(async (tx) => {
     await tx.tapMontagem.updateMany({
@@ -331,7 +337,7 @@ export async function posicionarChopeNoTurno(params: {
   return {
     ok: true as const,
     tapNumero: tap.numero,
-    chopeAnterior: chopeAnterior?.produto.nome ?? tap.produto?.nome ?? null,
+    chopeAnterior: chopeAnterior?.produto.nome ?? (esvaziada ? null : tap.produto?.nome ?? null),
     chopeNovo: produto.nome,
   };
 }

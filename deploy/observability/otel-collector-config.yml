@@ -60,6 +60,8 @@ processors:
         statements:
           - set(attributes["data_stream.dataset"], "technical")
           - set(attributes["data_stream.dataset"], "audit") where attributes["event.category"] == "audit"
+          # TAP-209: trilha funcional (um documento por ação) em data stream próprio.
+          - set(attributes["data_stream.dataset"], "functional") where attributes["event.category"] == "functional"
     metric_statements:
       - context: resource
         statements:

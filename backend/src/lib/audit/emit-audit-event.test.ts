@@ -98,6 +98,30 @@ test('cliente do portal não ganha nome nem e-mail e contexto sem IP não cria c
   }
 });
 
+test('camada semântica: ui.screen, http.route do contexto e cliente.nome/telefone', () => {
+  const payload = runWithTelemetryContext(
+    {
+      ...staffContext,
+      httpMethod: 'POST',
+      httpRoute: '/api/operacao/comandas/:id/pedidos',
+      uiScreen: 'Adicionar itens',
+    },
+    () => buildAuditPayload({
+      action: 'transacao.kitchen_order_created',
+      message: 'Adicionado Churrasquinho de boi à comanda de Filipe / 27981283526',
+      metadata: {
+        payload: { comanda: { cliente: { nome: 'Filipe', telefone: '27981283526' } } },
+      },
+    }),
+  );
+  assert.equal(payload['ui.screen'], 'Adicionar itens');
+  assert.equal(payload['http.route'], '/api/operacao/comandas/:id/pedidos');
+  assert.equal(payload['http.request.method'], 'POST');
+  assert.equal(payload['cliente.nome'], 'Filipe');
+  assert.equal(payload['cliente.telefone'], '27981283526');
+  assert.equal(payload['user.email'], 'maria@example.test');
+});
+
 test('adds the isolated QA run marker to audit logs only from the runner process', () => {
   const previousMode = process.env.PDV_ISOLATED_QA;
   const previousRunId = process.env.PDV_QA_RUN_ID;

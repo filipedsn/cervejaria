@@ -12,6 +12,7 @@ import { getReleaseContext } from './release-context.js';
 import { readPdvClienteSession } from './pdv-client-session.js';
 import { trustedGeoCountryForRequest } from './trusted-geolocation.js';
 import { resolveClientNetwork, type ClientNetworkSource } from './client-network.js';
+import type { ActionScope } from './functional/action-scope.js';
 
 export type AuditActorType = 'usuario' | 'cliente' | 'cliente-pdv' | 'system' | 'anonymous';
 
@@ -35,10 +36,17 @@ export type TelemetryContext = {
   slug: string;
   env: 'dev' | 'prd';
   actor: TelemetryActor;
+  /** Rota parametrizada da request HTTP atual (ex.: /api/operacao/comandas/:id/pedidos). */
+  httpMethod?: string;
+  httpRoute?: string;
+  /** Nome de negócio da tela (TAP-209). */
+  uiScreen?: string;
   clientCountryCode?: string;
   /** Kept for access records (Marco Civil art. 15); never used for authorization. */
   clientIp?: string;
   clientIpSource?: ClientNetworkSource;
+  /** Acumulador da ação de negócio desta requisição (trilha funcional, TAP-209). */
+  action?: ActionScope;
 };
 
 type RequestNetworkContext = Pick<TelemetryContext, 'clientCountryCode' | 'clientIp' | 'clientIpSource'>;

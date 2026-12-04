@@ -11,6 +11,8 @@ import {
   sanitizeSlugForIndex,
   type TelemetryActor,
 } from '../telemetry-context.js';
+import { screenForHttp } from './semantic-screen.js';
+import { extractClienteFromMeta } from './semantic-fact.js';
 
 export type AuditEventInput = {
   action: string;
@@ -21,7 +23,7 @@ export type AuditEventInput = {
   actor?: TelemetryActor;
   http?: { method?: string; route?: string; statusCode?: number; durationMs?: number };
   db?: { operation?: string; model?: string; query?: string; durationMs?: number; transactionId?: string; transactionState?: string };
-  ui?: { page?: string; element?: string; label?: string; route?: string; searchTerm?: string; viewport?: string };
+  ui?: { page?: string; element?: string; label?: string; route?: string; screen?: string; searchTerm?: string; viewport?: string };
   vital?: { name: string; value: number; rating?: string };
   error?: { message?: string; stackTrace?: string; type?: string };
   client?: { sessionId?: string; userAgent?: string };
@@ -102,6 +104,16 @@ export function buildAuditPayload(input: AuditEventInput): Record<string, unknow
   const traceId = span?.spanContext().traceId;
   const spanId = span?.spanContext().spanId;
   const release = getReleaseContext();
+  const http = {
+    method: input.http?.method ?? ctx.httpMethod,
+    route: input.http?.route ?? ctx.httpRoute,
+    statusCode: input.http?.statusCode,
+    durationMs: input.http?.durationMs,
+  };
+  const uiScreen =
+    input.ui?.screen
+    ?? ctx.uiScreen
+    ?? screenForHttp(http.method, http.route);
 
   const slugSafe = sanitizeSlugForIndex(slug);
   const payload: Record<string, unknown> = {
@@ -137,10 +149,11 @@ export function buildAuditPayload(input: AuditEventInput): Record<string, unknow
   if (ctx.clientIp && ctx.clientIpSource) payload['client.ip_source'] = ctx.clientIpSource;
   if (input.client?.sessionId) payload['session.id'] = input.client.sessionId;
   if (input.client?.userAgent) payload['user_agent.original'] = input.client.userAgent;
-  if (input.http?.method) payload['http.request.method'] = input.http.method;
-  if (input.http?.route) payload['http.route'] = input.http.route;
-  if (input.http?.statusCode != null) payload['http.response.status_code'] = input.http.statusCode;
-  if (input.http?.durationMs != null) payload['http.response.duration_ms'] = input.http.durationMs;
+  if (http.method) payload['http.request.method'] = http.method;
+  if (http.route) payload['http.route'] = http.route;
+  if (http.statusCode != null) payload['http.response.status_code'] = http.statusCode;
+  if (http.durationMs != null) payload['http.response.duration_ms'] = http.durationMs;
+  if (uiScreen) payload['ui.screen'] = uiScreen;
   if (input.db?.operation) payload['db.operation'] = input.db.operation;
   if (input.db?.model) payload['db.model'] = input.db.model;
   if (input.db?.query) payload['db.query'] = input.db.query;
@@ -168,6 +181,9 @@ export function buildAuditPayload(input: AuditEventInput): Record<string, unknow
     if (metadata.payload != null) {
       payload['transacao.payload'] = metadata.payload;
     }
+    const cliente = extractClienteFromMeta(metadata);
+    if (cliente.nome) payload['cliente.nome'] = cliente.nome;
+    if (cliente.telefone) payload['cliente.telefone'] = cliente.telefone;
   }
 
   // The disposable QA runner assigns this process-local ID. Keep it on audit
@@ -205,6 +221,8 @@ export function emitAuditEvent(input: AuditEventInput): void {
     // Single sink: the pino instrumentation also forwards logger.* to OTLP, so logging the payload
     // here as well would index every audit event twice.
     try { emitAuditLogRecord(payload, input.message, input.outcome ?? 'success'); } catch { /* fail open */ }
+    // Trilha funcional: a frase de negócio confirmada entra no documento da ação.
+    if (input.action.startsWith('transacao.')) getTelemetryContextOrDefault().action?.facts.push(input.message);
   };
   if ((input.outcome ?? 'success') === 'success') afterTransactionCommit(publish);
   else publish();
