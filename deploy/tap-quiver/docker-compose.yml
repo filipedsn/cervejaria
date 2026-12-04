@@ -20,6 +20,11 @@ services:
       HOST: "0.0.0.0"
       FRONTEND_DIST: /app/frontend-dist
       UPLOADS_DIR: /app/uploads
+      # TAP-209: trilha funcional (1 documento por ação → logs-functional.otel-prd, 30 dias)
+      # com os comandos SQL de cada ação (client Prisma sobre pool `pg`). Para desligar,
+      # remova estas duas linhas e publique pela esteira; `environment` vence o .env.staging.
+      FUNCTIONAL_TRAIL: "1"
+      PRISMA_SQL_CAPTURE: driver
     volumes:
       - uploads_data:/app/uploads
     healthcheck:

@@ -82,8 +82,10 @@ BACKUP_ENV_FILE="$BACKUP_ENV" BACKUP_TRIGGER=deploy bash "$COMPOSE_DIR/backup-po
 # Recalculado depois de cada sync_code: o conjunto de arquivos compose depende do SHA sincronizado.
 build_compose() {
   COMPOSE=(docker compose -f docker-compose.yml)
+  OBSERVABILITY=0
   if [[ -f "$COMPOSE_DIR/docker-compose.observability.yml" && -f "$COMPOSE_DIR/.env.observability" ]]; then
     COMPOSE+=(-f docker-compose.observability.yml)
+    OBSERVABILITY=1
   fi
   ALERT_POLLER=0
   if [[ -f "$COMPOSE_DIR/docker-compose.alerts.yml" && -f "$COMPOSE_DIR/.env.alert-poller" ]]; then
@@ -271,6 +273,31 @@ if ((PENDING > 0)); then
   log "prisma migrate deploy em PRD"
   compose run --rm -T migrator npx --no-install prisma migrate deploy
 fi
+
+# O collector lê a config montada só ao subir: o rsync troca o arquivo, mas o contêiner
+# segue com a rota antiga (ex.: a trilha funcional cairia em logs-generic). Recria antes
+# da API, só quando o conteúdo mudou e a config nova passa no `validate`. Falha aqui não
+# derruba a publicação: o collector antigo continua no ar e o aviso fica no log.
+COLLECTOR_CONFIG="$APP_DIR/deploy/observability/otel-collector-config.prd.yml"
+COLLECTOR_STAMP="/var/lib/quiver-tap/collector-config.sha256"
+refresh_collector() {
+  ((OBSERVABILITY == 1)) && [[ -f "$COLLECTOR_CONFIG" ]] || return 0
+  local want have=""
+  want="$(sha256sum "$COLLECTOR_CONFIG" | cut -d' ' -f1)"
+  [[ -f "$COLLECTOR_STAMP" ]] && have="$(cat "$COLLECTOR_STAMP")"
+  [[ "$want" == "$have" ]] && { log "config do collector sem mudança"; return 0; }
+  if ! compose run --rm --no-deps -T edot-collector validate --config=/etc/otelcol-contrib/config.yaml; then
+    log "AVISO: config nova do collector não passou no validate; o collector antigo segue no ar"
+    return 0
+  fi
+  log "config do collector mudou; recriando o collector"
+  if compose up -d --no-build --force-recreate edot-collector; then
+    mkdir -p "$(dirname "$COLLECTOR_STAMP")" && printf '%s\n' "$want" >"$COLLECTOR_STAMP"
+  else
+    log "AVISO: collector não subiu. Veja: docker logs quiver-edot-collector-prd"
+  fi
+}
+refresh_collector
 
 log "recriando a API"
 API_RECREATED=1
