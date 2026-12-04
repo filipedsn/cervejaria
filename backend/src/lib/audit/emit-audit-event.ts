@@ -5,6 +5,7 @@ import { BRAZIL_TZ, formatBrazilDateTime } from '../event-datetime.js';
 import { getReleaseContext } from '../release-context.js';
 import { emitAuditLogRecord } from './emit-otel-log.js';
 import { redactObject } from './redact.js';
+import { applyBusinessSpanContext } from '../journey-span.js';
 import {
   getTelemetryContextOrDefault,
   sanitizeSlugForIndex,
@@ -181,6 +182,19 @@ export function buildAuditPayload(input: AuditEventInput): Record<string, unknow
 }
 
 export function emitAuditEvent(input: AuditEventInput): void {
+  // Mirror business intent onto the active root span immediately (before commit deferral),
+  // so APM answers question 5 even if the audit log publishes later.
+  try {
+    applyBusinessSpanContext({
+      action: input.action,
+      entityType: input.entityType,
+      entityId: input.entityId,
+      operation: typeof input.metadata?.operation === 'string' ? input.metadata.operation : undefined,
+      actor: input.actor,
+      metadata: input.metadata,
+    });
+  } catch { /* fail open */ }
+
   const payload = buildAuditPayload(input);
   const transaction = currentTransactionTelemetry();
   const publish = () => {

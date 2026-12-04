@@ -21,6 +21,10 @@ export function paymentRequestAuditInput(
     entityId: input.comandaId,
     cervejariaId: input.cervejariaId,
     http: { method: input.method, route: input.route, statusCode: input.statusCode },
+    metadata: {
+      operation: requested ? 'portal.pagamento.solicitar' : 'comanda.pagamento.solicitacao.resolver',
+      comandaId: input.comandaId,
+    },
   };
 }
 

@@ -537,6 +537,7 @@ export async function publicRoutes(app: FastifyInstance) {
           pontoVendaId: session.pontoVendaId,
           clienteId: session.clienteId,
           comandaId: session.comandaId,
+          operation: 'portal.pedido.criar',
         },
       });
     }
@@ -611,7 +612,7 @@ export async function publicRoutes(app: FastifyInstance) {
         } });
         return { clienteId: cliente.id, comanda, reused: false };
       });
-      void registrarTransacao({ cervejariaId: cervejaria.id, tipo: 'COMANDA_CRIADA', comandaId: result.comanda.id, metadata: { origem: 'PORTAL_PDV', pontoVendaId, ocorrenciaId: result.comanda.ocorrenciaId ?? null, reused: result.reused }, payload: { numero: result.comanda.numero, identificador: result.comanda.identificador, ocorrenciaId: result.comanda.ocorrenciaId ?? null } });
+      void registrarTransacao({ cervejariaId: cervejaria.id, tipo: 'COMANDA_CRIADA', comandaId: result.comanda.id, entidadeTipo: 'comanda', entidadeId: result.comanda.id, metadata: { origem: 'PORTAL_PDV', pontoVendaId, ocorrenciaId: result.comanda.ocorrenciaId ?? null, reused: result.reused, operation: 'portal.comanda.abrir' }, payload: { numero: result.comanda.numero, identificador: result.comanda.identificador, ocorrenciaId: result.comanda.ocorrenciaId ?? null } });
       if (!result.reused) {
         emitToCervejaria(app.io, cervejaria.id, { type: 'comanda:created', data: result.comanda });
       }

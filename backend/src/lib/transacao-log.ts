@@ -67,12 +67,17 @@ export async function registrarTransacao(
       metaObj.operacao === 'CAPABILITY_CHANGED'
         ? 'operacao.capacidade_alterada'
         : `transacao.${input.tipo.toLowerCase()}`;
+    const entityType =
+      input.entidadeTipo
+      ?? (input.comandaId ? 'comanda' : undefined)
+      ?? (input.tipo.startsWith('CASH_REGISTER') ? 'SessaoCaixaOperacao' : undefined);
+    const entityId = input.entidadeId ?? input.comandaId ?? undefined;
     emitAuditEvent({
       action,
       message: describeTransacao(input.tipo, redactObject(metaObj)),
       outcome: 'success',
-      entityType: input.entidadeTipo ?? undefined,
-      entityId: input.entidadeId ?? undefined,
+      entityType,
+      entityId,
       cervejariaId: input.cervejariaId,
       slug,
       metadata: {
