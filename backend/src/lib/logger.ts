@@ -1,3 +1,4 @@
+import { trace } from '@opentelemetry/api';
 import pino from 'pino';
 
 import { getTelemetryContext } from './telemetry-context.js';
@@ -70,12 +71,19 @@ function buildPinoLogger(destination?: pino.DestinationStream, release = getRele
     },
     mixin() {
       const ctx = getTelemetryContext();
+      const spanCtx = trace.getActiveSpan()?.spanContext();
+      const traceId = spanCtx?.traceId && spanCtx.traceId !== '00000000000000000000000000000000'
+        ? spanCtx.traceId
+        : undefined;
+      const spanId = spanCtx?.spanId && spanCtx.spanId !== '0000000000000000' ? spanCtx.spanId : undefined;
       return {
         releaseSha: release.releaseSha,
         service: release.service,
         environment: release.environment,
         'data_stream.dataset': 'technical',
         'data_stream.namespace': ctx?.env ?? (isProd ? 'prd' : 'dev'),
+        ...(traceId ? { 'trace.id': traceId } : {}),
+        ...(spanId ? { 'span.id': spanId } : {}),
         ...(ctx
           ? {
               requestId: ctx.requestId,

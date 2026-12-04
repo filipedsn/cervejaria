@@ -12,14 +12,17 @@
 
 ## Fluxo
 
-1. Detector FIRING/RESOLVED/REMINDER no VPS → JSON em `runtime/handoffs/`
-2. No PC: `npm run analyst:pull-handoffs` (scp via Tailscale)
+1. Detector FIRING/RESOLVED/REMINDER no VPS → JSON em `/app/runtime/handoffs/` (volume Docker)
+2. No PC: `npm run analyst:pull-handoffs` (scp do volume + fallback `docker cp` via Tailscale)
 3. `npm run analyst:agent-once` processa `handoffs/inbox` → `agent-cases/`
 4. Opcional: cria WI no Plane; sempre pode gerar `pr-draft-*.md` e `[AGENTE]` no Telegram
+
+Piloto operacional shadow (TAP-204): [TQ-SA-AGENT-03-pilot-ops.md](TQ-SA-AGENT-03-pilot-ops.md).
 
 ## Comandos (PC)
 
 ```powershell
+.\scripts\support-analyst\run-agent-pilot-cycle.ps1 -EnvName prd
 npm run analyst:pull-handoffs
 npm run analyst:agent-once
 npm run analyst:agent-once -- --fixture support-analyst\test\fixtures\handoff-site-down.json
