@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isResettableStream, retentionSpecifications, rebuildPlatform, ensureMetricsFingerprint } from './rebuild-platform.mjs';
+import { isResettableStream, retentionSpecifications, rebuildPlatform, ensureMetricsFingerprint, withComponentPassthrough, FUNCTIONAL_MAPPINGS } from './rebuild-platform.mjs';
 test('reset excludes system, malformed, wildcard and unrelated streams', () => {
   assert(isResettableStream('logs-audit_customer.otel-dev'));
   for (const name of ['.kibana_8', '.security-7', '*', 'logs-*', 'logs-audit.otel-dev,.security', 'metrics-system-default', 'logs-audit.otel-production']) assert(!isResettableStream(name));
@@ -10,6 +10,33 @@ test('reset excludes system, malformed, wildcard and unrelated streams', () => {
   assert.equal(functional.mappings.properties.body.properties.structured.ignore_above, 8191);
   assert(retentionSpecifications().every(s => s.name === 'quiver-tap-audit-prd' || (s.retention > 0 && s.retention <= 30)));
   assert.equal(retentionSpecifications().find(s => s.name === 'quiver-tap-audit-prd').retention, 180);
+});
+test('templates keep the fields the Kibana dashboards read (TAP-209)', () => {
+  const spec = name => retentionSpecifications().find(s => s.name === name);
+  const functional = spec('quiver-tap-functional-prd').mappings.properties.attributes;
+  assert.equal(functional.type, 'passthrough');
+  assert.equal(functional.properties['app.cancelamento.quantidade'].type, 'long');
+  for (const ns of ['dev', 'prd']) {
+    const metrics = spec(`quiver-tap-metrics-${ns}`).mappings.properties;
+    assert.equal(metrics.metrics.properties['quiver.caixa.fechamentos'].time_series_metric, 'counter');
+    assert.equal(metrics.attributes.properties['quiver.caixa.com_divergencia'].time_series_dimension, true);
+  }
+  assert.equal(spec('quiver-tap-metrics-infra').mappings, undefined);
+});
+test('passthrough fields add to the component definition instead of replacing it', async () => {
+  const components = {
+    'otel@mappings': { attributes: { type: 'passthrough', priority: 20 } },
+    'logs-otel@mappings': { attributes: { type: 'passthrough', priority: 20, properties: { 'http.request.body.size': { type: 'long' } } } },
+  };
+  const request = async (path) => {
+    const props = components[path.replace('/_component_template/', '')];
+    return props ? { component_templates: [{ component_template: { template: { mappings: { properties: props } } } }] } : { httpStatus: 404 };
+  };
+  const out = await withComponentPassthrough(request, ['otel@mappings', 'logs-otel@mappings', 'logs@custom'], FUNCTIONAL_MAPPINGS);
+  assert.equal(out.properties.attributes.properties['http.request.body.size'].type, 'long');
+  assert.equal(out.properties.attributes.properties['app.erro.tipo'].type, 'keyword');
+  assert.equal(out.properties.body.properties.structured.type, 'flattened');
+  assert.equal(FUNCTIONAL_MAPPINGS.properties.attributes.properties['http.request.body.size'], undefined);
 });
 test('rebuild requires explicit discard authorization before issuing requests', async () => {
   let called = false;

@@ -237,8 +237,14 @@ Write-Host ''
 
 # 1. Data views metrics por ambiente (substitui otel-default*)
 Write-Host '1. Data views OTel metrics (DEV / PRD)...' -ForegroundColor Yellow
-Set-QuiverDataView -JsonFile (Join-Path $ObsDir 'kibana-data-view-metrics-prd.json') | Out-Null
-Set-QuiverDataView -JsonFile (Join-Path $ObsDir 'kibana-data-view-metrics-dev.json') | Out-Null
+# TAP-209: data views que so serviam aos dashboards antigos; apagadas do Kibana de PRD em 2026-12-04.
+# Os dashboards novos usam ES|QL e nao dependem delas (backend/scripts/obs/kibana-dashboards.ts).
+$RetiredPrdViews = @('kibana-data-view-metrics-prd.json', 'kibana-metrics-infra-data-view.json', 'kibana-audit-data-view-prd.json', 'kibana-traces-data-view-prd.json')
+function Test-RetiredView { param([string]$Name) return ($ObsTarget -eq 'prd' -and $RetiredPrdViews -contains $Name) }
+foreach ($vf in @('kibana-data-view-metrics-prd.json', 'kibana-data-view-metrics-dev.json')) {
+  if (Test-RetiredView $vf) { Write-Host "   $vf aposentada em PRD (TAP-209)" -ForegroundColor Gray; continue }
+  Set-QuiverDataView -JsonFile (Join-Path $ObsDir $vf) | Out-Null
+}
 
 # 1b. Data view logs
 Write-Host '1b. Data view OTel logs...' -ForegroundColor Yellow
@@ -266,28 +272,14 @@ $viewFiles = @(
   'kibana-traces-data-view-dev.json'
 )
 foreach ($vf in $viewFiles) {
+  if (Test-RetiredView $vf) { Write-Host "   $vf aposentada em PRD (TAP-209)" -ForegroundColor Gray; continue }
   Set-QuiverDataView -JsonFile (Join-Path $ObsDir $vf) | Out-Null
 }
 
-# 2. Dashboards core (TAP-199/201) + API HTTP (TAP-202)
-Write-Host '2. Dashboards Quiver Tap (negocio / infra / performance / api)...' -ForegroundColor Yellow
-$authArgs = Get-ElasticCurlAuthArgs
-foreach ($dashFile in @('quiver-tap-dashboards-core.ndjson', 'quiver-tap-dashboards-api.ndjson')) {
-  $ndjson = Join-Path $ObsDir $dashFile
-  if (-not (Test-Path $ndjson)) {
-    Write-Host "   Arquivo ausente: $dashFile" -ForegroundColor Red
-    continue
-  }
-  $import = curl.exe -s -X POST "$KibanaBase/api/saved_objects/_import?overwrite=true" `
-    -H 'kbn-xsrf: true' `
-    @authArgs `
-    -F "file=@$ndjson"
-  if ($import -match '"success":true' -or $import -match '"successCount"') {
-    Write-Host "   Dashboard importado: $dashFile" -ForegroundColor Green
-  } else {
-    Write-Host "   Import $dashFile : $import" -ForegroundColor Yellow
-  }
-}
+# 2. Dashboards: os antigos (Negocio/Infra/Performance/API, TAP-199/201/202) foram aposentados no TAP-209.
+# Os atuais (Operacao, Investigar um atendimento, Negocio, Saude) sao publicados por
+# backend/scripts/obs/kibana-dashboards-apply.ts (dev | prd --confirm-prd).
+Write-Host '2. Dashboards: use backend/scripts/obs/kibana-dashboards-apply.ts (TAP-209)' -ForegroundColor Gray
 
 # 3. Alertas: telemetria prod/dev + uptime API
 Write-Host '3. Alertas observabilidade...' -ForegroundColor Yellow

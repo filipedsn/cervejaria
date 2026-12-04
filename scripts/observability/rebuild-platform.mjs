@@ -16,9 +16,37 @@ export async function ensureMetricsFingerprint(request) {
   if (!result.acknowledged) throw new Error('Metrics fingerprint mapping failed');
 }
 
+const keyword = { type: 'keyword', ignore_above: 1024 };
+
+/**
+ * TAP-209: campos da trilha que os dashboards do Kibana leem (backend/scripts/obs/kibana-dashboards.ts)
+ * mas que só existem depois do primeiro evento daquele tipo (recusa, cancelamento, login). Sem o
+ * campo no índice, o ES|QL recusa a consulta e o painel quebra. Mesmo tipo do mapeamento dinâmico.
+ */
+export const FUNCTIONAL_DASHBOARD_FIELDS = {
+  'app.erro.tipo': keyword,
+  'app.cancelamento.tipo': keyword,
+  'app.cancelamento.motivo': keyword,
+  'app.cancelamento.quantidade': { type: 'long' },
+  'app.cancelamento.valor_retirado': { type: 'float' },
+  'app.login.resultado': keyword,
+  'app.login.motivo': keyword,
+};
+
 export const FUNCTIONAL_MAPPINGS = {
   properties: {
     body: { properties: { structured: { type: 'flattened', ignore_above: 8191, depth_limit: 40 } } },
+    // Mesmos parâmetros do `attributes` de otel@mappings num índice de logs.
+    attributes: { type: 'passthrough', priority: 20, dynamic: 'true', properties: FUNCTIONAL_DASHBOARD_FIELDS },
+  },
+};
+
+/** TAP-209: métricas de negócio (scope quiver-tap-business) que os dashboards leem; mesmo motivo acima. */
+export const BUSINESS_METRIC_FIELDS = ['quiver.caixa.fechamentos', 'quiver.caixa.divergencia_centavos', 'quiver.vendas.valor_centavos', 'quiver.comandas.fechadas', 'quiver.transacao.total'];
+export const BUSINESS_METRICS_MAPPINGS = {
+  properties: {
+    metrics: { type: 'passthrough', priority: 10, dynamic: 'true', properties: Object.fromEntries(BUSINESS_METRIC_FIELDS.map((f) => [f, { type: 'double', time_series_metric: 'counter' }])) },
+    attributes: { type: 'passthrough', time_series_dimension: true, priority: 20, dynamic: 'true', properties: { 'quiver.caixa.com_divergencia': { ...keyword, time_series_dimension: true } } },
   },
 };
 
@@ -31,7 +59,8 @@ export function retentionSpecifications() {
   const result = [];
   for (const [namespace, types] of Object.entries(days)) for (const [type, retention] of Object.entries(types)) {
     const finalPipeline = type === 'logs' && namespace !== 'infra' ? { finalPipeline: AUDIT_ENRICH_PIPELINE } : {};
-    result.push({ name: `quiver-tap-${type}-${namespace}`, type, namespace, retention, priority: 500, pattern: `${type}-*.otel-${namespace}`, ...finalPipeline });
+    const mappings = type === 'metrics' && namespace !== 'infra' ? { mappings: BUSINESS_METRICS_MAPPINGS } : {};
+    result.push({ name: `quiver-tap-${type}-${namespace}`, type, namespace, retention, priority: 500, pattern: `${type}-*.otel-${namespace}`, ...finalPipeline, ...mappings });
   }
   // Marco Civil da Internet, art. 15: registros de acesso (IP, data e hora) guardados por 6 meses.
   result.push({ name: 'quiver-tap-audit-prd', type: 'logs', namespace: 'prd', retention: 180, priority: 510, pattern: 'logs-audit.otel-prd', finalPipeline: AUDIT_ENRICH_PIPELINE });
@@ -78,6 +107,30 @@ function mergeMappings(base, extra) {
   return out;
 }
 
+/**
+ * Ao compor um template, o Elasticsearch não soma as propriedades de um campo `passthrough`
+ * (`attributes`, `metrics`) definido de novo: a última definição vence inteira. Para só
+ * acrescentar campos, parte da definição efetiva nos component templates (a última que aparece
+ * em composed_of) e soma as propriedades da spec por cima.
+ */
+export async function withComponentPassthrough(request, composedOf, mappings) {
+  const props = mappings?.properties ?? {};
+  const names = Object.keys(props).filter((k) => props[k]?.type === 'passthrough');
+  if (!names.length) return mappings;
+  const effective = {};
+  for (const component of composedOf ?? []) {
+    const found = await request('/_component_template/' + component);
+    const defined = found.component_templates?.[0]?.component_template?.template?.mappings?.properties ?? {};
+    for (const name of names) if (defined[name]) effective[name] = defined[name];
+  }
+  const out = structuredClone(mappings);
+  for (const name of names) {
+    const base = effective[name];
+    if (base) out.properties[name] = { ...base, ...props[name], properties: { ...(base.properties ?? {}), ...(props[name].properties ?? {}) } };
+  }
+  return out;
+}
+
 /** Non-destructive: ILM policies and index templates only. Shared by rebuildPlatform and apply-retention.mjs. */
 export async function applyRetentionTemplates(request, bases, specifications) {
   const applied = [];
@@ -87,7 +140,7 @@ export async function applyRetentionTemplates(request, bases, specifications) {
     if (!policyResult.acknowledged) throw new Error('Policy failed: ' + spec.name);
     const base = bases[spec.type];
     const template = structuredClone(base.template ?? {});
-    if (spec.mappings) template.mappings = mergeMappings(template.mappings ?? {}, spec.mappings);
+    if (spec.mappings) template.mappings = mergeMappings(template.mappings ?? {}, await withComponentPassthrough(request, base.composed_of, spec.mappings));
     template.settings = { ...template.settings, index: { ...(template.settings?.index ?? {}), number_of_shards: 1, number_of_replicas: 0, refresh_interval: '10s', lifecycle: { name: spec.name }, ...(spec.finalPipeline ? { final_pipeline: spec.finalPipeline } : {}) } };
     // Preserve managed OTel mappings, TSDB settings and optional components.
     const body = { index_patterns: [spec.pattern], priority: spec.priority, composed_of: base.composed_of, data_stream: base.data_stream ?? {}, template, _meta: { owner: 'TAP-96', purpose: 'single-node bounded retention' }, ...(base.ignore_missing_component_templates ? { ignore_missing_component_templates: base.ignore_missing_component_templates } : {}) };

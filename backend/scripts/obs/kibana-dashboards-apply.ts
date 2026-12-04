@@ -1,0 +1,115 @@
+/**
+ * TAP-209 — publica os dashboards de scripts/obs/kibana-dashboards.ts num ambiente.
+ *
+ *   dev                 → Elastic/Kibana local (deploy/observability/.env.observability)
+ *   prd --confirm-prd   → PRODUÇÃO (.env.observability.prd). Só com autorização explícita.
+ *   --check             → só roda as consultas nos dados reais; não grava nada (vale para PRD sem --confirm-prd)
+ *
+ * Passos: índice de tradução das ações (lookup) → campos dos painéis no índice de escrita atual
+ * (os templates cobrem os próximos; ver rebuild-platform.mjs) → valida cada consulta ES|QL e para
+ * se alguma falhar → grava os 4 dashboards por id e lê de volta.
+ *
+ * Uso (em backend/): node --import ../scripts/node24-tsx-host.mjs --import tsx scripts/obs/kibana-dashboards-apply.ts dev [--check]
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { BUSINESS_METRICS_MAPPINGS, FUNCTIONAL_MAPPINGS } from '../../../scripts/observability/rebuild-platform.mjs';
+import { dashboards, esqlQueries, lookupDocs, LOOKUP_INDEX, type Ns } from './kibana-dashboards.js';
+
+const root = join(import.meta.dirname, '..', '..', '..');
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+const ENV_FILE: Record<Ns, string> = { dev: '.env.observability', prd: '.env.observability.prd' };
+const DASH_ID = /^quiver-tap-(operacao|atendimento|negocio|saude)-(dev|prd)$/;
+
+function readEnv(path: string): Record<string, string> {
+  const env: Record<string, string> = {};
+  if (!existsSync(path)) throw new Error(`arquivo ausente: ${path}`);
+  for (const raw of readFileSync(path, 'utf8').split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq < 1) continue;
+    let v = line.slice(eq + 1).trim();
+    if (v.length >= 2 && (v[0] === '"' || v[0] === '\'') && v.endsWith(v[0])) v = v.slice(1, -1);
+    env[line.slice(0, eq).trim()] = v;
+  }
+  return env;
+}
+
+/** DEV e PRD nunca se cruzam: DEV exige host local; PRD exige host remoto. */
+export function assertTargetHosts(ns: Ns, urls: string[]): void {
+  for (const u of urls) {
+    const local = LOCAL_HOSTS.includes(new URL(u).hostname);
+    if (ns === 'dev' && !local) throw new Error('DEV: Elastic/Kibana precisam ser locais');
+    if (ns === 'prd' && local) throw new Error('PRD: URL aponta para host local; recusado para não cruzar DEV e PRD');
+  }
+}
+
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const ns = args[0] as Ns;
+  if (ns !== 'dev' && ns !== 'prd') throw new Error('use: dev | prd [--check] [--confirm-prd]');
+  const check = args.includes('--check');
+  if (ns === 'prd' && !check && !args.includes('--confirm-prd')) throw new Error('PRD grava só com --confirm-prd (e autorização explícita); use --check para validar');
+
+  const env = readEnv(join(root, 'deploy', 'observability', ENV_FILE[ns]));
+  const es = (env.ELASTICSEARCH_URL || (ns === 'dev' ? 'http://localhost:9200' : '')).replace(/\/$/, '');
+  const kb = (env.KIBANA_URL || (ns === 'dev' ? 'http://localhost:5601' : '')).replace(/\/$/, '');
+  if (!es || !kb) throw new Error(`ELASTICSEARCH_URL/KIBANA_URL ausentes em deploy/observability/${ENV_FILE[ns]}`);
+  assertTargetHosts(ns, [es, kb]);
+  const user = env.ELASTIC_ADMIN_USER || env.ELASTIC_USER;
+  const pass = env.ELASTIC_ADMIN_PASSWORD || env.ELASTIC_PASSWORD;
+  if (!user || !pass) throw new Error(`usuário admin ausente em deploy/observability/${ENV_FILE[ns]}`);
+  const auth = `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}`;
+  // Mensagens de erro podem trazer a URL; nunca mostrar o host.
+  const scrub = (s: string) => s.split(es).join(`<es-${ns}>`).split(kb).join(`<kibana-${ns}>`);
+  const call = async (base: string, method: string, path: string, body?: unknown, ndjson = false) => {
+    const headers: Record<string, string> = { authorization: auth, 'kbn-xsrf': 'true', 'elastic-api-version': '2023-10-31' };
+    if (body !== undefined) headers['content-type'] = ndjson ? 'application/x-ndjson' : 'application/json';
+    const r = await fetch(base + path, { method, headers, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) });
+    return { status: r.status, text: scrub(await r.text()) };
+  };
+  const ok = (r: { status: number; text: string }, what: string) => { if (r.status >= 300) throw new Error(`${what}: ${r.status} ${r.text.slice(0, 300)}`); };
+
+  if (!check) {
+    if ((await call(es, 'GET', `/${LOOKUP_INDEX}`)).status === 404) {
+      ok(await call(es, 'PUT', `/${LOOKUP_INDEX}`, { settings: { 'index.mode': 'lookup' }, mappings: { properties: { acao: { type: 'keyword' }, descricao: { type: 'keyword' } } } }), 'criar lookup');
+      console.log(`criado ${LOOKUP_INDEX}`);
+    }
+    const docs = lookupDocs();
+    const bulk = docs.map((d) => `${JSON.stringify({ index: { _id: d.acao } })}\n${JSON.stringify(d)}`).join('\n') + '\n';
+    const b = await call(es, 'POST', `/${LOOKUP_INDEX}/_bulk?refresh=true`, bulk, true);
+    ok(b, 'carregar lookup');
+    if (JSON.parse(b.text).errors) throw new Error('carregar lookup: documentos com erro');
+    console.log(`${LOOKUP_INDEX}: ${docs.length} ações`);
+    // Os templates só valem no próximo índice; o atual recebe os mesmos campos agora (aditivo).
+    ok(await call(es, 'PUT', `/metrics-generic.otel-${ns}/_mapping`, BUSINESS_METRICS_MAPPINGS), 'campos das métricas de negócio');
+    ok(await call(es, 'PUT', `/logs-functional.otel-${ns}/_mapping`, { properties: { attributes: FUNCTIONAL_MAPPINGS.properties.attributes } }), 'campos da trilha');
+    console.log('campos dos painéis garantidos nos índices atuais');
+  }
+
+  const all = dashboards(ns);
+  const now = Date.now();
+  const params = [{ _tstart: new Date(now - 7 * 864e5).toISOString() }, { _tend: new Date(now).toISOString() }];
+  let falhas = 0;
+  for (const d of all) {
+    for (const { titulo, query } of esqlQueries(d.body)) {
+      const r = await call(es, 'POST', '/_query', { query, ...(query.includes('?_t') ? { params } : {}) });
+      if (r.status !== 200) { falhas++; console.log(`FALHA ${d.id} · ${titulo}: ${r.text.slice(0, 300)}`); }
+      else console.log(`ok ${d.id} · ${titulo}: ${(JSON.parse(r.text) as { values: unknown[] }).values.length} linha(s)`);
+    }
+  }
+  if (falhas) throw new Error(`${falhas} consulta(s) com falha; nenhum dashboard gravado`);
+  if (check) { console.log('--check: consultas válidas; nada gravado'); return; }
+
+  for (const d of all) {
+    if (!DASH_ID.test(d.id) || !d.id.endsWith(`-${ns}`)) throw new Error(`id inesperado ${d.id}`);
+    ok(await call(kb, 'PUT', `/api/dashboards/${d.id}`, d.body), `gravar ${d.id}`);
+    const back = JSON.parse((await call(kb, 'GET', `/api/dashboards/${d.id}`)).text) as { data: { title: string; panels: unknown[] } };
+    console.log(`gravado ${d.id} · "${back.data.title}" · ${back.data.panels.length} painéis`);
+  }
+}
+
+if (process.argv[1] && import.meta.filename === process.argv[1]) {
+  main().catch((e: Error) => { console.error(e.message); process.exit(1); });
+}

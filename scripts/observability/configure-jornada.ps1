@@ -1,4 +1,4 @@
-# Configura no Kibana a jornada do usuario (TAP-160): data view, buscas salvas, dashboard e regra de surto de ui.error.
+﻿# Configura no Kibana a jornada do usuario (TAP-160): data view, buscas salvas, dashboard e regra de surto de ui.error.
 # Os arquivos sao gerados por: node scripts/observability/jornada-kibana.mjs --env <dev|prd> --write
 [CmdletBinding()]
 param([ValidateSet('dev', 'prd')][string]$Target = 'dev', [switch]$ConfirmPrd)
@@ -22,6 +22,11 @@ function Write-Utf8NoBom {
 
 Write-Host "Quiver Tap - Jornada do usuario no Kibana ($Target)" -ForegroundColor Cyan
 
+if ($Target -eq 'prd') {
+  # TAP-209: o dashboard da jornada em PRD foi substituido pelos dashboards da trilha funcional
+  # (backend/scripts/obs/kibana-dashboards-apply.ts) e apagado em 2026-12-04. Aqui so a regra.
+  Write-Host '1. Dashboard da jornada aposentado em PRD (TAP-209); pulando import' -ForegroundColor Gray
+} else {
 Write-Host '1. Data view, buscas salvas, visualizacoes e dashboard...' -ForegroundColor Yellow
 $authArgs = Get-ElasticCurlAuthArgs
 $import = curl.exe -s -X POST "$KibanaBase/api/saved_objects/_import?overwrite=true" -H 'kbn-xsrf: true' @authArgs -F "file=@$ndjson"
@@ -31,6 +36,7 @@ if (-not $importResult.success) {
   throw "Import falhou ($($importResult.successCount) ok): $errors"
 }
 Write-Host "   OK $($importResult.successCount) objetos importados" -ForegroundColor Green
+}
 
 Write-Host '2. Regra de surto de erros de interface...' -ForegroundColor Yellow
 $spec = Get-Content -Raw -LiteralPath $ruleFile | ConvertFrom-Json
