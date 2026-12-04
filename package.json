@@ -82,6 +82,8 @@
     "obs:budget": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/observability/report-budget.ps1",
     "obs:index-defaults": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/observability/setup-index-defaults.ps1",
     "obs:verify": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/observability/verify-segregation.ps1",
+    "obs:gate0": "node scripts/observability/gate0-dev.mjs",
+    "obs:gate0:test": "node --test scripts/observability/gate0-dev.test.mjs",
     "obs:connectors": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/observability/setup-connectors.ps1",
     "obs:alert-email": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/observability/setup-alert-email.ps1",
     "obs:webhook": "npm run obs:alert-email",
