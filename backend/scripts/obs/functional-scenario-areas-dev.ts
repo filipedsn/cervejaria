@@ -131,6 +131,8 @@ async function main(pontoVendaArg?: string) {
       pontoVendaId: pv, itens: [{ produtoId: produto.id, quantidade: 2 }], pagamentos: [{ forma: 'PIX', valor: 14 }],
     });
     const comanda = await call<{ id: string }>('comanda.abrir (fiado)', 'POST', '/api/operacao/comandas', { pontoVendaId: pv, tipo: 'APELIDO', identificador: `QA Fiado ${sufixo}`, clienteId: cliente.id });
+    const nomeDepois = (await prisma.cliente.findUniqueOrThrow({ where: { id: cliente.id }, select: { nome: true } })).nome;
+    if (!nomeDepois.endsWith('(alterado)')) throw new Error('abrir comanda só com clienteId renomeou o cliente');
     await call('comanda.lancar_itens (fiado)', 'POST', `/api/operacao/comandas/${comanda.id}/pedidos`, { idempotencyKey: randomUUID(), itens: [{ produtoId: produto.id, quantidade: 1 }] });
     await call('comanda.fechar como pendente', 'POST', `/api/operacao/comandas/${comanda.id}/pagamentos`, { deixarPendente: true });
     const conta = await prisma.contaReceber.findFirstOrThrow({ where: { comandaId: comanda.id }, select: { id: true } });

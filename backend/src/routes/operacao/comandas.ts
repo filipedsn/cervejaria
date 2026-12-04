@@ -684,7 +684,8 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       try {
         const cliente = await resolveClienteParaComanda({
           cervejariaId,
-          nome: body.clienteNome ?? 'Cliente',
+          // Só com clienteId: mantém o nome do cadastro (antes virava "Cliente").
+          ...(body.clienteNome ? { nome: body.clienteNome } : {}),
           ...(telefone ? { telefone } : {}),
           ...(body.clienteId ? { clienteId: body.clienteId } : {}),
           cadastradoVia: 'COMANDA',

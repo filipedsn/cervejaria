@@ -78,6 +78,9 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 | **Categoria (id)** | `attributes.app.entity.categoria` | Id da categoria de produto. | Ações de categoria. |  |  |
 | **Membro da equipe (id)** | `attributes.app.entity.usuario` | Id do usuário tocado pela ação (cadastro, permissões, login, redefinição de senha). Quem fez a ação está em Usuário. | Equipe, login e senha. |  |  |
 | **Torneira (id)** | `attributes.app.entity.tap` | Id da torneira de chope. | Trocar, remover ou ativar chope. |  |  |
+| **Pedido do portal (id)** | `attributes.app.entity.pedido_cliente` | Id do pedido feito pelo cliente no portal (QR code), antes de virar pedido da comanda. | Pedidos e recusas do portal. |  |  |
+| **Configuração da operação (id)** | `attributes.app.entity.configuracao_operacional` | Id da configuração da operação da empresa (módulos e capacidades). | Alterações de configuração. |  |  |
+| **Configuração do ponto de venda (id)** | `attributes.app.entity.configuracao_ponto_venda` | Id da configuração de um ponto de venda. | Alterações de configuração do ponto de venda. |  |  |
 
 ### Cliente
 
@@ -135,6 +138,7 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 | **Método HTTP** | `attributes.http.request.method` | GET, POST, PUT, PATCH ou DELETE. | Sempre. |  |  |
 | **Rota** | `attributes.http.route` | Rota da API com parâmetros, por exemplo /api/operacao/comandas/:id/pedidos. | Sempre. |  |  |
 | **Status HTTP** | `attributes.http.response.status_code` | Código HTTP da resposta (200, 201, 400, 409, 500…). | Sempre. |  |  |
+| **Correlação** | `attributes.correlationId` | Id da requisição que liga este documento aos logs técnicos, ao trace e à auditoria. Igual ao Id da ação. | Sempre. |  |  |
 | **Trace** | `attributes.trace_id` | Id do trace no APM, para abrir a requisição completa. | Quando há trace ativo. |  |  |
 | **Id do evento** | `attributes.event.id` | Identificador único do documento. Para ligar com logs e trace use o Id da ação. | Sempre. |  |  |
 | **Tipo de evento** | `attributes.event.action` | Sempre functional.action neste índice (padrão ECS). | Sempre. |  |  |

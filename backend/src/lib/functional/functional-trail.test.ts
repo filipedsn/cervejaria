@@ -7,6 +7,7 @@ import { registerCorrelationContext } from '../correlation-context.js';
 import { actionSpecFor, applyActionCatalog, catalogActionNames, pickPath } from './action-catalog.js';
 import { ACTION_LABELS, CANCEL_SCENARIOS, FIELD_DICTIONARY, KIBANA_DESCRIPTION_MAX, kibanaDescription } from './field-dictionary.js';
 import { formatSemanticFact } from '../audit/semantic-fact.js';
+import { entityKey } from '../transacao-log.js';
 import { fraseCancelamentoItem, registrarCancelamentoComanda, registrarCancelamentoItem } from './cancelamento.js';
 import { enrichAction, type EnrichmentLookup } from './action-enrichment.js';
 import { registrarLogin, registrarLoginRecusado, registrarPedidoRedefinicao, registrarSenhaRedefinida } from './auth-trail.js';
@@ -522,4 +523,16 @@ test('login: quem entrou vira o autor; recusa e esqueci a senha sem senha nem to
   assert.deepEqual(reset.facts, ['Senha redefinida pelo link do e-mail']);
   const tudo = JSON.stringify([login, recusado, naoExiste, enviado, reset].map((sc) => [sc.facts, sc.labels]));
   assert.doesNotMatch(tudo, /token|senha123|\$2b\$/i);
+});
+
+test('dicionário: entidades das transações e das rotas usam o mesmo nome e todas têm rótulo', () => {
+  const tipos = ['AgendaOperacional', 'Comanda', 'ConfiguracaoOperacional', 'ConfiguracaoPontoVenda', 'ContaReceber', 'Evento', 'ItemComanda',
+    'MovimentoCaixaOperacao', 'OcorrenciaOperacional', 'PedidoCliente', 'Produto', 'SessaoCaixaOperacao', 'Tap', 'pedido', 'pedido_operacao'];
+  const campos = new Set(FIELD_DICTIONARY.map((f) => f.field));
+  const semRotulo = tipos.map((t) => `attributes.app.entity.${entityKey(t)}`).filter((f) => !campos.has(f));
+  assert.deepEqual(semRotulo, []);
+  assert.equal(entityKey('ContaReceber'), 'conta_pendente');
+  assert.equal(entityKey('AgendaOperacional'), 'agenda');
+  assert.equal(entityKey('MovimentoCaixaOperacao'), 'caixa_movimento');
+  assert.ok(campos.has('attributes.correlationId'));
 });

@@ -36,10 +36,17 @@ async function auditSlugForTransacao(cervejariaId: string): Promise<string | und
 }
 
 /** Tipo de entidade (nome do modelo) → chave curta usada na trilha funcional. */
-function entityKey(tipo: string): string {
-  const base = tipo.replace(/(Operacao|Quiosque)$/, '');
+/** Mesmo nome de entidade do dicionário de dados (app.entity.<tipo>), venha da rota ou da transação. */
+const ENTITY_ALIAS: Record<string, string> = {
+  agenda: 'agenda', ocorrencia: 'agenda_ocorrencia', conta_receber: 'conta_pendente',
+  movimento_caixa: 'caixa_movimento', pedido: 'pedido', configuracao: 'configuracao_operacional',
+};
+
+export function entityKey(tipo: string): string {
+  const base = tipo.replace(/_?(Operacao|Operacional|Quiosque|operacao)$/, '');
   if (/^SessaoCaixa/.test(base)) return 'caixa_sessao';
-  return base.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+  const key = base.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
+  return ENTITY_ALIAS[key] ?? key;
 }
 
 export function registrarTransacao(

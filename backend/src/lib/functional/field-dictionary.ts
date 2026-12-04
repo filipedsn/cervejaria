@@ -57,6 +57,9 @@ export const FIELD_DICTIONARY: FieldEntry[] = [
   { field: 'attributes.app.entity.categoria', label: 'Categoria (id)', group: 'Objetos do negócio', description: 'Id da categoria de produto.', when: 'Ações de categoria.' },
   { field: 'attributes.app.entity.usuario', label: 'Membro da equipe (id)', group: 'Objetos do negócio', description: 'Id do usuário tocado pela ação (cadastro, permissões, login, redefinição de senha). Quem fez a ação está em Usuário.', when: 'Equipe, login e senha.' },
   { field: 'attributes.app.entity.tap', label: 'Torneira (id)', group: 'Objetos do negócio', description: 'Id da torneira de chope.', when: 'Trocar, remover ou ativar chope.' },
+  { field: 'attributes.app.entity.pedido_cliente', label: 'Pedido do portal (id)', group: 'Objetos do negócio', description: 'Id do pedido feito pelo cliente no portal (QR code), antes de virar pedido da comanda.', when: 'Pedidos e recusas do portal.' },
+  { field: 'attributes.app.entity.configuracao_operacional', label: 'Configuração da operação (id)', group: 'Objetos do negócio', description: 'Id da configuração da operação da empresa (módulos e capacidades).', when: 'Alterações de configuração.' },
+  { field: 'attributes.app.entity.configuracao_ponto_venda', label: 'Configuração do ponto de venda (id)', group: 'Objetos do negócio', description: 'Id da configuração de um ponto de venda.', when: 'Alterações de configuração do ponto de venda.' },
 
   // Cliente
   { field: 'attributes.app.entity.cliente', label: 'Cliente (id)', group: 'Cliente', description: 'Id do cliente da comanda ou do cliente tocado pela ação.', when: 'Comanda com cliente associado, ou ação sobre o cliente.' },
@@ -96,6 +99,7 @@ export const FIELD_DICTIONARY: FieldEntry[] = [
   { field: 'attributes.http.request.method', label: 'Método HTTP', group: 'Técnico', description: 'GET, POST, PUT, PATCH ou DELETE.', when: 'Sempre.' },
   { field: 'attributes.http.route', label: 'Rota', group: 'Técnico', description: 'Rota da API com parâmetros, por exemplo /api/operacao/comandas/:id/pedidos.', when: 'Sempre.' },
   { field: 'attributes.http.response.status_code', label: 'Status HTTP', group: 'Técnico', description: 'Código HTTP da resposta (200, 201, 400, 409, 500…).', when: 'Sempre.' },
+  { field: 'attributes.correlationId', label: 'Correlação', group: 'Técnico', description: 'Id da requisição que liga este documento aos logs técnicos, ao trace e à auditoria. Igual ao Id da ação.', when: 'Sempre.' },
   { field: 'attributes.trace_id', label: 'Trace', group: 'Técnico', description: 'Id do trace no APM, para abrir a requisição completa.', when: 'Quando há trace ativo.' },
   { field: 'attributes.event.id', label: 'Id do evento', group: 'Técnico', description: 'Identificador único do documento. Para ligar com logs e trace use o Id da ação.', when: 'Sempre.' },
   { field: 'attributes.event.action', label: 'Tipo de evento', group: 'Técnico', description: 'Sempre functional.action neste índice (padrão ECS).', when: 'Sempre.' },
