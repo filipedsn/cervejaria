@@ -5,7 +5,8 @@ import Fastify from 'fastify';
 import { registerAuditHooks } from '../audit-hooks.js';
 import { registerCorrelationContext } from '../correlation-context.js';
 import { actionSpecFor, applyActionCatalog, catalogActionNames, pickPath } from './action-catalog.js';
-import { ACTION_LABELS, FIELD_DICTIONARY, KIBANA_DESCRIPTION_MAX, kibanaDescription } from './field-dictionary.js';
+import { ACTION_LABELS, CANCEL_SCENARIOS, FIELD_DICTIONARY, KIBANA_DESCRIPTION_MAX, kibanaDescription } from './field-dictionary.js';
+import { formatSemanticFact } from '../audit/semantic-fact.js';
 import { fraseCancelamentoItem, registrarCancelamentoComanda, registrarCancelamentoItem } from './cancelamento.js';
 import { enrichAction, type EnrichmentLookup } from './action-enrichment.js';
 import { addActionEntity, createActionScope, currentActionScope, recordExecution, settleAction, setActionFilters, setActionName, trackActionWork, type CapturedExecution } from './action-scope.js';
@@ -381,4 +382,33 @@ test('catálogo de cancelamento: pedido inteiro na estação, recusa do portal e
   recusado.objects.output = { type: 'y', data: { error: 'Este item já está em cancelamento' }, bytes: 1 } as never;
   applyActionCatalog(recusado, 'DELETE', '/api/operacao/comandas/:comandaId/itens/:itemId');
   assert.equal(recusado.description, 'Recusado: Cancelou item da comanda · Este item já está em cancelamento');
+});
+
+test('dicionário: cenários de cancelamento cobrem todos os tipos e as frases de exemplo são as reais', () => {
+  const tipos = ['imediato', 'pendente', 'confirmado', 'entregue', 'pedido_solicitado', 'pedido_confirmado', 'comanda', 'recusa_portal', 'recusado'];
+  assert.deepEqual(CANCEL_SCENARIOS.map((c) => c.tipo).sort(), [...tipos].sort());
+  assert.deepEqual(CANCEL_SCENARIOS.flatMap((c) => c.acoes).filter((a) => !ACTION_LABELS[a]), []);
+
+  const ex = (tipo: string) => CANCEL_SCENARIOS.find((c) => c.tipo === tipo)!.exemplo;
+  assert.equal(ex('imediato'), fraseCancelamentoItem({ tipo: 'imediato', itemId: 'i', nome: 'Água', quantidade: 1, comandaNumero: 4 }));
+  assert.equal(ex('pendente'), fraseCancelamentoItem({ tipo: 'pendente', itemId: 'i', nome: 'Porção', quantidade: 1, comandaNumero: 4, estacao: 'COZINHA' }));
+  const confirmado = createActionScope('ex');
+  registrarCancelamentoItem({ tipo: 'confirmado', itemId: 'i', nome: 'Porção', quantidade: 1, comandaNumero: 4, pedidoNumero: 12, estacao: 'COZINHA', pedidoCancelado: true }, confirmado);
+  assert.equal(ex('confirmado'), confirmado.facts.join(' · '));
+  assert.equal(ex('entregue'), fraseCancelamentoItem({ tipo: 'entregue', itemId: 'i', nome: 'Drink', quantidade: 1, comandaNumero: 4, valorRetirado: 28.5, motivo: 'Cliente desistiu', estoqueEstornado: true }));
+  const payload = { numero: 12, comanda: { numero: 4 } };
+  assert.equal(ex('pedido_solicitado'), formatSemanticFact('KITCHEN_ORDER_STATUS_CHANGED', { estacao: 'COZINHA', status: 'CANCELAMENTO_PENDENTE', payload }));
+  assert.equal(ex('pedido_confirmado'), formatSemanticFact('KITCHEN_ORDER_STATUS_CHANGED', { estacao: 'COZINHA', status: 'CANCELADO', payload }));
+  const comanda = createActionScope('exc');
+  registrarCancelamentoComanda({ comandaNumero: 3, pedidosAguardando: 1 }, comanda);
+  assert.equal(ex('comanda'), comanda.facts[0]);
+
+  const recusa = createActionScope('exr');
+  recusa.objects.input = { type: 'x', data: { motivo: 'sem estoque' }, bytes: 1 } as never;
+  applyActionCatalog(recusa, 'POST', '/api/pedidos/:id/recusar');
+  assert.equal(ex('recusa_portal'), recusa.description);
+  const recusado = createActionScope('exd');
+  recusado.objects.output = { type: 'y', data: { error: 'Este item já está em cancelamento' }, bytes: 1 } as never;
+  applyActionCatalog(recusado, 'DELETE', '/api/operacao/comandas/:comandaId/itens/:itemId');
+  assert.equal(ex('recusado'), recusado.description);
 });

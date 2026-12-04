@@ -160,3 +160,91 @@ export const KIBANA_DESCRIPTION_MAX = 300;
 export function kibanaDescription(f: FieldEntry): string {
   return `${f.description} Quando: ${f.when}${f.pii ? ' Pode conter dado pessoal.' : ''}`;
 }
+
+/** Casos de cancelamento: o que o suporte vê para cada um (página do dicionário). */
+export type CancelScenario = {
+  /** Valor de app.cancelamento.tipo (ou `recusado` para tentativa recusada). */
+  tipo: string;
+  cenario: string;
+  quem: string;
+  acoes: string[];
+  exemplo: string;
+  campos: string;
+  proximo: string;
+};
+
+export const CANCEL_SCENARIOS: CancelScenario[] = [
+  {
+    tipo: 'imediato', cenario: 'Item sem preparo (ex.: água, lata) ainda não entregue', quem: 'Caixa/garçom, na tela da comanda',
+    acoes: ['comanda.cancelar_item'], exemplo: 'Cancelado 1× Água da comanda nº 4',
+    campos: 'Qtd. cancelada; Item, Produto e Pedido (id); Pedido cancelado junto quando era o último item',
+    proximo: 'Nenhum: o item sai da comanda na hora.',
+  },
+  {
+    tipo: 'pendente', cenario: 'Item com preparo (cozinha ou bar) ainda não entregue', quem: 'Caixa/garçom, na tela da comanda',
+    acoes: ['comanda.cancelar_item'], exemplo: 'Solicitado cancelamento de 1× Porção da comanda nº 4; aguardando confirmação da cozinha',
+    campos: 'Qtd. cancelada; Estação; Item, Produto e Pedido (id)',
+    proximo: 'A estação precisa confirmar (tipo confirmado). Até lá o item fica "em cancelamento".',
+  },
+  {
+    tipo: 'confirmado', cenario: 'Cozinha ou bar confirma o cancelamento pendente de um item', quem: 'Cozinha/bar, no painel da estação',
+    acoes: ['cozinha.confirmar_cancelamento', 'bar.confirmar_cancelamento'],
+    exemplo: 'Cozinha confirmou o cancelamento de 1× Porção da comanda nº 4 · Pedido nº 12 da comanda nº 4 cancelado: nenhum item ativo',
+    campos: 'Qtd. cancelada; Estação; Pedido cancelado junto (true quando o pedido ficou sem itens)',
+    proximo: 'Fim do cancelamento do item. Filtre pelo mesmo Item da comanda (id) para ver o pedido (pendente) e a confirmação.',
+  },
+  {
+    tipo: 'entregue', cenario: 'Item já entregue ao cliente (inclusive chope servido)', quem: 'Caixa com permissão "Cancelar item já entregue"',
+    acoes: ['comanda.cancelar_item'],
+    exemplo: 'Cancelado 1× Drink já entregue da comanda nº 4 (R$ 28,50 retirados) · motivo: Cliente desistiu · estoque devolvido',
+    campos: 'Motivo; Tratamento de estoque; Estoque devolvido; Valor retirado; Qtd. cancelada; Estação',
+    proximo: 'Nenhum. Só é aceito em comanda sem pagamento. Clique repetido gera "Repetição sem nova alteração".',
+  },
+  {
+    tipo: 'pedido_solicitado', cenario: 'Pedido inteiro marcado para cancelar no painel da estação', quem: 'Dono',
+    acoes: ['cozinha.solicitar_cancelamento_pedido', 'bar.solicitar_cancelamento_pedido'],
+    exemplo: 'Pedido nº 12 da comanda nº 4 com cancelamento solicitado na cozinha',
+    campos: 'Estação; Pedido e Comanda (id)',
+    proximo: 'A estação confirma (tipo pedido_confirmado).',
+  },
+  {
+    tipo: 'pedido_confirmado', cenario: 'Estação confirma o cancelamento de um pedido inteiro', quem: 'Cozinha/bar, no painel da estação',
+    acoes: ['cozinha.confirmar_cancelamento_pedido', 'bar.confirmar_cancelamento_pedido'],
+    exemplo: 'Pedido nº 12 da comanda nº 4 cancelado na cozinha',
+    campos: 'Estação; Pedido e Comanda (id)',
+    proximo: 'Fim. Acontece depois de pedido_solicitado ou do cancelamento da comanda inteira com pedido na fila.',
+  },
+  {
+    tipo: 'comanda', cenario: 'Comanda inteira cancelada', quem: 'Caixa com permissão de cancelar comanda, ou dono',
+    acoes: ['comanda.cancelar', 'comanda_evento.cancelar'],
+    exemplo: 'Cancelada a comanda nº 3; 1 pedido(s) aguardando a cozinha/bar confirmar o cancelamento',
+    campos: 'Tipo de cancelamento; Comanda e Sessão de caixa (id)',
+    proximo: 'Cada pedido que estava na fila precisa ser confirmado pela estação (pedido_confirmado). Recusado se a comanda tem pagamento.',
+  },
+  {
+    tipo: 'recusa_portal', cenario: 'Pedido feito pelo cliente no portal recusado (modo evento)', quem: 'Operador do evento',
+    acoes: ['pedido_portal.recusar'], exemplo: 'Pedido do portal recusado · motivo: sem estoque',
+    campos: 'Motivo; Tipo de cancelamento',
+    proximo: 'Nenhum.',
+  },
+  {
+    tipo: 'recusado', cenario: 'Tentativa de cancelar recusada pelo sistema', quem: 'Qualquer um',
+    acoes: ['comanda.cancelar_item', 'comanda.cancelar', 'cozinha.confirmar_cancelamento', 'bar.confirmar_cancelamento'],
+    exemplo: 'Recusado: Cancelou item da comanda · Este item já está em cancelamento',
+    campos: 'Resultado = rejected; o motivo da recusa está na frase e em Resposta. Não tem Tipo de cancelamento.',
+    proximo: 'Nada mudou. Veja a lista de recusas comuns abaixo.',
+  },
+];
+
+/** Mensagens de recusa mais comuns nos cancelamentos e o que significam. */
+export const CANCEL_REJECTIONS: Array<{ mensagem: string; significado: string }> = [
+  { mensagem: 'Este item já está em cancelamento', significado: 'Já existe um cancelamento pendente para o item; falta a estação confirmar.' },
+  { mensagem: 'Este pedido já foi cancelado', significado: 'O pedido do item já foi cancelado (ou está com cancelamento pendente).' },
+  { mensagem: 'Este item não possui cancelamento pendente', significado: 'A estação tentou confirmar um item que ninguém pediu para cancelar (ou já confirmado).' },
+  { mensagem: 'Comanda não encontrada ou fechada', significado: 'A comanda já foi fechada ou cancelada.' },
+  { mensagem: 'Esta comanda possui pagamentos. Use o fluxo próprio de correção ou estorno.', significado: 'Item entregue não pode ser cancelado depois de pagamento registrado.' },
+  { mensagem: 'Comanda com pagamento registrado não pode ser cancelada', significado: 'A comanda inteira não pode ser cancelada com pagamento registrado.' },
+  { mensagem: 'A quantidade disponível mudou em outra sessão. Atualize a comanda e tente novamente.', significado: 'Outra pessoa alterou o item ao mesmo tempo.' },
+  { mensagem: 'Quantidade inválida para cancelamento', significado: 'Quantidade maior que a lançada ou menor que 1.' },
+  { mensagem: 'Só o dono pode cancelar um pedido', significado: 'Pedido inteiro só pode ser marcado para cancelar pelo dono.' },
+];

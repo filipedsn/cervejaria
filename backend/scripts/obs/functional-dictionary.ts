@@ -11,7 +11,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ACTION_LABELS, FIELD_DICTIONARY, KIBANA_DESCRIPTION_MAX, kibanaDescription, type FieldGroup } from '../../src/lib/functional/field-dictionary.js';
+import { ACTION_LABELS, CANCEL_REJECTIONS, CANCEL_SCENARIOS, FIELD_DICTIONARY, KIBANA_DESCRIPTION_MAX, kibanaDescription, type FieldGroup } from '../../src/lib/functional/field-dictionary.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 const DOC = join(root, 'docs', 'observability', 'DICIONARIO-TRILHA-FUNCIONAL.md');
@@ -61,6 +61,26 @@ export function renderMarkdown(): string {
     '',
     'Outros tipos de objeto podem aparecer como `attributes.app.entity.<tipo>` (id do objeto). Quando a ação toca vários objetos do',
     'mesmo tipo, o campo vira uma lista e o filtro casa com qualquer item.',
+    '',
+    '## Cenários de cancelamento',
+    '',
+    'Cada linha é um caso; a coluna **Tipo** é o valor de **Tipo de cancelamento** (`attributes.app.cancelamento.tipo`),',
+    'exceto `recusado`, que não preenche esse campo: a tentativa recusada se acha por **Resultado** `rejected`.',
+    'Cancelamentos com preparo têm duas etapas (pedido e confirmação da estação): filtre pelo **Item da comanda (id)** ou',
+    'pelo **Pedido (id)** para ver as duas. Cancelamento parcial (menos unidades que o lançado) vale para imediato, pendente e entregue:',
+    'a **Qtd. cancelada** mostra quantas saíram. Nenhum caso pede passo a mais ao operador: a trilha só registra o que a tela já envia.',
+    '',
+    '| Tipo | Cenário | Quem faz | Ação | Frase no Kibana (exemplo) | Campos preenchidos | Depois |',
+    '|---|---|---|---|---|---|---|',
+    ...CANCEL_SCENARIOS.map((c) => `| \`${c.tipo}\` | ${cell(c.cenario)} | ${cell(c.quem)} | ${c.acoes.map((a) => `\`${a}\``).join('<br>')} | ${cell(c.exemplo)} | ${cell(c.campos)} | ${cell(c.proximo)} |`),
+    '',
+    '### Recusas comuns',
+    '',
+    'Aparecem como **Resultado** `rejected` e na frase "Recusado: <ação> · <mensagem>".',
+    '',
+    '| Mensagem | O que significa |',
+    '|---|---|',
+    ...CANCEL_REJECTIONS.map((r) => `| ${cell(r.mensagem)} | ${cell(r.significado)} |`),
     '',
     '## Ações',
     '',

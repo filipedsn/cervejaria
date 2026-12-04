@@ -124,6 +124,42 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 Outros tipos de objeto podem aparecer como `attributes.app.entity.<tipo>` (id do objeto). Quando a ação toca vários objetos do
 mesmo tipo, o campo vira uma lista e o filtro casa com qualquer item.
 
+## Cenários de cancelamento
+
+Cada linha é um caso; a coluna **Tipo** é o valor de **Tipo de cancelamento** (`attributes.app.cancelamento.tipo`),
+exceto `recusado`, que não preenche esse campo: a tentativa recusada se acha por **Resultado** `rejected`.
+Cancelamentos com preparo têm duas etapas (pedido e confirmação da estação): filtre pelo **Item da comanda (id)** ou
+pelo **Pedido (id)** para ver as duas. Cancelamento parcial (menos unidades que o lançado) vale para imediato, pendente e entregue:
+a **Qtd. cancelada** mostra quantas saíram. Nenhum caso pede passo a mais ao operador: a trilha só registra o que a tela já envia.
+
+| Tipo | Cenário | Quem faz | Ação | Frase no Kibana (exemplo) | Campos preenchidos | Depois |
+|---|---|---|---|---|---|---|
+| `imediato` | Item sem preparo (ex.: água, lata) ainda não entregue | Caixa/garçom, na tela da comanda | `comanda.cancelar_item` | Cancelado 1× Água da comanda nº 4 | Qtd. cancelada; Item, Produto e Pedido (id); Pedido cancelado junto quando era o último item | Nenhum: o item sai da comanda na hora. |
+| `pendente` | Item com preparo (cozinha ou bar) ainda não entregue | Caixa/garçom, na tela da comanda | `comanda.cancelar_item` | Solicitado cancelamento de 1× Porção da comanda nº 4; aguardando confirmação da cozinha | Qtd. cancelada; Estação; Item, Produto e Pedido (id) | A estação precisa confirmar (tipo confirmado). Até lá o item fica "em cancelamento". |
+| `confirmado` | Cozinha ou bar confirma o cancelamento pendente de um item | Cozinha/bar, no painel da estação | `cozinha.confirmar_cancelamento`<br>`bar.confirmar_cancelamento` | Cozinha confirmou o cancelamento de 1× Porção da comanda nº 4 · Pedido nº 12 da comanda nº 4 cancelado: nenhum item ativo | Qtd. cancelada; Estação; Pedido cancelado junto (true quando o pedido ficou sem itens) | Fim do cancelamento do item. Filtre pelo mesmo Item da comanda (id) para ver o pedido (pendente) e a confirmação. |
+| `entregue` | Item já entregue ao cliente (inclusive chope servido) | Caixa com permissão "Cancelar item já entregue" | `comanda.cancelar_item` | Cancelado 1× Drink já entregue da comanda nº 4 (R$ 28,50 retirados) · motivo: Cliente desistiu · estoque devolvido | Motivo; Tratamento de estoque; Estoque devolvido; Valor retirado; Qtd. cancelada; Estação | Nenhum. Só é aceito em comanda sem pagamento. Clique repetido gera "Repetição sem nova alteração". |
+| `pedido_solicitado` | Pedido inteiro marcado para cancelar no painel da estação | Dono | `cozinha.solicitar_cancelamento_pedido`<br>`bar.solicitar_cancelamento_pedido` | Pedido nº 12 da comanda nº 4 com cancelamento solicitado na cozinha | Estação; Pedido e Comanda (id) | A estação confirma (tipo pedido_confirmado). |
+| `pedido_confirmado` | Estação confirma o cancelamento de um pedido inteiro | Cozinha/bar, no painel da estação | `cozinha.confirmar_cancelamento_pedido`<br>`bar.confirmar_cancelamento_pedido` | Pedido nº 12 da comanda nº 4 cancelado na cozinha | Estação; Pedido e Comanda (id) | Fim. Acontece depois de pedido_solicitado ou do cancelamento da comanda inteira com pedido na fila. |
+| `comanda` | Comanda inteira cancelada | Caixa com permissão de cancelar comanda, ou dono | `comanda.cancelar`<br>`comanda_evento.cancelar` | Cancelada a comanda nº 3; 1 pedido(s) aguardando a cozinha/bar confirmar o cancelamento | Tipo de cancelamento; Comanda e Sessão de caixa (id) | Cada pedido que estava na fila precisa ser confirmado pela estação (pedido_confirmado). Recusado se a comanda tem pagamento. |
+| `recusa_portal` | Pedido feito pelo cliente no portal recusado (modo evento) | Operador do evento | `pedido_portal.recusar` | Pedido do portal recusado · motivo: sem estoque | Motivo; Tipo de cancelamento | Nenhum. |
+| `recusado` | Tentativa de cancelar recusada pelo sistema | Qualquer um | `comanda.cancelar_item`<br>`comanda.cancelar`<br>`cozinha.confirmar_cancelamento`<br>`bar.confirmar_cancelamento` | Recusado: Cancelou item da comanda · Este item já está em cancelamento | Resultado = rejected; o motivo da recusa está na frase e em Resposta. Não tem Tipo de cancelamento. | Nada mudou. Veja a lista de recusas comuns abaixo. |
+
+### Recusas comuns
+
+Aparecem como **Resultado** `rejected` e na frase "Recusado: <ação> · <mensagem>".
+
+| Mensagem | O que significa |
+|---|---|
+| Este item já está em cancelamento | Já existe um cancelamento pendente para o item; falta a estação confirmar. |
+| Este pedido já foi cancelado | O pedido do item já foi cancelado (ou está com cancelamento pendente). |
+| Este item não possui cancelamento pendente | A estação tentou confirmar um item que ninguém pediu para cancelar (ou já confirmado). |
+| Comanda não encontrada ou fechada | A comanda já foi fechada ou cancelada. |
+| Esta comanda possui pagamentos. Use o fluxo próprio de correção ou estorno. | Item entregue não pode ser cancelado depois de pagamento registrado. |
+| Comanda com pagamento registrado não pode ser cancelada | A comanda inteira não pode ser cancelada com pagamento registrado. |
+| A quantidade disponível mudou em outra sessão. Atualize a comanda e tente novamente. | Outra pessoa alterou o item ao mesmo tempo. |
+| Quantidade inválida para cancelamento | Quantidade maior que a lançada ou menor que 1. |
+| Só o dono pode cancelar um pedido | Pedido inteiro só pode ser marcado para cancelar pelo dono. |
+
 ## Ações
 
 Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista recebe um código derivado da rota
