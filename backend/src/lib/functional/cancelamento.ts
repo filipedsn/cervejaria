@@ -15,7 +15,8 @@ export type TipoCancelamento =
   | 'pedido_solicitado' // pedido inteiro marcado para cancelar
   | 'pedido_confirmado' // estação confirmou o cancelamento do pedido inteiro
   | 'comanda' // comanda inteira cancelada
-  | 'recusa_portal'; // pedido do portal recusado
+  | 'recusa_portal' // pedido do portal recusado
+  | 'cancelado_pelo_cliente'; // cliente cancelou no portal do evento
 
 export type TratamentoEstoque = 'ERRO_LANCAMENTO' | 'PREPARADO_ENTREGUE_OU_PERDIDO';
 

@@ -88,7 +88,7 @@ function numero(v: unknown): string {
 const CATALOG: Record<string, ActionSpec> = {
   ...AREA_CATALOG,
   'POST /api/auth/login': { name: 'sessao.login' },
-  'POST /api/auth/logout': { name: 'sessao.logout' },
+  'POST /api/auth/logout': { name: 'sessao.logout', describe: () => 'Saiu do sistema (sessão encerrada neste aparelho)' },
 
   'GET /api/cervejaria/configuracao-operacional': { name: 'configuracao.consultar_operacao' },
   'PATCH /api/cervejaria/configuracao-operacional': { name: 'configuracao.alterar_operacao' },
@@ -132,7 +132,16 @@ const CATALOG: Record<string, ActionSpec> = {
   'DELETE /api/operacao/comandas/:comandaId/itens/:itemId': { name: 'comanda.cancelar_item' },
   'PATCH /api/operacao/comandas/:comandaId/itens/:itemId': { name: 'comanda.alterar_item' },
   'POST /api/operacao/comandas/fechar-grupo': { name: 'comanda.fechar_grupo' },
-  'POST /api/operacao/comandas/:id/atendimento-balcao': { name: 'comanda.atender_balcao' },
+  'POST /api/operacao/comandas/:id/atendimento-balcao': {
+    name: 'comanda.atender_balcao',
+    entities: [out('pedido', 'atendidos[]')],
+    describe: ({ input, output }) => {
+      const atendidos = get(output, 'atendidos');
+      const n = Array.isArray(atendidos) ? atendidos.length : 0;
+      if (n === 0) return pickPath(input, 'pedidoIds[]').length ? 'Nenhum pedido a confirmar no balcão (já servido ou cancelado)' : undefined;
+      return `Balcão confirmou ${n} pedido(s) servido(s) sem preparo`;
+    },
+  },
   'PATCH /api/operacao/comandas/:id/pedidos/:pedidoId/cliente-avisado': { name: 'comanda.avisar_cliente' },
   'DELETE /api/operacao/comandas/:id/solicitacao-pagamento': { name: 'comanda.cancelar_solicitacao_pagamento' },
   'GET /api/operacao/comandas/:id/espelho-turno': { name: 'comanda.espelho_turno' },
@@ -172,15 +181,48 @@ export function actionSpecFor(method: string, route: string): ActionSpec | undef
   return CATALOG[`${method.toUpperCase()} ${normalized}`];
 }
 
+/** Mensagens técnicas em inglês que chegam à tela → frase de suporte em português. */
+const ERRO_TRADUZIDO: Record<string, string> = {
+  'Too Many Requests': 'muitas tentativas seguidas (limite de segurança)',
+  'Not Found': 'rota inexistente',
+  'Unauthorized': 'sessão ausente ou expirada',
+  'Forbidden': 'sem permissão',
+};
+
+/** Ação que não deu certo: o que foi tentado e o porquê (o erro que a tela mostrou). Vale também fora do catálogo. */
+function fraseDeErro(scope: ActionScope, erro: string, statusCode?: number): string {
+  const acao = scope.name ? ACTION_LABELS[scope.name] ?? scope.name : undefined;
+  const motivo = ERRO_TRADUZIDO[erro] ?? erro;
+  const prefixo = statusCode !== undefined && statusCode >= 500 ? 'Falhou' : 'Recusado';
+  return acao ? `${prefixo}: ${acao} · ${motivo}` : `${prefixo} · ${motivo}`;
+}
+
 /** Aplica nome, entidades e frase do catálogo à ação (sem sobrescrever o que o handler declarou). */
-export function applyActionCatalog(scope: ActionScope, method: string, route: string): void {
+export function applyActionCatalog(scope: ActionScope, method: string, route: string, statusCode?: number): void {
   const spec = actionSpecFor(method, route);
-  if (!spec) return;
   const objects = {
     input: scope.objects.input?.data,
     output: scope.objects.output?.data,
     filters: scope.objects.filters?.data,
   };
+  if (spec) applySpec(scope, spec, objects);
+  const erro = get(objects.output, 'error') ?? get(objects.output, 'message');
+  const falhou = statusCode === undefined ? typeof get(objects.output, 'error') === 'string' : statusCode >= 400;
+  if (!scope.description && falhou && typeof erro === 'string' && erro) {
+    scope.description = fraseDeErro(scope, erro, statusCode);
+  } else if (!scope.description && statusCode !== undefined && statusCode >= 400) {
+    scope.description = fraseDeErro(scope, `HTTP ${statusCode}`, statusCode);
+  }
+  if (!scope.description && spec?.describe && !(statusCode !== undefined && statusCode >= 400)) {
+    try {
+      scope.description = spec.describe(objects);
+    } catch {
+      // frase é opcional
+    }
+  }
+}
+
+function applySpec(scope: ActionScope, spec: ActionSpec, objects: Objects): void {
   if (!scope.name) {
     let name = spec.name;
     try { name = spec.nameFor?.(objects) ?? spec.name; } catch { /* nome padrão */ }
@@ -195,17 +237,5 @@ export function applyActionCatalog(scope: ActionScope, method: string, route: st
   for (const rule of labels) {
     if (scope.labels[rule.key] !== undefined) continue; // o handler já declarou
     setActionLabel(rule.key, 'value' in rule ? rule.value : pickPath(objects[rule.from], rule.path)[0], scope);
-  }
-  // Ação recusada: a frase diz o que foi tentado e o porquê (o erro que a tela mostrou).
-  const erro = get(objects.output, 'error');
-  if (!scope.description && typeof erro === 'string' && erro) {
-    scope.description = `Recusado: ${ACTION_LABELS[scope.name] ?? scope.name} · ${erro}`;
-  }
-  if (!scope.description && spec.describe) {
-    try {
-      scope.description = spec.describe(objects);
-    } catch {
-      // frase é opcional
-    }
   }
 }

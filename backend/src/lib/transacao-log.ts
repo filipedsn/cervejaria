@@ -260,7 +260,7 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
           return valor != null ? `${forma} R$ ${valor.toFixed(2)}` : forma;
         })
         .join(', ');
-      return `Pagamento operacao${formas ? ` (${formas})` : ''}`;
+      return `Pagamento recebido${formas ? ` (${formas})` : ''}`;
     }
     case 'COMANDA_GRUPO_FECHADO':
       return `Grupo de comandas fechado — ${num(m.qtdComandas) ?? '?'} conta(s), R$ ${(num(m.totalGrupo) ?? 0).toFixed(2)}`;
@@ -273,7 +273,9 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
     case 'SALE_COMPLETED':
       return `Venda avulsa — R$ ${(num(m.total) ?? 0).toFixed(2)}`;
     case 'PORTAL_PEDIDO_CRIADO':
-      return `Pedido portal criado — comanda ${str(m.comandaId) ?? ''}`;
+      return num(m.numero) != null
+        ? `Pedido${num(m.pedidoNumero) != null ? ` nº ${num(m.pedidoNumero)}` : ''} feito pelo portal na comanda nº ${num(m.numero)}${num(m.itemCount) != null ? ` — ${num(m.itemCount)} item(ns)` : ''}`
+        : `Pedido feito pelo portal${str(m.comandaId) ? ` — comanda ${str(m.comandaId)}` : ''}`;
     case 'PORTAL_PEDIDO_RECUSADO':
       return `Pedido portal recusado — ${str(m.motivo) ?? 'sem motivo'}`;
     default:

@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
-import { registerAuditHooks, withActionIdentity } from '../audit-hooks.js';
+import { errorKind, registerAuditHooks, withActionIdentity } from '../audit-hooks.js';
 import { registerCorrelationContext } from '../correlation-context.js';
 import { actionSpecFor, applyActionCatalog, catalogActionNames, pickPath } from './action-catalog.js';
 import { ACTION_LABELS, CANCEL_SCENARIOS, FIELD_DICTIONARY, KIBANA_DESCRIPTION_MAX, kibanaDescription } from './field-dictionary.js';
 import { formatSemanticFact } from '../audit/semantic-fact.js';
-import { entityKey } from '../transacao-log.js';
+import { entityKey, formatTransacaoDescricao } from '../transacao-log.js';
 import { fraseCancelamentoItem, registrarCancelamentoComanda, registrarCancelamentoItem } from './cancelamento.js';
 import { enrichAction, type EnrichmentLookup } from './action-enrichment.js';
 import { registrarLogin, registrarLoginRecusado, registrarPedidoRedefinicao, registrarSenhaRedefinida } from './auth-trail.js';
@@ -387,7 +387,7 @@ test('catálogo de cancelamento: pedido inteiro na estação, recusa do portal e
 });
 
 test('dicionário: cenários de cancelamento cobrem todos os tipos e as frases de exemplo são as reais', () => {
-  const tipos = ['imediato', 'pendente', 'confirmado', 'entregue', 'pedido_solicitado', 'pedido_confirmado', 'comanda', 'recusa_portal', 'recusado'];
+  const tipos = ['imediato', 'pendente', 'confirmado', 'entregue', 'pedido_solicitado', 'pedido_confirmado', 'comanda', 'recusa_portal', 'recusado', 'cancelado_pelo_cliente'];
   assert.deepEqual(CANCEL_SCENARIOS.map((c) => c.tipo).sort(), [...tipos].sort());
   assert.deepEqual(CANCEL_SCENARIOS.flatMap((c) => c.acoes).filter((a) => !ACTION_LABELS[a]), []);
 
@@ -535,4 +535,100 @@ test('dicionário: entidades das transações e das rotas usam o mesmo nome e to
   assert.equal(entityKey('AgendaOperacional'), 'agenda');
   assert.equal(entityKey('MovimentoCaixaOperacao'), 'caixa_movimento');
   assert.ok(campos.has('attributes.correlationId'));
+});
+
+test('exceções: frase de recusa/falha vale fora do catálogo, traduz erro técnico e o tipo do erro não carrega dado', () => {
+  const semCatalogo = createActionScope('a');
+  semCatalogo.objects.output = { data: { error: 'Comanda não encontrada' } } as never;
+  applyActionCatalog(semCatalogo, 'POST', '/api/rota/sem/catalogo', 404);
+  assert.equal(semCatalogo.description, 'Recusado · Comanda não encontrada');
+
+  const limite = createActionScope('b');
+  limite.objects.output = { data: { statusCode: 429, error: 'Too Many Requests', message: 'Rate limit exceeded' } } as never;
+  applyActionCatalog(limite, 'POST', '/api/auth/login', 429);
+  assert.equal(limite.description, 'Recusado: Entrou no sistema · muitas tentativas seguidas (limite de segurança)');
+
+  const falha = createActionScope('c');
+  falha.objects.output = { data: { error: 'Erro interno do servidor' } } as never;
+  applyActionCatalog(falha, 'POST', '/api/operacao/vendas', 500);
+  assert.equal(falha.description, 'Falhou: Registrou venda avulsa (sem comanda aberta) · Erro interno do servidor');
+
+  const semCorpo = createActionScope('d');
+  applyActionCatalog(semCorpo, 'DELETE', '/api/clientes/:id', 403);
+  assert.equal(semCorpo.description, 'Recusado: Excluiu cliente · HTTP 403');
+
+  // Sucesso com "message" não vira recusa; frase de sucesso não aparece em ação recusada.
+  const ok = createActionScope('e');
+  ok.objects.output = { data: { message: 'Senha redefinida com sucesso.' } } as never;
+  applyActionCatalog(ok, 'POST', '/api/auth/reset-password', 200);
+  assert.equal(ok.description, undefined);
+
+  assert.equal(errorKind(Object.assign(new Error('x'), { name: 'ZodError' })), 'validacao');
+  assert.equal(errorKind({ code: 'P2002', message: 'Unique constraint failed on telefone 27999990000' }), 'P2002');
+  assert.equal(errorKind(Object.assign(new Error('Telefone 2799 já usado'), { statusCode: 409 })), 'http_409');
+  assert.equal(errorKind(new TypeError('cannot read x of undefined')), 'TypeError');
+});
+
+test('portal e modo evento: nomes de negócio e cancelamento pelo cliente', () => {
+  const pedido = createActionScope('p');
+  pedido.objects.output = { data: { id: 'cm1', numero: 7 } } as never;
+  applyActionCatalog(pedido, 'POST', '/api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda/pedidos', 201);
+  assert.equal(pedido.name, 'portal.fazer_pedido');
+  assert.deepEqual(pedido.entities.comanda, ['cm1']);
+
+  const conta = createActionScope('c');
+  conta.objects.output = { data: { pendente: true } } as never;
+  applyActionCatalog(conta, 'POST', '/api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda/solicitar-pagamento', 200);
+  assert.equal(conta.description, 'Cliente pediu a conta pelo portal');
+
+  const cancel = createActionScope('x');
+  applyActionCatalog(cancel, 'POST', '/api/public/cliente/pedidos/:id/cancelar', 200);
+  assert.equal(cancel.labels['app.cancelamento.tipo'], 'cancelado_pelo_cliente');
+  assert.equal(cancel.description, 'Cliente cancelou o pedido pelo portal');
+});
+
+test('exceções: recusa devolvida pela rota (sem exceção) também leva o tipo do erro; exceção lançada mantém o seu', async () => {
+  const docs: FunctionalDocument[] = [];
+  const app = Fastify();
+  await app.register(cookie);
+  registerCorrelationContext(app);
+  registerAuditHooks(app, () => undefined, (doc) => docs.push(doc), fakeLookup());
+  app.post('/api/operacao/comandas/:id/pagamentos', async (_request, reply) => reply.status(409).send({ error: 'Esta comanda já foi fechada' }));
+  app.post('/api/operacao/caixa/movimentos', async () => { throw Object.assign(new Error('Valor inválido'), { name: 'ZodError' }); });
+  try {
+    await app.inject({ method: 'POST', url: '/api/operacao/comandas/c1/pagamentos', payload: { pagamentos: [] } });
+    await app.inject({ method: 'POST', url: '/api/operacao/caixa/movimentos', payload: { valor: 0 } });
+    for (let i = 0; i < 100 && docs.length < 2; i += 1) await new Promise((r) => setTimeout(r, 20));
+    const [regra, validacao] = docs;
+    assert.equal(regra.attributes['app.erro.tipo'], 'http_409');
+    assert.match(String(regra.attributes['app.summary']), /^Recusado: .* · Esta comanda já foi fechada/);
+    assert.equal(validacao.attributes['app.erro.tipo'], 'validacao');
+  } finally {
+    await app.close();
+  }
+});
+
+test('balcão: confirmação de pedido servido diz quantos pedidos e liga os pedidos', () => {
+  const scope = createActionScope('balcao');
+  scope.objects.input = { data: { pedidoIds: ['pd1', 'pd2'] } } as never;
+  scope.objects.output = { data: { atendidos: ['pd1'] } } as never;
+  applyActionCatalog(scope, 'POST', '/api/operacao/comandas/:id/atendimento-balcao', 200);
+  assert.equal(scope.name, 'comanda.atender_balcao');
+  assert.equal(scope.description, 'Balcão confirmou 1 pedido(s) servido(s) sem preparo');
+  assert.deepEqual(scope.entities.pedido, ['pd1']);
+
+  const nada = createActionScope('balcao2');
+  nada.objects.input = { data: { pedidoIds: ['pd1'] } } as never;
+  nada.objects.output = { data: { atendidos: [] } } as never;
+  applyActionCatalog(nada, 'POST', '/api/operacao/comandas/:id/atendimento-balcao', 200);
+  assert.equal(nada.description, 'Nenhum pedido a confirmar no balcão (já servido ou cancelado)');
+});
+
+test('frases de transação: pedido do portal com número da comanda, pagamento sem jargão, logout', () => {
+  assert.equal(formatTransacaoDescricao('PORTAL_PEDIDO_CRIADO', { comandaId: 'cm1', numero: 32, pedidoNumero: 140 }), 'Pedido nº 140 feito pelo portal na comanda nº 32');
+  assert.equal(formatTransacaoDescricao('PORTAL_PEDIDO_CRIADO', { comandaId: 'cm1' }), 'Pedido feito pelo portal — comanda cm1');
+  assert.equal(formatTransacaoDescricao('SALE_PAYMENT_RECORDED', { pagamentos: [{ forma: 'PIX', valor: 31 }] }), 'Pagamento recebido (PIX R$ 31.00)');
+  const logout = createActionScope('logout');
+  applyActionCatalog(logout, 'POST', '/api/auth/logout', 200);
+  assert.equal(logout.description, 'Saiu do sistema (sessão encerrada neste aparelho)');
 });

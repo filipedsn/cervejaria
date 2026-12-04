@@ -57,6 +57,7 @@ import {
 import { emitToEvento, emitToComanda, emitToCervejaria } from '../lib/realtime.js';
 import { notifyPedidoCreated } from '../lib/push-notifications.js';
 import { registrarTransacao } from '../lib/transacao-log.js';
+import { addActionEntity, setActionIdentity } from '../lib/functional/action-scope.js';
 import { recordPaymentRequestTransition } from '../lib/payment-request-observability.js';
 
 import { getDevFrontendOrigin } from '../lib/lan-url.js';
@@ -537,6 +538,8 @@ export async function publicRoutes(app: FastifyInstance) {
           pontoVendaId: session.pontoVendaId,
           clienteId: session.clienteId,
           comandaId: session.comandaId,
+          numero: resultado.comanda.numero ?? null,
+          pedidoNumero: pedido.numero ?? null,
         },
       });
     }
@@ -564,6 +567,7 @@ export async function publicRoutes(app: FastifyInstance) {
     });
     const comanda = await prisma.comanda.findFirst({ where: whereComandaOperacao(session.cervejariaId, { id: session.comandaId }), select: { id: true, solicitacaoPagamentoEm: true } });
     if (!comanda) return reply.status(404).send({ error: 'Comanda nÃ£o encontrada' });
+    addActionEntity('comanda', comanda.id);
     if (result.count > 0) {
       recordPaymentRequestTransition('requested', {
         cervejariaId: session.cervejariaId,
@@ -611,6 +615,8 @@ export async function publicRoutes(app: FastifyInstance) {
         } });
         return { clienteId: cliente.id, comanda, reused: false };
       });
+      // Trilha funcional: o cliente que se identificou no QR code é o autor da ação.
+      setActionIdentity({ actor: { type: 'cliente-pdv', id: result.clienteId, clienteId: result.clienteId }, cervejariaId: cervejaria.id });
       void registrarTransacao({ cervejariaId: cervejaria.id, tipo: 'COMANDA_CRIADA', comandaId: result.comanda.id, metadata: { origem: 'PORTAL_PDV', pontoVendaId, ocorrenciaId: result.comanda.ocorrenciaId ?? null, reused: result.reused }, payload: { numero: result.comanda.numero, identificador: result.comanda.identificador, ocorrenciaId: result.comanda.ocorrenciaId ?? null } });
       if (!result.reused) {
         emitToCervejaria(app.io, cervejaria.id, { type: 'comanda:created', data: result.comanda });

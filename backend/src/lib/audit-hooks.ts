@@ -14,7 +14,7 @@ import {
   type TelemetryContext,
 } from './telemetry-context.js';
 import { screenForHttp } from './audit/semantic-screen.js';
-import { addActionEntity, createActionScope, settleAction, type ActionScope } from './functional/action-scope.js';
+import { addActionEntity, createActionScope, setActionLabel, settleAction, type ActionScope } from './functional/action-scope.js';
 import { applyActionCatalog } from './functional/action-catalog.js';
 import { enrichAction, prismaEnrichmentLookup, type EnrichmentLookup } from './functional/action-enrichment.js';
 import { emitFunctionalRecord } from './functional/emit-functional.js';
@@ -175,6 +175,7 @@ const ROUTE_ENTITY: Record<string, string> = {
   agendas: 'agenda', agenda: 'agenda', ocorrencias: 'agenda_ocorrencia',
   cardapios: 'cardapio', opcionais: 'opcional', categorias: 'categoria',
   usuarios: 'usuario', taps: 'tap', tap: 'tap',
+  trailers: 'trailer', trailer: 'trailer', pontoVenda: 'ponto_venda', 'pontos-venda': 'ponto_venda',
 };
 
 /** `/api/operacao/comandas/:id/pedidos` + `{id}` → comanda; `:pedidoId` → pedido. */
@@ -193,6 +194,16 @@ export function addRouteEntities(scope: ActionScope, route: string, params: unkn
   });
 }
 
+/** Tipo do erro sem dado do usuário: validacao, código do Prisma/Fastify ou classe do erro. */
+export function errorKind(error: unknown): string {
+  if (!error || typeof error !== 'object') return 'desconhecido';
+  const e = error as { name?: unknown; code?: unknown; validation?: unknown; statusCode?: unknown };
+  if (e.name === 'ZodError' || e.validation) return 'validacao';
+  if (typeof e.code === 'string' && /^(P\d{4}|FST_[A-Z_]+|FAST_JWT_[A-Z_]+|[A-Z][A-Z0-9_]{2,})$/.test(e.code)) return e.code;
+  if (typeof e.statusCode === 'number' && e.statusCode < 500) return `http_${e.statusCode}`;
+  return typeof e.name === 'string' && e.name ? e.name : 'Error';
+}
+
 /** Login: quem entrou vira o autor da ação (só no documento funcional; o contexto da requisição não muda). */
 export function withActionIdentity(ctx: TelemetryContext, scope: ActionScope): TelemetryContext {
   if (!scope.identity || ctx.actor.type !== 'anonymous') return ctx;
@@ -201,10 +212,14 @@ export function withActionIdentity(ctx: TelemetryContext, scope: ActionScope): T
 }
 
 /** Objetos padrão, entidades da rota e catálogo. Idempotente. */
-function prepareFunctionalScope(scope: ActionScope, request: FastifyRequest, method: string, route: string): void {
+function prepareFunctionalScope(scope: ActionScope, request: FastifyRequest, method: string, route: string, statusCode?: number): void {
   fillDefaultObjects(scope, request, route);
   addRouteEntities(scope, route, request.params);
-  applyActionCatalog(scope, method, route);
+  applyActionCatalog(scope, method, route, statusCode);
+  // Recusa devolvida pela própria rota (reply.status(4xx)), sem exceção: o tipo vem do status.
+  if (statusCode !== undefined && statusCode >= 400 && scope.labels['app.erro.tipo'] === undefined) {
+    setActionLabel('app.erro.tipo', `http_${statusCode}`, scope);
+  }
 }
 
 export function buildFunctionalForRequest(
@@ -217,7 +232,7 @@ export function buildFunctionalForRequest(
   elapsedMs: number,
   traceId: string | undefined = trace.getActiveSpan()?.spanContext().traceId,
 ): FunctionalDocument {
-  prepareFunctionalScope(scope, request, method, route);
+  prepareFunctionalScope(scope, request, method, route, statusCode);
   return buildFunctionalDocument({
     ctx,
     scope,
@@ -255,6 +270,13 @@ export function registerAuditHooks(
     const scope = (request as AuditRequest).telemetryCtx?.action;
     if (scope) captureOutput(scope, payload, routeTemplate(request), reply.getHeader('content-type'));
     return payload;
+  });
+
+  // Exceção lançada (validação, regra, banco, bug): o tipo vai para a trilha; o detalhe
+  // técnico fica no log técnico e no trace, ligados pelo correlationId.
+  app.addHook('onError', async (request, _reply, error) => {
+    const scope = (request as AuditRequest).telemetryCtx?.action;
+    if (scope) setActionLabel('app.erro.tipo', errorKind(error), scope);
   });
 
   // Fastify executes handlers in a distinct async chain from onRequest. Re-enter
@@ -328,7 +350,7 @@ export function registerAuditHooks(
       // (ex.: `void registrarTransacao(...)`) para o documento ter a frase e o SQL completos.
       await settleAction(functionalScope);
       // Empresa, sessão de caixa e cliente da comanda, para o suporte (fora do SQL da ação).
-      prepareFunctionalScope(functionalScope, request, request.method, functionalRoute);
+      prepareFunctionalScope(functionalScope, request, request.method, functionalRoute, functionalStatus);
       const actionCtx = withActionIdentity(ctx, functionalScope);
       await enrichAction(actionCtx, functionalScope, enrichmentLookup);
       runWithTelemetryContext(actionCtx, () => {
