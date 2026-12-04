@@ -1,4 +1,4 @@
-# Configura Kibana: data view, dashboard e alertas para Quiver Tap OTel.
+﻿# Configura Kibana: data view, dashboard e alertas para Quiver Tap OTel.
 [CmdletBinding()]
 param([ValidateSet('dev', 'prd')][string]$Target = 'dev', [switch]$ConfirmPrd)
 
@@ -16,61 +16,101 @@ function Test-SkipForTarget {
 $ProjectRoot = $ObsProjectRoot
 $ObsDir = Join-Path $ProjectRoot 'deploy\observability'
 
+function ConvertTo-KibanaJsonString {
+  param($Object)
+  if ($null -eq $Object) { return '{}' }
+  return ($Object | ConvertTo-Json -Depth 12 -Compress)
+}
+
+function Get-IndexPatternUpdateBody {
+  param($DataViewSpec)
+  # Kibana PRD: PUT /api/data_views/... retorna 404 via proxy; saved_objects index-pattern funciona (TAP-201).
+  $attrs = [ordered]@{
+    title         = $DataViewSpec.title
+    name          = $DataViewSpec.name
+    timeFieldName = $DataViewSpec.timeFieldName
+  }
+  if ($null -ne $DataViewSpec.fieldAttrs) {
+    $attrs.fieldAttrs = ConvertTo-KibanaJsonString $DataViewSpec.fieldAttrs
+  }
+  if ($null -ne $DataViewSpec.runtimeFieldMap) {
+    $attrs.runtimeFieldMap = ConvertTo-KibanaJsonString $DataViewSpec.runtimeFieldMap
+  }
+  # Data View JSON usa fieldFormats; saved object usa fieldFormatMap (string JSON).
+  if ($null -ne $DataViewSpec.fieldFormats) {
+    $attrs.fieldFormatMap = ConvertTo-KibanaJsonString $DataViewSpec.fieldFormats
+  } elseif ($null -ne $DataViewSpec.fieldFormatMap) {
+    $attrs.fieldFormatMap = ConvertTo-KibanaJsonString $DataViewSpec.fieldFormatMap
+  }
+  return (@{ attributes = $attrs } | ConvertTo-Json -Depth 8 -Compress)
+}
+
+function Update-QuiverIndexPattern {
+  param(
+    [string]$Id,
+    $DataViewSpec,
+    [string]$Label
+  )
+  $updateBody = Get-IndexPatternUpdateBody -DataViewSpec $DataViewSpec
+  $tmp = Join-Path $env:TEMP "quiver-kibana-dv-$([guid]::NewGuid().ToString('N')).json"
+  try {
+    [IO.File]::WriteAllText($tmp, $updateBody, [Text.UTF8Encoding]::new($false))
+    $result = Invoke-Kibana -Method PUT -Path "/api/saved_objects/index-pattern/$Id" -BodyFile $tmp
+    if ($result -match '"id"') {
+      Write-Host "   OK $Label (sincronizado: labels/formatters)" -ForegroundColor Green
+      return $true
+    }
+    Write-Host "   $Label SO PUT: $result" -ForegroundColor Yellow
+    return $false
+  } finally {
+    Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
+  }
+}
+
 function Set-QuiverDataView {
   param([string]$JsonFile)
   if (-not (Test-Path $JsonFile)) { return $false }
   if (Test-SkipForTarget ([System.IO.Path]::GetFileName($JsonFile))) { Write-Host "   Pulado no alvo ${ObsTarget}: $([System.IO.Path]::GetFileName($JsonFile))" -ForegroundColor Gray; return $true }
 
   $spec = Get-Content -Raw -Path $JsonFile | ConvertFrom-Json
-  $name = $spec.data_view.name
-  $title = $spec.data_view.title
-  $timeField = $spec.data_view.timeFieldName
+  $dvSpec = $spec.data_view
+  $name = $dvSpec.name
+  $title = $dvSpec.title
+  $desiredId = $dvSpec.id
+  $fileLabel = [System.IO.Path]::GetFileName($JsonFile)
 
   $listRaw = Invoke-Kibana -Method GET -Path '/api/data_views'
   $list = $listRaw | ConvertFrom-Json
-  $existing = $list.data_view | Where-Object { $_.name -eq $name } | Select-Object -First 1
+  $existing = $list.data_view | Where-Object {
+    ($desiredId -and $_.id -eq $desiredId) -or $_.name -eq $name
+  } | Select-Object -First 1
 
   if ($existing -and $existing.title -ne $title) {
     $deleted = Invoke-Kibana -Method DELETE -Path "/api/data_views/data_view/$($existing.id)"
     if ($deleted -match '"id"' -or $deleted -match 'not_found' -or $deleted -match '404') {
       $existing = $null
     } else {
-      Write-Host "   $([System.IO.Path]::GetFileName($JsonFile)) DELETE: $deleted" -ForegroundColor Yellow
+      Write-Host "   $fileLabel DELETE: $deleted" -ForegroundColor Yellow
     }
-  }
-
-  if ($existing -and $existing.title -eq $title) {
-    Write-Host "   OK $([System.IO.Path]::GetFileName($JsonFile)) (ja existe)" -ForegroundColor Green
-    return $true
   }
 
   if ($existing) {
-    $updateBody = @{
-      data_view = @{
-        title = $title
-        name = $name
-        timeFieldName = $timeField
-      }
-    } | ConvertTo-Json -Depth 4 -Compress
-    $tmp = Join-Path $env:TEMP "quiver-kibana-dv-$([guid]::NewGuid().ToString('N')).json"
-    try {
-      Set-Content -Path $tmp -Value $updateBody -Encoding UTF8 -NoNewline
-      $result = Invoke-Kibana -Method PUT -Path "/api/data_views/data_view/$($existing.id)" -BodyFile $tmp
-      if ($result -match '"id"') {
-        Write-Host "   OK $([System.IO.Path]::GetFileName($JsonFile)) (atualizado: $($existing.title) -> $title)" -ForegroundColor Green
-        return $true
-      }
-    } finally {
-      Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
-    }
+    return Update-QuiverIndexPattern -Id $existing.id -DataViewSpec $dvSpec -Label $fileLabel
   }
 
   $result = Invoke-Kibana -Method POST -Path '/api/data_views/data_view' -BodyFile $JsonFile
   if ($result -match '"id"' -or $result -match 'Duplicate data view') {
-    Write-Host "   OK $([System.IO.Path]::GetFileName($JsonFile)) (criado)" -ForegroundColor Green
+    Write-Host "   OK $fileLabel (criado)" -ForegroundColor Green
+    $list2 = (Invoke-Kibana -Method GET -Path '/api/data_views') | ConvertFrom-Json
+    $existing2 = $list2.data_view | Where-Object {
+      ($desiredId -and $_.id -eq $desiredId) -or $_.name -eq $name
+    } | Select-Object -First 1
+    if ($existing2) {
+      Update-QuiverIndexPattern -Id $existing2.id -DataViewSpec $dvSpec -Label $fileLabel | Out-Null
+    }
     return $true
   }
-  Write-Host "   $([System.IO.Path]::GetFileName($JsonFile)) : $result" -ForegroundColor Yellow
+  Write-Host "   $fileLabel : $result" -ForegroundColor Yellow
   return $false
 }
 
@@ -229,16 +269,15 @@ foreach ($vf in $viewFiles) {
   Set-QuiverDataView -JsonFile (Join-Path $ObsDir $vf) | Out-Null
 }
 
-# 2. Dashboards DEV + PRD
-Write-Host '2. Dashboards Quiver Tap (DEV / PRD)...' -ForegroundColor Yellow
-foreach ($dashFile in @('quiver-tap-dashboard-prd.ndjson', 'quiver-tap-dashboard-dev.ndjson', 'quiver-tap-dashboard-infra.ndjson', 'quiver-tap-dashboard-slo.ndjson', 'quiver-tap-dashboard-business.ndjson')) {
-  if (Test-SkipForTarget $dashFile) { Write-Host "   Pulado no alvo ${ObsTarget}: $dashFile" -ForegroundColor Gray; continue }
+# 2. Dashboards core (TAP-199/201) + API HTTP (TAP-202)
+Write-Host '2. Dashboards Quiver Tap (negocio / infra / performance / api)...' -ForegroundColor Yellow
+$authArgs = Get-ElasticCurlAuthArgs
+foreach ($dashFile in @('quiver-tap-dashboards-core.ndjson', 'quiver-tap-dashboards-api.ndjson')) {
   $ndjson = Join-Path $ObsDir $dashFile
   if (-not (Test-Path $ndjson)) {
     Write-Host "   Arquivo ausente: $dashFile" -ForegroundColor Red
     continue
   }
-  $authArgs = Get-ElasticCurlAuthArgs
   $import = curl.exe -s -X POST "$KibanaBase/api/saved_objects/_import?overwrite=true" `
     -H 'kbn-xsrf: true' `
     @authArgs `
@@ -344,12 +383,9 @@ if ($fleet -match 'security must be enabled' -or $fleet -match 'Forbidden') {
 
 Write-Host ''
 Write-Host 'Links uteis:' -ForegroundColor Cyan
-Write-Host "  Dashboard PRD: $KibanaBase/app/dashboards#/view/quiver-tap-observability-prd" -ForegroundColor Gray
-Write-Host "  Dashboard DEV: $KibanaBase/app/dashboards#/view/quiver-tap-observability-dev" -ForegroundColor Gray
-Write-Host "  Dashboard Infra: $KibanaBase/app/dashboards#/view/quiver-tap-observability-infra" -ForegroundColor Gray
-Write-Host "  Dashboard SLO:   $KibanaBase/app/dashboards#/view/quiver-tap-observability-slo" -ForegroundColor Gray
-Write-Host "  Dashboard Biz:   $KibanaBase/app/dashboards#/view/quiver-tap-observability-business" -ForegroundColor Gray
-Write-Host "  Dashboard Agente: $KibanaBase/app/dashboards#/view/quiver-tap-observability-agente" -ForegroundColor Gray
+Write-Host "  Dashboard Negocio:     $KibanaBase/app/dashboards#/view/quiver-tap-dash-negocio" -ForegroundColor Gray
+Write-Host "  Dashboard Infra:       $KibanaBase/app/dashboards#/view/quiver-tap-dash-infra" -ForegroundColor Gray
+Write-Host "  Dashboard Performance: $KibanaBase/app/dashboards#/view/quiver-tap-dash-performance" -ForegroundColor Gray
 Write-Host "  Metrics PRD:   $KibanaBase/app/discover#/?_a=(index:'metrics-generic.otel-prd*')" -ForegroundColor Gray
 Write-Host "  Metrics DEV:   $KibanaBase/app/discover#/?_a=(index:'metrics-generic.otel-dev*')" -ForegroundColor Gray
   Write-Host "  4xx PRD:    $KibanaBase/app/discover#/?_a=(index:'logs-audit*.otel-prd')&_g=(filters:!(),query:(language:kuery,query:'attributes.event.outcome:%20failure'))" -ForegroundColor Gray

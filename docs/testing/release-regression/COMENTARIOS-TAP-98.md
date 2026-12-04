@@ -1,4 +1,4 @@
-# Marcos TAP-98
+﻿# Marcos TAP-98
 
 ## Etapa 1 — Infraestrutura
 
@@ -31,7 +31,7 @@
 
 ## Etapa 5 — Limpeza
 
-- Movidos nove specs de arena/legados para `e2e/legacy/`; `playwright.config.ts` exclui `legacy/`, `rbac-live/` e `release/` do runner padrão. A suíte release continua com comando e ambiente descartável próprios.
+- Movidos nove specs de arena/legados para `e2e/legacy/`; `e2e/config/playwright.config.ts` exclui `legacy/`, `rbac-live/` e `release/` do runner padrão. A suíte release continua com comando e ambiente descartável próprios.
 - Removida a senha fixa de ADMIN em `e2e/helpers/auth.ts`; credenciais legadas agora vêm de `E2E_ADMIN_EMAIL` e `E2E_ADMIN_PASSWORD`. Atualizada a documentação do modelo E2E e matriz.
 - `npm run test:e2e:current -- --list`: 50 casos em 9 arquivos de `e2e/current-model/`; nenhum spec de `e2e/legacy/` foi listado. Apenas listagem, sem conexão ao DEV.
 - Commit: `fa9dcea4e1809a281ffaea2399149979a7d54c8a` (push efetuado).

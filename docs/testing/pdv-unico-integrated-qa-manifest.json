@@ -541,7 +541,7 @@
       "sha256": "e65ddc79c310c5ddf13ec2c4d7d980ddefe45cb908592665e21d514c16a2b2f3"
     },
     {
-      "path": "playwright.independent-ui.config.ts",
+      "path": "e2e/config/playwright.independent-ui.config.ts",
       "sha256": "01567913669a6bb52f70fb140341a5bf22334819b9f155e84b29c6099edae8e2"
     }
   ],

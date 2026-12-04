@@ -5,12 +5,13 @@ const SSH_OPTIONS = ['-o', 'BatchMode=yes', '-o', 'ConnectTimeout=10'];
 /** Mesma allowlist de deploy/tap-quiver/cron-schedules.lib.sh (TAP-178). */
 export const SCHEDULE_IDS = Object.freeze([
   'quiver-tap-backup',
+  'quiver-tap-backup-uploads',
   'docker-image-prune',
   'docker-builder-prune',
   'quiver-tap-docker-state',
 ]);
 
-export const SCHEDULE_ID_RE = /^(quiver-tap-backup|docker-image-prune|docker-builder-prune|quiver-tap-docker-state)$/;
+export const SCHEDULE_ID_RE = /^(quiver-tap-backup|quiver-tap-backup-uploads|docker-image-prune|docker-builder-prune|quiver-tap-docker-state)$/;
 export const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /** BRT = UTC−3 (sem DST). */
@@ -48,6 +49,12 @@ export const SCHEDULE_CATALOG = Object.freeze({
     description: 'Dump do Postgres e cópia para o OneDrive.',
     canSetTime: true,
     warnDisable: 'Sem o backup automático, a recuperação depende só de dumps manuais e da cópia já existente no OneDrive.',
+  },
+  'quiver-tap-backup-uploads': {
+    label: 'Backup dos uploads',
+    description: 'Arquivo do volume de logos e uploads, com cópia opcional para o OneDrive.',
+    canSetTime: true,
+    warnDisable: 'Sem este backup, um restore do banco devolve o catálogo sem logos e arquivos enviados.',
   },
   'docker-image-prune': {
     label: 'Limpeza de imagens Docker',
