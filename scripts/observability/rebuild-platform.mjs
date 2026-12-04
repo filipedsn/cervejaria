@@ -31,6 +31,9 @@ export const FUNCTIONAL_DASHBOARD_FIELDS = {
   'app.cancelamento.valor_retirado': { type: 'float' },
   'app.login.resultado': keyword,
   'app.login.motivo': keyword,
+  // Alertas (backend/scripts/obs/kibana-alerts.ts): sem o campo a regra ES|QL falha até o primeiro evento.
+  'app.pedido.tempo_preparo_min': { type: 'long' },
+  'app.caixa.divergencia': { type: 'float' },
 };
 
 export const FUNCTIONAL_MAPPINGS = {

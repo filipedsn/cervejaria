@@ -83,8 +83,7 @@ if ($existing) {
 Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue
 
 Write-Host ''
-Write-Host 'Vinculando acoes aos alertas...' -ForegroundColor Yellow
-& (Join-Path $PSScriptRoot 'wire-alert-actions.ps1') -Target $Target
+Write-Host 'Regras e acoes dos alertas: backend/scripts/obs/kibana-alerts-apply.ts (TAP-209)' -ForegroundColor Yellow
 
 Write-Host ''
 Write-Host 'Fluxo:' -ForegroundColor Cyan

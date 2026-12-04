@@ -23,7 +23,7 @@ const root = join(import.meta.dirname, '..', '..', '..');
 const DOC = join(root, 'docs', 'observability', 'DICIONARIO-TRILHA-FUNCIONAL.md');
 
 const cell = (v: string) => v.replace(/\|/g, '\\|');
-const GROUPS: FieldGroup[] = ['Ação', 'Quem', 'Onde', 'Objetos do negócio', 'Cliente', 'Cancelamento', 'Login e senha', 'Conteúdo', 'Banco de dados', 'Técnico'];
+const GROUPS: FieldGroup[] = ['Ação', 'Quem', 'Onde', 'Objetos do negócio', 'Cliente', 'Cancelamento', 'Operação', 'Login e senha', 'Conteúdo', 'Banco de dados', 'Técnico'];
 
 export function renderMarkdown(): string {
   const out: string[] = [

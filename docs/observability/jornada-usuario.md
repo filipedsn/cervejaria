@@ -122,7 +122,7 @@ node scripts/observability/jornada-kibana.mjs --env dev --write
 powershell -File scripts/observability/configure-jornada.ps1 -Target dev
 ```
 
-Em PRD os mesmos passos exigem `--confirm-prd` / `-ConfirmPrd` e autorização explícita. Os artefatos PRD (`kibana-jornada-dashboard-prd.ndjson`, `kibana-alert-ui-error-surge-prd.json`) são gerados pelo `jornada-kibana.mjs --env prd --write` no momento da aplicação.
+Em PRD os mesmos passos exigem `--confirm-prd` / `-ConfirmPrd` e autorização explícita. O artefato PRD (`kibana-jornada-dashboard-prd.ndjson`) é gerado pelo `jornada-kibana.mjs --env prd --write` no momento da aplicação. A regra de surto de `ui.error` saiu daqui no TAP-209 e fica em `backend/scripts/obs/kibana-alerts.ts`.
 
 O pipeline `quiver-tap-audit-enrich` roda como `index.final_pipeline` de `quiver-tap-logs-dev`, `quiver-tap-logs-prd` e `quiver-tap-audit-prd`. Falhas de enriquecimento nunca descartam o documento: ficam em `attributes.enrich.error`. As bases GeoIP do ES são baixadas automaticamente depois que existe um pipeline com `geoip`.
 

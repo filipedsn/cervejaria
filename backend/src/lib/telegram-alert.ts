@@ -27,6 +27,16 @@ export async function sendObservabilityAlertTelegram(
 
   const text = formatObservabilityAlertTelegramText(alert);
   if (!text.trim()) return;
+  await sendTelegramText(text);
+}
+
+/** Envia um texto já pronto (HTML do Telegram), respeitando OBS_ALERT_TELEGRAM_DRY_RUN. */
+export async function sendTelegramText(text: string): Promise<void> {
+  const token = process.env.OBS_ALERT_TELEGRAM_BOT_TOKEN?.trim();
+  const chatId = process.env.OBS_ALERT_TELEGRAM_CHAT_ID?.trim();
+  if (!token || !chatId) {
+    throw new Error('OBS_ALERT_TELEGRAM_BOT_TOKEN ou OBS_ALERT_TELEGRAM_CHAT_ID não configurado');
+  }
   if (isTelegramAlertDryRun()) {
     console.log(JSON.stringify({ telegramDryRun: true, text }));
     return;

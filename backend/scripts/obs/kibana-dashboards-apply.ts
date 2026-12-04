@@ -21,7 +21,7 @@ const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 const ENV_FILE: Record<Ns, string> = { dev: '.env.observability', prd: '.env.observability.prd' };
 const DASH_ID = /^quiver-tap-(operacao|atendimento|negocio|saude)-(dev|prd)$/;
 
-function readEnv(path: string): Record<string, string> {
+export function readEnv(path: string): Record<string, string> {
   const env: Record<string, string> = {};
   if (!existsSync(path)) throw new Error(`arquivo ausente: ${path}`);
   for (const raw of readFileSync(path, 'utf8').split(/\r?\n/)) {

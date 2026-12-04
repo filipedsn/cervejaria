@@ -7,16 +7,20 @@ $ErrorActionPreference = 'Stop'
 $script:ObsTarget = 'prd'
 . (Join-Path $PSScriptRoot '_elastic-auth.ps1')
 
-# Regras PRD obrigatorias. O WI-B acrescenta 'quiver-tap-disk-high-prd' a esta lista.
+# Regras PRD obrigatorias: o catalogo de backend/scripts/obs/kibana-alerts.ts (TAP-209).
+# rede-alta so existe depois que a coleta de rede do VPS (host-net) estiver ativa.
 $ExpectedRules = @(
-  'quiver-tap-ui-error-prd', 'quiver-tap-ui-negocio-prd', 'quiver-tap-transacao-failure-prd', 'quiver-tap-telemetry-gap-prd',
-  'quiver-tap-slo-transacao-failure-rate-prd', 'quiver-tap-slo-cozinha-slow-prd', 'quiver-tap-slo-availability-burn-prd',
-  'quiver-tap-public-ready-down-prd', 'quiver-tap-postgres-tcp-down-prd', 'quiver-tap-eventloop-high-prd',
-  'quiver-tap-api-ready-down-prd', 'quiver-tap-5xx-rate-prd', 'quiver-tap-401-surge-prd',
-  'quiver-tap-disk-high-prd', 'quiver-tap-ssh-bruteforce-prd', 'quiver-tap-ssh-login-prd',
-  'quiver-tap-nginx-5xx-surge-prd', 'quiver-tap-container-restart-prd',
-  'quiver-tap-backup-failed-prd', 'quiver-tap-backup-missing-prd',
-  'quiver-tap-api-latency-p95-prd', 'quiver-tap-analyst-heartbeat-missing-prd'
+  'quiver-tap-telemetry-gap-prd', 'quiver-tap-postgres-tcp-down-prd', 'quiver-tap-disk-high-prd',
+  'quiver-tap-ssh-bruteforce-prd', 'quiver-tap-ssh-login-prd', 'quiver-tap-nginx-5xx-surge-prd',
+  'quiver-tap-container-restart-prd', 'quiver-tap-backup-failed-prd', 'quiver-tap-backup-missing-prd',
+  'quiver-tap-analyst-heartbeat-missing-prd', 'quiver-tap-eventloop-high-prd', 'quiver-tap-5xx-rate-prd',
+  'quiver-tap-transacao-failure-prd', 'quiver-tap-api-latency-p95-prd', 'quiver-tap-api-ready-down-prd',
+  'quiver-tap-public-ready-down-prd', 'quiver-tap-cpu-alta-prd', 'quiver-tap-memoria-alta-prd',
+  'quiver-tap-rede-alta-prd', 'quiver-tap-backup-uploads-failed-prd', 'quiver-tap-backup-uploads-missing-prd',
+  'quiver-tap-acao-5xx-prd', 'quiver-tap-recusa-em-serie-prd', 'quiver-tap-ui-error-surge-prd',
+  'quiver-tap-login-recusado-prd', 'quiver-tap-trilha-parou-prd', 'quiver-tap-bar-parado-prd',
+  'quiver-tap-cozinha-atrasada-prd', 'quiver-tap-caixa-movimento-prd', 'quiver-tap-caixa-esquecido-prd',
+  'quiver-tap-caixa-divergencia-prd', 'quiver-tap-monitoramento-ativo-prd'
 )
 
 $results = New-Object System.Collections.Generic.List[object]

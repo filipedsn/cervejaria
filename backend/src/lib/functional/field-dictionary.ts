@@ -6,7 +6,7 @@
  * (scripts/obs/functional-dictionary.ts). Campo novo na trilha = linha nova aqui.
  */
 
-export type FieldGroup = 'Ação' | 'Quem' | 'Onde' | 'Objetos do negócio' | 'Cliente' | 'Cancelamento' | 'Login e senha' | 'Conteúdo' | 'Banco de dados' | 'Técnico';
+export type FieldGroup = 'Ação' | 'Quem' | 'Onde' | 'Objetos do negócio' | 'Cliente' | 'Cancelamento' | 'Operação' | 'Login e senha' | 'Conteúdo' | 'Banco de dados' | 'Técnico';
 
 export type FieldEntry = {
   field: string;
@@ -76,6 +76,10 @@ export const FIELD_DICTIONARY: FieldEntry[] = [
   { field: 'attributes.app.cancelamento.estoque_estornado', label: 'Estoque devolvido', group: 'Cancelamento', description: 'true quando o cancelamento devolveu o produto ao estoque.', when: 'Cancelamento de item entregue.' },
   { field: 'attributes.app.cancelamento.valor_retirado', label: 'Valor retirado (R$)', group: 'Cancelamento', description: 'Quanto saiu do total da comanda.', when: 'Cancelamento de item entregue.' },
   { field: 'attributes.app.cancelamento.pedido_cancelado', label: 'Pedido cancelado junto', group: 'Cancelamento', description: 'true quando o item cancelado era o último ativo e o pedido inteiro virou CANCELADO.', when: 'Cancelamento de item.' },
+
+  // Operação (valores que os alertas leem)
+  { field: 'attributes.app.pedido.tempo_preparo_min', label: 'Tempo de preparo (min)', group: 'Operação', description: 'Minutos entre o pedido chegar na cozinha/bar e ficar pronto (ou ser entregue, quando a estação não marca pronto). Alimenta o alerta de cozinha/bar atrasado.', when: 'Avançar pedido para pronto ou entregue.', example: '18' },
+  { field: 'attributes.app.caixa.divergencia', label: 'Diferença no fechamento (R$)', group: 'Operação', description: 'Soma das diferenças (sem sinal) entre o contado e o esperado em dinheiro, Pix, débito e crédito. Alimenta o alerta de caixa fechado com diferença.', when: 'Fechar caixa.', example: '2.5' },
 
   // Login e senha
   { field: 'attributes.app.login.resultado', label: 'Resultado do login', group: 'Login e senha', description: 'entrou ou recusado.', when: 'Login.', example: 'recusado' },

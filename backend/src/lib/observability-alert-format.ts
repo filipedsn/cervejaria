@@ -9,6 +9,7 @@ import {
   resolveEnvironmentLabel,
   isDocumentCountReason,
 } from './observability-alert-copy.js';
+import { formatCaixaMovimento, parseAlertRows, ruleBaseName, rowDetailLines } from './observability-alert-rows.js';
 
 const TELEGRAM_MAX_CHARS = 4000;
 const MISSING = 'Nao identificado';
@@ -132,7 +133,7 @@ function formatInfraTelegram(payload: KibanaAlertPayload): string {
   const copy = resolveAlertCopy(payload.ruleName);
   const state = formatAlertStateLabel(payload.alertState);
 
-  const emoji = state.isRecovered ? '✅' : copy.severity === 'critical' ? '🚨' : '⚠️';
+  const emoji = state.isRecovered ? '✅' : copy.severity === 'critical' ? '🚨' : copy.severity === 'info' ? 'ℹ️' : '⚠️';
   const headline = state.isRecovered
     ? `${emoji} ${state.headlinePrefix} — ${escapeHtml(copy.title)}`
     : `${emoji} ${state.headlinePrefix} — ${escapeHtml(copy.title)}`;
@@ -142,6 +143,9 @@ function formatInfraTelegram(payload: KibanaAlertPayload): string {
     : copy.summary;
 
   const detalhamentoParts: string[] = [];
+  // TAP-209: o que a regra encontrou (bar, ação, contagens), vindo das linhas do ES|QL.
+  const rowLines = state.isRecovered ? [] : rowDetailLines(payload.ruleName, parseAlertRows(payload.raw));
+  if (rowLines.length > 0) detalhamentoParts.push(...rowLines, '');
   if (state.isRecovered) {
     detalhamentoParts.push(
       sections.summary,
@@ -197,11 +201,20 @@ function formatInfraTelegram(payload: KibanaAlertPayload): string {
 }
 
 export function formatObservabilityAlertTelegramText(payload: KibanaAlertPayload): string {
+  const copy = resolveAlertCopy(payload.ruleName);
+  const state = formatAlertStateLabel(payload.alertState);
+  // Batimento vira resumo diário no poller; evento pontual não tem "recuperado".
+  if (copy.kind === 'heartbeat') return '';
+  if (copy.kind === 'event' && state.isRecovered) return '';
+  if (ruleBaseName(payload.ruleName) === 'caixa-movimento') {
+    const aviso = formatCaixaMovimento(parseAlertRows(payload.raw), resolveEnvironmentLabel(payload.ruleName));
+    return aviso ? truncateTelegramHtml(`[OPERAÇÃO] ${escapeHtml(aviso)}`) : '';
+  }
   const body = isOperationalAlertRule(payload.ruleName)
     ? formatOperationalTelegram(payload)
     : formatInfraTelegram(payload);
   if (!body.trim()) return '';
-  const prefix = isNegocioAlertRule(payload.ruleName) ? '[NEGÓCIO]' : '[KIBANA]';
+  const prefix = isNegocioAlertRule(payload.ruleName) ? '[NEGÓCIO]' : copy.category === 'business' ? '[OPERAÇÃO]' : '[KIBANA]';
   return truncateTelegramHtml(`${prefix} ${body}`);
 }
 

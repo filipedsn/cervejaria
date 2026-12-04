@@ -112,8 +112,7 @@ if ($webhookEnabled -and $secret) {
 }
 
 Write-Host ''
-Write-Host 'Vinculando acoes aos alertas...' -ForegroundColor Yellow
-& (Join-Path $PSScriptRoot 'wire-alert-actions.ps1')
+Write-Host 'Regras e acoes dos alertas: backend/scripts/obs/kibana-alerts-apply.ts (TAP-209)' -ForegroundColor Yellow
 
 Write-Host ''
 Write-Host 'Teste manual do endpoint webhook:' -ForegroundColor Cyan

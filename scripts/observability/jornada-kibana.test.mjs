@@ -5,10 +5,6 @@ import {
   buildJourneyObjects,
   dashboardId,
   dataViewId,
-  journeyNegocioRule,
-  journeyNegocioRuleName,
-  journeyRule,
-  journeyRuleName,
   main,
   toNdjson,
   VITAL_LABEL_FIELD,
@@ -97,37 +93,6 @@ test('buildJourneyObjects: paineis usam os campos emitidos pela auditoria', () =
   assert.equal(mapPanel.gridData.w, 48);
   assert.equal(vitalsPanel.gridData.y, mapPanel.gridData.y + mapPanel.gridData.h);
   assert.equal(vitalsPanel.gridData.w, 48);
-});
-
-test('journeyRule: surto de ui.error agrupado por tela, sem acoes por padrao', () => {
-  const rule = journeyRule('dev');
-  assert.equal(rule.name, journeyRuleName('dev'));
-  assert.equal(rule.name, 'quiver-tap-ui-error-surge-dev');
-  assert.equal(rule.rule_type_id, '.es-query');
-  assert.deepEqual(rule.params.index, ['logs-audit*.otel-dev']);
-  assert.equal(rule.params.groupBy, 'top');
-  assert.equal(rule.params.termField, 'attributes.ui.route');
-  assert.equal(rule.params.timeWindowSize, 10);
-  assert.deepEqual(rule.params.threshold, [5]);
-  assert.match(rule.params.esQuery, /ui\.error/);
-  assert.match(rule.params.esQuery, /metadata\.handled/);
-  assert.match(rule.params.esQuery, /api_server/);
-  assert.deepEqual(rule.actions, []);
-  assert.ok(journeyRule('prd').tags.includes('production'));
-  assert.deepEqual(journeyRule('dev', 9).params.threshold, [9]);
-});
-
-test('journeyNegocioRule: validation/api_client handled, firing-only notify', () => {
-  const rule = journeyNegocioRule('prd');
-  assert.equal(rule.name, journeyNegocioRuleName('prd'));
-  assert.equal(rule.name, 'quiver-tap-ui-negocio-prd');
-  assert.deepEqual(rule.params.index, ['logs-audit*.otel-prd']);
-  assert.match(rule.params.esQuery, /validation/);
-  assert.match(rule.params.esQuery, /api_client/);
-  assert.match(rule.params.esQuery, /"attributes\.metadata\.handled":true/);
-  assert.equal(rule.notify_when, 'onActiveAlert');
-  assert.deepEqual(rule.actions, []);
-  assert.ok(rule.tags.includes('negocio'));
 });
 
 test('main: valida ambiente e argumentos; sem --write so imprime', () => {

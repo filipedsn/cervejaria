@@ -27,12 +27,24 @@ export type AlertPollerState = {
   deliveryFailures?: Record<string, number>;
   lastAbandonedAlertId?: string;
   lastAbandonedAt?: string;
+  /** TAP-209: último batimento da regra monitoramento-ativo (prova de que o Kibana avalia regras). */
+  lastHeartbeatAt?: string;
+  lastHeartbeatEnv?: string;
+  /** Linhas do batimento (JSON): números das últimas 24h para o resumo diário. */
+  lastHeartbeatRows?: string;
+  /** Dia (America/Sao_Paulo, AAAA-MM-DD) do último resumo diário enviado. */
+  lastDigestDate?: string;
+  lastDigestAttemptAt?: string;
+  /** Quando avisamos que o batimento parou; limpo quando ele volta. */
+  heartbeatStaleNotifiedAt?: string;
 };
 
 const STRING_KEYS = [
   'lastPollAttemptAt', 'lastSuccessfulPollAt', 'lastPollErrorAt', 'lastPollError',
   'lastEventProcessedAt', 'lastDeliveryAttemptAt', 'lastSuccessfulDeliveryAt',
   'lastDeliveryErrorAt', 'lastDeliveryError', 'lastAbandonedAlertId', 'lastAbandonedAt',
+  'lastHeartbeatAt', 'lastHeartbeatEnv', 'lastHeartbeatRows', 'lastDigestDate', 'lastDigestAttemptAt',
+  'heartbeatStaleNotifiedAt',
 ] as const;
 
 function stateFilePath(): string {

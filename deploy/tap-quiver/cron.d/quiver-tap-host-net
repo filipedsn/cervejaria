@@ -1,0 +1,6 @@
+# Tráfego de rede do VPS para o Elastic (TAP-209): a cada minuto, JSON Lines em /var/log/quiver-host-net.log.
+# Instalado no VPS em /etc/cron.d/quiver-tap-host-net.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+# min hora dom mes dow user comando
+* * * * * root /opt/quiver-tap/deploy/tap-quiver/host-net.sh >/dev/null 2>&1

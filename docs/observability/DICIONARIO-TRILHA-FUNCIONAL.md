@@ -107,6 +107,13 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 | **Valor retirado (R$)** | `attributes.app.cancelamento.valor_retirado` | Quanto saiu do total da comanda. | Cancelamento de item entregue. |  |  |
 | **Pedido cancelado junto** | `attributes.app.cancelamento.pedido_cancelado` | true quando o item cancelado era o último ativo e o pedido inteiro virou CANCELADO. | Cancelamento de item. |  |  |
 
+### Operação
+
+| Rótulo | Campo | O que é | Quando aparece | Exemplo | Pessoal |
+|---|---|---|---|---|---|
+| **Tempo de preparo (min)** | `attributes.app.pedido.tempo_preparo_min` | Minutos entre o pedido chegar na cozinha/bar e ficar pronto (ou ser entregue, quando a estação não marca pronto). Alimenta o alerta de cozinha/bar atrasado. | Avançar pedido para pronto ou entregue. | `18` |  |
+| **Diferença no fechamento (R$)** | `attributes.app.caixa.divergencia` | Soma das diferenças (sem sinal) entre o contado e o esperado em dinheiro, Pix, débito e crédito. Alimenta o alerta de caixa fechado com diferença. | Fechar caixa. | `2.5` |  |
+
 ### Login e senha
 
 | Rótulo | Campo | O que é | Quando aparece | Exemplo | Pessoal |
