@@ -35,6 +35,7 @@ import {
   updateItemQuantidadeComandaOperacao,
 } from '../../lib/operacao/comanda-itens.js';
 import { registrarTransacao } from '../../lib/transacao-log.js';
+import { registrarCancelamentoComanda } from '../../lib/functional/cancelamento.js';
 import { recordPaymentRequestTransition } from '../../lib/payment-request-observability.js';
 import {
   INCLUDE_COMANDA_OPERACAO,
@@ -1160,6 +1161,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       return reply.status(409).send({ error: 'Comanda com pagamento registrado não pode ser cancelada' });
     }
 
+    let pedidosAguardando = 0;
     const cancelada = await prisma.$transaction(async (tx) => {
       await inventoryService.reverseComanda(tx, {
         context: 'CAIXA',
@@ -1178,6 +1180,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
         where: { comandaId: comanda.id, status: { in: STATUS_NA_FILA } },
         data: { status: 'CANCELAMENTO_PENDENTE' },
       });
+      pedidosAguardando = pedidosParaCancelar.length;
       if (pedidosParaCancelar.length) {
         await tx.pedidoOperacaoStatusHistorico.createMany({
           data: pedidosParaCancelar.map(({ id }) => ({ pedidoId: id, status: 'CANCELAMENTO_PENDENTE' })),
@@ -1191,6 +1194,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       });
     });
 
+    registrarCancelamentoComanda({ comandaNumero: comanda.numero, pedidosAguardando });
     notificarComandaOperacaoAtualizada(app, cervejariaId, comanda.id);
     if (temCozinha || temBar) await notificarPedidosDaComanda(app, cervejariaId, comanda.id);
 

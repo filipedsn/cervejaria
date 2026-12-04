@@ -319,7 +319,7 @@ export function buildFunctionalDocument(input: {
   if (ctx.actor.email) attributes['user.email'] = ctx.actor.email;
   if (ctx.actor.name) attributes['user.name'] = ctx.actor.name;
   for (const [key, value] of Object.entries(scope.labels ?? {})) {
-    if (Array.isArray(value) ? value.length : value) attributes[key] = Array.isArray(value) && value.length === 1 ? value[0] : value;
+    if (Array.isArray(value)) { if (value.length) attributes[key] = value.length === 1 ? value[0] : value; } else if (value !== '') attributes[key] = value;
   }
   attributes['app.summary'] = message;
   // Uma chave por tipo: filtrar `app.entity.comanda : X` traz todas as ações daquela comanda.

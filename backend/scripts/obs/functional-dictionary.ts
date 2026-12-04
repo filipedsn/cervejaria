@@ -11,13 +11,13 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ACTION_LABELS, FIELD_DICTIONARY, type FieldGroup } from '../../src/lib/functional/field-dictionary.js';
+import { ACTION_LABELS, FIELD_DICTIONARY, KIBANA_DESCRIPTION_MAX, kibanaDescription, type FieldGroup } from '../../src/lib/functional/field-dictionary.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 const DOC = join(root, 'docs', 'observability', 'DICIONARIO-TRILHA-FUNCIONAL.md');
 
 const cell = (v: string) => v.replace(/\|/g, '\\|');
-const GROUPS: FieldGroup[] = ['Ação', 'Quem', 'Onde', 'Objetos do negócio', 'Cliente', 'Conteúdo', 'Banco de dados', 'Técnico'];
+const GROUPS: FieldGroup[] = ['Ação', 'Quem', 'Onde', 'Objetos do negócio', 'Cliente', 'Cancelamento', 'Conteúdo', 'Banco de dados', 'Técnico'];
 
 export function renderMarkdown(): string {
   const out: string[] = [
@@ -41,6 +41,8 @@ export function renderMarkdown(): string {
     '| Tudo de um cliente | **Cliente** ou **Telefone do cliente** — `attributes.app.cliente.telefone : "27999990000"` |',
     '| O que um funcionário fez | **Usuário** — `attributes.user.name : "Nome"` |',
     '| Só o que deu errado | **Resultado** — `not attributes.app.action.result : "accepted"` |',
+    '| Todos os cancelamentos | **Tipo de cancelamento** existe — `attributes.app.cancelamento.tipo : *` |',
+    '| Cancelamentos que a cozinha/bar ainda não confirmou | `attributes.app.cancelamento.tipo : "pendente"` e depois procure o `confirmado` do mesmo **Item da comanda (id)** |',
     '| Ações lentas ou com muito SQL | **Duração (ms)** > 1000, **Qtd. de SQL** > 50, **Maior repetição de SQL** > 10 |',
     '',
     'Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar por ele.',
@@ -73,7 +75,7 @@ export function renderMarkdown(): string {
     '',
     '## Dados pessoais',
     '',
-    'Nome e telefone do cliente, nome e e-mail do usuário ficam visíveis por decisão de produto (2026-12-03). Senha, token, CPF/CNPJ,',
+    'Nome e telefone do cliente, nome e e-mail do usuário e o motivo do cancelamento ficam visíveis por decisão de produto (2026-12-03). Senha, token, CPF/CNPJ,',
     'cartão, endereço e observação são mascarados como `[REDACTED]` em **Dados enviados**, **Resposta** e **SQL executado**.',
     'Retenção do índice e acesso ao Kibana de produção: pendentes (P2-10).',
     '',
@@ -105,7 +107,7 @@ async function applyKibana(dataViewId: string): Promise<void> {
   const headers = { 'content-type': 'application/json', 'kbn-xsrf': 'true', authorization: `Basic ${Buffer.from(`${user}:${pass}`).toString('base64')}` };
   const fields = Object.fromEntries(FIELD_DICTIONARY.map((f) => [f.field, {
     customLabel: f.label,
-    customDescription: `${f.description} Quando: ${f.when}${f.pii ? ' Pode conter dado pessoal.' : ''}`,
+    customDescription: kibanaDescription(f).slice(0, KIBANA_DESCRIPTION_MAX),
   }]));
   const res = await fetch(`${kb}/api/data_views/data_view/${encodeURIComponent(dataViewId)}/fields`, { method: 'POST', headers, body: JSON.stringify({ fields }) });
   if (!res.ok) throw new Error(`Kibana ${res.status}: ${(await res.text()).slice(0, 300)}`);

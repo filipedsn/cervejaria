@@ -1,4 +1,5 @@
-import { addActionEntity, type ActionScope } from './action-scope.js';
+import { addActionEntity, setActionLabel, type ActionScope } from './action-scope.js';
+import { ACTION_LABELS } from './field-dictionary.js';
 
 /**
  * Catálogo das ações de negócio por rota (TAP-209): nome funcional (objeto.verbo),
@@ -11,8 +12,17 @@ import { addActionEntity, type ActionScope } from './action-scope.js';
 
 type Source = 'input' | 'output' | 'filters';
 type EntityRule = { type: string; from: Source; path: string };
-type Describe = (objects: { input?: unknown; output?: unknown }) => string | undefined;
-export type ActionSpec = { name: string; entities?: EntityRule[]; describe?: Describe };
+type Objects = { input?: unknown; output?: unknown; filters?: unknown };
+type Describe = (objects: Objects) => string | undefined;
+type LabelRule = { key: string; value: string } | { key: string; from: Source; path: string };
+export type ActionSpec = {
+  name: string;
+  /** Nome conforme o conteúdo (ex.: status pedido = cancelamento); cai no `name` quando não decide. */
+  nameFor?: (objects: Objects) => string | undefined;
+  entities?: EntityRule[];
+  labels?: LabelRule[] | ((objects: Objects) => LabelRule[]);
+  describe?: Describe;
+};
 
 const out = (type: string, path: string): EntityRule => ({ type, from: 'output', path });
 const inp = (type: string, path: string): EntityRule => ({ type, from: 'input', path });
@@ -43,10 +53,20 @@ const STATUS_PEDIDO: Record<string, string> = {
 
 function estacaoSpecs(estacao: 'cozinha' | 'bar'): Record<string, ActionSpec> {
   const local = estacao === 'bar' ? 'no bar' : 'na cozinha';
+  const statusPedido = (input: unknown) => String(get(input, 'status') ?? '');
   return {
     [`GET /api/operacao/${estacao}`]: { name: `${estacao}.consultar_fila` },
     [`PATCH /api/operacao/${estacao}/:id/status`]: {
       name: `${estacao}.avancar_pedido`,
+      // Mesma rota cancela o pedido inteiro: solicitar (dono) e confirmar (estação).
+      nameFor: ({ input }) => ({
+        CANCELAMENTO_PENDENTE: `${estacao}.solicitar_cancelamento_pedido`,
+        CANCELADO: `${estacao}.confirmar_cancelamento_pedido`,
+      } as Record<string, string>)[statusPedido(input)],
+      labels: ({ input }) => {
+        const tipo = ({ CANCELAMENTO_PENDENTE: 'pedido_solicitado', CANCELADO: 'pedido_confirmado' } as Record<string, string>)[statusPedido(input)];
+        return tipo ? [{ key: 'app.cancelamento.tipo', value: tipo }, { key: 'app.cancelamento.estacao', value: estacao }] : [];
+      },
       entities: [out('comanda', 'comanda.id')],
       describe: ({ output }) => {
         const numero = get(output, 'numero');
@@ -115,6 +135,15 @@ const CATALOG: Record<string, ActionSpec> = {
   'DELETE /api/operacao/comandas/:id/solicitacao-pagamento': { name: 'comanda.cancelar_solicitacao_pagamento' },
   'GET /api/operacao/comandas/:id/espelho-turno': { name: 'comanda.espelho_turno' },
 
+  // Modo evento (legado; escrita bloqueada quando o PDV novo está ativo).
+  'DELETE /api/comandas/:id/itens/:itemId': { name: 'comanda_evento.cancelar_item' },
+  'POST /api/comandas/:id/cancelar': { name: 'comanda_evento.cancelar', labels: [{ key: 'app.cancelamento.tipo', value: 'comanda' }] },
+  'POST /api/pedidos/:id/recusar': {
+    name: 'pedido_portal.recusar',
+    labels: [{ key: 'app.cancelamento.tipo', value: 'recusa_portal' }, { key: 'app.cancelamento.motivo', from: 'input', path: 'motivo' }],
+    describe: ({ input }) => (get(input, 'motivo') ? `Pedido do portal recusado · motivo: ${String(get(input, 'motivo'))}` : 'Pedido do portal recusado'),
+  },
+
   'GET /api/operacao/produtos': { name: 'produto.listar' },
   'POST /api/operacao/produtos': {
     name: 'produto.criar',
@@ -141,17 +170,30 @@ export function actionSpecFor(method: string, route: string): ActionSpec | undef
 export function applyActionCatalog(scope: ActionScope, method: string, route: string): void {
   const spec = actionSpecFor(method, route);
   if (!spec) return;
-  if (!scope.name) {
-    scope.name = spec.name;
-    scope.nameSource = 'catalog';
-  }
   const objects = {
     input: scope.objects.input?.data,
     output: scope.objects.output?.data,
     filters: scope.objects.filters?.data,
   };
+  if (!scope.name) {
+    let name = spec.name;
+    try { name = spec.nameFor?.(objects) ?? spec.name; } catch { /* nome padrão */ }
+    scope.name = name;
+    scope.nameSource = 'catalog';
+  }
   for (const rule of spec.entities ?? []) {
     for (const id of pickPath(objects[rule.from], rule.path)) addActionEntity(rule.type, id, scope);
+  }
+  let labels: LabelRule[] = [];
+  try { labels = typeof spec.labels === 'function' ? spec.labels(objects) : spec.labels ?? []; } catch { /* rótulos opcionais */ }
+  for (const rule of labels) {
+    if (scope.labels[rule.key] !== undefined) continue; // o handler já declarou
+    setActionLabel(rule.key, 'value' in rule ? rule.value : pickPath(objects[rule.from], rule.path)[0], scope);
+  }
+  // Ação recusada: a frase diz o que foi tentado e o porquê (o erro que a tela mostrou).
+  const erro = get(objects.output, 'error');
+  if (!scope.description && typeof erro === 'string' && erro) {
+    scope.description = `Recusado: ${ACTION_LABELS[scope.name] ?? scope.name} · ${erro}`;
   }
   if (!scope.description && spec.describe) {
     try {

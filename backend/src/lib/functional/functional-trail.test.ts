@@ -5,7 +5,8 @@ import Fastify from 'fastify';
 import { registerAuditHooks } from '../audit-hooks.js';
 import { registerCorrelationContext } from '../correlation-context.js';
 import { actionSpecFor, applyActionCatalog, catalogActionNames, pickPath } from './action-catalog.js';
-import { ACTION_LABELS, FIELD_DICTIONARY } from './field-dictionary.js';
+import { ACTION_LABELS, FIELD_DICTIONARY, KIBANA_DESCRIPTION_MAX, kibanaDescription } from './field-dictionary.js';
+import { fraseCancelamentoItem, registrarCancelamentoComanda, registrarCancelamentoItem } from './cancelamento.js';
 import { enrichAction, type EnrichmentLookup } from './action-enrichment.js';
 import { addActionEntity, createActionScope, currentActionScope, recordExecution, settleAction, setActionFilters, setActionName, trackActionWork, type CapturedExecution } from './action-scope.js';
 import { buildDatabaseSection, buildFunctionalDocument, readableSqlScript, routeActionName, type FunctionalDocument } from './functional-document.js';
@@ -290,6 +291,7 @@ test('dicionário: toda ação tem tradução e todo atributo emitido tem rótul
 
   const campos = FIELD_DICTIONARY.map((f) => f.field);
   assert.equal(new Set(campos).size, campos.length, 'campo repetido no dicionário');
+  assert.deepEqual(FIELD_DICTIONARY.filter((f) => kibanaDescription(f).length > KIBANA_DESCRIPTION_MAX).map((f) => f.field), [], 'descrição passa do limite do Kibana');
 
   const scope = createActionScope('dict');
   setScopeEverything(scope);
@@ -308,4 +310,75 @@ function setScopeEverything(scope: ReturnType<typeof createActionScope>): void {
   scope.labels['empresa.name'] = 'Empresa';
   scope.labels['app.cliente.nome'] = ['Cliente'];
   scope.labels['app.cliente.telefone'] = ['27999990000'];
+  registrarCancelamentoItem({ tipo: 'entregue', itemId: 'i1', quantidade: 1, estacao: 'BAR', motivo: 'cliente desistiu', tratamentoEstoque: 'ERRO_LANCAMENTO', estoqueEstornado: true, valorRetirado: 28.5, pedidoCancelado: true }, scope);
 }
+
+test('cancelamento de item: frase por tipo, campos filtráveis e entidades', () => {
+  const base = { itemId: 'i1', produtoId: 'p1', pedidoId: 'pd1', nome: 'Porção', quantidade: 2, comandaNumero: 4, pedidoNumero: 12, estacao: 'COZINHA' };
+  assert.equal(fraseCancelamentoItem({ ...base, tipo: 'imediato', nome: 'Água', estacao: null }), 'Cancelado 2× Água da comanda nº 4');
+  assert.equal(fraseCancelamentoItem({ ...base, tipo: 'pendente' }), 'Solicitado cancelamento de 2× Porção da comanda nº 4; aguardando confirmação da cozinha');
+  assert.equal(fraseCancelamentoItem({ ...base, tipo: 'confirmado', estacao: 'BAR', nome: 'Drink' }), 'Bar confirmou o cancelamento de 2× Drink da comanda nº 4');
+  assert.equal(
+    fraseCancelamentoItem({ ...base, tipo: 'entregue', quantidade: 1, motivo: 'caiu no chão', valorRetirado: 42.9, estoqueEstornado: false }),
+    'Cancelado 1× Porção já entregue da comanda nº 4 (R$ 42,90 retirados) · motivo: caiu no chão · estoque não devolvido',
+  );
+  assert.match(fraseCancelamentoItem({ ...base, tipo: 'entregue', repetido: true, estoqueEstornado: true }), /^Repetição sem nova alteração: .*estoque devolvido$/);
+
+  const scope = createActionScope('canc');
+  registrarCancelamentoItem({ ...base, tipo: 'confirmado', pedidoCancelado: true }, scope);
+  assert.deepEqual(scope.entities, { item_comanda: ['i1'], produto: ['p1'], pedido: ['pd1'] });
+  assert.equal(scope.labels['app.cancelamento.tipo'], 'confirmado');
+  assert.equal(scope.labels['app.cancelamento.quantidade'], 2);
+  assert.equal(scope.labels['app.cancelamento.estacao'], 'cozinha');
+  assert.equal(scope.labels['app.cancelamento.pedido_cancelado'], true);
+  assert.equal(scope.labels['app.cancelamento.motivo'], undefined);
+  assert.deepEqual(scope.facts, ['Cozinha confirmou o cancelamento de 2× Porção da comanda nº 4', 'Pedido nº 12 da comanda nº 4 cancelado: nenhum item ativo']);
+
+  const entregue = createActionScope('ent');
+  registrarCancelamentoItem({ ...base, tipo: 'entregue', motivo: '  erro do garçom ', tratamentoEstoque: 'PREPARADO_ENTREGUE_OU_PERDIDO', estoqueEstornado: false, valorRetirado: 85.8 }, entregue);
+  assert.equal(entregue.labels['app.cancelamento.motivo'], 'erro do garçom');
+  assert.equal(entregue.labels['app.cancelamento.estoque_estornado'], false);
+  assert.equal(entregue.labels['app.cancelamento.tratamento_estoque'], 'preparado, entregue ou perdido (não volta ao estoque)');
+  const doc = buildFunctionalDocument({ ctx: { slug: 's', env: 'dev', actor: { type: 'usuario' } } as never, scope: entregue, http: { method: 'DELETE', route: '/api/operacao/comandas/:comandaId/itens/:itemId', statusCode: 200, durationMs: 3 }, facts: entregue.facts, captureMode: 'driver' });
+  assert.equal(doc.attributes['app.cancelamento.estoque_estornado'], false, 'false também vira atributo');
+  assert.match(String(doc.body.text ?? doc.attributes['app.summary']), /motivo: erro do garçom/);
+
+  const comanda = createActionScope('cmd');
+  registrarCancelamentoComanda({ comandaNumero: 7, pedidosAguardando: 2 }, comanda);
+  assert.deepEqual(comanda.facts, ['Cancelada a comanda nº 7; 2 pedido(s) aguardando a cozinha/bar confirmar o cancelamento']);
+});
+
+test('catálogo de cancelamento: pedido inteiro na estação, recusa do portal e frase de recusa', () => {
+  const solicitar = createActionScope('s1');
+  solicitar.objects.input = { type: 'x', data: { status: 'CANCELAMENTO_PENDENTE' }, bytes: 1 } as never;
+  solicitar.objects.output = { type: 'y', data: { numero: 12, status: 'CANCELAMENTO_PENDENTE', comanda: { id: 'c1', numero: 4 } }, bytes: 1 } as never;
+  applyActionCatalog(solicitar, 'PATCH', '/api/operacao/bar/:id/status');
+  assert.equal(solicitar.name, 'bar.solicitar_cancelamento_pedido');
+  assert.equal(solicitar.labels['app.cancelamento.tipo'], 'pedido_solicitado');
+  assert.equal(solicitar.labels['app.cancelamento.estacao'], 'bar');
+  assert.equal(solicitar.description, 'Pedido nº 12 da comanda nº 4 com cancelamento pendente no bar');
+
+  const confirmar = createActionScope('s2');
+  confirmar.objects.input = { type: 'x', data: { status: 'CANCELADO' }, bytes: 1 } as never;
+  applyActionCatalog(confirmar, 'PATCH', '/api/operacao/cozinha/:id/status');
+  assert.equal(confirmar.name, 'cozinha.confirmar_cancelamento_pedido');
+  assert.equal(confirmar.labels['app.cancelamento.tipo'], 'pedido_confirmado');
+
+  const avancar = createActionScope('s3');
+  avancar.objects.input = { type: 'x', data: { status: 'PRONTO' }, bytes: 1 } as never;
+  applyActionCatalog(avancar, 'PATCH', '/api/operacao/cozinha/:id/status');
+  assert.equal(avancar.name, 'cozinha.avancar_pedido');
+  assert.equal(avancar.labels['app.cancelamento.tipo'], undefined);
+
+  const recusa = createActionScope('s4');
+  recusa.objects.input = { type: 'x', data: { motivo: 'sem estoque' }, bytes: 1 } as never;
+  applyActionCatalog(recusa, 'POST', '/api/pedidos/:id/recusar');
+  assert.equal(recusa.name, 'pedido_portal.recusar');
+  assert.equal(recusa.labels['app.cancelamento.motivo'], 'sem estoque');
+  assert.equal(recusa.description, 'Pedido do portal recusado · motivo: sem estoque');
+
+  const recusado = createActionScope('s5');
+  recusado.objects.output = { type: 'y', data: { error: 'Este item já está em cancelamento' }, bytes: 1 } as never;
+  applyActionCatalog(recusado, 'DELETE', '/api/operacao/comandas/:comandaId/itens/:itemId');
+  assert.equal(recusado.description, 'Recusado: Cancelou item da comanda · Este item já está em cancelamento');
+});

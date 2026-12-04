@@ -6,7 +6,7 @@
  * (scripts/obs/functional-dictionary.ts). Campo novo na trilha = linha nova aqui.
  */
 
-export type FieldGroup = 'Ação' | 'Quem' | 'Onde' | 'Objetos do negócio' | 'Cliente' | 'Conteúdo' | 'Banco de dados' | 'Técnico';
+export type FieldGroup = 'Ação' | 'Quem' | 'Onde' | 'Objetos do negócio' | 'Cliente' | 'Cancelamento' | 'Conteúdo' | 'Banco de dados' | 'Técnico';
 
 export type FieldEntry = {
   field: string;
@@ -54,6 +54,16 @@ export const FIELD_DICTIONARY: FieldEntry[] = [
   { field: 'attributes.app.entity.cliente', label: 'Cliente (id)', group: 'Cliente', description: 'Id do cliente da comanda ou do cliente tocado pela ação.', when: 'Comanda com cliente associado, ou ação sobre o cliente.' },
   { field: 'attributes.app.cliente.nome', label: 'Cliente', group: 'Cliente', description: 'Nome do cliente da comanda.', when: 'Comanda com cliente associado.', pii: true },
   { field: 'attributes.app.cliente.telefone', label: 'Telefone do cliente', group: 'Cliente', description: 'Telefone do cliente da comanda (só dígitos).', when: 'Comanda com cliente que tem telefone.', pii: true },
+
+  // Cancelamento
+  { field: 'attributes.app.cancelamento.tipo', label: 'Tipo de cancelamento', group: 'Cancelamento', description: 'imediato (saiu na hora), pendente (aguarda cozinha/bar), confirmado (estação confirmou), entregue (item já entregue), pedido_solicitado / pedido_confirmado (pedido inteiro), comanda (comanda inteira), recusa_portal.', when: 'Ações de cancelamento.', example: 'pendente' },
+  { field: 'attributes.app.cancelamento.motivo', label: 'Motivo do cancelamento', group: 'Cancelamento', description: 'Motivo digitado pelo operador. A tela só pede motivo para item já entregue e para recusa de pedido do portal.', when: 'Cancelamento de item entregue e recusa do portal.', pii: true },
+  { field: 'attributes.app.cancelamento.quantidade', label: 'Qtd. cancelada', group: 'Cancelamento', description: 'Quantas unidades do item foram canceladas (cancelamento parcial cancela menos que o lançado).', when: 'Cancelamento de item.', example: '1' },
+  { field: 'attributes.app.cancelamento.estacao', label: 'Estação do cancelamento', group: 'Cancelamento', description: 'cozinha ou bar: estação que precisa confirmar ou que confirmou.', when: 'Cancelamento de item ou pedido com preparo.' },
+  { field: 'attributes.app.cancelamento.tratamento_estoque', label: 'Tratamento de estoque', group: 'Cancelamento', description: 'Escolha do operador ao cancelar item entregue: erro de lançamento (volta ao estoque) ou preparado/entregue/perdido (não volta).', when: 'Cancelamento de item entregue.' },
+  { field: 'attributes.app.cancelamento.estoque_estornado', label: 'Estoque devolvido', group: 'Cancelamento', description: 'true quando o cancelamento devolveu o produto ao estoque.', when: 'Cancelamento de item entregue.' },
+  { field: 'attributes.app.cancelamento.valor_retirado', label: 'Valor retirado (R$)', group: 'Cancelamento', description: 'Quanto saiu do total da comanda.', when: 'Cancelamento de item entregue.' },
+  { field: 'attributes.app.cancelamento.pedido_cancelado', label: 'Pedido cancelado junto', group: 'Cancelamento', description: 'true quando o item cancelado era o último ativo e o pedido inteiro virou CANCELADO.', when: 'Cancelamento de item.' },
 
   // Conteúdo
   { field: 'attributes.app.payload.input', label: 'Dados enviados', group: 'Conteúdo', description: 'O que a tela enviou (JSON), com senha, token, CPF, cartão, endereço e observação mascarados. Textos longos aparecem, mas não servem para busca.', when: 'Ações com corpo ou filtros.', pii: true },
@@ -109,9 +119,13 @@ export const ACTION_LABELS: Record<string, string> = {
   'cozinha.consultar_fila': 'Consultou a fila da cozinha',
   'cozinha.avancar_pedido': 'Cozinha avançou o pedido',
   'cozinha.confirmar_cancelamento': 'Cozinha confirmou cancelamento de item',
+  'cozinha.solicitar_cancelamento_pedido': 'Pediu o cancelamento de um pedido inteiro da cozinha',
+  'cozinha.confirmar_cancelamento_pedido': 'Cozinha confirmou o cancelamento do pedido inteiro',
   'bar.consultar_fila': 'Consultou a fila do bar',
   'bar.avancar_pedido': 'Bar avançou o pedido',
   'bar.confirmar_cancelamento': 'Bar confirmou cancelamento de item',
+  'bar.solicitar_cancelamento_pedido': 'Pediu o cancelamento de um pedido inteiro do bar',
+  'bar.confirmar_cancelamento_pedido': 'Bar confirmou o cancelamento do pedido inteiro',
 
   'comanda.filtrar': 'Listou comandas',
   'comanda.consultar': 'Abriu os detalhes da comanda',
@@ -129,6 +143,10 @@ export const ACTION_LABELS: Record<string, string> = {
   'comanda.cancelar_solicitacao_pagamento': 'Cancelou a solicitação de pagamento',
   'comanda.espelho_turno': 'Consultou o espelho do turno da comanda',
 
+  'comanda_evento.cancelar_item': 'Cancelou item da comanda (modo evento)',
+  'comanda_evento.cancelar': 'Cancelou a comanda (modo evento)',
+  'pedido_portal.recusar': 'Recusou pedido do portal do cliente (modo evento)',
+
   'produto.listar': 'Listou produtos',
   'produto.criar': 'Cadastrou produto',
   'produto.alterar': 'Alterou produto',
@@ -136,3 +154,9 @@ export const ACTION_LABELS: Record<string, string> = {
   'produto.listar_categorias': 'Listou categorias de produto',
   'produto.criar_categoria': 'Criou categoria de produto',
 };
+
+/** Texto da descrição no Kibana (limite de 300 caracteres do data view). */
+export const KIBANA_DESCRIPTION_MAX = 300;
+export function kibanaDescription(f: FieldEntry): string {
+  return `${f.description} Quando: ${f.when}${f.pii ? ' Pode conter dado pessoal.' : ''}`;
+}

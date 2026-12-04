@@ -18,6 +18,8 @@ A coluna **Pessoal** marca campos que podem conter dado pessoal (nome, telefone,
 | Tudo de um cliente | **Cliente** ou **Telefone do cliente** — `attributes.app.cliente.telefone : "27999990000"` |
 | O que um funcionário fez | **Usuário** — `attributes.user.name : "Nome"` |
 | Só o que deu errado | **Resultado** — `not attributes.app.action.result : "accepted"` |
+| Todos os cancelamentos | **Tipo de cancelamento** existe — `attributes.app.cancelamento.tipo : *` |
+| Cancelamentos que a cozinha/bar ainda não confirmou | `attributes.app.cancelamento.tipo : "pendente"` e depois procure o `confirmado` do mesmo **Item da comanda (id)** |
 | Ações lentas ou com muito SQL | **Duração (ms)** > 1000, **Qtd. de SQL** > 50, **Maior repetição de SQL** > 10 |
 
 Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar por ele.
@@ -74,6 +76,19 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 | **Cliente** | `attributes.app.cliente.nome` | Nome do cliente da comanda. | Comanda com cliente associado. |  | sim |
 | **Telefone do cliente** | `attributes.app.cliente.telefone` | Telefone do cliente da comanda (só dígitos). | Comanda com cliente que tem telefone. |  | sim |
 
+### Cancelamento
+
+| Rótulo | Campo | O que é | Quando aparece | Exemplo | Pessoal |
+|---|---|---|---|---|---|
+| **Tipo de cancelamento** | `attributes.app.cancelamento.tipo` | imediato (saiu na hora), pendente (aguarda cozinha/bar), confirmado (estação confirmou), entregue (item já entregue), pedido_solicitado / pedido_confirmado (pedido inteiro), comanda (comanda inteira), recusa_portal. | Ações de cancelamento. | `pendente` |  |
+| **Motivo do cancelamento** | `attributes.app.cancelamento.motivo` | Motivo digitado pelo operador. A tela só pede motivo para item já entregue e para recusa de pedido do portal. | Cancelamento de item entregue e recusa do portal. |  | sim |
+| **Qtd. cancelada** | `attributes.app.cancelamento.quantidade` | Quantas unidades do item foram canceladas (cancelamento parcial cancela menos que o lançado). | Cancelamento de item. | `1` |  |
+| **Estação do cancelamento** | `attributes.app.cancelamento.estacao` | cozinha ou bar: estação que precisa confirmar ou que confirmou. | Cancelamento de item ou pedido com preparo. |  |  |
+| **Tratamento de estoque** | `attributes.app.cancelamento.tratamento_estoque` | Escolha do operador ao cancelar item entregue: erro de lançamento (volta ao estoque) ou preparado/entregue/perdido (não volta). | Cancelamento de item entregue. |  |  |
+| **Estoque devolvido** | `attributes.app.cancelamento.estoque_estornado` | true quando o cancelamento devolveu o produto ao estoque. | Cancelamento de item entregue. |  |  |
+| **Valor retirado (R$)** | `attributes.app.cancelamento.valor_retirado` | Quanto saiu do total da comanda. | Cancelamento de item entregue. |  |  |
+| **Pedido cancelado junto** | `attributes.app.cancelamento.pedido_cancelado` | true quando o item cancelado era o último ativo e o pedido inteiro virou CANCELADO. | Cancelamento de item. |  |  |
+
 ### Conteúdo
 
 | Rótulo | Campo | O que é | Quando aparece | Exemplo | Pessoal |
@@ -118,7 +133,9 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 |---|---|
 | `bar.avancar_pedido` | Bar avançou o pedido |
 | `bar.confirmar_cancelamento` | Bar confirmou cancelamento de item |
+| `bar.confirmar_cancelamento_pedido` | Bar confirmou o cancelamento do pedido inteiro |
 | `bar.consultar_fila` | Consultou a fila do bar |
+| `bar.solicitar_cancelamento_pedido` | Pediu o cancelamento de um pedido inteiro do bar |
 | `caixa.abrir` | Abriu o caixa |
 | `caixa.alterar_cardapio` | Alterou o cardápio do caixa |
 | `caixa.alterar_preco` | Alterou preço no cardápio |
@@ -132,6 +149,8 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `caixa.registrar_movimento` | Registrou sangria ou suprimento |
 | `caixa.remover_chope` | Removeu o chope de uma torneira |
 | `caixa.trocar_chope` | Trocou o chope de uma torneira |
+| `comanda_evento.cancelar` | Cancelou a comanda (modo evento) |
+| `comanda_evento.cancelar_item` | Cancelou item da comanda (modo evento) |
 | `comanda.abrir` | Abriu comanda |
 | `comanda.alterar_item` | Alterou item da comanda |
 | `comanda.aplicar_desconto` | Aplicou desconto na comanda |
@@ -151,12 +170,15 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `configuracao.consultar_operacao` | Consultou as configurações da operação |
 | `cozinha.avancar_pedido` | Cozinha avançou o pedido |
 | `cozinha.confirmar_cancelamento` | Cozinha confirmou cancelamento de item |
+| `cozinha.confirmar_cancelamento_pedido` | Cozinha confirmou o cancelamento do pedido inteiro |
 | `cozinha.consultar_fila` | Consultou a fila da cozinha |
+| `cozinha.solicitar_cancelamento_pedido` | Pediu o cancelamento de um pedido inteiro da cozinha |
 | `estoque.ajuste` | Ajustou o estoque |
 | `estoque.consultar` | Consultou o estoque |
 | `estoque.definir_minimo` | Definiu o estoque mínimo |
 | `estoque.entrada` | Deu entrada no estoque |
 | `estoque.saida` | Deu saída no estoque |
+| `pedido_portal.recusar` | Recusou pedido do portal do cliente (modo evento) |
 | `produto.alterar` | Alterou produto |
 | `produto.criar` | Cadastrou produto |
 | `produto.criar_categoria` | Criou categoria de produto |
@@ -168,6 +190,6 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 
 ## Dados pessoais
 
-Nome e telefone do cliente, nome e e-mail do usuário ficam visíveis por decisão de produto (2026-12-03). Senha, token, CPF/CNPJ,
+Nome e telefone do cliente, nome e e-mail do usuário e o motivo do cancelamento ficam visíveis por decisão de produto (2026-12-03). Senha, token, CPF/CNPJ,
 cartão, endereço e observação são mascarados como `[REDACTED]` em **Dados enviados**, **Resposta** e **SQL executado**.
 Retenção do índice e acesso ao Kibana de produção: pendentes (P2-10).

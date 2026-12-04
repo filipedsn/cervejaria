@@ -46,3 +46,10 @@ test('estoque: a frase cita o produto movimentado, não todos os saldos do paylo
     'Estoque entrada de Porção QA',
   );
 });
+
+test('status de pedido vira frase com número do pedido, comanda e estação', () => {
+  const payload = { numero: 17, comanda: { numero: 1 } };
+  assert.equal(formatSemanticFact('KITCHEN_ORDER_STATUS_CHANGED', { estacao: 'COZINHA', statusAnterior: 'RECEBIDO', status: 'CANCELAMENTO_PENDENTE', payload }),
+    'Pedido nº 17 da comanda nº 1 com cancelamento solicitado na cozinha');
+  assert.equal(formatSemanticFact('KITCHEN_ORDER_STATUS_CHANGED', { estacao: 'BAR', status: 'PRONTO', payload }), 'Pedido nº 17 da comanda nº 1 pronto no bar');
+});

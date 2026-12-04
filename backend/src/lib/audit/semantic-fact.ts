@@ -92,6 +92,15 @@ function clienteLabel(metadata: Record<string, unknown>): string | undefined {
  * Frase de negócio para o Kibana. Prefere o dado no payload já carregado
  * (resumoComanda) em vez do resumo fraco "Pedido operacao #?".
  */
+const STATUS_PEDIDO_FRASE: Record<string, string> = {
+  RECEBIDO: 'voltou para recebido',
+  EM_PREPARO: 'em preparo',
+  PRONTO: 'pronto',
+  ENTREGUE: 'entregue',
+  CANCELAMENTO_PENDENTE: 'com cancelamento solicitado',
+  CANCELADO: 'cancelado',
+};
+
 export function formatSemanticFact(tipo: TransacaoTipo, metadata: unknown): string {
   const m = (metadata && typeof metadata === 'object' ? metadata : {}) as Record<string, unknown>;
   const cliente = clienteLabel(m);
@@ -124,6 +133,18 @@ export function formatSemanticFact(tipo: TransacaoTipo, metadata: unknown): stri
       if (alvo) {
         if (m._errorMessage) return `Erro ao editar o estoque de ${alvo}: ${String(m._errorMessage)}`;
         return `Estoque ${op} de ${alvo}`;
+      }
+      break;
+    }
+    case 'KITCHEN_ORDER_STATUS_CHANGED': {
+      const payload = asRecord(m.payload);
+      const numero = payload?.numero;
+      const comandaNumero = asRecord(payload?.comanda)?.numero;
+      const status = str(m.status);
+      const situacao = status ? STATUS_PEDIDO_FRASE[status] : undefined;
+      if (numero != null && situacao) {
+        const local = str(m.estacao) === 'BAR' ? 'no bar' : 'na cozinha';
+        return `Pedido nº ${String(numero)}${comandaNumero != null ? ` da comanda nº ${String(comandaNumero)}` : ''} ${situacao} ${local}`;
       }
       break;
     }

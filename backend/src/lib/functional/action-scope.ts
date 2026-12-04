@@ -21,6 +21,8 @@ export type CapturedExecution = {
   tx?: number;
 };
 
+export type ActionLabelValue = string | number | boolean | string[];
+
 export type ActionScope = {
   id: string;
   name?: string;
@@ -38,7 +40,7 @@ export type ActionScope = {
   /** Entidades de negócio tocadas pela ação (comanda, caixa_sessao, pedido…), para ligar ações do mesmo fluxo. */
   entities: Record<string, string[]>;
   /** Rótulos legíveis resolvidos depois da resposta (empresa.name, app.cliente.nome…), viram atributos. */
-  labels: Record<string, string | string[]>;
+  labels: Record<string, ActionLabelValue>;
   /** Trabalho da ação que termina depois da resposta (ex.: `void registrarTransacao(...)`). */
   pending: Set<Promise<unknown>>;
   /** Comandos SQL em andamento atribuídos à ação. */
@@ -110,6 +112,18 @@ export function addActionEntity(type: string, id: string | null | undefined, sco
   if (!scope || !id) return;
   const list = scope.entities[type] ?? (scope.entities[type] = []);
   if (!list.includes(id) && list.length < 50) list.push(id);
+}
+
+/** Frase de negócio da ação (vai para a mensagem do documento). Só depois que a mudança foi confirmada. */
+export function addActionFact(text: string | undefined, scope: ActionScope | undefined = currentActionScope()): void {
+  if (!scope || !text) return;
+  if (!scope.facts.includes(text) && scope.facts.length < 20) scope.facts.push(text);
+}
+
+/** Campo de negócio filtrável (ex.: `app.cancelamento.motivo`). Precisa estar no dicionário de dados. */
+export function setActionLabel(key: string, value: ActionLabelValue | null | undefined, scope: ActionScope | undefined = currentActionScope()): void {
+  if (!scope || value === undefined || value === null || value === '') return;
+  scope.labels[key] = value;
 }
 
 /** Registra trabalho da ação que pode terminar depois da resposta; o documento espera por ele. */
