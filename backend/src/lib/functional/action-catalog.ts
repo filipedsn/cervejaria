@@ -127,6 +127,11 @@ const CATALOG: Record<string, ActionSpec> = {
   'POST /api/operacao/produtos/categorias': { name: 'produto.criar_categoria' },
 };
 
+/** Todos os nomes de ação do catálogo (para o dicionário de dados). */
+export function catalogActionNames(): string[] {
+  return [...new Set(Object.values(CATALOG).map((spec) => spec.name))];
+}
+
 export function actionSpecFor(method: string, route: string): ActionSpec | undefined {
   const normalized = route.length > 1 ? route.replace(/\/+$/, '') : route;
   return CATALOG[`${method.toUpperCase()} ${normalized}`];

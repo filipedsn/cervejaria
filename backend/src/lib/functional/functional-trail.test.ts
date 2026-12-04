@@ -4,7 +4,8 @@ import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { registerAuditHooks } from '../audit-hooks.js';
 import { registerCorrelationContext } from '../correlation-context.js';
-import { actionSpecFor, applyActionCatalog, pickPath } from './action-catalog.js';
+import { actionSpecFor, applyActionCatalog, catalogActionNames, pickPath } from './action-catalog.js';
+import { ACTION_LABELS, FIELD_DICTIONARY } from './field-dictionary.js';
 import { enrichAction, type EnrichmentLookup } from './action-enrichment.js';
 import { addActionEntity, createActionScope, currentActionScope, recordExecution, settleAction, setActionFilters, setActionName, trackActionWork, type CapturedExecution } from './action-scope.js';
 import { buildDatabaseSection, buildFunctionalDocument, readableSqlScript, routeActionName, type FunctionalDocument } from './functional-document.js';
@@ -281,3 +282,30 @@ test('enriquecimento: sessão declarada pela ação prevalece; sem comanda não 
   await enrichAction(ctx, falha, fakeLookup({ daComanda: async () => { throw new Error('db fora'); } }));
   assert.equal(falha.entities.caixa_sessao, undefined);
 });
+
+test('dicionário: toda ação tem tradução e todo atributo emitido tem rótulo', () => {
+  const explicit = ['comanda.filtrar', 'comanda.consultar', 'comanda.lancar_itens'];
+  const semTraducao = [...catalogActionNames(), ...explicit].filter((name) => !ACTION_LABELS[name]);
+  assert.deepEqual(semTraducao, []);
+
+  const campos = FIELD_DICTIONARY.map((f) => f.field);
+  assert.equal(new Set(campos).size, campos.length, 'campo repetido no dicionário');
+
+  const scope = createActionScope('dict');
+  setScopeEverything(scope);
+  const ctx = { slug: 's', env: 'dev', cervejariaId: 'e1', actor: { type: 'usuario', id: 'u1', name: 'U', email: 'u@example.invalid' }, uiScreen: 'Comanda' } as never;
+  const doc = buildFunctionalDocument({ ctx, scope, http: { method: 'POST', route: '/api/operacao/comandas/:id/pedidos', statusCode: 201, durationMs: 9 }, facts: ['fato'], traceId: 't1', captureMode: 'driver' });
+  const semRotulo = Object.keys(doc.attributes).map((k) => `attributes.${k}`).filter((k) => !campos.includes(k));
+  assert.deepEqual(semRotulo, []);
+});
+
+function setScopeEverything(scope: ReturnType<typeof createActionScope>): void {
+  scope.name = 'comanda.lancar_itens';
+  scope.objects.input = { type: 'x', data: { a: 1 }, bytes: 7 } as never;
+  scope.objects.output = { type: 'y', data: { b: 2 }, bytes: 7 } as never;
+  recordExecution(scope, exec('SELECT 1 WHERE x = $1', ['v']));
+  for (const type of ['comanda', 'caixa_sessao', 'pedido', 'produto', 'cliente', 'ponto_venda']) addActionEntity(type, `${type}1`, scope);
+  scope.labels['empresa.name'] = 'Empresa';
+  scope.labels['app.cliente.nome'] = ['Cliente'];
+  scope.labels['app.cliente.telefone'] = ['27999990000'];
+}

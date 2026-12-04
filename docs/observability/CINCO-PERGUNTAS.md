@@ -1,6 +1,6 @@
 # Cinco perguntas — inventário da aplicação
 
-Work item: TAP-209. Este documento é o inventário de telas. O relato as-is × alvo e a camada semântica estão em [RELATORIO-AS-IS-ALVO.md](./RELATORIO-AS-IS-ALVO.md). A instrumentação que faz o Kibana responder estas frases fica fora daqui.
+Work item: TAP-209. Este documento é o inventário de telas. O relato as-is × alvo e a camada semântica estão em [RELATORIO-AS-IS-ALVO.md](./RELATORIO-AS-IS-ALVO.md). A instrumentação que faz o Kibana responder estas frases fica fora daqui. O significado de cada coluna no Kibana está no [dicionário de dados](./DICIONARIO-TRILHA-FUNCIONAL.md).
 
 Contrato de toda ação que grava, altera ou falha. Consulta (GET) responde 1, 2 e 4. A leitura no Kibana é a frase e as colunas semânticas; o nome do campo abaixo é só armazenamento.
 
