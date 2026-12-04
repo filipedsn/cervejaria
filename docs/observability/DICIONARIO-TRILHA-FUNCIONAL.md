@@ -40,6 +40,8 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 | **Duração (ms)** | `attributes.app.action.duration_ms` | Tempo da requisição em milissegundos. | Sempre. | `84` |  |
 | **Id da ação** | `attributes.app.action.id` | Identificador único da ação (correlation id). Liga o documento aos logs técnicos e ao trace. | Sempre. |  |  |
 | **Tela** | `attributes.ui.screen` | Tela do sistema em que a ação foi feita. | Quando a rota tem tela conhecida. | `Nova comanda` |  |
+| **Atualização automática** | `attributes.app.consulta.automatica` | true quando a ação é uma consulta que a tela repete sozinha (fila da cozinha, ranking, portal do cliente). Só a primeira de cada 10 min por pessoa e rota vira documento. | Consultas de atualização automática. | `true` |  |
+| **Repetições omitidas** | `attributes.app.consulta.omitidas` | Quantas consultas automáticas iguais (mesma pessoa, empresa e rota) aconteceram desde o documento anterior e não foram registradas. | Consultas de atualização automática. | `19` |  |
 | **Tipo do erro** | `attributes.app.erro.tipo` | Por que não deu certo: validacao (dado inválido), código do banco (P2002 = duplicado), http_<status> na recusa de regra (http_409 conflito, http_403 sem permissão) ou a classe do erro. Detalhe no log, pelo correlationId. | Status 400 ou mais. | `validacao` |  |
 
 ### Quem
@@ -131,6 +133,7 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 | **SQL distintos** | `attributes.app.database.distinct_statements` | Quantos comandos diferentes (mesmo texto conta uma vez). | Sempre. |  |  |
 | **Maior repetição de SQL** | `attributes.app.database.max_repeats` | Quantas vezes o comando mais repetido rodou. Valor alto indica consulta em laço (N+1). | Sempre. |  |  |
 | **SQL com erro** | `attributes.app.database.failed_count` | Quantos comandos SQL falharam. | Sempre. |  |  |
+| **SQL sem detalhe** | `attributes.app.database.sem_detalhe` | Comandos além dos 300 primeiros da ação: sem parâmetros nem horário de cada um, mas contados por texto na lista de comandos (statements), na maior repetição e nas falhas. | Ações com mais de 300 comandos SQL. | `120` |  |
 | **Captura de SQL** | `attributes.app.database.capture` | in_process = SQL capturado no driver do Postgres; none = captura desligada neste ambiente (sem SQL no documento). | Sempre. |  |  |
 
 ### Técnico

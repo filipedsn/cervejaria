@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { redactSqlLiterals, redactSqlParams } from '../audit/sql-param-redaction.js';
 import type { TelemetryContext } from '../telemetry-context.js';
-import type { ActionScope, CapturedExecution } from './action-scope.js';
+import type { ActionScope, CapturedExecution, OverflowStatement } from './action-scope.js';
 import { ACTION_LABELS } from './field-dictionary.js';
 import { typeName } from './object-snapshot.js';
 import { sqlFingerprint, sqlOperation, sqlTables } from './sql-fingerprint.js';
@@ -121,7 +121,7 @@ function payloadText(snapshot: { data: unknown } | undefined): string | undefine
 
 export function buildDatabaseSection(
   executions: CapturedExecution[],
-  totals: { total: number; dropped: number },
+  totals: { total: number; dropped: number; overflow?: Map<string, OverflowStatement>; overflowUntracked?: number },
   mode: CaptureMode = 'driver',
 ): Record<string, unknown> {
   if (mode === 'none') {
@@ -140,31 +140,39 @@ export function buildDatabaseSection(
   let paramsTruncated = 0;
   let paramsOmitted = 0;
 
-  executions.forEach((execution, index) => {
-    let entry = byText.get(execution.text);
+  const statementFor = (text: string): StatementEntry => {
+    let entry = byText.get(text);
     if (!entry) {
-      const literal = redactSqlLiterals(execution.text);
+      const literal = redactSqlLiterals(text);
       const cap = statementsBytes >= STATEMENTS_BUDGET_BYTES ? STATEMENT_TEXT_OVER_BUDGET : MAX_STATEMENT_TEXT;
       const truncated = literal.text.length > cap;
       statementsBytes += Math.min(literal.text.length, cap);
       entry = {
         ref: `s${byText.size + 1}`,
-        fingerprint: sqlFingerprint(execution.text),
-        operation: sqlOperation(execution.text),
-        tables: sqlTables(execution.text),
+        fingerprint: sqlFingerprint(text),
+        operation: sqlOperation(text),
+        tables: sqlTables(text),
         text: truncated ? literal.text.slice(0, cap) : literal.text,
         statement_state: truncated ? 'truncated' : literal.literalsRedacted ? 'literals_redacted' : 'complete',
         count: 0,
       };
-      byText.set(execution.text, entry);
+      byText.set(text, entry);
     }
-    entry.count += 1;
-    fingerprints.set(entry.fingerprint, (fingerprints.get(entry.fingerprint) ?? 0) + 1);
+    return entry;
+  };
+  const count = (entry: StatementEntry, n: number, failures: number) => {
+    entry.count += n;
+    fingerprints.set(entry.fingerprint, (fingerprints.get(entry.fingerprint) ?? 0) + n);
     operations.add(entry.operation);
     entry.tables.forEach((t) => tables.add(t));
-    if (execution.outcome === 'failure') failed += 1;
-    if (entry.operation === 'COMMIT') committed += 1;
-    if (entry.operation === 'ROLLBACK') rolledBack += 1;
+    failed += failures;
+    if (entry.operation === 'COMMIT') committed += n;
+    if (entry.operation === 'ROLLBACK') rolledBack += n;
+  };
+
+  executions.forEach((execution, index) => {
+    const entry = statementFor(execution.text);
+    count(entry, 1, execution.outcome === 'failure' ? 1 : 0);
 
     const paramCount = execution.values.length;
     let params: Array<Record<string, unknown>> | undefined;
@@ -198,6 +206,13 @@ export function buildDatabaseSection(
     });
   });
 
+  // Além do limite de detalhe: o comando e a contagem entram em statements/fingerprints/max_repeats.
+  let overflowDurationMs = 0;
+  for (const [text, o] of totals.overflow ?? []) {
+    count(statementFor(text), o.count, o.failures);
+    overflowDurationMs += o.durationMs;
+  }
+
   const maxRepeats = Math.max(0, ...fingerprints.values());
   return {
     capture: 'in_process',
@@ -211,7 +226,12 @@ export function buildDatabaseSection(
     operations: [...operations],
     tables: [...tables],
     fingerprints: [...fingerprints.keys()],
-    ...(totals.dropped > 0 ? { dropped_executions: totals.dropped } : {}),
+    ...(totals.dropped > 0 ? {
+      dropped_executions: totals.dropped,
+      executions_detail_limit: executions.length,
+      overflow_duration_ms: Math.round(overflowDurationMs),
+      ...(totals.overflowUntracked ? { overflow_untracked: totals.overflowUntracked } : {}),
+    } : {}),
     ...(paramsTruncated > 0 ? { executions_params_truncated: paramsTruncated } : {}),
     ...(paramsOmitted > 0 ? { executions_params_omitted: paramsOmitted } : {}),
     statements: [...byText.values()],
@@ -249,7 +269,12 @@ export function buildFunctionalDocument(input: {
   const nameSource = scope.name ? (scope.nameSource ?? 'explicit') : 'route';
   const result = resultFor(http.statusCode);
   const outcome = result === 'accepted' ? 'success' : 'failure';
-  const database = buildDatabaseSection(scope.executions, { total: scope.totalExecutions, dropped: scope.droppedExecutions }, input.captureMode);
+  const database = buildDatabaseSection(scope.executions, {
+    total: scope.totalExecutions,
+    dropped: scope.droppedExecutions,
+    overflow: scope.overflow,
+    overflowUntracked: scope.overflowUntracked,
+  }, input.captureMode);
   const screen = ctx.uiScreen;
 
   const factsText = input.facts.join(' · ');
@@ -315,6 +340,7 @@ export function buildFunctionalDocument(input: {
     'http.response.status_code': http.statusCode,
     'ui.screen': screen ?? 'unresolved',
   };
+  if (scope.droppedExecutions > 0) attributes['app.database.sem_detalhe'] = scope.droppedExecutions;
   if (ctx.cervejariaId) attributes['cervejaria.id'] = ctx.cervejariaId;
   if (ctx.actor.id) attributes['user.id'] = ctx.actor.id;
   if (ctx.actor.email) attributes['user.email'] = ctx.actor.email;
@@ -331,7 +357,13 @@ export function buildFunctionalDocument(input: {
   const outputText = payloadText(scope.objects.output);
   if (inputText) attributes['app.payload.input'] = inputText;
   if (outputText) attributes['app.payload.output'] = outputText;
-  if (input.captureMode !== 'none' && scope.executions.length) attributes['app.sql.text'] = readableSqlScript(scope.executions);
+  if (input.captureMode !== 'none' && scope.executions.length) {
+    const extra = scope.droppedExecutions > 0
+      ? `
+-- + ${scope.droppedExecutions} comando(s) além do limite de detalhe: contados por texto em body.structured.app.database.statements`
+      : '';
+    attributes['app.sql.text'] = readableSqlScript(scope.executions) + extra;
+  }
   if (ctx.correlationId) attributes.correlationId = ctx.correlationId;
   if (input.traceId) attributes.trace_id = input.traceId;
 

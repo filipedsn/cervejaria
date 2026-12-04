@@ -1,14 +1,26 @@
 /**
- * TAP-209 — confere se TODA rota registrada na API tem nome de negócio no catálogo da trilha
- * funcional e tradução no dicionário. Sobe o app em memória (sem escutar porta) com o
- * .env.development e sai com código 1 se faltar alguma.
+ * TAP-209 — portão de cobertura da trilha funcional. Sobe o app em memória (sem escutar
+ * porta) com o .env.development, lista TODAS as rotas registradas e confere, para cada uma:
  *
- * Uso: node --import ../scripts/node24-tsx-host.mjs --import tsx scripts/obs/functional-route-coverage.ts
+ *  1. nome de negócio no catálogo (ou no handler) e tradução no dicionário;
+ *  2. tela de negócio (semantic-screen.ts) — nada de "unresolved" no Kibana;
+ *  3. emissão: a rota gera documento (sempre, ou 1× a cada 10 min se for polling).
+ *     Só ficam fora as rotas técnicas da lista SKIP_ALWAYS_PREFIXES do próprio hook;
+ *  4. fonte da frase em toda escrita: `describe` no catálogo ou `frase: 'fato'`.
+ *
+ * Grava docs/observability/INVENTARIO-ROTAS.md (gerado; não editar à mão).
+ * Com --check, não grava: falha se o inventário do repositório estiver desatualizado.
+ *
+ * Uso: node --import ../scripts/node24-tsx-host.mjs --import tsx scripts/obs/functional-route-coverage.ts [--check]
  */
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 
-for (const raw of readFileSync(join(import.meta.dirname, '..', '..', '.env.development'), 'utf8').split(/\r?\n/)) {
+// Local: .env.development. CI (sem o arquivo): o exemplo versionado basta, o app só sobe em memória.
+const envDir = join(import.meta.dirname, '..', '..');
+const envFile = process.env.COVERAGE_ENV_FILE
+  ?? (existsSync(join(envDir, '.env.development')) ? join(envDir, '.env.development') : join(envDir, '.env.development.example'));
+for (const raw of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
   const m = raw.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$/);
   if (!m) continue;
   let v = m[2]!;
@@ -19,10 +31,22 @@ for (const raw of readFileSync(join(import.meta.dirname, '..', '..', '.env.devel
 const { buildApp } = await import('../../src/app.js');
 const { actionSpecFor } = await import('../../src/lib/functional/action-catalog.js');
 const { ACTION_LABELS } = await import('../../src/lib/functional/field-dictionary.js');
+const { screenForHttp } = await import('../../src/lib/audit/semantic-screen.js');
+const { shouldSkipFunctional, SKIP_ALWAYS_PREFIXES } = await import('../../src/lib/audit-hooks.js');
+const { isPollingGet, POLLING_WINDOW_MS } = await import('../../src/lib/functional/polling-gate.js');
 
-/** Fora da trilha de propósito (saúde, lote de eventos de UI, webhook do Kibana) ou nome dado no handler. */
-const IGNORADAS = [/^\/api\/(health|ready|audit\/events|observability\/kibana-alert)/];
-const NOME_NO_HANDLER = new Set(['GET /api/operacao/comandas', 'GET /api/operacao/comandas/:id']);
+/** Nome e frase declarados no próprio handler (setActionName/addActionFact). */
+const NOME_NO_HANDLER: Record<string, string> = {
+  'GET /api/operacao/comandas': 'comanda.filtrar',
+  'GET /api/operacao/comandas/:id': 'comanda.consultar',
+};
+/** Por que cada prefixo técnico fica fora da trilha. */
+const MOTIVO_FORA: Record<string, string> = {
+  '/api/health': 'verificação de saúde (monitoramento), sem ação de pessoa',
+  '/api/ready': 'verificação de prontidão (deploy), sem ação de pessoa',
+  '/api/audit/events': 'lote de eventos de tela; cada evento já vira registro próprio',
+  '/api/observability/kibana-alert': 'webhook do alerta do Kibana (integração técnica)',
+};
 
 const app = await buildApp();
 const rotas: Array<{ method: string; url: string }> = [];
@@ -52,16 +76,83 @@ function variantes(url: string): string[] {
   return [...new Set(out.map((u) => u.replace(/\/+/g, '/').replace(/(.)\/$/, '$1')))];
 }
 
-const semNome: string[] = [];
-const semTraducao: string[] = [];
+type Linha = { method: string; rota: string; acao: string; traducao: string; tela: string; emissao: string; frase: string };
+const linhas: Linha[] = [];
+const falhas = { semNome: [] as string[], semTraducao: [] as string[], semTela: [] as string[], semEmissao: [] as string[], escritaSemFrase: [] as string[] };
+const vistas = new Set<string>();
+
 for (const r of rotas) {
+  // A árvore funde parâmetros de rotas irmãs; vale a variante que existe no catálogo/handler.
   const vs = variantes(r.url);
-  if (IGNORADAS.some((re) => re.test(vs[0]!))) continue;
-  if (vs.some((v) => NOME_NO_HANDLER.has(`${r.method} ${v}`))) continue;
-  const spec = vs.map((v) => actionSpecFor(r.method, v)).find(Boolean);
-  if (!spec) { semNome.push(`${r.method} ${vs.join(' | ')}`); continue; }
-  if (!ACTION_LABELS[spec.name]) semTraducao.push(`${r.method} ${vs[0]} → ${spec.name}`);
+  const real = vs.find((v) => NOME_NO_HANDLER[`${r.method} ${v}`] || actionSpecFor(r.method, v)) ?? vs[0]!;
+  for (const rota of [real]) {
+    const chave = `${r.method} ${rota}`;
+    if (vistas.has(chave)) continue;
+    vistas.add(chave);
+    const amostra = rota.replace(/:[A-Za-z]+/g, 'x');
+    const prefixoFora = SKIP_ALWAYS_PREFIXES.find((p) => amostra.startsWith(p));
+    if (shouldSkipFunctional(amostra, r.method)) {
+      if (!prefixoFora) falhas.semEmissao.push(chave);
+      linhas.push({ method: r.method, rota, acao: '—', traducao: '—', tela: '—', emissao: `fora da trilha: ${MOTIVO_FORA[prefixoFora ?? ''] ?? 'sem motivo registrado'}`, frase: '—' });
+      continue;
+    }
+    const spec = actionSpecFor(r.method, rota);
+    const nome = NOME_NO_HANDLER[chave] ?? spec?.name;
+    if (!nome) falhas.semNome.push(chave);
+    const traducao = nome ? ACTION_LABELS[nome] : undefined;
+    if (nome && !traducao) falhas.semTraducao.push(`${chave} → ${nome}`);
+    const tela = screenForHttp(r.method, rota);
+    if (!tela) falhas.semTela.push(chave);
+    const escrita = r.method !== 'GET';
+    let frase = 'genérica (leitura)';
+    if (NOME_NO_HANDLER[chave]) frase = 'handler';
+    else if (spec?.describe) frase = 'catálogo';
+    else if (spec?.frase === 'fato') frase = 'fato da regra';
+    else if (escrita) { frase = 'FALTA'; falhas.escritaSemFrase.push(`${chave} → ${nome ?? '?'}`); }
+    const emissao = isPollingGet(amostra, r.method) ? `1× a cada ${POLLING_WINDOW_MS / 60_000} min por pessoa (polling)` : 'sempre';
+    linhas.push({ method: r.method, rota, acao: nome ?? 'FALTA', traducao: traducao ?? 'FALTA', tela: tela ?? 'FALTA', emissao, frase });
+  }
 }
-console.log(JSON.stringify({ rotas: rotas.length, semNome: [...new Set(semNome)], semTraducao: [...new Set(semTraducao)] }, null, 2));
-if (semNome.length || semTraducao.length) process.exitCode = 1;
+
+linhas.sort((a, b) => a.rota.localeCompare(b.rota) || a.method.localeCompare(b.method));
+const total = linhas.length;
+const fora = linhas.filter((l) => l.emissao.startsWith('fora')).length;
+const polling = linhas.filter((l) => l.emissao.includes('polling')).length;
+const esc = (t: string) => t.replace(/\|/g, '\\|');
+const md = [
+  '# Inventário de rotas da trilha funcional',
+  '',
+  '> Gerado por `backend/scripts/obs/functional-route-coverage.ts`. Não edite à mão: rode o script.',
+  '',
+  `Rotas: **${total}** · na trilha: **${total - fora}** (${polling} de atualização automática, registradas 1× a cada ${POLLING_WINDOW_MS / 60_000} min por pessoa) · fora de propósito: **${fora}** (técnicas).`,
+  '',
+  'Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de onde sai o "O que aconteceu" (`app.summary`) quando a ação dá certo:',
+  '`catálogo` (describe), `fato da regra` (addActionFact / transação), `handler`, `genérica (leitura)` = tradução · tela · status · SQL. Recusas sempre saem como "Recusado: <ação> · <motivo>".',
+  '',
+  '| Método | Rota | Ação | Tradução | Tela | Emissão | Frase |',
+  '|---|---|---|---|---|---|---|',
+  ...linhas.map((l) => `| ${l.method} | \`${esc(l.rota)}\` | ${l.acao === '—' ? '—' : `\`${l.acao}\``} | ${esc(l.traducao)} | ${esc(l.tela)} | ${esc(l.emissao)} | ${l.frase} |`),
+  '',
+].join('\n');
+
+const destino = join(import.meta.dirname, '..', '..', '..', 'docs', 'observability', 'INVENTARIO-ROTAS.md');
+const check = process.argv.includes('--check');
+let desatualizado = false;
+if (check) {
+  desatualizado = !existsSync(destino) || readFileSync(destino, 'utf8').replace(/\r\n/g, '\n') !== md;
+} else {
+  writeFileSync(destino, md);
+}
+
+const resumo = {
+  rotas: rotas.length,
+  linhas: total,
+  naTrilha: total - fora,
+  polling,
+  foraDePropósito: fora,
+  ...Object.fromEntries(Object.entries(falhas).map(([k, v]) => [k, [...new Set(v)]])),
+  ...(check ? { inventarioDesatualizado: desatualizado } : { inventario: 'docs/observability/INVENTARIO-ROTAS.md' }),
+};
+console.log(JSON.stringify(resumo, null, 2));
+if (Object.values(falhas).some((v) => v.length) || desatualizado) process.exitCode = 1;
 process.exit();

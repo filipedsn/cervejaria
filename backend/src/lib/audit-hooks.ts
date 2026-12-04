@@ -14,16 +14,18 @@ import {
   type TelemetryContext,
 } from './telemetry-context.js';
 import { screenForHttp } from './audit/semantic-screen.js';
-import { addActionEntity, createActionScope, setActionLabel, settleAction, type ActionScope } from './functional/action-scope.js';
+import { addActionEntity, addActionFact, createActionScope, setActionLabel, settleAction, type ActionScope } from './functional/action-scope.js';
+import { frasePolling, isPollingGet, POLLING_GET_PREFIXES, pollingGate, pollingKey, type PollingDecision } from './functional/polling-gate.js';
 import { applyActionCatalog } from './functional/action-catalog.js';
+import { ACTION_LABELS } from './functional/field-dictionary.js';
 import { enrichAction, prismaEnrichmentLookup, type EnrichmentLookup } from './functional/action-enrichment.js';
 import { emitFunctionalRecord } from './functional/emit-functional.js';
 import { buildFunctionalDocument, type FunctionalDocument } from './functional/functional-document.js';
 import { snapshotObject } from './functional/object-snapshot.js';
 import { sqlCaptureMode } from './db/sql-capture-mode.js';
 
-/** Skip total — sem contexto de telemetria nem audit HTTP. */
-const SKIP_ALWAYS_PREFIXES = [
+/** Skip total — sem contexto de telemetria nem audit HTTP. Exportado para o portão de cobertura. */
+export const SKIP_ALWAYS_PREFIXES = [
   '/uploads/',
   '/assets/',
   '/icons/',
@@ -33,20 +35,23 @@ const SKIP_ALWAYS_PREFIXES = [
   '/api/observability/kibana-alert',
 ];
 
-/** Skip apenas GET (polling); mutações continuam auditadas. */
-const SKIP_GET_ONLY_PREFIXES = [
-  '/api/operacao/cozinha',
-  '/api/pedidos/eventos/',
-  '/api/ranking/',
-  '/api/public/cliente/',
-];
+/**
+ * GET de atualização automática (polling): sem audit HTTP técnico; na trilha
+ * funcional, um documento por pessoa + rota a cada janela (polling-gate.ts).
+ */
+export const SKIP_GET_ONLY_PREFIXES = POLLING_GET_PREFIXES;
 
-function shouldSkipAudit(url: string, method?: string): boolean {
+/** Sem audit HTTP técnico (o documento funcional do polling é decidido à parte). */
+export function shouldSkipAudit(url: string, method?: string): boolean {
   if (SKIP_ALWAYS_PREFIXES.some((p) => url.startsWith(p))) return true;
-  const m = (method ?? 'GET').toUpperCase();
-  if (m === 'GET' && SKIP_GET_ONLY_PREFIXES.some((p) => url.startsWith(p))) return true;
+  if (isPollingGet(url, method)) return true;
   if (url.includes('.') && !url.startsWith('/api/')) return true;
   return false;
+}
+
+/** Fora da trilha funcional por completo (nem documento de polling). */
+export function shouldSkipFunctional(url: string, method?: string): boolean {
+  return shouldSkipAudit(url, method) && !isPollingGet(url, method);
 }
 
 // UI audit events emit their own records, so they need context even though we do
@@ -248,6 +253,7 @@ export function registerAuditHooks(
   emit: (input: AuditEventInput) => void = emitAuditEvent,
   emitFunctional: (doc: FunctionalDocument) => void = emitFunctionalRecord,
   enrichmentLookup: EnrichmentLookup = prismaEnrichmentLookup,
+  pollingDecider: { decide(key: string, failed: boolean): PollingDecision } = pollingGate,
 ): void {
   app.addHook('onRequest', async (request, reply) => {
     if (!shouldInitializeTelemetry(request.url, request.method)) return;
@@ -295,7 +301,8 @@ export function registerAuditHooks(
   });
 
   app.addHook('onResponse', async (request, reply) => {
-    if (shouldSkipAudit(request.url, request.method)) return;
+    if (shouldSkipFunctional(request.url, request.method)) return;
+    const polling = isPollingGet(request.url, request.method);
 
     const req = request as AuditRequest;
     const ctx = req.telemetryCtx ?? (await resolveTelemetryFromRequest(request));
@@ -306,7 +313,7 @@ export function registerAuditHooks(
     const functionalStatus = reply.statusCode;
     const functionalElapsed = reply.elapsedTime;
 
-    runWithTelemetryContext(ctx, () => {
+    if (!polling) runWithTelemetryContext(ctx, () => {
       const method = request.method;
       const route = routeTemplate(request);
       const statusCode = reply.statusCode;
@@ -344,6 +351,23 @@ export function registerAuditHooks(
         });
       }
     });
+
+    if (functionalScope && polling) {
+      const decision = pollingDecider.decide(pollingKey({
+        empresa: ctx.cervejariaId ?? ctx.slug,
+        actorType: ctx.actor.type,
+        actorId: ctx.actor.id,
+        method: request.method,
+        route: functionalRoute,
+      }), functionalStatus >= 400);
+      if (!decision.emit) return;
+      prepareFunctionalScope(functionalScope, request, request.method, functionalRoute, functionalStatus);
+      setActionLabel('app.consulta.automatica', true, functionalScope);
+      setActionLabel('app.consulta.omitidas', decision.omitidas, functionalScope);
+      if (functionalStatus < 400) {
+        addActionFact(frasePolling(ACTION_LABELS[functionalScope.name ?? ''] ?? functionalScope.name ?? 'Consulta', decision.omitidas), functionalScope);
+      }
+    }
 
     if (functionalScope) {
       // A resposta já saiu: espera o trabalho da ação que roda depois dela

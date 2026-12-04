@@ -169,6 +169,10 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
 
   switch (tipo) {
     case 'COMANDA_CRIADA':
+      if (m.origem === 'PORTAL_PDV') {
+        const n = num(m.numero);
+        return `Cliente ${m.reused ? 'voltou à' : 'abriu a'} comanda${n != null ? ` nº ${n}` : ''} pelo portal`;
+      }
       return `Comanda aberta — ${str(m.clienteNome) ?? 'Avulsa'}`;
     case 'COMANDA_ITEM_ADICIONADO': {
       const q = num(m.quantidade) ?? 1;
@@ -235,7 +239,7 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
     case 'CASH_MOVEMENT_RECORDED':
       return `${str(m.tipo) ?? 'Movimento'} R$ ${(num(m.valor) ?? 0).toFixed(2)}`;
     case 'CASH_MOVEMENT_CORRECTED':
-      return `Movimento de caixa corrigido â€” R$ ${(num(m.valorOriginal) ?? 0).toFixed(2)} → R$ ${(num(m.valorCorrigido) ?? 0).toFixed(2)}`;
+      return `Movimento de caixa corrigido — R$ ${(num(m.valorOriginal) ?? 0).toFixed(2)} → R$ ${(num(m.valorCorrigido) ?? 0).toFixed(2)}`;
     case 'CASH_REGISTER_CLOSED':
       return `Caixa fechado${num(m.divergenciaCentavos) != null ? ` — divergência R$ ${((num(m.divergenciaCentavos) ?? 0) / 100).toFixed(2)}` : ''}`;
     case 'CASH_REGISTER_ADMINISTRATIVE_CLOSED':

@@ -66,24 +66,24 @@ function catalogoSpecs(base: string): Record<string, ActionSpec> {
 
 export const AREA_CATALOG: Record<string, ActionSpec> = {
   // Login e senha. A frase vem de auth-trail.ts (o handler sabe o que de fato aconteceu).
-  'POST /api/auth/forgot-password': { name: 'senha.solicitar_redefinicao' },
-  'POST /api/auth/reset-password': { name: 'senha.redefinir' },
+  'POST /api/auth/forgot-password': { frase: 'fato', name: 'senha.solicitar_redefinicao' },
+  'POST /api/auth/reset-password': { frase: 'fato', name: 'senha.redefinir' },
   'GET /api/auth/me': { name: 'sessao.consultar' },
 
   // Contas pendentes (fiado): a frase vem da transação SALE_PAYMENT_RECORDED.
   'GET /api/operacao/contas-pendentes': { name: 'conta_pendente.listar' },
   'GET /api/operacao/contas-pendentes/resumo': { name: 'conta_pendente.consultar_resumo' },
-  'POST /api/operacao/contas-pendentes/:id/pagamentos': {
+  'POST /api/operacao/contas-pendentes/:id/pagamentos': { frase: 'fato',
     name: 'conta_pendente.receber',
     entities: [out('comanda', 'conta.comanda.id'), out('cliente', 'conta.cliente.id'), inp('ponto_venda', 'pontoVendaId')],
   },
 
   // Venda avulsa: comanda aberta e fechada no mesmo passo (frase de SALE_COMPLETED).
-  'POST /api/operacao/vendas': {
+  'POST /api/operacao/vendas': { frase: 'fato',
     name: 'venda_avulsa.registrar',
     entities: [out('comanda', 'id'), out('pedido', 'pedidos[].id'), inp('ponto_venda', 'pontoVendaId'), inp('cliente', 'clienteId')],
   },
-  'POST /api/vendas-avulsas': {
+  'POST /api/vendas-avulsas': { frase: 'fato',
     name: 'venda_avulsa.registrar_evento',
     entities: [out('comanda', 'id'), inp('evento', 'eventoId'), inp('cliente', 'clienteId')],
   },
@@ -196,7 +196,7 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
     entities: [out('comanda', 'comanda.id')],
     describe: ({ output }) => (get(output, 'reused') === true ? 'Cliente voltou à comanda já aberta pelo portal' : undefined),
   },
-  'POST /api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda/pedidos': { name: 'portal.fazer_pedido', entities: [out('comanda', 'id')] },
+  'POST /api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda/pedidos': { frase: 'fato', name: 'portal.fazer_pedido', entities: [out('comanda', 'id')] },
   'POST /api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda/solicitar-pagamento': {
     name: 'portal.solicitar_pagamento',
     describe: ({ output }) => (get(output, 'pendente') === true ? 'Cliente pediu a conta pelo portal' : undefined),
@@ -209,7 +209,7 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
   'GET /api/public/cliente/comanda': { name: 'portal_evento.consultar_comanda' },
   'GET /api/public/cliente/cardapio': { name: 'portal_evento.consultar_cardapio' },
   'GET /api/public/cliente/pedidos': { name: 'portal_evento.listar_pedidos' },
-  'POST /api/public/cliente/pedidos': { name: 'portal_evento.fazer_pedido', entities: [out('pedido_cliente', 'id')] },
+  'POST /api/public/cliente/pedidos': { frase: 'fato', name: 'portal_evento.fazer_pedido', entities: [out('pedido_cliente', 'id')] },
   'POST /api/public/cliente/pedidos/:id/cancelar': {
     name: 'portal_evento.cancelar_pedido',
     labels: [{ key: 'app.cancelamento.tipo', value: 'cancelado_pelo_cliente' }],
@@ -218,14 +218,14 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
   'GET /api/public/dev/app-origin': { name: 'sistema.consultar_origem_app' },
 
   // Modo evento: comandas, pedidos do portal e pagamento (legado).
-  'POST /api/comandas': { name: 'comanda_evento.abrir', entities: [out('comanda', 'id')] },
+  'POST /api/comandas': { frase: 'fato', name: 'comanda_evento.abrir', entities: [out('comanda', 'id')] },
   'GET /api/comandas/evento/:eventoId': { name: 'comanda_evento.listar' },
   'GET /api/comandas/:id': { name: 'comanda_evento.consultar' },
-  'POST /api/comandas/:id/itens': { name: 'comanda_evento.lancar_itens' },
-  'POST /api/comandas/:id/itens/lancar': { name: 'comanda_evento.lancar_itens_lote' },
-  'PATCH /api/comandas/:id/desconto': { name: 'comanda_evento.aplicar_desconto' },
-  'POST /api/pagamentos/comandas/:id/fechar': { name: 'comanda_evento.fechar' },
-  'POST /api/pagamentos/fechar-grupo': { name: 'comanda_evento.fechar_grupo' },
+  'POST /api/comandas/:id/itens': { frase: 'fato', name: 'comanda_evento.lancar_itens' },
+  'POST /api/comandas/:id/itens/lancar': { frase: 'fato', name: 'comanda_evento.lancar_itens_lote' },
+  'PATCH /api/comandas/:id/desconto': { frase: 'fato', name: 'comanda_evento.aplicar_desconto' },
+  'POST /api/pagamentos/comandas/:id/fechar': { frase: 'fato', name: 'comanda_evento.fechar' },
+  'POST /api/pagamentos/fechar-grupo': { frase: 'fato', name: 'comanda_evento.fechar_grupo' },
   'GET /api/pedidos/eventos/:eventoId/pedidos': { name: 'pedido_portal.listar' },
   'POST /api/pedidos/:id/confirmar': { name: 'pedido_portal.confirmar', entities: [out('comanda', 'comandaId')], describe: fixo('Pedido do portal confirmado pela equipe') },
 
@@ -281,11 +281,11 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
 
   // Caixa e contas pendentes do evento (frases das transações do caixa do evento).
   'GET /api/eventos/:eventoId/caixa': { name: 'evento_caixa.consultar' },
-  'POST /api/eventos/:eventoId/caixa/abrir': { name: 'evento_caixa.abrir' },
-  'POST /api/eventos/:eventoId/caixa/movimentos': { name: 'evento_caixa.registrar_movimento' },
-  'POST /api/eventos/:eventoId/caixa/fechar': { name: 'evento_caixa.fechar' },
+  'POST /api/eventos/:eventoId/caixa/abrir': { frase: 'fato', name: 'evento_caixa.abrir' },
+  'POST /api/eventos/:eventoId/caixa/movimentos': { frase: 'fato', name: 'evento_caixa.registrar_movimento' },
+  'POST /api/eventos/:eventoId/caixa/fechar': { frase: 'fato', name: 'evento_caixa.fechar' },
   'GET /api/eventos/:eventoId/contas-pendentes': { name: 'evento_conta_pendente.listar' },
-  'POST /api/eventos/:eventoId/contas-pendentes/:contaId/pagamentos': {
+  'POST /api/eventos/:eventoId/contas-pendentes/:contaId/pagamentos': { frase: 'fato',
     name: 'evento_conta_pendente.receber',
     entities: [out('comanda', 'conta.comanda.id'), out('cliente', 'conta.cliente.id')],
   },

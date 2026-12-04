@@ -23,6 +23,12 @@ export type ActionSpec = {
   entities?: EntityRule[];
   labels?: LabelRule[] | ((objects: Objects) => LabelRule[]);
   describe?: Describe;
+  /**
+   * Escrita cuja frase vem de fato registrado no handler ou na regra (addActionFact,
+   * registrarTransacao, cancelamento.ts, auth-trail.ts), e não do `describe`.
+   * O portão de cobertura exige `describe` ou `frase: 'fato'` em toda escrita.
+   */
+  frase?: 'fato';
 };
 
 const out = (type: string, path: string): EntityRule => ({ type, from: 'output', path });
@@ -77,7 +83,7 @@ function estacaoSpecs(estacao: 'cozinha' | 'bar'): Record<string, ActionSpec> {
         return `Pedido nº ${numero}${comanda !== undefined ? ` da comanda nº ${comanda}` : ''} ${STATUS_PEDIDO[status] ?? status} ${local}`;
       },
     },
-    [`PATCH /api/operacao/${estacao}/:pedidoId/itens/:itemId/confirmar-cancelamento`]: { name: `${estacao}.confirmar_cancelamento` },
+    [`PATCH /api/operacao/${estacao}/:pedidoId/itens/:itemId/confirmar-cancelamento`]: { frase: 'fato', name: `${estacao}.confirmar_cancelamento` },
   };
 }
 
@@ -87,11 +93,11 @@ function numero(v: unknown): string {
 
 const CATALOG: Record<string, ActionSpec> = {
   ...AREA_CATALOG,
-  'POST /api/auth/login': { name: 'sessao.login' },
+  'POST /api/auth/login': { frase: 'fato', name: 'sessao.login' },
   'POST /api/auth/logout': { name: 'sessao.logout', describe: () => 'Saiu do sistema (sessão encerrada neste aparelho)' },
 
   'GET /api/cervejaria/configuracao-operacional': { name: 'configuracao.consultar_operacao' },
-  'PATCH /api/cervejaria/configuracao-operacional': { name: 'configuracao.alterar_operacao' },
+  'PATCH /api/cervejaria/configuracao-operacional': { frase: 'fato', name: 'configuracao.alterar_operacao' },
 
   'GET /api/operacao/caixa': { name: 'caixa.consultar' },
   'POST /api/operacao/caixa/abrir': {
@@ -99,39 +105,39 @@ const CATALOG: Record<string, ActionSpec> = {
     entities: [out('caixa_sessao', 'id'), inp('ponto_venda', 'pontoVendaId')],
     describe: ({ input }) => `Caixa aberto com troco inicial de R$ ${numero(get(input, 'trocoInicial'))}`,
   },
-  'POST /api/operacao/caixa/fechar': {
+  'POST /api/operacao/caixa/fechar': { frase: 'fato',
     name: 'caixa.fechar',
     entities: [out('caixa_sessao', 'id'), inp('ponto_venda', 'pontoVendaId')],
   },
-  'POST /api/operacao/caixa/movimentos': { name: 'caixa.registrar_movimento', entities: [out('caixa_sessao', 'id')] },
-  'POST /api/operacao/caixa/movimentos/:movimentoId/corrigir': { name: 'caixa.corrigir_movimento', entities: [out('caixa_sessao', 'id')] },
-  'POST /api/operacao/caixa/sessoes/:sessaoId/encerramento-administrativo': { name: 'caixa.encerrar_administrativo' },
+  'POST /api/operacao/caixa/movimentos': { frase: 'fato', name: 'caixa.registrar_movimento', entities: [out('caixa_sessao', 'id')] },
+  'POST /api/operacao/caixa/movimentos/:movimentoId/corrigir': { frase: 'fato', name: 'caixa.corrigir_movimento', entities: [out('caixa_sessao', 'id')] },
+  'POST /api/operacao/caixa/sessoes/:sessaoId/encerramento-administrativo': { frase: 'fato', name: 'caixa.encerrar_administrativo' },
   'GET /api/operacao/caixa/sessoes/:sessaoId': { name: 'caixa.consultar_sessao' },
   'GET /api/operacao/caixa/sessoes/:sessaoId/comandas': { name: 'caixa.listar_comandas' },
   'GET /api/operacao/caixa/cardapio': { name: 'caixa.consultar_cardapio' },
-  'PUT /api/operacao/caixa/cardapio': { name: 'caixa.alterar_cardapio' },
-  'PATCH /api/operacao/caixa/cardapio/preco': { name: 'caixa.alterar_preco' },
-  'PUT /api/operacao/caixa/taps/:tapId/chope': { name: 'caixa.trocar_chope' },
-  'DELETE /api/operacao/caixa/taps/:tapId/chope': { name: 'caixa.remover_chope' },
+  'PUT /api/operacao/caixa/cardapio': { frase: 'fato', name: 'caixa.alterar_cardapio' },
+  'PATCH /api/operacao/caixa/cardapio/preco': { frase: 'fato', name: 'caixa.alterar_preco' },
+  'PUT /api/operacao/caixa/taps/:tapId/chope': { frase: 'fato', name: 'caixa.trocar_chope' },
+  'DELETE /api/operacao/caixa/taps/:tapId/chope': { frase: 'fato', name: 'caixa.remover_chope' },
 
   'GET /api/operacao/estoque': { name: 'estoque.consultar' },
-  'POST /api/operacao/estoque/entrada': { name: 'estoque.entrada', entities: [inp('produto', 'produtoId'), inp('ponto_venda', 'pontoVendaId')] },
-  'POST /api/operacao/estoque/saida': { name: 'estoque.saida', entities: [inp('produto', 'produtoId'), inp('ponto_venda', 'pontoVendaId')] },
-  'POST /api/operacao/estoque/ajuste': { name: 'estoque.ajuste', entities: [inp('produto', 'produtoId'), inp('ponto_venda', 'pontoVendaId')] },
-  'PUT /api/operacao/estoque/minimo': { name: 'estoque.definir_minimo', entities: [inp('produto', 'produtoId')] },
+  'POST /api/operacao/estoque/entrada': { frase: 'fato', name: 'estoque.entrada', entities: [inp('produto', 'produtoId'), inp('ponto_venda', 'pontoVendaId')] },
+  'POST /api/operacao/estoque/saida': { frase: 'fato', name: 'estoque.saida', entities: [inp('produto', 'produtoId'), inp('ponto_venda', 'pontoVendaId')] },
+  'POST /api/operacao/estoque/ajuste': { frase: 'fato', name: 'estoque.ajuste', entities: [inp('produto', 'produtoId'), inp('ponto_venda', 'pontoVendaId')] },
+  'PUT /api/operacao/estoque/minimo': { frase: 'fato', name: 'estoque.definir_minimo', entities: [inp('produto', 'produtoId')] },
 
   ...estacaoSpecs('cozinha'),
   ...estacaoSpecs('bar'),
 
-  'POST /api/operacao/comandas': { name: 'comanda.abrir', entities: [out('comanda', 'id'), inp('ponto_venda', 'pontoVendaId')] },
-  'POST /api/operacao/comandas/:id/pedidos': { name: 'comanda.lancar_itens', entities: [out('pedido', 'pedidos[].id')] },
-  'POST /api/operacao/comandas/:id/pagamentos': { name: 'comanda.fechar', entities: [out('pedido', 'pedidos[].id')] },
-  'POST /api/operacao/comandas/:id/cancelar': { name: 'comanda.cancelar' },
-  'PATCH /api/operacao/comandas/:id/desconto': { name: 'comanda.aplicar_desconto' },
-  'PATCH /api/operacao/comandas/:id/cliente': { name: 'comanda.vincular_cliente' },
-  'DELETE /api/operacao/comandas/:comandaId/itens/:itemId': { name: 'comanda.cancelar_item' },
-  'PATCH /api/operacao/comandas/:comandaId/itens/:itemId': { name: 'comanda.alterar_item' },
-  'POST /api/operacao/comandas/fechar-grupo': { name: 'comanda.fechar_grupo' },
+  'POST /api/operacao/comandas': { frase: 'fato', name: 'comanda.abrir', entities: [out('comanda', 'id'), inp('ponto_venda', 'pontoVendaId')] },
+  'POST /api/operacao/comandas/:id/pedidos': { frase: 'fato', name: 'comanda.lancar_itens', entities: [out('pedido', 'pedidos[].id')] },
+  'POST /api/operacao/comandas/:id/pagamentos': { frase: 'fato', name: 'comanda.fechar', entities: [out('pedido', 'pedidos[].id')] },
+  'POST /api/operacao/comandas/:id/cancelar': { frase: 'fato', name: 'comanda.cancelar' },
+  'PATCH /api/operacao/comandas/:id/desconto': { frase: 'fato', name: 'comanda.aplicar_desconto' },
+  'PATCH /api/operacao/comandas/:id/cliente': { frase: 'fato', name: 'comanda.vincular_cliente' },
+  'DELETE /api/operacao/comandas/:comandaId/itens/:itemId': { frase: 'fato', name: 'comanda.cancelar_item' },
+  'PATCH /api/operacao/comandas/:comandaId/itens/:itemId': { frase: 'fato', name: 'comanda.alterar_item' },
+  'POST /api/operacao/comandas/fechar-grupo': { frase: 'fato', name: 'comanda.fechar_grupo' },
   'POST /api/operacao/comandas/:id/atendimento-balcao': {
     name: 'comanda.atender_balcao',
     entities: [out('pedido', 'atendidos[]')],
@@ -142,13 +148,13 @@ const CATALOG: Record<string, ActionSpec> = {
       return `Balcão confirmou ${n} pedido(s) servido(s) sem preparo`;
     },
   },
-  'PATCH /api/operacao/comandas/:id/pedidos/:pedidoId/cliente-avisado': { name: 'comanda.avisar_cliente' },
-  'DELETE /api/operacao/comandas/:id/solicitacao-pagamento': { name: 'comanda.cancelar_solicitacao_pagamento' },
+  'PATCH /api/operacao/comandas/:id/pedidos/:pedidoId/cliente-avisado': { frase: 'fato', name: 'comanda.avisar_cliente' },
+  'DELETE /api/operacao/comandas/:id/solicitacao-pagamento': { frase: 'fato', name: 'comanda.cancelar_solicitacao_pagamento' },
   'GET /api/operacao/comandas/:id/espelho-turno': { name: 'comanda.espelho_turno' },
 
   // Modo evento (legado; escrita bloqueada quando o PDV novo está ativo).
-  'DELETE /api/comandas/:id/itens/:itemId': { name: 'comanda_evento.cancelar_item' },
-  'POST /api/comandas/:id/cancelar': { name: 'comanda_evento.cancelar', labels: [{ key: 'app.cancelamento.tipo', value: 'comanda' }] },
+  'DELETE /api/comandas/:id/itens/:itemId': { frase: 'fato', name: 'comanda_evento.cancelar_item' },
+  'POST /api/comandas/:id/cancelar': { frase: 'fato', name: 'comanda_evento.cancelar', labels: [{ key: 'app.cancelamento.tipo', value: 'comanda' }] },
   'POST /api/pedidos/:id/recusar': {
     name: 'pedido_portal.recusar',
     labels: [{ key: 'app.cancelamento.tipo', value: 'recusa_portal' }, { key: 'app.cancelamento.motivo', from: 'input', path: 'motivo' }],
@@ -174,6 +180,11 @@ const CATALOG: Record<string, ActionSpec> = {
 /** Todos os nomes de ação do catálogo (para o dicionário de dados). */
 export function catalogActionNames(): string[] {
   return [...new Set(Object.values(CATALOG).map((spec) => spec.name))];
+}
+
+/** Todas as entradas `MÉTODO rota` do catálogo (para o portão e os testes). */
+export function catalogEntries(): Array<[string, ActionSpec]> {
+  return Object.entries(CATALOG);
 }
 
 export function actionSpecFor(method: string, route: string): ActionSpec | undefined {

@@ -144,7 +144,7 @@ export async function agendaOperacionalRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
     const body = resumeSchema.parse(request.body);
     const cervejariaId = request.operacao.cervejariaId; const pontoVendaId = await canonicalPointId(cervejariaId);
-    if (!pontoVendaId) return reply.status(409).send({ code: 'CANONICAL_PDV_UNAVAILABLE', error: 'PDV canÃ´nico indisponÃ­vel' });
+    if (!pontoVendaId) return reply.status(409).send({ code: 'CANONICAL_PDV_UNAVAILABLE', error: 'PDV canônico indisponível' });
     return prisma.$transaction((tx) => resumeAgenda(tx, { cervejariaId, pontoVendaId, usuarioId: getAuthUser(request).sub }, id, body), { timeout: 15000 });
   });
 
@@ -153,7 +153,7 @@ export async function agendaOperacionalRoutes(app: FastifyInstance) {
     const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
     const body = activateAgendaSchema.parse(request.body);
     const cervejariaId = request.operacao.cervejariaId; const pontoVendaId = await canonicalPointId(cervejariaId);
-    if (!pontoVendaId) return reply.status(409).send({ code: 'CANONICAL_PDV_UNAVAILABLE', error: 'PDV canÃ´nico indisponÃ­vel' });
+    if (!pontoVendaId) return reply.status(409).send({ code: 'CANONICAL_PDV_UNAVAILABLE', error: 'PDV canônico indisponível' });
     return prisma.$transaction((tx) => saveAndActivateAgenda(tx, { cervejariaId, pontoVendaId, usuarioId: getAuthUser(request).sub }, id, body), { timeout: 20000 });
   });
 
@@ -191,7 +191,7 @@ export async function agendaOperacionalRoutes(app: FastifyInstance) {
       const nextFirst = current.primeiraData?.toISOString().slice(0, 10) ?? null;
       const nextLast = body.ultimaData !== undefined ? body.ultimaData : (current.ultimaData?.toISOString().slice(0, 10) ?? null);
       const first = current.primeiraData; const last = nextLast ? parseDateOnly(nextLast) : null;
-      if (nextFirst && nextLast && nextLast < nextFirst) throw Object.assign(new Error('O tÃ©rmino deve ser igual ou posterior ao inÃ­cio.'), { statusCode: 400, code: 'AGENDA_PERIODO_INVALIDO' });
+      if (nextFirst && nextLast && nextLast < nextFirst) throw Object.assign(new Error('O término deve ser igual ou posterior ao início.'), { statusCode: 400, code: 'AGENDA_PERIODO_INVALIDO' });
       if (body.horaInicio !== undefined || body.horaFim !== undefined) {
         validateAgendaInterval(body.horaInicio ?? current.horaInicio, body.horaFim ?? current.horaFim);
       }

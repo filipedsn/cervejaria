@@ -1,5 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { addActionFact } from '../../lib/functional/action-scope.js';
+import { fraseCardapioTurno, frasePrecoCardapio, fraseRemocaoChope, fraseTrocaChope } from '../../lib/functional/frases-operacao.js';
 import { prisma } from '../../lib/prisma.js';
 import { getAuthUser } from '../../types/auth.js';
 import {
@@ -476,6 +478,7 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
       if (await hasUnmappedCanonicalTaps(cervejariaId)) return reply.status(409).send({ error: 'Existem Taps sem mapeamento confirmado para um PDV', code: 'CANONICAL_TAP_MAPPING_REQUIRED' });
       const result = await posicionarChopeNoPdv({ sessaoCaixaId: sessao.id, pontoVendaId: body.pontoVendaId, tapId, produtoId: body.produtoId, cervejariaId });
       if ('error' in result) return reply.status(400).send({ error: result.error });
+      addActionFact(fraseTrocaChope(result.tapNumero, result.chopeAnterior, result.chopeNovo));
       return { pontoVendaId: body.pontoVendaId, taps: await listTapsComChopeAtualPdv(sessao.id, body.pontoVendaId, cervejariaId), message: 'Montagem atualizada'};
     }
     const trailerId = await resolverTrailerSessao(sessao, cervejariaId);
@@ -488,6 +491,7 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
       cervejariaId,
     });
     if ('error' in result) return reply.status(400).send({ error: result.error });
+    addActionFact(fraseTrocaChope(result.tapNumero, result.chopeAnterior, result.chopeNovo));
     return {
       trailerId,
       taps: await listTapsComChopeAtualSessaoCaixa(sessao.id, trailerId),
@@ -512,6 +516,7 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
       if (await hasUnmappedCanonicalTaps(cervejariaId)) return reply.status(409).send({ error: 'Existem Taps sem mapeamento confirmado para um PDV', code: 'CANONICAL_TAP_MAPPING_REQUIRED' });
       const result = await removerChopeDoPdv({ sessaoCaixaId: sessao.id, pontoVendaId: body.pontoVendaId, tapId, cervejariaId });
       if ('error' in result) return reply.status(400).send({ error: result.error });
+      addActionFact(fraseRemocaoChope(result.tapNumero));
       return { pontoVendaId: body.pontoVendaId, taps: await listTapsComChopeAtualPdv(sessao.id, body.pontoVendaId, cervejariaId) };
     }
     const trailerId = await resolverTrailerSessao(sessao, cervejariaId);
@@ -523,6 +528,7 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
       cervejariaId,
     });
     if ('error' in result) return reply.status(400).send({ error: result.error });
+    addActionFact(fraseRemocaoChope(result.tapNumero));
     return {
       trailerId,
       taps: await listTapsComChopeAtualSessaoCaixa(sessao.id, trailerId),
@@ -713,6 +719,7 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
 
     const cardapio = await getCardapioTurno(sessao.id, cervejariaId);
     if (!cardapio) return reply.status(404).send({ error: 'Turno não encontrado' });
+    addActionFact(fraseCardapioTurno({ cardapioNome: cardapio.cardapioNome, produtos: cardapio.produtoIds.length, montadoNaHora: body.produtoIds !== undefined }));
     return incluirPermissoesEdicaoCardapio(request, cardapio);
   });
 
@@ -745,6 +752,8 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
 
     const cardapio = await getCardapioTurno(sessao.id, cervejariaId);
     if (!cardapio) return reply.status(404).send({ error: 'Turno não encontrado' });
+    const produto = cardapio.produtos.find((p) => p.id === body.produtoId)?.nome;
+    addActionFact(frasePrecoCardapio({ produto, volumeMl: body.volumeMl, precoUnit: body.precoUnit, escopo: body.escopo }));
     return incluirPermissoesEdicaoCardapio(request, cardapio);
   });
 }

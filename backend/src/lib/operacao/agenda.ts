@@ -116,18 +116,18 @@ export async function saveAndActivateAgenda(tx: Prisma.TransactionClient, scope:
   const receipt = await tx.transacaoLog.findUnique({ where: { id: receiptId } });
   if (receipt) {
     const metadata = receipt.metadata as { fingerprint?: string; resultado?: unknown };
-    if (metadata.fingerprint !== fingerprint || !metadata.resultado) throw agendaError('Esta tentativa jÃ¡ foi concluÃ­da com outros dados. Reabra para iniciar outra ativaÃ§Ã£o.');
+    if (metadata.fingerprint !== fingerprint || !metadata.resultado) throw agendaError('Esta tentativa já foi concluída com outros dados. Reabra para iniciar outra ativação.');
     return metadata.resultado;
   }
   const current = await tx.agendaOperacional.findFirst({ where: { id, ...whereScope, archivedAt: null } });
-  if (!current) throw agendaError('RepetiÃ§Ã£o nÃ£o encontrada', 404);
-  if (current.ativa) throw agendaError('Esta repetiÃ§Ã£o jÃ¡ estÃ¡ ativa. Atualize a lista antes de ativar.', 409, 'AGENDA_JA_ATIVA');
+  if (!current) throw agendaError('Repetição não encontrada', 404);
+  if (current.ativa) throw agendaError('Esta repetição já está ativa. Atualize a lista antes de ativar.', 409, 'AGENDA_JA_ATIVA');
   const generationStart = current.geracaoDesde ?? (input.aPartirDe ? parseAgendaDate(input.aPartirDe) : null);
-  if (!generationStart) throw agendaError('Informe explicitamente “Gerar prÃ³ximas datas a partir de”.', 409, 'AGENDA_INICIO_NECESSARIO');
+  if (!generationStart) throw agendaError('Informe explicitamente “Gerar próximas datas a partir de”.', 409, 'AGENDA_INICIO_NECESSARIO');
   const end = input.ultimaData ? parseAgendaDate(input.ultimaData) : null;
   const first = current.primeiraData;
-  if (first && end && compareDateOnly(end, first) < 0) throw agendaError('O tÃ©rmino deve ser igual ou posterior ao inÃ­cio histÃ³rico da repetiÃ§Ã£o.', 400, 'AGENDA_PERIODO_INVALIDO');
-  if (end && compareDateOnly(end, generationStart) < 0) throw agendaError('O tÃ©rmino deve ser igual ou posterior Ã  data de geraÃ§Ã£o.', 400, 'AGENDA_PERIODO_INVALIDO');
+  if (first && end && compareDateOnly(end, first) < 0) throw agendaError('O término deve ser igual ou posterior ao início histórico da repetição.', 400, 'AGENDA_PERIODO_INVALIDO');
+  if (end && compareDateOnly(end, generationStart) < 0) throw agendaError('O término deve ser igual ou posterior à data de geração.', 400, 'AGENDA_PERIODO_INVALIDO');
   validateAgendaInterval(input.horaInicio, input.horaFim);
   const outside = input.ultimaData !== (dateKey(current.ultimaData) ?? null) ? await occurrencesOutsideRange(tx, whereScope, id, first, end) : [];
   const updated = await tx.agendaOperacional.update({ where: { id }, data: { nome: input.nome, diaSemana: input.diaSemana, horaInicio: input.horaInicio, horaFim: input.horaFim, local: input.local, ultimaData: end, ...(current.geracaoDesde ? {} : { geracaoDesde: generationStart }), ativa: true } });
@@ -233,13 +233,13 @@ export async function resumeAgenda(tx: Prisma.TransactionClient, scope: Scope, i
   const receipt = await tx.transacaoLog.findUnique({ where: { id: receiptId } });
   if (receipt) {
     const metadata = receipt.metadata as { fingerprint?: string; resultado?: unknown };
-    if (metadata.fingerprint !== fingerprint || !metadata.resultado) throw agendaError('Esta tentativa de retomada jÃ¡ foi concluÃ­da com outros dados. Reabra para gerar outra tentativa.');
+    if (metadata.fingerprint !== fingerprint || !metadata.resultado) throw agendaError('Esta tentativa de retomada já foi concluída com outros dados. Reabra para gerar outra tentativa.');
     return metadata.resultado;
   }
   const agenda = await tx.agendaOperacional.findFirst({ where: { id, ...whereScope } });
-  if (!agenda) throw agendaError('RepetiÃ§Ã£o nÃ£o encontrada', 404);
-  if (agenda.archivedAt) throw agendaError('Esta repetiÃ§Ã£o estÃ¡ arquivada e disponÃ­vel apenas para consulta.');
-  if (agenda.ativa && agenda.geracaoDesde) throw agendaError('Esta repetiÃ§Ã£o jÃ¡ estÃ¡ ativa.', 409, 'AGENDA_JA_ATIVA');
+  if (!agenda) throw agendaError('Repetição não encontrada', 404);
+  if (agenda.archivedAt) throw agendaError('Esta repetição está arquivada e disponível apenas para consulta.');
+  if (agenda.ativa && agenda.geracaoDesde) throw agendaError('Esta repetição já está ativa.', 409, 'AGENDA_JA_ATIVA');
   const generationStart = agenda.geracaoDesde ?? (input.aPartirDe ? parseAgendaDate(input.aPartirDe) : null);
   if (!generationStart) throw agendaError('Informe explicitamente “Gerar próximas datas a partir de”.', 409, 'AGENDA_INICIO_NECESSARIO');
   if (agenda.ultimaData && agenda.primeiraData && compareDateOnly(agenda.ultimaData, agenda.primeiraData) < 0) throw agendaError('O término da repetição deve ser igual ou posterior ao início.', 400, 'AGENDA_PERIODO_INVALIDO');

@@ -488,7 +488,7 @@ export async function publicRoutes(app: FastifyInstance) {
         const produtos = await tx.produto.findMany({ where: { cervejariaId: session.cervejariaId, id: { in: [...new Set(body.itens.map((item) => item.produtoId))] }, ativo: true }, select: { id: true, categoria: true } });
         const categoriaById = new Map(produtos.map((produto) => [produto.id, produto.categoria]));
         if (body.itens.some((item) => !isPortalCategoryAllowed(categoriaById.get(item.produtoId), allowed))) {
-          throw Object.assign(new Error('Este item nÃ£o estÃ¡ disponÃ­vel no portal do cliente'), { statusCode: 400 });
+          throw Object.assign(new Error('Este item não está disponível no portal do cliente'), { statusCode: 400 });
         }
       }
       const itens = await resolverItens(tx, session.cervejariaId, itensComTap, {
@@ -523,7 +523,7 @@ export async function publicRoutes(app: FastifyInstance) {
       const previous = await prisma.portalPedidoOperacaoRequest.findUnique({ where: { idempotencyKey: body.idempotencyKey } });
       if (!previous || previous.cervejariaId !== session.cervejariaId || previous.comandaId !== session.comandaId) throw error;
       const comanda = await prisma.comanda.findFirst({ where: whereComandaOperacao(session.cervejariaId, { id: session.comandaId, status: 'ABERTA' }), include: INCLUDE_COMANDA_OPERACAO });
-      if (!comanda) throw Object.assign(new Error('Esta comanda jÃ¡ foi fechada'), { statusCode: 409 });
+      if (!comanda) throw Object.assign(new Error('Esta comanda já foi fechada'), { statusCode: 409 });
       return reply.status(200).send(await summarizePdvClientComanda(comanda, session.cervejariaId));
     }
     for (const pedido of resultado.pedidos) {
@@ -559,14 +559,14 @@ export async function publicRoutes(app: FastifyInstance) {
 
   app.post('/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda/solicitar-pagamento', async (request, reply) => {
     const { session } = await getPdvClienteSession(app, request);
-    if (session.pontoVendaId !== (request.params as { pontoVendaId: string }).pontoVendaId) return reply.status(403).send({ error: 'SessÃ£o invÃ¡lida para este ponto de venda' });
+    if (session.pontoVendaId !== (request.params as { pontoVendaId: string }).pontoVendaId) return reply.status(403).send({ error: 'Sessão inválida para este ponto de venda' });
     const requestedAt = new Date();
     const result = await prisma.comanda.updateMany({
       where: { ...whereComandaOperacao(session.cervejariaId, { id: session.comandaId, status: 'ABERTA' }), clienteId: session.clienteId, pontoVendaId: session.pontoVendaId, solicitacaoPagamentoEm: null },
       data: { solicitacaoPagamentoEm: requestedAt },
     });
     const comanda = await prisma.comanda.findFirst({ where: whereComandaOperacao(session.cervejariaId, { id: session.comandaId }), select: { id: true, solicitacaoPagamentoEm: true } });
-    if (!comanda) return reply.status(404).send({ error: 'Comanda nÃ£o encontrada' });
+    if (!comanda) return reply.status(404).send({ error: 'Comanda não encontrada' });
     addActionEntity('comanda', comanda.id);
     if (result.count > 0) {
       recordPaymentRequestTransition('requested', {
@@ -617,7 +617,7 @@ export async function publicRoutes(app: FastifyInstance) {
       });
       // Trilha funcional: o cliente que se identificou no QR code é o autor da ação.
       setActionIdentity({ actor: { type: 'cliente-pdv', id: result.clienteId, clienteId: result.clienteId }, cervejariaId: cervejaria.id });
-      void registrarTransacao({ cervejariaId: cervejaria.id, tipo: 'COMANDA_CRIADA', comandaId: result.comanda.id, metadata: { origem: 'PORTAL_PDV', pontoVendaId, ocorrenciaId: result.comanda.ocorrenciaId ?? null, reused: result.reused }, payload: { numero: result.comanda.numero, identificador: result.comanda.identificador, ocorrenciaId: result.comanda.ocorrenciaId ?? null } });
+      void registrarTransacao({ cervejariaId: cervejaria.id, tipo: 'COMANDA_CRIADA', comandaId: result.comanda.id, metadata: { origem: 'PORTAL_PDV', pontoVendaId, ocorrenciaId: result.comanda.ocorrenciaId ?? null, reused: result.reused, numero: result.comanda.numero }, payload: { numero: result.comanda.numero, identificador: result.comanda.identificador, ocorrenciaId: result.comanda.ocorrenciaId ?? null } });
       if (!result.reused) {
         emitToCervejaria(app.io, cervejaria.id, { type: 'comanda:created', data: result.comanda });
       }

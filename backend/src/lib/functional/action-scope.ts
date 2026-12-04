@@ -23,6 +23,8 @@ export type CapturedExecution = {
 
 export type ActionLabelValue = string | number | boolean | string[];
 
+export type OverflowStatement = { count: number; failures: number; durationMs: number };
+
 export type ActionScope = {
   id: string;
   name?: string;
@@ -33,6 +35,14 @@ export type ActionScope = {
   executions: CapturedExecution[];
   totalExecutions: number;
   droppedExecutions: number;
+  /**
+   * Comandos além do limite de detalhe (MAX_EXECUTIONS_PER_ACTION), agregados por texto:
+   * o documento perde o detalhe de cada execução (parâmetros, horário), mas não o comando,
+   * a contagem, as falhas e o tempo total.
+   */
+  overflow?: Map<string, OverflowStatement>;
+  /** Execuções além do limite cujo texto não coube no mapa de overflow (só contadas). */
+  overflowUntracked?: number;
   txSeq: number;
   objects: { input?: ObjectSnapshot; output?: ObjectSnapshot; filters?: ObjectSnapshot };
   /** Frases de negócio já confirmadas (eventos transacao.*). */
@@ -51,6 +61,8 @@ export type ActionScope = {
 };
 
 export const MAX_EXECUTIONS_PER_ACTION = 300;
+/** Textos distintos guardados além do limite de detalhe (cada um conta todas as repetições). */
+export const MAX_OVERFLOW_STATEMENTS = 200;
 
 export function createActionScope(id: string): ActionScope {
   const now = Date.now();
@@ -76,7 +88,20 @@ export function recordExecution(scope: ActionScope | undefined, execution: Captu
   scope.inflight = Math.max(0, scope.inflight - 1);
   scope.lastActivityAt = Date.now();
   scope.totalExecutions += 1;
-  if (scope.executions.length >= MAX_EXECUTIONS_PER_ACTION) { scope.droppedExecutions += 1; return; }
+  if (scope.executions.length >= MAX_EXECUTIONS_PER_ACTION) {
+    scope.droppedExecutions += 1;
+    const overflow = scope.overflow ?? (scope.overflow = new Map());
+    let entry = overflow.get(execution.text);
+    if (!entry && overflow.size < MAX_OVERFLOW_STATEMENTS) {
+      entry = { count: 0, failures: 0, durationMs: 0 };
+      overflow.set(execution.text, entry);
+    }
+    if (!entry) { scope.overflowUntracked = (scope.overflowUntracked ?? 0) + 1; return; }
+    entry.count += 1;
+    entry.durationMs += execution.durationMs;
+    if (execution.outcome === 'failure') entry.failures += 1;
+    return;
+  }
   scope.executions.push(execution);
 }
 

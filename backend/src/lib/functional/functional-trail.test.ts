@@ -4,14 +4,20 @@ import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
 import { errorKind, registerAuditHooks, withActionIdentity } from '../audit-hooks.js';
 import { registerCorrelationContext } from '../correlation-context.js';
-import { actionSpecFor, applyActionCatalog, catalogActionNames, pickPath } from './action-catalog.js';
+import { actionSpecFor, applyActionCatalog, catalogActionNames, catalogEntries, pickPath } from './action-catalog.js';
+import { screenForHttp } from '../audit/semantic-screen.js';
+import { createPollingGate, frasePolling, isPollingGet, pollingKey } from './polling-gate.js';
+import {
+  fraseAvisoCliente, fraseCardapioTurno, fraseClienteComanda, fraseConfiguracaoOperacional, fraseEstoqueMinimo,
+  frasePrecoCardapio, fraseQuantidadeItem, fraseRemocaoChope, fraseSolicitacaoPagamentoAtendida, fraseTrocaChope,
+} from './frases-operacao.js';
 import { ACTION_LABELS, CANCEL_SCENARIOS, FIELD_DICTIONARY, KIBANA_DESCRIPTION_MAX, kibanaDescription } from './field-dictionary.js';
 import { formatSemanticFact } from '../audit/semantic-fact.js';
 import { entityKey, formatTransacaoDescricao } from '../transacao-log.js';
 import { fraseCancelamentoItem, registrarCancelamentoComanda, registrarCancelamentoItem } from './cancelamento.js';
 import { enrichAction, type EnrichmentLookup } from './action-enrichment.js';
 import { registrarLogin, registrarLoginRecusado, registrarPedidoRedefinicao, registrarSenhaRedefinida } from './auth-trail.js';
-import { addActionEntity, createActionScope, currentActionScope, recordExecution, settleAction, setActionFilters, setActionName, trackActionWork, type CapturedExecution } from './action-scope.js';
+import { addActionEntity, createActionScope, currentActionScope, MAX_EXECUTIONS_PER_ACTION, MAX_OVERFLOW_STATEMENTS, recordExecution, settleAction, setActionFilters, setActionName, trackActionWork, type CapturedExecution } from './action-scope.js';
 import { buildDatabaseSection, buildFunctionalDocument, readableSqlScript, routeActionName, type FunctionalDocument } from './functional-document.js';
 
 process.env.FUNCTIONAL_TRAIL = '1';
@@ -631,4 +637,139 @@ test('frases de transação: pedido do portal com número da comanda, pagamento 
   const logout = createActionScope('logout');
   applyActionCatalog(logout, 'POST', '/api/auth/logout', 200);
   assert.equal(logout.description, 'Saiu do sistema (sessão encerrada neste aparelho)');
+});
+
+test('frases das escritas que saíam genéricas: tap, cardápio, preço, cliente, aviso, conta, mínimo, quantidade, configuração', () => {
+  assert.equal(fraseTrocaChope(3, null, 'IPA'), 'Tap 3: vazio → IPA');
+  assert.equal(fraseTrocaChope(3, 'Pilsen', 'IPA'), 'Tap 3: Pilsen → IPA');
+  assert.equal(fraseRemocaoChope(2), 'Chope retirado da tap 2 (tap vazia)');
+  assert.equal(fraseCardapioTurno({ cardapioNome: 'Sexta', produtos: 12, montadoNaHora: false }), 'Cardápio do turno definido: cardápio "Sexta" · 12 produto(s)');
+  assert.equal(fraseCardapioTurno({ produtos: 3, montadoNaHora: true }), 'Cardápio do turno definido: montado na hora · 3 produto(s)');
+  assert.equal(frasePrecoCardapio({ produto: 'IPA', volumeMl: 500, precoUnit: 18, escopo: 'TURNO' }), 'Preço de IPA 500 ml alterado para R$ 18,00 (só neste turno)');
+  assert.match(frasePrecoCardapio({ produto: 'Água', precoUnit: 5.5, escopo: 'TEMPLATE' }), /^Preço de Água alterado para R\$ 5,50 \(no turno e no cardápio salvo\)$/);
+  assert.equal(fraseClienteComanda(4, true), 'Cliente vinculado à comanda nº 4');
+  assert.equal(fraseClienteComanda(4, false), 'Cliente desvinculado da comanda nº 4');
+  assert.equal(fraseAvisoCliente({ pedidoNumero: 12, comandaNumero: 4 }), 'Cliente avisado pelo WhatsApp: pedido nº 12 da comanda nº 4 pronto');
+  assert.match(fraseAvisoCliente({ pedidoNumero: 12, comandaNumero: 4, repetido: true }), /já estava registrado/);
+  assert.equal(fraseSolicitacaoPagamentoAtendida(9), 'Pedido de conta da comanda nº 9 atendido no balcão (saiu da fila de solicitações)');
+  assert.equal(fraseEstoqueMinimo('Água', 6), 'Estoque mínimo de Água definido em 6');
+  assert.equal(fraseEstoqueMinimo('Água', null), 'Estoque mínimo de Água em branco (sem alerta de estoque baixo)');
+  assert.equal(fraseQuantidadeItem({ nome: 'Água', de: 1, para: 3, comandaNumero: 4 }), 'Quantidade de Água aumentada de 1 para 3 na comanda nº 4');
+  assert.equal(fraseQuantidadeItem({ nome: 'Água', de: 3, para: 1, comandaNumero: 4 }), 'Quantidade de Água reduzida de 3 para 1 na comanda nº 4');
+  assert.equal(
+    fraseConfiguracaoOperacional({ kitchenEnabled: true, barEnabled: false, quantidadeMesas: 20, operationMode: 'EVENTO', confirmacaoEstoque: true }),
+    'Configuração da operação alterada: ligou cozinha · desligou bar · 20 mesa(s) · modo evento',
+  );
+  // Nenhuma frase genérica: nada de "comando(s) SQL".
+  for (const f of [fraseTrocaChope(1, null, 'X'), fraseConfiguracaoOperacional({})]) assert.doesNotMatch(f, /comando\(s\) SQL/);
+});
+
+test('portão: toda escrita do catálogo declara a fonte da frase (describe ou fato)', () => {
+  const semFonte = catalogEntries()
+    .filter(([key, spec]) => !key.startsWith('GET ') && !spec.describe && spec.frase !== 'fato')
+    .map(([key]) => key);
+  assert.deepEqual(semFonte, []);
+});
+
+test('tela: rotas que eram "unresolved" agora têm tela de negócio', () => {
+  const casos: Array<[string, string, string]> = [
+    ['GET', '/api/produtos', 'Cardápio'],
+    ['PUT', '/api/operacao/cardapios/:id', 'Cardápio'],
+    ['POST', '/api/operacao/vendas', 'Venda avulsa'],
+    ['GET', '/api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/cardapio', 'Portal PDV'],
+    ['POST', '/api/public/cervejarias/:slug/trailers/:trailerId/sessao', 'Portal do evento'],
+    ['GET', '/api/public/cliente/comanda', 'Portal do evento'],
+    ['GET', '/api/ranking/pdv/:pontoVendaId', 'Ranking'],
+    ['GET', '/api/operacao/dashboard', 'Quadro do turno'],
+    ['GET', '/api/cervejaria/dashboard', 'Quadro'],
+    ['PATCH', '/api/cervejaria/branding', 'Aparência'],
+    ['POST', '/api/usuarios', 'Equipe'],
+    ['GET', '/api/trailers/operacional', 'Selecionar trailer'],
+    ['GET', '/api/auth/me', 'Início'],
+    ['POST', '/api/auth/logout', 'Sair'],
+    ['POST', '/api/pedidos/:id/confirmar', 'Pedidos do portal'],
+  ];
+  for (const [m, r, tela] of casos) assert.equal(screenForHttp(m, r), tela, `${m} ${r}`);
+  // Regras antigas continuam valendo.
+  assert.equal(screenForHttp('GET', '/api/operacao/comandas'), 'Comandas');
+  assert.equal(screenForHttp('POST', '/api/operacao/comandas'), 'Nova comanda');
+});
+
+test('polling: 1 documento por pessoa + rota a cada janela, conta as repetições omitidas; falha sempre registra', () => {
+  let agora = 0;
+  const gate = createPollingGate(10_000, () => agora);
+  const k = pollingKey({ empresa: 'e1', actorType: 'usuario', actorId: 'u1', method: 'GET', route: '/api/operacao/cozinha' });
+  assert.deepEqual(gate.decide(k, false), { emit: true, omitidas: 0 });
+  agora = 3_000; assert.equal(gate.decide(k, false).emit, false);
+  agora = 6_000; assert.equal(gate.decide(k, false).emit, false);
+  agora = 7_000; assert.deepEqual(gate.decide(k, true), { emit: true, omitidas: 2 }); // falha: registra e não reinicia
+  agora = 10_500; assert.deepEqual(gate.decide(k, false), { emit: true, omitidas: 2 });
+  const outro = pollingKey({ empresa: 'e1', actorType: 'usuario', actorId: 'u2', method: 'GET', route: '/api/operacao/cozinha' });
+  assert.equal(gate.decide(outro, false).emit, true);
+  assert.equal(isPollingGet('/api/ranking/pdv/x', 'GET'), true);
+  assert.equal(isPollingGet('/api/operacao/cozinha/x/status', 'PATCH'), false);
+  assert.match(frasePolling('Consultou a fila da cozinha', 4), /atualização automática da tela .*4 repetição\(ões\) omitida\(s\)/);
+});
+
+test('hooks: GET de polling vira documento throttled com campos próprios; sem audit HTTP técnico', async () => {
+  const docs: FunctionalDocument[] = [];
+  const audits: unknown[] = [];
+  let agora = 0;
+  const gate = createPollingGate(60_000, () => agora);
+  const app = Fastify();
+  await app.register(cookie);
+  registerCorrelationContext(app);
+  registerAuditHooks(app, (a) => audits.push(a), (doc) => docs.push(doc), fakeLookup(), gate);
+  app.get('/api/operacao/cozinha', async () => []);
+  app.get('/api/health', async () => ({ ok: true }));
+  try {
+    for (let i = 0; i < 5; i += 1) { agora = i * 1000; await app.inject({ method: 'GET', url: '/api/operacao/cozinha' }); }
+    agora = 61_000;
+    await app.inject({ method: 'GET', url: '/api/operacao/cozinha' });
+    await app.inject({ method: 'GET', url: '/api/health' });
+    for (let i = 0; i < 100 && docs.length < 2; i += 1) await new Promise((r) => setTimeout(r, 20));
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(docs.length, 2, 'primeira consulta + primeira depois da janela; health fora');
+    assert.equal(docs[0].attributes['app.action.name'], 'cozinha.consultar_fila');
+    assert.equal(docs[0].attributes['app.consulta.automatica'], true);
+    assert.equal(docs[1].attributes['app.consulta.omitidas'], 4);
+    assert.match(String(docs[1].attributes['app.summary']), /atualização automática da tela/);
+    assert.equal(docs[1].attributes['ui.screen'], 'Cozinha');
+    assert.equal(audits.length, 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('SQL acima de 300: além do limite, os comandos continuam contados por texto (statements, max_repeats, falhas)', () => {
+  const scope = createActionScope('a-overflow');
+  const sel = 'SELECT "id" FROM "public"."Item" WHERE "id" = $1';
+  const upd = 'UPDATE "public"."Saldo" SET "q" = $1 WHERE "id" = $2';
+  for (let i = 0; i < MAX_EXECUTIONS_PER_ACTION; i += 1) recordExecution(scope, exec(sel, [`i${i}`]));
+  for (let i = 0; i < 50; i += 1) recordExecution(scope, exec(upd, [i, 'x'], { outcome: i === 0 ? 'failure' : 'success', durationMs: 2 }));
+  for (let i = 0; i < 10; i += 1) recordExecution(scope, exec(sel, ['extra']));
+  assert.equal(scope.executions.length, MAX_EXECUTIONS_PER_ACTION);
+  assert.equal(scope.droppedExecutions, 60);
+  const db = buildDatabaseSection(scope.executions, { total: scope.totalExecutions, dropped: scope.droppedExecutions, overflow: scope.overflow }, 'driver');
+  const statements = db.statements as Array<{ text: string; count: number; operation: string }>;
+  assert.equal(db.query_count, 360);
+  assert.equal(statements.find((s) => s.operation === 'UPDATE')?.count, 50, 'comando que só apareceu depois do limite não some');
+  assert.equal(statements.find((s) => s.operation === 'SELECT')?.count, 310);
+  assert.equal(db.max_repeats, 310);
+  assert.equal(db.failed_count, 1);
+  assert.equal(db.dropped_executions, 60);
+  assert.equal(db.overflow_duration_ms, 100 + 15);
+  assert.equal((db.executions as unknown[]).length, MAX_EXECUTIONS_PER_ACTION);
+  // Texto distinto além do mapa de overflow: só contado.
+  const muitos = createActionScope('a-overflow-2');
+  for (let i = 0; i < MAX_EXECUTIONS_PER_ACTION; i += 1) recordExecution(muitos, exec(sel, [i]));
+  for (let i = 0; i < MAX_OVERFLOW_STATEMENTS + 5; i += 1) recordExecution(muitos, exec(`SELECT ${i}`, []));
+  assert.equal(muitos.overflow?.size, MAX_OVERFLOW_STATEMENTS);
+  assert.equal(muitos.overflowUntracked, 5);
+});
+
+test('portal: abertura da comanda diz o número e se o cliente voltou a ela', () => {
+  assert.equal(formatTransacaoDescricao('COMANDA_CRIADA', { origem: 'PORTAL_PDV', numero: 7, reused: false }), 'Cliente abriu a comanda nº 7 pelo portal');
+  assert.equal(formatTransacaoDescricao('COMANDA_CRIADA', { origem: 'PORTAL_PDV', numero: 7, reused: true }), 'Cliente voltou à comanda nº 7 pelo portal');
+  assert.equal(formatTransacaoDescricao('COMANDA_CRIADA', { clienteNome: 'Mesa 3' }), 'Comanda aberta — Mesa 3');
 });

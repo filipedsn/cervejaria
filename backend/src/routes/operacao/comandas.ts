@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
-import { setActionFilters, setActionInput, setActionName } from '../../lib/functional/action-scope.js';
+import { addActionFact, setActionFilters, setActionInput, setActionName } from '../../lib/functional/action-scope.js';
+import { fraseAvisoCliente, fraseClienteComanda, fraseQuantidadeItem, fraseSolicitacaoPagamentoAtendida } from '../../lib/functional/frases-operacao.js';
 import { getAuthUser } from '../../types/auth.js';
 import { allocatePagamentosToComandas, type PagamentoInput } from '../../lib/fechar-comanda.js';
 import {
@@ -124,7 +125,9 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       where: whereComandaOperacao(cervejariaId, { id, status: 'ABERTA', solicitacaoPagamentoEm: { not: null } }),
       data: { solicitacaoPagamentoEm: null },
     });
-    if (!result.count) return reply.status(404).send({ error: 'SolicitaÃ§Ã£o pendente nÃ£o encontrada' });
+    if (!result.count) return reply.status(404).send({ error: 'Solicitação pendente não encontrada' });
+    const numeroComanda = await prisma.comanda.findFirst({ where: whereComandaOperacao(cervejariaId, { id }), select: { numero: true } });
+    addActionFact(fraseSolicitacaoPagamentoAtendida(numeroComanda?.numero));
     recordPaymentRequestTransition('resolved', {
       cervejariaId,
       comandaId: id,
@@ -588,7 +591,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
     }
     const pedidoEstacao = await prisma.pedidoOperacao.findFirst({
       where: { id: pedidoId, comandaId, cervejariaId },
-      select: { itensComanda: { select: { exigePreparo: true, estacaoPreparo: true } } },
+      select: { numero: true, itensComanda: { select: { exigePreparo: true, estacaoPreparo: true } } },
     });
     // Quando o aviso é feito na tela da estação, a comanda não marca o envio.
     const estacaoAviso = pedidoEstacao ? estacaoDoPedido(pedidoEstacao.itensComanda) : null;
@@ -598,7 +601,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
 
     const comanda = await prisma.comanda.findFirst({
       where: whereComandaOperacao(cervejariaId, { id: comandaId, status: 'ABERTA' }),
-      select: { id: true, cliente: { select: { telefone: true } } },
+      select: { id: true, numero: true, cliente: { select: { telefone: true } } },
     });
     if (!comanda) return reply.status(404).send({ error: 'Comanda não encontrada ou já fechada.' });
     if (!comanda.cliente?.telefone) {
@@ -630,10 +633,12 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       });
       if (!pedidoAtual) return reply.status(409).send({ error: 'Este pedido não está mais pronto.' });
       if (!pedidoAtual.clienteAvisadoEm) return reply.status(409).send({ error: 'Não foi possível atualizar o aviso.' });
+      addActionFact(fraseAvisoCliente({ pedidoNumero: pedidoEstacao?.numero, comandaNumero: comanda.numero, repetido: true }));
       return { clienteAvisadoEm: pedidoAtual.clienteAvisadoEm };
     }
 
     notificarComandaOperacaoAtualizada(app, cervejariaId, comandaId);
+    addActionFact(fraseAvisoCliente({ pedidoNumero: pedidoEstacao?.numero, comandaNumero: comanda.numero }));
     return { clienteAvisadoEm: agora };
   });
 
@@ -661,6 +666,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       include: INCLUDE_COMANDA_OPERACAO,
     });
     notificarComandaOperacaoAtualizada(app, cervejariaId, comanda.id);
+    addActionFact(fraseClienteComanda(atualizada.numero, Boolean(body.clienteId)));
     return resumoComanda(atualizada, request.operacao.cobrancaAoLancar);
   });
 
@@ -984,6 +990,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       return reply.status(status).send({ error: result.error });
     }
 
+    addActionFact(fraseQuantidadeItem({ nome: result.item.nome, de: result.item.quantidade, para: body.quantidade, comandaNumero: result.comanda.numero }));
     return result.comanda;
   });
 

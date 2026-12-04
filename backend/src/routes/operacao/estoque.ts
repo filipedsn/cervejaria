@@ -1,5 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { addActionFact } from '../../lib/functional/action-scope.js';
+import { fraseEstoqueMinimo } from '../../lib/functional/frases-operacao.js';
 import { prisma } from '../../lib/prisma.js';
 import { getAuthUser } from '../../types/auth.js';
 import {
@@ -198,6 +200,8 @@ export async function estoqueOperacaoRoutes(app: FastifyInstance) {
   app.put('/minimo', { preHandler: [app.requireDono] }, async (request) => {
     const { cervejariaId } = request.operacao;
     const body = estoqueMinimoSchema.parse(request.body);
-    return atualizarEstoqueMinimo({ cervejariaId, ...body });
+    const saldos = await atualizarEstoqueMinimo({ cervejariaId, ...body });
+    addActionFact(fraseEstoqueMinimo(saldos.find((s) => s.produtoId === body.produtoId)?.nome, body.estoqueMinimo));
+    return saldos;
   });
 }
