@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "description": "Dicionário semântico Quiver Tap (TAP-201). Labels e máscaras para Data Views Kibana.",
+  "fields": {
+    "attributes.cervejaria.slug": {
+      "label": "Empresa",
+      "format": null
+    },
+    "attributes.quiver.evento.tipo": {
+      "label": "Tipo de evento",
+      "format": null
+    },
+    "metrics.quiver.comandas.fechadas": {
+      "label": "Comandas fechadas",
+      "format": null
+    },
+    "metrics.quiver.vendas.valor_centavos": {
+      "label": "Vendas (centavos)",
+      "format": null,
+      "note": "Campo interno OTel; dashboards usam quiver.vendas.valor_reais"
+    },
+    "quiver.vendas.valor_reais": {
+      "label": "Vendas (R$)",
+      "format": "currency_brl",
+      "runtime": true,
+      "sourceField": "metrics.quiver.vendas.valor_centavos"
+    },
+    "metrics.quiver.transacao.total": {
+      "label": "Transações",
+      "format": null
+    },
+    "metrics.httpcheck.status": {
+      "label": "Healthcheck (1=ok)",
+      "format": null
+    },
+    "attributes.http.url": {
+      "label": "URL monitorada",
+      "format": null
+    },
+    "metrics.system.cpu.utilization": {
+      "label": "CPU host",
+      "format": "percent"
+    },
+    "metrics.system.memory.utilization": {
+      "label": "Memória host",
+      "format": "percent"
+    },
+    "metrics.nodejs.eventloop.utilization": {
+      "label": "Event loop (0–1)",
+      "format": null,
+      "note": "Campo OTel cru; dashboards usam quiver.nodejs.eventloop_pct"
+    },
+    "quiver.nodejs.eventloop_pct": {
+      "label": "Ocupação do Event loop (%)",
+      "format": "number",
+      "runtime": true,
+      "sourceField": "metrics.nodejs.eventloop.utilization",
+      "note": "0–100%. >80% sustentado = risco de lentidão na API."
+    },
+    "metrics.process.cpu.utilization": {
+      "label": "CPU processo (0–1)",
+      "format": null
+    },
+    "quiver.process.cpu_pct": {
+      "label": "CPU do processo (%)",
+      "format": "number",
+      "runtime": true,
+      "sourceField": "metrics.process.cpu.utilization"
+    },
+    "metrics.v8js.memory.heap.used": {
+      "label": "Heap usado",
+      "format": "bytes"
+    },
+    "url.path": {
+      "label": "Caminho HTTP",
+      "format": null
+    },
+    "quiver.http.route_template": {
+      "label": "Rota",
+      "format": null,
+      "runtime": true,
+      "sourceField": "url.path",
+      "note": "Normaliza IDs (cuid/uuid) para :id"
+    },
+    "quiver.http.duration_ms": {
+      "label": "Latência (ms)",
+      "format": "number",
+      "runtime": true,
+      "sourceField": "duration",
+      "note": "duration ns / 1e6"
+    },
+    "attributes.http.response.status_code": {
+      "label": "Status HTTP",
+      "format": null
+    },
+    "service.name": {
+      "label": "Serviço",
+      "format": null
+    }
+  }
+}

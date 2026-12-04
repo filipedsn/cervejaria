@@ -20,7 +20,6 @@ import { notificarPedidoNovo } from '../../lib/operacao/cozinha.js';
 import { assertCaixaAberto, lockCaixaEmTx } from '../../lib/operacao/caixa.js';
 import { inventoryService } from '../../services/inventory-service.js';
 import { registrarTransacao } from '../../lib/transacao-log.js';
-import { recordVendaAvulsa } from '../../lib/business-metrics.js';
 import {
   fecharComandaOperacaoInTx,
   INCLUDE_COMANDA_OPERACAO,
@@ -179,7 +178,8 @@ export async function vendasOperacaoRoutes(app: FastifyInstance) {
       if (temCozinha || temBar) for (const pedido of pedidos) await notificarPedidoNovo(app, cervejariaId, pedido);
 
       const res = resumoComanda(comanda, true);
-      recordVendaAvulsa(centavos(res.total));
+      // Métricas de venda/comanda: só via recordComandaFechada em fecharComandaComPagamentos
+      // (TAP-201). Não chamar recordVendaAvulsa aqui — duplicava counters.
       void registrarTransacao({
         cervejariaId,
         tipo: 'SALE_COMPLETED',

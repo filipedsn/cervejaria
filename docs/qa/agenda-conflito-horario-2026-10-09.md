@@ -1,4 +1,4 @@
-# Agenda DEV — prevenção de sobreposição por PDV
+﻿# Agenda DEV — prevenção de sobreposição por PDV
 
 > Registro histórico de 09/10/2026: os resultados e URLs públicas abaixo refletem o DEV disponível na data. O DEV oficial atual é local: frontend `http://localhost:5202`, API `http://localhost:3002`. Para repetir hoje, use localhost.
 
@@ -21,7 +21,7 @@ O contrato anterior aceitava `horaFim` ausente e o serviço gravava ocorrências
 - `npm.cmd run build` em `backend`: aprovado.
 - `npm.cmd run build` em `frontend`: aprovado; avisos atuais de tamanho do bundle e importação dinâmica permaneceram.
 - `node scripts/run-agenda-disposable-qa.mjs` em `backend`: **21 verificações aprovadas**, usando PostgreSQL descartável e `buildApp` real. Inclui início igual, sobreposição parcial, contenção, adjacência, edição própria, edição conflitante, cancelamento, regra arquivada, geração alternativa, rollback semanal, retry, duas criações simultâneas, tenant/PDV, permissão, horário ausente e intervalo atravessando meia-noite. O container PostgreSQL temporário foi removido.
-- `npx.cmd playwright test --config=playwright.agenda.config.ts`: **18 testes aprovados**, APIs simuladas, larguras 390px e 768px. Início/término aparecem no formulário; conflito mantém os campos e permite nova tentativa livre. A bateria também cobre LEGACY e permissão.
+- `npx.cmd playwright test --config=e2e/config/playwright.agenda.config.ts`: **18 testes aprovados**, APIs simuladas, larguras 390px e 768px. Início/término aparecem no formulário; conflito mantém os campos e permite nova tentativa livre. A bateria também cobre LEGACY e permissão.
 - Capturas da mensagem no formulário: `docs/evidence/agenda-conflict-mobile.png` e `docs/evidence/agenda-conflict-tablet.png`.
 
 ## DEV e repetição manual

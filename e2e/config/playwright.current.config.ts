@@ -1,12 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
-import { assertTestProdWriteGuard } from './scripts/test-prod-write-guard.mjs';
+import { assertTestProdWriteGuard } from '../../scripts/test-prod-write-guard.mjs';
 
 const baseURL = process.env.E2E_BASE_URL ?? 'http://localhost:5202';
 const apiBase = process.env.E2E_API_BASE ?? 'http://localhost:3002';
 assertTestProdWriteGuard({ apiBase, context: 'current-model E2E runner' });
 
 export default defineConfig({
-  testDir: './e2e/current-model',
+  testDir: '../current-model',
   fullyParallel: false,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
@@ -25,6 +25,7 @@ export default defineConfig({
     ? undefined
     : {
         command: 'npm run dev',
+        cwd: process.cwd(),
         url: `${apiBase}/api/health`,
         reuseExistingServer: true,
         timeout: 120_000,

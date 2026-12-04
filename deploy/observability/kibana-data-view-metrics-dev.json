@@ -3,6 +3,57 @@
     "id": "quiver-metrics-dev",
     "title": "metrics-generic.otel-dev*",
     "name": "Quiver Tap Metrics DEV",
-    "timeFieldName": "@timestamp"
+    "timeFieldName": "@timestamp",
+    "runtimeFieldMap": {
+      "quiver.vendas.valor_reais": {
+        "type": "double",
+        "script": {
+          "source": "if (doc.containsKey('metrics.quiver.vendas.valor_centavos') && doc['metrics.quiver.vendas.valor_centavos'].size() != 0) { emit(doc['metrics.quiver.vendas.valor_centavos'].value / 100.0); }"
+        }
+      },
+      "quiver.nodejs.eventloop_pct": {
+        "type": "double",
+        "script": {
+          "source": "if (doc.containsKey('metrics.nodejs.eventloop.utilization') && doc['metrics.nodejs.eventloop.utilization'].size() != 0) { emit(doc['metrics.nodejs.eventloop.utilization'].value * 100.0); }"
+        }
+      },
+      "quiver.process.cpu_pct": {
+        "type": "double",
+        "script": {
+          "source": "if (doc.containsKey('metrics.process.cpu.utilization') && doc['metrics.process.cpu.utilization'].size() != 0) { emit(doc['metrics.process.cpu.utilization'].value * 100.0); }"
+        }
+      }
+    },
+    "fieldAttrs": {
+      "attributes.cervejaria.slug": { "customLabel": "Empresa" },
+      "attributes.quiver.evento.tipo": { "customLabel": "Tipo de evento" },
+      "metrics.quiver.comandas.fechadas": { "customLabel": "Comandas fechadas" },
+      "metrics.quiver.vendas.valor_centavos": { "customLabel": "Vendas (centavos)" },
+      "quiver.vendas.valor_reais": { "customLabel": "Vendas (R$)" },
+      "metrics.quiver.transacao.total": { "customLabel": "Transações" },
+      "metrics.nodejs.eventloop.utilization": { "customLabel": "Event loop (0–1)" },
+      "quiver.nodejs.eventloop_pct": { "customLabel": "Ocupação do Event loop (%)" },
+      "metrics.process.cpu.utilization": { "customLabel": "CPU processo (0–1)" },
+      "quiver.process.cpu_pct": { "customLabel": "CPU do processo (%)" },
+      "metrics.v8js.memory.heap.used": { "customLabel": "Heap usado" }
+    },
+    "fieldFormats": {
+      "quiver.vendas.valor_reais": {
+        "id": "currency",
+        "params": { "currency": "BRL" }
+      },
+      "quiver.nodejs.eventloop_pct": {
+        "id": "number",
+        "params": { "pattern": "0.0" }
+      },
+      "quiver.process.cpu_pct": {
+        "id": "number",
+        "params": { "pattern": "0.0" }
+      },
+      "metrics.v8js.memory.heap.used": {
+        "id": "bytes",
+        "params": {}
+      }
+    }
   }
 }

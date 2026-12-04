@@ -54,6 +54,10 @@ ops-panel/.env
 deploy/backups/*.sql
 deploy/backups/*/
 !deploy/backups/.gitkeep
+*.dump
+backup-postgres.env
+.env.staging.bak*
+support-analyst-prd.env
 # Snapshots locais criados pelos fluxos de recuperação; podem conter artefatos e configuração de ambiente.
 deploy/backups/prod-*-recovery-*/
 deploy/backups-external/

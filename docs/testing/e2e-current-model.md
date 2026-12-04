@@ -1,6 +1,6 @@
-# E2E — modelo operacional atual
+﻿# E2E — modelo operacional atual
 
-O comando canônico para validar o modelo atual é `npm run test:e2e:current`. Ele usa o projeto Playwright isolado `playwright.current.config.ts`, não depende do `auth.setup.ts` global nem dos usuários `qa-cfg-*`, e cria empresas sintéticas pelo endpoint atual `/api/admin/cervejarias/provision`. Os recursos operacionais (ponto de venda, trailer, produtos, taps e saldos) são criados explicitamente pelos endpoints vigentes. A execução é protegida contra alvo de produção.
+O comando canônico para validar o modelo atual é `npm run test:e2e:current`. Ele usa o projeto Playwright isolado `e2e/config/playwright.current.config.ts`, não depende do `auth.setup.ts` global nem dos usuários `qa-cfg-*`, e cria empresas sintéticas pelo endpoint atual `/api/admin/cervejarias/provision`. Os recursos operacionais (ponto de venda, trailer, produtos, taps e saldos) são criados explicitamente pelos endpoints vigentes. A execução é protegida contra alvo de produção.
 
 ## Cobertura implementada
 

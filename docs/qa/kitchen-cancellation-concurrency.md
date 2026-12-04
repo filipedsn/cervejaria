@@ -1,4 +1,4 @@
-# QA do cancelamento concorrente da cozinha
+﻿# QA do cancelamento concorrente da cozinha
 
 Este QA usa o fluxo HTTP registrado por `buildApp` e um PostgreSQL 17 descartável em contêiner, com o diretório de dados em tmpfs e porta publicada somente em `127.0.0.1`. A URL é validada pelo guarda de QA isolado; o processo remove variáveis de banco e de PROD herdadas antes de iniciar o app. A estrutura vazia é preparada com `prisma db push --skip-generate` usando o schema já commitado. Isso só provisiona o banco efêmero para os testes e não executa QA de migração.
 
@@ -20,7 +20,7 @@ npm run qa:kitchen-cancellation-disposable
 ## Validação executada
 
 - `node scripts/run-kitchen-cancellation-disposable-qa.mjs`: 2/2 cenários de integração passaram; a barreira observou 2 conexões esperando no lock.
-- `npx playwright test e2e/current-model/kitchen-cancellation-feedback.spec.ts --config=playwright.current.config.ts`: 5/5 testes passaram com APIs/realtime simulados, servindo somente o frontend local em `127.0.0.1:5204`.
+- `npx playwright test e2e/current-model/kitchen-cancellation-feedback.spec.ts --config=e2e/config/playwright.current.config.ts`: 5/5 testes passaram com APIs/realtime simulados, servindo somente o frontend local em `127.0.0.1:5204`.
 - `npm run build --prefix frontend`: passou. O Vite mostrou somente os avisos já existentes de chunk grande e import misto de `auth-session.ts`.
 - `npm run build --prefix backend`: passou.
 - O teste transacional usou PostgreSQL 17 em tmpfs, porta local `55439`; contêiner destruído ao final. Não houve acesso a DEV ou PROD.
