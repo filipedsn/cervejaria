@@ -17,6 +17,70 @@ Como conferir: cada chamada leva um `x-correlation-id` próprio. Depois da index
 - nenhuma escrita com frase genérica;
 - nenhum segredo (senha, hash, token).
 
+## Rodada 4 — 2026-12-04: caminhos de sucesso com dado real (base `884eabf5` + correções de frase)
+
+Escopo: o que a rodada 3 só cobriu por recusa ou por teste unitário. Com a autonomia que o usuário deu para o DEV, esta rodada **mudou dados e configurações de verdade**.
+
+- Torneiras ligadas na empresa, chope cadastrado, torneiras criadas, troca e retirada de chope com sucesso.
+- Uma ação real com mais de 300 comandos SQL.
+- Estoque mínimo e configuração da operação com valores novos.
+
+| Item | Resultado |
+|---|---|
+| Chamadas | 54 no roteiro, todas com documento esperado. Mais 2 alterações de configuração feitas numa primeira tentativa interrompida; os documentos delas foram conferidos à parte ("ligou torneiras" e "ligou aviso feito na tela da cozinha · 15 mesa(s)") |
+| Documentos por passo | 1 em todos |
+| Problemas no validador | **0** |
+| Ator | usuário 54 |
+| Recusas por tipo | `http_409` 4 · `http_400` 2 |
+| Segredos nos documentos | 0 |
+| Estado final | 0 caixas abertos, 0 comandas abertas |
+
+O que a rodada mostrou no Kibana:
+
+- **Torneiras:**
+  - "Torneira 3 cadastrada com Sim Chope IPA";
+  - "Tap 1: Sim Chope Pilsen → Sim Chope IPA";
+  - "Chope retirado da tap 2 (tap vazia)";
+  - "Tap 1: vazio → Sim Chope Pilsen";
+  - recusas "Já existe um Tap 1 neste PDV", "Chope inválido para esta empresa" (Água numa torneira) e "A gestão de Trailer não está disponível para o PDV canônico".
+- **Mais de 300 SQL:** um pedido de 60 linhas gerou **549 comandos**. Os 300 primeiros têm parâmetros e horário; os outros **249** aparecem em `app.database.sem_detalhe` e continuam contados por texto na lista de comandos.
+- **Estoque:**
+  - "Estoque mínimo de Água definido em 10" e "… de Refrigerante definido em 6";
+  - "Entrada de 12 no estoque de Água (saldo: 538)";
+  - "Saída de 1 do estoque de Coco (consumo interno) (saldo: 94)", que passa a sair como "(consumo interno; saldo: 94)";
+  - "Estoque de Coco ajustado para 40".
+- **Configuração da operação:** "Configuração da operação alterada: 20 mesa(s)", além das duas da primeira tentativa.
+- **Caixa e comanda:**
+  - "Caixa aberto — troco R$ 80,50";
+  - "Comanda nº 2 aberta — mesa 5";
+  - "Comanda fechada — R$ 520,00 (PIX R$ 520,00)";
+  - "Caixa fechado — divergência R$ 0,00".
+
+Defeitos de frase achados nesta rodada e corrigidos antes da parte B:
+
+| Antes | Depois | Causa |
+|---|---|---|
+| "Tap 2: Sim Chope IPA → Sim Chope Pilsen", numa tap que tinha acabado de ser esvaziada | "Tap 1: vazio → Sim Chope Pilsen" | Sem chope montado, o "anterior" caía no chope do cadastro da torneira. Agora, se a torneira já foi esvaziada no turno ou evento, o anterior é "vazio". A mesma frase volta na resposta da API (turno com trailer) |
+| "Caixa aberto — troco R$ 100.00" | "R$ 80,50" | Valores com ponto em todas as frases de transação. Agora saem com vírgula |
+| "Comanda aberta — Avulsa" | "Comanda nº 2 aberta — mesa 5" | Faltavam o número e a identificação da comanda aberta no balcão |
+| "Estoque entrada de Água" | "Entrada de 12 no estoque de Água (saldo: 538)" | Faltavam a quantidade e o saldo |
+| "Torneira cadastrada" | "Torneira 3 cadastrada com Sim Chope IPA" | Faltavam o número da torneira e o chope |
+
+Dados reais alterados no DEV (de propósito):
+
+- Configuração: torneiras ligadas; aviso de pedido pronto feito na tela da cozinha; 20 mesas.
+- Estoque:
+  - entrada de 50 unidades em 12 produtos sem preparo e de mais 12 de Água;
+  - saída de 1 Coco e ajuste do Coco para 40;
+  - mínimo de 10 para Água e de 6 para Refrigerante.
+- Cadastro:
+  - chopes "Sim Chope Pilsen" e "Sim Chope IPA";
+  - torneiras 1 a 3.
+  - "Sim Pilsen" e "Sim IPA" foram criados pela rota antiga, sem ponto de venda, e depois **desativados**.
+- Movimento: dois turnos de caixa abertos e fechados; comanda nº 1 com o pedido grande, paga (R$ 520,00); comanda nº 2 da mesa 5, cancelada vazia.
+
+Observação: a rota antiga `POST /api/produtos` ainda cria produto sem ponto de venda no modo de PDV único. O app usa `POST /api/operacao/produtos`, que grava o ponto de venda. O produto criado pela rota antiga não serve para torneira.
+
 ## Rodada 3 — 2026-12-04 (base `a3ebf145` + correções desta entrega)
 
 Escopo: o que esta entrega mudou.
@@ -56,11 +120,11 @@ O que a rodada mostrou no Kibana:
   - "Recusado: Trocou o chope de uma torneira · Submódulo de Tap/Chope desativado";
   - "Recusado: Cancelou a solicitação de pagamento · Solicitação pendente não encontrada", que antes saía com acentuação corrompida.
 
-Dados reais: o estoque mínimo e a configuração da operação foram regravados com o **mesmo valor** já existente. A consulta do estoque antes da gravação mostra o valor anterior, também em branco. Nada que não foi criado pela prova mudou.
+Dados reais: o estoque mínimo e a configuração da operação foram regravados com o **mesmo valor** já existente; a rodada 4 os alterou de verdade. A consulta do estoque antes da gravação mostra o valor anterior, também em branco. Nada que não foi criado pela prova mudou.
 
-Não exercitado nesta rodada (coberto por teste unitário):
+Não exercitado nesta rodada (provado depois, na rodada 4):
 
-- troca e retirada de chope com sucesso: a empresa de teste está com o módulo de torneiras desligado;
+- troca e retirada de chope com sucesso: a empresa de teste estava com o módulo de torneiras desligado;
 - SQL acima de 300 comandos numa ação.
 
 ## Rodada 2 — 2026-12-03/04: limpeza pela API

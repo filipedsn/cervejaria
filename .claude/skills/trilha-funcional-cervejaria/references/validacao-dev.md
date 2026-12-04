@@ -32,13 +32,22 @@ Tudo aqui roda **só no DEV**: API `127.0.0.1:3002`, Postgres `localhost:5434` e
 
 Telefones fictícios: prefixo `2790002xxxx` (simulação do dia) e `2790000xxxx` (rodada de 2026-12-04). O Brasil não tem faixa reservada para teste; o prefixo e o nome "Sim …" é que marcam o fictício.
 
-Configuração que muda a prova: a empresa de referência está com o **módulo de torneiras desligado** (troca de chope só dá a recusa "Submódulo de Tap/Chope desativado") e o PDV não tem ranking de chope (`GET /api/ranking/pdv/:id` devolve 404). Para provar uma escrita sobre dado real (estoque mínimo, configuração), regrave o **mesmo valor** lido antes, e registre isso na prova.
+**No DEV a autonomia é total** (decisão do usuário em 2026-12-04): altere valores e configurações das empresas para provar o caminho de sucesso de verdade, em vez de regravar o mesmo valor. Registre na prova o que mudou. Em produção, nada muda sem autorização explícita.
+
+Como a empresa de referência está montada (desde a rodada 4):
+
+- **PDV único** (modo canônico): torneira pertence ao ponto de venda, não a trailer. `POST /api/trailers` devolve 409 e `POST /api/taps` leva `pontoVendaId`.
+- **Torneiras ligadas**, com as taps 1–3 e os chopes "Sim Chope Pilsen" e "Sim Chope IPA".
+- Chope novo se cadastra em `POST /api/operacao/produtos` com o `categoriaPdvId` da categoria Chope. A rota antiga `POST /api/produtos` cria o produto **sem** ponto de venda, e a torneira o recusa ("Chope inválido").
+- O PDV não tinha ranking de chope na rodada 3 (`GET /api/ranking/pdv/:id` devolvia 404).
+
+Para provar o excedente de SQL (mais de 300 comandos numa ação), lance um pedido de 60 linhas de produtos sem preparo: deu 549 comandos, dos quais 249 sem detalhe (`app.database.sem_detalhe`). Antes, dê entrada no estoque desses produtos.
 
 Cada script roda com `node --import ../scripts/node24-tsx-host.mjs --import tsx <script> …`.
 
 A simulação lê o dono das variáveis `SIM_EMAIL` e `SIM_SENHA`. O usuário fornece esses valores. Nunca os grave em arquivo e nunca os repita.
 
-Se já houver caixa aberto, escolha entre operar dentro dele (`--usar-caixa-aberto`) e encerrar o caixa esquecido de forma administrativa (`--encerrar-caixa-esquecido`). Neste último caso, pergunte antes ao usuário se o caixa tiver comandas reais.
+Se já houver caixa aberto, escolha entre operar dentro dele (`--usar-caixa-aberto`) e encerrar o caixa esquecido de forma administrativa (`--encerrar-caixa-esquecido`). Neste último caso, registre na prova as comandas reais que foram canceladas.
 
 Notas sobre o comportamento do roteiro:
 
@@ -48,7 +57,7 @@ Notas sobre o comportamento do roteiro:
 ## 3. Conferir no Elastic DEV
 
 - O índice é `logs-functional.otel-dev`. Os documentos chegam em lote, de 30 a 60 segundos depois. Consulte em laço.
-- Busque por janela de tempo (`@timestamp >= now-20m`, `size` até alguns milhares) e cruze por `attributes.correlationId` localmente. A busca `terms` direta por esse campo não devolveu resultado.
+- Busque com `terms` em `attributes.correlationId`, passando os ids do roteiro (funcionou na rodada 4). Outra opção é buscar por janela de tempo (`@timestamp >= now-20m`) e cruzar os ids localmente. Se faltar documento, espere o lote seguinte e repita a busca.
 - A credencial do Elastic DEV está em `deploy/observability/.env.observability`. Leia-a no script, sem imprimir.
 - Valide com o script da skill `functional-observability`:
   ```bash
@@ -70,7 +79,7 @@ Notas sobre o comportamento do roteiro:
 4. O fechamento do caixa exige zero comandas abertas e zero pedidos de cozinha pendentes:
    - fechamento normal: `POST /api/operacao/caixa/fechar`, com os valores contados;
    - caixa esquecido de outro dia: `POST /api/operacao/caixa/sessoes/:id/encerramento-administrativo`, com `motivo`. Não pede contagem e deixa a conferência financeira pendente.
-5. Antes de alterar qualquer comanda ou caixa que **não** seja da simulação, pergunte ao usuário.
+5. No DEV não é preciso perguntar antes de alterar comanda ou caixa que não seja da simulação, mas registre na prova o que foi alterado.
 6. Confira no Elastic que as ações de limpeza também viraram um documento cada.
 
 ## 5. Registrar a prova

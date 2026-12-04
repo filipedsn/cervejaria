@@ -23,12 +23,14 @@ Toda requisição de negócio gera **um** documento no índice `logs-functional.
 
 Exemplos reais de fato:
 
-- "Caixa aberto com troco inicial de R$ 100,00"
+- "Caixa aberto — troco R$ 100,00"
 - "Pedido nº 140 feito pelo portal na comanda nº 32 — 2 item(ns)"
 - "Cancelado 1× Água da comanda nº 4"
 - "Pagamento recebido (PIX R$ 31,00)"
-- "Tap 3: Pilsen → IPA"
+- "Tap 3: Pilsen → IPA" e "Tap 1: vazio → Pilsen"
 - "Quantidade de Água aumentada de 1 para 3 na comanda nº 4"
+- "Entrada de 12 no estoque de Água (saldo: 538)"
+- "Comanda nº 2 aberta — mesa 5"
 - "Recusado: Fechou comanda · Esta comanda já foi fechada"
 
 ## Cobertura por área
