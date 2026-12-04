@@ -171,6 +171,10 @@ const ROUTE_ENTITY: Record<string, string> = {
   clientes: 'cliente', cliente: 'cliente',
   movimentos: 'caixa_movimento', movimento: 'caixa_movimento',
   eventos: 'evento', evento: 'evento',
+  'contas-pendentes': 'conta_pendente', conta: 'conta_pendente',
+  agendas: 'agenda', agenda: 'agenda', ocorrencias: 'agenda_ocorrencia',
+  cardapios: 'cardapio', opcionais: 'opcional', categorias: 'categoria',
+  usuarios: 'usuario', taps: 'tap', tap: 'tap',
 };
 
 /** `/api/operacao/comandas/:id/pedidos` + `{id}` → comanda; `:pedidoId` → pedido. */
@@ -187,6 +191,13 @@ export function addRouteEntities(scope: ActionScope, route: string, params: unkn
     const entity = ROUTE_ENTITY[key ?? ''];
     if (entity) addActionEntity(entity, value, scope);
   });
+}
+
+/** Login: quem entrou vira o autor da ação (só no documento funcional; o contexto da requisição não muda). */
+export function withActionIdentity(ctx: TelemetryContext, scope: ActionScope): TelemetryContext {
+  if (!scope.identity || ctx.actor.type !== 'anonymous') return ctx;
+  const { actor, cervejariaId, slug } = scope.identity;
+  return { ...ctx, actor, cervejariaId: ctx.cervejariaId ?? cervejariaId, slug: slug ?? ctx.slug };
 }
 
 /** Objetos padrão, entidades da rota e catálogo. Idempotente. */
@@ -318,9 +329,10 @@ export function registerAuditHooks(
       await settleAction(functionalScope);
       // Empresa, sessão de caixa e cliente da comanda, para o suporte (fora do SQL da ação).
       prepareFunctionalScope(functionalScope, request, request.method, functionalRoute);
-      await enrichAction(ctx, functionalScope, enrichmentLookup);
-      runWithTelemetryContext(ctx, () => {
-        emitFunctional(buildFunctionalForRequest(ctx, functionalScope, request, request.method, functionalRoute, functionalStatus, functionalElapsed, functionalTraceId));
+      const actionCtx = withActionIdentity(ctx, functionalScope);
+      await enrichAction(actionCtx, functionalScope, enrichmentLookup);
+      runWithTelemetryContext(actionCtx, () => {
+        emitFunctional(buildFunctionalForRequest(actionCtx, functionalScope, request, request.method, functionalRoute, functionalStatus, functionalElapsed, functionalTraceId));
       });
     }
   });

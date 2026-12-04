@@ -18,6 +18,9 @@ A coluna **Pessoal** marca campos que podem conter dado pessoal (nome, telefone,
 | Tudo de um cliente | **Cliente** ou **Telefone do cliente** — `attributes.app.cliente.telefone : "27999990000"` |
 | O que um funcionário fez | **Usuário** — `attributes.user.name : "Nome"` |
 | Só o que deu errado | **Resultado** — `not attributes.app.action.result : "accepted"` |
+| Tentativas de login recusadas | **Resultado do login** — `attributes.app.login.resultado : "recusado"` |
+| Tudo de um membro da equipe (inclusive senha) | **Membro da equipe (id)** — `attributes.app.entity.usuario : "<id>"` |
+| Recebimentos de fiado | **Ação** — `attributes.app.action.name : "conta_pendente.receber"` |
 | Todos os cancelamentos | **Tipo de cancelamento** existe — `attributes.app.cancelamento.tipo : *` |
 | Cancelamentos que a cozinha/bar ainda não confirmou | `attributes.app.cancelamento.tipo : "pendente"` e depois procure o `confirmado` do mesmo **Item da comanda (id)** |
 | Ações lentas ou com muito SQL | **Duração (ms)** > 1000, **Qtd. de SQL** > 50, **Maior repetição de SQL** > 10 |
@@ -67,6 +70,14 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 | **Item da comanda (id)** | `attributes.app.entity.item_comanda` | Id do item lançado na comanda. | Alterar ou cancelar item. |  |  |
 | **Movimento de caixa (id)** | `attributes.app.entity.caixa_movimento` | Id da sangria/suprimento. | Movimentos de caixa. |  |  |
 | **Evento (id)** | `attributes.app.entity.evento` | Id do evento (modo evento). | Ações do modo evento. |  |  |
+| **Conta pendente (id)** | `attributes.app.entity.conta_pendente` | Id da conta pendente (fiado) criada ao fechar a comanda deixando o saldo para depois. | Recebimento de conta pendente. |  |  |
+| **Agenda (id)** | `attributes.app.entity.agenda` | Id da agenda operacional (repetição de turnos/eventos). | Ações da agenda. |  |  |
+| **Ocorrência da agenda (id)** | `attributes.app.entity.agenda_ocorrencia` | Id de um dia gerado pela agenda. | Cancelar, restaurar ou criar ocorrência. |  |  |
+| **Cardápio (id)** | `attributes.app.entity.cardapio` | Id do cardápio. | Ações de cardápio. |  |  |
+| **Opcional (id)** | `attributes.app.entity.opcional` | Id do opcional (adicional) de produto. | Ações de opcionais. |  |  |
+| **Categoria (id)** | `attributes.app.entity.categoria` | Id da categoria de produto. | Ações de categoria. |  |  |
+| **Membro da equipe (id)** | `attributes.app.entity.usuario` | Id do usuário tocado pela ação (cadastro, permissões, login, redefinição de senha). Quem fez a ação está em Usuário. | Equipe, login e senha. |  |  |
+| **Torneira (id)** | `attributes.app.entity.tap` | Id da torneira de chope. | Trocar, remover ou ativar chope. |  |  |
 
 ### Cliente
 
@@ -88,6 +99,16 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 | **Estoque devolvido** | `attributes.app.cancelamento.estoque_estornado` | true quando o cancelamento devolveu o produto ao estoque. | Cancelamento de item entregue. |  |  |
 | **Valor retirado (R$)** | `attributes.app.cancelamento.valor_retirado` | Quanto saiu do total da comanda. | Cancelamento de item entregue. |  |  |
 | **Pedido cancelado junto** | `attributes.app.cancelamento.pedido_cancelado` | true quando o item cancelado era o último ativo e o pedido inteiro virou CANCELADO. | Cancelamento de item. |  |  |
+
+### Login e senha
+
+| Rótulo | Campo | O que é | Quando aparece | Exemplo | Pessoal |
+|---|---|---|---|---|---|
+| **Resultado do login** | `attributes.app.login.resultado` | entrou ou recusado. | Login. | `recusado` |  |
+| **Motivo da recusa do login** | `attributes.app.login.motivo` | e-mail ou senha não conferem, ou empresa inativa. A tela mostra a mesma mensagem genérica. | Login recusado. |  |  |
+| **E-mail digitado** | `attributes.app.login.email` | E-mail digitado no login recusado ou no esqueci a senha (pode não existir no cadastro). | Login recusado e esqueci a senha. |  | sim |
+| **E-mail cadastrado** | `attributes.app.senha.usuario_encontrado` | true quando o e-mail do esqueci a senha pertence a um usuário. A tela responde igual nos dois casos. | Esqueci a senha. |  |  |
+| **Link enviado** | `attributes.app.senha.email_enviado` | true quando o e-mail com o link de redefinição saiu; false quando o envio falhou. | Esqueci a senha com e-mail cadastrado. |  |  |
 
 ### Conteúdo
 
@@ -167,6 +188,19 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 
 | Código | Significado |
 |---|---|
+| `agenda.agendar` | Criou agendamento |
+| `agenda.alterar` | Alterou agenda |
+| `agenda.arquivar` | Arquivou agenda |
+| `agenda.ativar` | Salvou e ativou agenda |
+| `agenda.cancelar_ocorrencia` | Cancelou um dia da agenda |
+| `agenda.criar` | Criou agenda |
+| `agenda.criar_ocorrencia` | Criou um dia avulso na agenda |
+| `agenda.gerar_ocorrencias` | Gerou os dias da agenda |
+| `agenda.interromper` | Interrompeu agenda |
+| `agenda.listar_arquivadas` | Listou agendas arquivadas |
+| `agenda.listar_ocorrencias` | Consultou a agenda |
+| `agenda.restaurar_ocorrencia` | Restaurou um dia da agenda |
+| `agenda.retomar` | Retomou agenda |
 | `bar.avancar_pedido` | Bar avançou o pedido |
 | `bar.confirmar_cancelamento` | Bar confirmou cancelamento de item |
 | `bar.confirmar_cancelamento_pedido` | Bar confirmou o cancelamento do pedido inteiro |
@@ -185,6 +219,21 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `caixa.registrar_movimento` | Registrou sangria ou suprimento |
 | `caixa.remover_chope` | Removeu o chope de uma torneira |
 | `caixa.trocar_chope` | Trocou o chope de uma torneira |
+| `cardapio.alterar` | Alterou cardápio |
+| `cardapio.ativar_desativar` | Ativou ou desativou cardápio |
+| `cardapio.consultar` | Abriu os detalhes do cardápio |
+| `cardapio.consultar_catalogo` | Consultou o catálogo do cardápio |
+| `cardapio.criar` | Criou cardápio |
+| `cardapio.excluir` | Excluiu cardápio |
+| `cardapio.listar` | Listou cardápios |
+| `cliente.alterar` | Alterou cadastro do cliente |
+| `cliente.buscar_ou_criar` | Identificou cliente pelo telefone (cria se não existe) |
+| `cliente.consultar` | Abriu o cadastro do cliente |
+| `cliente.consultar_historico` | Consultou o histórico do cliente |
+| `cliente.criar` | Cadastrou cliente |
+| `cliente.excluir` | Excluiu cliente |
+| `cliente.listar` | Listou clientes |
+| `cliente.unir` | Uniu cadastros duplicados do cliente |
 | `comanda_evento.cancelar` | Cancelou a comanda (modo evento) |
 | `comanda_evento.cancelar_item` | Cancelou item da comanda (modo evento) |
 | `comanda.abrir` | Abriu comanda |
@@ -202,30 +251,104 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `comanda.filtrar` | Listou comandas |
 | `comanda.lancar_itens` | Lançou itens na comanda |
 | `comanda.vincular_cliente` | Associou cliente à comanda |
+| `configuracao.alterar_alerta_balcao` | Alterou o alerta de balcão do portal |
+| `configuracao.alterar_capacidades` | Alterou capacidades da operação (cozinha, bar, estoque…) |
+| `configuracao.alterar_categorias_portal` | Alterou as categorias do portal |
+| `configuracao.alterar_chave_pix` | Alterou a chave PIX |
+| `configuracao.alterar_marca` | Alterou a marca (cores e textos) |
+| `configuracao.alterar_modo_operacao` | Alterou o modo de operação |
+| `configuracao.alterar_modulos` | Alterou módulos da operação |
 | `configuracao.alterar_operacao` | Alterou as configurações da operação |
+| `configuracao.consultar_alerta_balcao` | Consultou o alerta de balcão do portal |
+| `configuracao.consultar_categorias_portal` | Consultou as categorias do portal |
+| `configuracao.consultar_contexto` | Carregou a configuração da operação (ao abrir o sistema) |
+| `configuracao.consultar_marca` | Consultou a marca (logo e cores) |
 | `configuracao.consultar_operacao` | Consultou as configurações da operação |
+| `configuracao.enviar_fundo_portal` | Enviou fundo do portal |
+| `configuracao.enviar_logo` | Enviou logo |
+| `configuracao.extrair_cores` | Extraiu as cores do logo |
+| `configuracao.remover_fundo_portal` | Removeu fundo do portal |
+| `conta_pendente.consultar_resumo` | Consultou o resumo de recebimentos de contas pendentes |
+| `conta_pendente.listar` | Listou contas pendentes |
+| `conta_pendente.receber` | Recebeu pagamento de conta pendente |
 | `cozinha.avancar_pedido` | Cozinha avançou o pedido |
 | `cozinha.confirmar_cancelamento` | Cozinha confirmou cancelamento de item |
 | `cozinha.confirmar_cancelamento_pedido` | Cozinha confirmou o cancelamento do pedido inteiro |
 | `cozinha.consultar_fila` | Consultou a fila da cozinha |
 | `cozinha.solicitar_cancelamento_pedido` | Pediu o cancelamento de um pedido inteiro da cozinha |
+| `dashboard.consultar` | Abriu o dashboard |
+| `dashboard.consultar_empresa` | Abriu o dashboard da empresa |
+| `dashboard.consultar_produtos` | Consultou o ranking de produtos do dashboard |
+| `equipe.alterar_permissoes` | Alterou permissões de membro da equipe |
+| `equipe.cadastrar` | Cadastrou membro da equipe |
+| `equipe.listar` | Listou a equipe |
 | `estoque.ajuste` | Ajustou o estoque |
 | `estoque.consultar` | Consultou o estoque |
 | `estoque.definir_minimo` | Definiu o estoque mínimo |
 | `estoque.entrada` | Deu entrada no estoque |
 | `estoque.saida` | Deu saída no estoque |
+| `evento_caixa.abrir` | Abriu o caixa do evento |
+| `evento_caixa.consultar` | Consultou o caixa do evento |
+| `evento_caixa.fechar` | Fechou o caixa do evento |
+| `evento_caixa.registrar_movimento` | Registrou sangria ou suprimento no caixa do evento |
+| `evento_conta_pendente.listar` | Listou contas pendentes do evento |
+| `evento_conta_pendente.receber` | Recebeu pagamento de conta pendente do evento |
+| `evento.alterar` | Alterou evento |
+| `evento.alterar_cardapio` | Alterou o cardápio do evento |
+| `evento.ativar_tap` | Ativou ou desativou torneira do evento |
+| `evento.cancelar_agendamento` | Cancelou o agendamento do evento |
+| `evento.consultar` | Abriu os detalhes do evento |
+| `evento.consultar_ativo` | Consultou o evento ativo |
+| `evento.consultar_cardapio` | Consultou o cardápio do evento |
+| `evento.consultar_dashboard` | Abriu o dashboard do evento |
+| `evento.consultar_resumo` | Consultou o resumo executivo do evento |
+| `evento.criar` | Criou evento |
+| `evento.excluir` | Excluiu evento |
+| `evento.exportar_transacoes` | Exportou as transações do evento (CSV) |
+| `evento.fechar` | Encerrou evento |
+| `evento.iniciar` | Iniciou evento |
+| `evento.listar` | Listou eventos |
+| `evento.listar_ativos` | Listou eventos ativos |
+| `evento.listar_taps` | Listou as torneiras do evento |
+| `evento.listar_transacoes` | Listou as transações do evento |
+| `evento.reabrir` | Reabriu evento |
+| `evento.remover_chope` | Removeu o chope de uma torneira do evento |
+| `evento.reverter_para_agendado` | Voltou o evento para agendado |
+| `evento.trocar_chope` | Trocou o chope de uma torneira do evento |
+| `opcional.alterar` | Alterou opcional |
+| `opcional.criar` | Criou opcional |
+| `opcional.excluir` | Excluiu opcional |
+| `opcional.listar` | Listou opcionais |
 | `pedido_portal.recusar` | Recusou pedido do portal do cliente (modo evento) |
+| `ponto_venda.criar` | Criou ponto de venda |
+| `ponto_venda.listar` | Listou pontos de venda |
 | `produto.alterar` | Alterou produto |
+| `produto.alterar_categoria` | Alterou categoria de produto |
+| `produto.ativar_desativar` | Ativou ou desativou produto |
+| `produto.consultar` | Abriu os detalhes do produto |
+| `produto.consultar_combo` | Consultou a composição do combo |
+| `produto.consultar_opcionais` | Consultou os opcionais do produto |
+| `produto.consultar_ordem_categorias` | Consultou a ordem das categorias |
+| `produto.converter_combo` | Converteu produto em combo |
 | `produto.criar` | Cadastrou produto |
 | `produto.criar_categoria` | Criou categoria de produto |
+| `produto.definir_combo` | Alterou a composição do combo |
+| `produto.definir_opcionais` | Definiu os opcionais do produto |
 | `produto.excluir` | Excluiu produto |
+| `produto.excluir_categoria` | Excluiu categoria de produto |
 | `produto.listar` | Listou produtos |
 | `produto.listar_categorias` | Listou categorias de produto |
+| `produto.ordenar_categorias` | Mudou a ordem das categorias |
+| `senha.redefinir` | Redefiniu a senha pelo link |
+| `senha.solicitar_redefinicao` | Pediu link para redefinir a senha |
+| `sessao.consultar` | Conferiu a sessão (quem está logado) |
 | `sessao.login` | Entrou no sistema |
 | `sessao.logout` | Saiu do sistema |
+| `venda_avulsa.registrar` | Registrou venda avulsa (sem comanda aberta) |
+| `venda_avulsa.registrar_evento` | Registrou venda avulsa (modo evento) |
 
 ## Dados pessoais
 
-Nome e telefone do cliente, nome e e-mail do usuário e o motivo do cancelamento ficam visíveis por decisão de produto (2026-12-03). Senha, token, CPF/CNPJ,
+Nome e telefone do cliente, nome e e-mail do usuário, o e-mail digitado no login/esqueci a senha e o motivo do cancelamento ficam visíveis por decisão de produto (2026-12-03). Senha, token (inclusive o link de redefinição), CPF/CNPJ,
 cartão, endereço e observação são mascarados como `[REDACTED]` em **Dados enviados**, **Resposta** e **SQL executado**.
 Retenção do índice e acesso ao Kibana de produção: pendentes (P2-10).

@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import cookie from '@fastify/cookie';
 import Fastify from 'fastify';
-import { registerAuditHooks } from '../audit-hooks.js';
+import { registerAuditHooks, withActionIdentity } from '../audit-hooks.js';
 import { registerCorrelationContext } from '../correlation-context.js';
 import { actionSpecFor, applyActionCatalog, catalogActionNames, pickPath } from './action-catalog.js';
 import { ACTION_LABELS, CANCEL_SCENARIOS, FIELD_DICTIONARY, KIBANA_DESCRIPTION_MAX, kibanaDescription } from './field-dictionary.js';
 import { formatSemanticFact } from '../audit/semantic-fact.js';
 import { fraseCancelamentoItem, registrarCancelamentoComanda, registrarCancelamentoItem } from './cancelamento.js';
 import { enrichAction, type EnrichmentLookup } from './action-enrichment.js';
+import { registrarLogin, registrarLoginRecusado, registrarPedidoRedefinicao, registrarSenhaRedefinida } from './auth-trail.js';
 import { addActionEntity, createActionScope, currentActionScope, recordExecution, settleAction, setActionFilters, setActionName, trackActionWork, type CapturedExecution } from './action-scope.js';
 import { buildDatabaseSection, buildFunctionalDocument, readableSqlScript, routeActionName, type FunctionalDocument } from './functional-document.js';
 
@@ -411,4 +412,114 @@ test('dicionário: cenários de cancelamento cobrem todos os tipos e as frases d
   recusado.objects.output = { type: 'y', data: { error: 'Este item já está em cancelamento' }, bytes: 1 } as never;
   applyActionCatalog(recusado, 'DELETE', '/api/operacao/comandas/:comandaId/itens/:itemId');
   assert.equal(ex('recusado'), recusado.description);
+});
+
+/** Rotas das áreas pedidas (contas pendentes, venda avulsa, estoque, catálogo, agenda, clientes, dashboard, configurações/equipe, eventos, login/senha). */
+const ROTAS_DAS_AREAS = `
+POST /api/auth/login|POST /api/auth/forgot-password|POST /api/auth/reset-password|POST /api/auth/logout|GET /api/auth/me
+GET /api/operacao/contas-pendentes|GET /api/operacao/contas-pendentes/resumo|POST /api/operacao/contas-pendentes/:id/pagamentos
+POST /api/operacao/vendas|POST /api/vendas-avulsas
+GET /api/operacao/estoque|POST /api/operacao/estoque/entrada|POST /api/operacao/estoque/saida|POST /api/operacao/estoque/ajuste|PUT /api/operacao/estoque/minimo
+GET /api/operacao/cardapios|POST /api/operacao/cardapios|PUT /api/operacao/cardapios/:id|PATCH /api/operacao/cardapios/:id/ativo|DELETE /api/operacao/cardapios/:id
+GET /api/cardapios|POST /api/cardapios|PUT /api/cardapios/:id|PATCH /api/cardapios/:id/ativo|DELETE /api/cardapios/:id
+GET /api/operacao/produtos|POST /api/operacao/produtos|PUT /api/operacao/produtos/:id|DELETE /api/operacao/produtos/:id|PUT /api/operacao/produtos/:id/combo
+POST /api/operacao/produtos/opcionais|PUT /api/operacao/produtos/categorias/:id|PUT /api/operacao/produtos/categorias/ordem
+GET /api/produtos|POST /api/produtos|PUT /api/produtos/:id|PATCH /api/produtos/:id/ativo|DELETE /api/produtos/:id|POST /api/produtos/opcionais
+GET /api/operacao/agenda/ocorrencias|POST /api/operacao/agenda/agendas|PATCH /api/operacao/agenda/agendas/:agendaId|POST /api/operacao/agenda/agendas/:id/arquivar
+POST /api/operacao/agenda/agendamentos|POST /api/operacao/agenda/ocorrencias/:id/cancelar|POST /api/operacao/agenda/ocorrencias/:id/restaurar|POST /api/operacao/agenda/agendas/:agendaId/gerar
+GET /api/clientes|GET /api/clientes/:id|POST /api/clientes|PATCH /api/clientes/:id|POST /api/clientes/:id/unir|DELETE /api/clientes/:id|POST /api/clientes/find-or-create
+GET /api/operacao/dashboard|GET /api/operacao/dashboard/produtos|GET /api/cervejaria/dashboard
+GET /api/usuarios|POST /api/usuarios|PATCH /api/usuarios/:id/permissoes-operacao|PATCH /api/operacao/config|PATCH /api/operacao/capacidades|POST /api/operacao/pontos-venda
+PATCH /api/cervejaria/branding|PATCH /api/cervejaria/chave-pix|PATCH /api/cervejaria/operacao|PATCH /api/cervejaria/configuracao-operacional
+GET /api/eventos|POST /api/eventos|PATCH /api/eventos/:id|POST /api/eventos/:id/iniciar|PATCH /api/eventos/:id/fechar|PATCH /api/eventos/:id/reabrir|DELETE /api/eventos/:id
+GET /api/eventos/:eventoId/caixa|POST /api/eventos/:eventoId/caixa/abrir|POST /api/eventos/:eventoId/caixa/fechar|GET /api/eventos/:eventoId/contas-pendentes
+POST /api/eventos/:eventoId/contas-pendentes/:contaId/pagamentos
+`.trim().split(/[|\n]/).map((r) => r.trim()).filter(Boolean);
+
+test('cobertura: toda rota das áreas pedidas tem nome de negócio no catálogo e tradução', () => {
+  const semNome = ROTAS_DAS_AREAS.filter((r) => { const [m, route] = r.split(' '); return !actionSpecFor(m!, route!); });
+  assert.deepEqual(semNome, []);
+  const semTraducao = ROTAS_DAS_AREAS.map((r) => { const [m, route] = r.split(' '); return actionSpecFor(m!, route!)!.name; }).filter((n) => !ACTION_LABELS[n]);
+  assert.deepEqual(semTraducao, []);
+});
+
+test('catálogo das áreas: frase com o nome do objeto, venda avulsa liga comanda e pedidos, fiado liga comanda e cliente', () => {
+  const produto = createActionScope('p');
+  produto.objects.output = { data: { id: 'pr1', nome: 'Chope IPA 500ml' } } as never;
+  applyActionCatalog(produto, 'POST', '/api/produtos');
+  assert.equal(produto.name, 'produto.criar');
+  assert.equal(produto.description, 'Produto cadastrado: Chope IPA 500ml');
+  assert.deepEqual(produto.entities.produto, ['pr1']);
+
+  const cliente = createActionScope('c');
+  cliente.objects.output = { data: { cliente: { id: 'cl1', nome: 'Ana Teste' }, comandasAtualizadas: [] } } as never;
+  applyActionCatalog(cliente, 'PATCH', '/api/clientes/:id');
+  assert.equal(cliente.description, 'Cliente alterado: Ana Teste');
+
+  const excluir = createActionScope('x');
+  applyActionCatalog(excluir, 'DELETE', '/api/eventos/:id');
+  assert.equal(excluir.description, 'Evento excluído');
+
+  const inativar = createActionScope('i');
+  inativar.objects.input = { data: { ativo: false } } as never;
+  inativar.objects.output = { data: { nome: 'Cardápio de inverno' } } as never;
+  applyActionCatalog(inativar, 'PATCH', '/api/operacao/cardapios/:id/ativo');
+  assert.equal(inativar.description, 'Cardápio desativado: Cardápio de inverno');
+
+  const venda = createActionScope('v');
+  venda.objects.input = { data: { pontoVendaId: 'pv1' } } as never;
+  venda.objects.output = { data: { id: 'cm1', pedidos: [{ id: 'pd1' }, { id: 'pd2' }] } } as never;
+  applyActionCatalog(venda, 'POST', '/api/operacao/vendas');
+  assert.equal(venda.name, 'venda_avulsa.registrar');
+  assert.deepEqual(venda.entities.comanda, ['cm1']);
+  assert.deepEqual(venda.entities.pedido, ['pd1', 'pd2']);
+
+  const fiado = createActionScope('f');
+  fiado.objects.output = { data: { conta: { id: 'ct1', comanda: { id: 'cm2' }, cliente: { id: 'cl2' } }, classificacao: 'CAIXA' } } as never;
+  applyActionCatalog(fiado, 'POST', '/api/operacao/contas-pendentes/:id/pagamentos');
+  assert.deepEqual(fiado.entities.comanda, ['cm2']);
+  assert.deepEqual(fiado.entities.cliente, ['cl2']);
+
+  const recusa = createActionScope('r');
+  recusa.objects.output = { data: { error: 'Já existe cliente com este telefone' } } as never;
+  applyActionCatalog(recusa, 'POST', '/api/clientes');
+  assert.equal(recusa.description, 'Recusado: Cadastrou cliente · Já existe cliente com este telefone');
+});
+
+test('login: quem entrou vira o autor; recusa e esqueci a senha sem senha nem token', () => {
+  const login = createActionScope('l');
+  registrarLogin({ id: 'u1', nome: 'Maria Dona', email: 'maria@example.test', papel: 'DONO', cervejariaId: 'cv1', cervejaria: { slug: 'cerv' } }, login);
+  assert.deepEqual(login.facts, ['Login de Maria Dona (dono)']);
+  assert.equal(login.labels['app.login.resultado'], 'entrou');
+  const anon = { slug: 'unknown', env: 'dev', actor: { type: 'anonymous' } } as const;
+  const ctx = withActionIdentity(anon, login);
+  assert.equal(ctx.actor.name, 'Maria Dona');
+  assert.equal(ctx.cervejariaId, 'cv1');
+  assert.equal(ctx.slug, 'cerv');
+  // Sessão já autenticada não é trocada.
+  const logado = { slug: 'x', env: 'dev', actor: { type: 'usuario', id: 'u9' } } as const;
+  assert.equal(withActionIdentity(logado, login), logado);
+
+  const recusado = createActionScope('r');
+  registrarLoginRecusado('credenciais_invalidas', { email: ' Fulano@Example.test ' }, recusado);
+  assert.equal(recusado.facts[0], 'Login recusado para fulano@example.test: e-mail ou senha não conferem');
+  assert.equal(recusado.labels['app.login.email'], 'fulano@example.test');
+  assert.equal(recusado.identity, undefined);
+
+  const naoExiste = createActionScope('n');
+  registrarPedidoRedefinicao({ email: 'ninguem@example.test', emailEnviado: false }, naoExiste);
+  assert.equal(naoExiste.facts[0], 'Pedido de redefinição de senha para ninguem@example.test · e-mail não cadastrado, nada enviado');
+  assert.equal(naoExiste.labels['app.senha.usuario_encontrado'], false);
+  assert.equal(naoExiste.labels['app.senha.email_enviado'], undefined);
+
+  const enviado = createActionScope('e');
+  registrarPedidoRedefinicao({ email: 'maria@example.test', usuarioId: 'u1', emailEnviado: true }, enviado);
+  assert.match(enviado.facts[0]!, /link enviado por e-mail$/);
+  assert.deepEqual(enviado.entities.usuario, ['u1']);
+
+  const reset = createActionScope('s');
+  registrarSenhaRedefinida('u1', reset);
+  assert.deepEqual(reset.facts, ['Senha redefinida pelo link do e-mail']);
+  const tudo = JSON.stringify([login, recusado, naoExiste, enviado, reset].map((sc) => [sc.facts, sc.labels]));
+  assert.doesNotMatch(tudo, /token|senha123|\$2b\$/i);
 });

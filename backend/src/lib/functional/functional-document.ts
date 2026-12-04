@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { redactSqlLiterals, redactSqlParams } from '../audit/sql-param-redaction.js';
 import type { TelemetryContext } from '../telemetry-context.js';
 import type { ActionScope, CapturedExecution } from './action-scope.js';
+import { ACTION_LABELS } from './field-dictionary.js';
 import { typeName } from './object-snapshot.js';
 import { sqlFingerprint, sqlOperation, sqlTables } from './sql-fingerprint.js';
 
@@ -254,7 +255,7 @@ export function buildFunctionalDocument(input: {
   const factsText = input.facts.join(' · ');
   const message = factsText
     || scope.description
-    || `${name} · ${screen ?? http.route} · ${http.statusCode} · ${scope.totalExecutions} comando(s) SQL`;
+    || `${ACTION_LABELS[name] ?? name} · ${screen ?? http.route} · ${http.statusCode} · ${scope.totalExecutions} comando(s) SQL`;
 
   const body: Record<string, unknown> = {
     app: {

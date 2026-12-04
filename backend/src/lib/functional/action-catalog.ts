@@ -1,5 +1,6 @@
 import { addActionEntity, setActionLabel, type ActionScope } from './action-scope.js';
 import { ACTION_LABELS } from './field-dictionary.js';
+import { AREA_CATALOG, nomeDoObjeto } from './action-catalog-areas.js';
 
 /**
  * Catálogo das ações de negócio por rota (TAP-209): nome funcional (objeto.verbo),
@@ -85,6 +86,7 @@ function numero(v: unknown): string {
 }
 
 const CATALOG: Record<string, ActionSpec> = {
+  ...AREA_CATALOG,
   'POST /api/auth/login': { name: 'sessao.login' },
   'POST /api/auth/logout': { name: 'sessao.logout' },
 
@@ -150,10 +152,14 @@ const CATALOG: Record<string, ActionSpec> = {
     entities: [out('produto', 'id')],
     describe: ({ output }) => (get(output, 'nome') ? `Produto cadastrado: ${String(get(output, 'nome'))}` : undefined),
   },
-  'PUT /api/operacao/produtos/:id': { name: 'produto.alterar' },
-  'DELETE /api/operacao/produtos/:id': { name: 'produto.excluir' },
+  'PUT /api/operacao/produtos/:id': { name: 'produto.alterar', describe: (o) => `Produto alterado${nomeDoObjeto(o) ? `: ${nomeDoObjeto(o)}` : ''}` },
+  'DELETE /api/operacao/produtos/:id': { name: 'produto.excluir', describe: () => 'Produto excluído' },
   'GET /api/operacao/produtos/categorias': { name: 'produto.listar_categorias' },
-  'POST /api/operacao/produtos/categorias': { name: 'produto.criar_categoria' },
+  'POST /api/operacao/produtos/categorias': {
+    name: 'produto.criar_categoria',
+    entities: [out('categoria', 'id')],
+    describe: (o) => `Categoria criada${nomeDoObjeto(o) ? `: ${nomeDoObjeto(o)}` : ''}`,
+  },
 };
 
 /** Todos os nomes de ação do catálogo (para o dicionário de dados). */

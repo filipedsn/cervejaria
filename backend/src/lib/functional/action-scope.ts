@@ -1,4 +1,4 @@
-import { getTelemetryContext } from '../telemetry-context.js';
+import { getTelemetryContext, type TelemetryActor } from '../telemetry-context.js';
 import { snapshotObject, type ObjectSnapshot } from './object-snapshot.js';
 
 /**
@@ -41,6 +41,8 @@ export type ActionScope = {
   entities: Record<string, string[]>;
   /** Rótulos legíveis resolvidos depois da resposta (empresa.name, app.cliente.nome…), viram atributos. */
   labels: Record<string, ActionLabelValue>;
+  /** Quem fez, quando a sessão nasce na própria ação (login): o pedido chegou anônimo. */
+  identity?: { actor: TelemetryActor; cervejariaId?: string; slug?: string };
   /** Trabalho da ação que termina depois da resposta (ex.: `void registrarTransacao(...)`). */
   pending: Set<Promise<unknown>>;
   /** Comandos SQL em andamento atribuídos à ação. */
@@ -155,4 +157,17 @@ export async function settleAction(scope: ActionScope, { quietMs = 40, maxMs = 3
     if (scope.inflight === 0 && idle >= quietMs) return;
     await sleep(Math.min(quietMs, deadline - now));
   }
+}
+
+/** Login: a ação passa a mostrar quem entrou e em qual empresa (o contexto da requisição era anônimo). */
+export function setActionIdentity(
+  identity: { actor: TelemetryActor; cervejariaId?: string | null; slug?: string | null },
+  scope: ActionScope | undefined = currentActionScope(),
+): void {
+  if (!scope) return;
+  scope.identity = {
+    actor: identity.actor,
+    ...(identity.cervejariaId ? { cervejariaId: identity.cervejariaId } : {}),
+    ...(identity.slug ? { slug: identity.slug } : {}),
+  };
 }

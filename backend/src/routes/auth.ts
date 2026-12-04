@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { registrarLogin, registrarLoginRecusado, registrarPedidoRedefinicao, registrarSenhaRedefinida } from '../lib/functional/auth-trail.js';
 
 import { z } from 'zod';
 
@@ -154,6 +155,7 @@ export async function authRoutes(app: FastifyInstance) {
           user: null,
           emailHint: body.email,
         });
+        registrarLoginRecusado('credenciais_invalidas', { email: body.email });
 
         return reply.status(401).send({ error: 'E-mail ou senha inválidos' });
 
@@ -164,6 +166,8 @@ export async function authRoutes(app: FastifyInstance) {
       if (usuario.cervejaria && !usuario.cervejaria.ativo) {
 
         emitAuthEvent(request, 'auth.login.rejected', { reasonCode: 'TENANT_INACTIVE', user: usuario, role: usuario.papel, statusCode: 403 });
+
+        registrarLoginRecusado('empresa_inativa', { email: body.email, usuario });
 
         return reply.status(403).send({ error: MSG_CERVEJARIA_INATIVA, code: CODE_CERVEJARIA_INATIVA });
 
@@ -176,6 +180,8 @@ export async function authRoutes(app: FastifyInstance) {
       setAuthCookie(reply, token);
 
       emitAuthEvent(request, 'auth.login.succeeded', { user: usuario, role: usuario.papel, statusCode: 200 });
+
+      registrarLogin(usuario);
 
       return authResponse(usuario, usuario.cervejaria);
 
@@ -239,12 +245,18 @@ export async function authRoutes(app: FastifyInstance) {
 
         const resetUrl = `${appUrl}/reset-password?token=${rawToken}`;
 
+        let emailEnviado = false;
         try {
           await sendPasswordResetEmail(usuario.email, resetUrl);
+          emailEnviado = true;
         } catch (error) {
+          registrarPedidoRedefinicao({ email: body.email, usuarioId: usuario.id, emailEnviado: false });
           if (process.env.NODE_ENV === 'production') throw error;
           request.log.warn({ err: error }, 'Password reset email unavailable in development; token retained');
         }
+        if (emailEnviado) registrarPedidoRedefinicao({ email: body.email, usuarioId: usuario.id, emailEnviado: true });
+      } else {
+        registrarPedidoRedefinicao({ email: body.email, emailEnviado: false });
 
       }
 
@@ -313,6 +325,8 @@ export async function authRoutes(app: FastifyInstance) {
     });
 
 
+
+    registrarSenhaRedefinida(resetToken.usuarioId);
 
     return { message: 'Senha redefinida com sucesso. Faça login com a nova senha.' };
 

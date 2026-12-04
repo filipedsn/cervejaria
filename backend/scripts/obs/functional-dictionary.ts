@@ -17,7 +17,7 @@ const root = join(import.meta.dirname, '..', '..', '..');
 const DOC = join(root, 'docs', 'observability', 'DICIONARIO-TRILHA-FUNCIONAL.md');
 
 const cell = (v: string) => v.replace(/\|/g, '\\|');
-const GROUPS: FieldGroup[] = ['Ação', 'Quem', 'Onde', 'Objetos do negócio', 'Cliente', 'Cancelamento', 'Conteúdo', 'Banco de dados', 'Técnico'];
+const GROUPS: FieldGroup[] = ['Ação', 'Quem', 'Onde', 'Objetos do negócio', 'Cliente', 'Cancelamento', 'Login e senha', 'Conteúdo', 'Banco de dados', 'Técnico'];
 
 export function renderMarkdown(): string {
   const out: string[] = [
@@ -41,6 +41,9 @@ export function renderMarkdown(): string {
     '| Tudo de um cliente | **Cliente** ou **Telefone do cliente** — `attributes.app.cliente.telefone : "27999990000"` |',
     '| O que um funcionário fez | **Usuário** — `attributes.user.name : "Nome"` |',
     '| Só o que deu errado | **Resultado** — `not attributes.app.action.result : "accepted"` |',
+    '| Tentativas de login recusadas | **Resultado do login** — `attributes.app.login.resultado : "recusado"` |',
+    '| Tudo de um membro da equipe (inclusive senha) | **Membro da equipe (id)** — `attributes.app.entity.usuario : "<id>"` |',
+    '| Recebimentos de fiado | **Ação** — `attributes.app.action.name : "conta_pendente.receber"` |',
     '| Todos os cancelamentos | **Tipo de cancelamento** existe — `attributes.app.cancelamento.tipo : *` |',
     '| Cancelamentos que a cozinha/bar ainda não confirmou | `attributes.app.cancelamento.tipo : "pendente"` e depois procure o `confirmado` do mesmo **Item da comanda (id)** |',
     '| Ações lentas ou com muito SQL | **Duração (ms)** > 1000, **Qtd. de SQL** > 50, **Maior repetição de SQL** > 10 |',
@@ -95,7 +98,7 @@ export function renderMarkdown(): string {
     '',
     '## Dados pessoais',
     '',
-    'Nome e telefone do cliente, nome e e-mail do usuário e o motivo do cancelamento ficam visíveis por decisão de produto (2026-12-03). Senha, token, CPF/CNPJ,',
+    'Nome e telefone do cliente, nome e e-mail do usuário, o e-mail digitado no login/esqueci a senha e o motivo do cancelamento ficam visíveis por decisão de produto (2026-12-03). Senha, token (inclusive o link de redefinição), CPF/CNPJ,',
     'cartão, endereço e observação são mascarados como `[REDACTED]` em **Dados enviados**, **Resposta** e **SQL executado**.',
     'Retenção do índice e acesso ao Kibana de produção: pendentes (P2-10).',
     '',
