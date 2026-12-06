@@ -18,6 +18,7 @@ import { assertCervejariaAtivaEmTx } from '../cervejaria.js';
 import { resolveUniqueOpenCashSession } from './cash-session-resolution.js';
 import { FechadoEmCaixaInvalidoError, resolverFechadoEmInformado } from './fechado-em-caixa.js';
 import { agregarRelatorioTurnoItens } from './relatorio-turno-itens.js';
+import { isUniqueViolation } from '../prisma-errors.js';
 export { lockCaixaEmTx } from './caixa-lock.js';
 
 export class CaixaInvalidoError extends Error {
@@ -496,7 +497,12 @@ export async function abrirCaixa(params: {
       },
       include: { movimentos: true },
     });
-  }, CAIXA_TX);
+  }, CAIXA_TX).catch((err: unknown) => {
+    // TAP-223: o índice único parcial do banco (um caixa ABERTO por ponto) é a
+    // última barreira se algo escapar da trava acima.
+    if (isUniqueViolation(err)) throw new CaixaInvalidoError('O caixa deste ponto já está aberto');
+    throw err;
+  });
 
   await aplicarCardapioInicialTurno({
     sessaoCaixaId: sessao.id,

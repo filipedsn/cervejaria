@@ -10,7 +10,8 @@ import { buildEventoDashboard } from '../lib/evento-dashboard.js';
 import { requirePermissao } from '../lib/operacao/permissoes.js';
 import { requirePermissaoOuDono } from '../lib/operacao/permissoes.js';
 import { buildEventoResumoExecutivo } from '../lib/evento-resumo-executivo.js';
-import { isUniqueViolation } from '../lib/prisma-errors.js';
+import { isForeignKeyViolation, isUniqueViolation } from '../lib/prisma-errors.js';
+import { apagarComandasCanceladasDoEvento } from '../lib/comanda-exclusao.js';
 import { bloquearCaixaEvento } from '../lib/evento-caixa.js';
 import { emitirAuditoriaAposCommit, registrarEventoRemovido } from '../lib/evento-auditoria.js';
 import { findTrailerForTenant, trailerSelect } from '../lib/trailer-utils.js';
@@ -1015,6 +1016,10 @@ export async function eventosRoutes(app: FastifyInstance) {
         }
       }
 
+      // TAP-223: sem cascata no banco; as canceladas saem de forma explícita.
+      const canceladas = await apagarComandasCanceladasDoEvento(tx, id);
+      if (!canceladas.ok) return { error: canceladas.motivo, status: 409 as const };
+
       await registrarEventoRemovido(tx, {
         cervejariaId: user.cervejariaId!,
         usuarioId: user.sub,
@@ -1023,6 +1028,11 @@ export async function eventosRoutes(app: FastifyInstance) {
       });
       await tx.evento.delete({ where: { id } });
       return { evento } as const;
+    }).catch((err: unknown) => {
+      if (isForeignKeyViolation(err)) {
+        return { error: 'Evento com histórico registrado não pode ser excluído.', status: 409 as const };
+      }
+      throw err;
     });
     if ('error' in result) return reply.status(result.status ?? 409).send({ error: result.error });
 

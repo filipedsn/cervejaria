@@ -74,6 +74,12 @@ export async function mergeClientes(params: MergeClientesParams): Promise<MergeC
       data: { clienteId: destinoId },
     });
 
+    // ContaReceber→Cliente é Restrict: sem mover, o delete da fonte falharia.
+    await tx.contaReceber.updateMany({
+      where: { clienteId: fonteId },
+      data: { clienteId: destinoId },
+    });
+
     await tx.cliente.update({
       where: { id: destinoId },
       data: {

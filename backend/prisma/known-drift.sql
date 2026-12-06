@@ -11,9 +11,6 @@ ALTER TABLE "ItemComandaOpcional" DROP CONSTRAINT "ItemComandaOpcional_opcionalC
 ALTER TABLE "Opcional" DROP CONSTRAINT "Opcional_cervejariaId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "Pagamento" DROP CONSTRAINT "Pagamento_contaReceberId_fkey";
-
--- DropForeignKey
 ALTER TABLE "ProdutoOpcionalVinculo" DROP CONSTRAINT "ProdutoOpcionalVinculo_opcionalId_fkey";
 
 -- DropForeignKey
@@ -74,9 +71,6 @@ ALTER TABLE "Tap" ADD CONSTRAINT "Tap_trailerId_fkey" FOREIGN KEY ("trailerId") 
 
 -- AddForeignKey
 ALTER TABLE "ItemComandaOpcional" ADD CONSTRAINT "ItemComandaOpcional_opcionalCatalogoId_fkey" FOREIGN KEY ("opcionalCatalogoId") REFERENCES "Opcional"("id") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "Pagamento" ADD CONSTRAINT "Pagamento_contaReceberId_fkey" FOREIGN KEY ("contaReceberId") REFERENCES "ContaReceber"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "ContaReceber" ADD CONSTRAINT "ContaReceber_comandaId_fkey" FOREIGN KEY ("comandaId") REFERENCES "Comanda"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

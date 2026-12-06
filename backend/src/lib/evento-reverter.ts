@@ -6,6 +6,8 @@ import { cancelarComandaVazia } from './comanda-cancelar.js';
 import { emitPortalSessionExpired } from './cliente-session.js';
 import { bloquearCaixaEvento } from './evento-caixa.js';
 import { emitirAuditoriaAposCommit, registrarEventoRemovido } from './evento-auditoria.js';
+import { apagarComandasCanceladasDoEvento } from './comanda-exclusao.js';
+import { isForeignKeyViolation } from './prisma-errors.js';
 
 export type EventoRevertivel = {
   id: string;
@@ -145,6 +147,13 @@ export async function reverterEventoParaAgendado(params: {
       }
     }
 
+    // TAP-223: sem cascata no banco; as canceladas (inclusive as que acabaram
+    // de ser canceladas acima) saem de forma explícita.
+    const canceladas = await apagarComandasCanceladasDoEvento(tx, evento.id);
+    if (!canceladas.ok) {
+      throw Object.assign(new Error(canceladas.motivo), { status: 409 as const });
+    }
+
     const modo = evento.serieId ? ('serie' as const) : ('avulso' as const);
     const dataKey = evento.data ? dateOnlyToKey(evento.data) : null;
 
@@ -170,6 +179,9 @@ export async function reverterEventoParaAgendado(params: {
   }).catch((error: unknown) => {
     if ((error as { status?: number }).status === 409) {
       return { error: (error as Error).message, status: 409 as const };
+    }
+    if (isForeignKeyViolation(error)) {
+      return { error: 'Não é possível reverter: o evento tem histórico registrado.', status: 409 as const };
     }
     throw error;
   });
