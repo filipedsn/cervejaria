@@ -42,7 +42,6 @@ export function buildDemoRanking(count = 20): RankingEntry[] {
       posicao,
       clienteId: `demo-${posicao}`,
       nome: DEMO_NOMES[index],
-      telefone: null,
       totalMl,
       totalValor: Math.round(totalValor * 100) / 100,
       pedidos,

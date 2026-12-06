@@ -44,6 +44,14 @@ const fraseTorneira = (verbo: string) => ({ output, input }: Objects) => {
   return `Torneira${typeof numero === 'number' ? ` ${numero}` : ''} ${verbo}${typeof chope === 'string' && chope ? ` com ${chope}` : ''}`;
 };
 
+/** "Cliente anonimizado; 3 venda(s) mantida(s)". Só números: nome e telefone nunca entram. */
+const fraseAnonimizacao = ({ output }: Objects) => {
+  const resultado = get(output, 'anonimizacao');
+  if (get(resultado, 'jaAnonimizado') === true) return 'Cliente já estava anonimizado (nada mudou)';
+  const vendas = get(resultado, 'comandasMantidas');
+  return typeof vendas === 'number' ? `Cliente anonimizado; ${vendas} venda(s) mantida(s)` : 'Cliente anonimizado';
+};
+
 const ativo = (objects: Objects, objeto: string) => {
   const valor = get(objects.input, 'ativo');
   const nome = nomeDoObjeto(objects);
@@ -119,6 +127,8 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
   'PATCH /api/clientes/:id': { name: 'cliente.alterar', describe: nomeado('Cliente alterado', 'cliente') },
   'POST /api/clientes/:id/unir': { name: 'cliente.unir', entities: [inp('cliente', 'fonteId')], describe: nomeado('Cadastro duplicado unido ao cliente', 'cliente') },
   'DELETE /api/clientes/:id': { name: 'cliente.excluir', describe: fixo('Cliente excluído') },
+  // LGPD (TAP-227): a frase nunca leva o nome nem o telefone (nem o antigo, nem o novo).
+  'POST /api/clientes/:id/anonimizar': { name: 'cliente.anonimizar', describe: fraseAnonimizacao },
 
   // Equipe.
   'GET /api/usuarios': { name: 'equipe.listar' },

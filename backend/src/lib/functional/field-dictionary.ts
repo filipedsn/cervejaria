@@ -242,6 +242,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'cliente.alterar': 'Alterou cadastro do cliente',
   'cliente.unir': 'Uniu cadastros duplicados do cliente',
   'cliente.excluir': 'Excluiu cliente',
+  'cliente.anonimizar': 'Anonimizou cliente (LGPD)',
 
   'equipe.listar': 'Listou a equipe',
   'equipe.cadastrar': 'Cadastrou membro da equipe',

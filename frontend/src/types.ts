@@ -243,6 +243,18 @@ export interface Cliente {
   motivoExclusao?: string | null;
   comandasAbertas?: number;
   comandasFechadas?: number;
+  /** LGPD (TAP-227): dados pessoais apagados; as vendas continuam. */
+  anonimizado?: boolean;
+}
+
+export interface AnonimizarClienteResponse extends Cliente {
+  anonimizacao: {
+    clienteId: string;
+    jaAnonimizado: boolean;
+    comandasMantidas: number;
+    identificadoresTrocados: number;
+    registrosLimpos: number;
+  };
 }
 
 export interface ClienteEstatisticas {
@@ -514,7 +526,6 @@ export interface RankingEntry {
   posicao: number;
   clienteId: string;
   nome: string;
-  telefone?: string | null;
   totalMl: number;
   totalValor: number;
   pedidos: number;

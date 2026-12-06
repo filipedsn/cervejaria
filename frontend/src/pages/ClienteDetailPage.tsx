@@ -4,12 +4,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, formatCurrency, formatMl } from '../lib/api';
 import { formatPhone } from '../lib/phone';
 import { formatPersonName, formatPersonNameInput } from '../lib/person-name';
-import type { Cliente, ClienteHistoricoResponse, UnirClientesResponse } from '../types';
+import type { AnonimizarClienteResponse, Cliente, ClienteHistoricoResponse, UnirClientesResponse } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { PageHeader } from '../components/PageHeader';
 import { Loading } from '../components/Loading';
 import { EmptyState } from '../components/EmptyState';
 import { ExcluirClienteModal } from '../components/ExcluirClienteModal';
+import { AnonimizarClienteModal } from '../components/AnonimizarClienteModal';
 import { UnirClienteModal } from '../components/UnirClienteModal';
 import { Modal } from '../components/Modal';
 
@@ -46,6 +47,9 @@ export function ClienteDetailPage() {
   const [deleteError, setDeleteError] = useState('');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showMergeModal, setShowMergeModal] = useState(false);
+  const [showAnonimizarModal, setShowAnonimizarModal] = useState(false);
+  const [anonimizarError, setAnonimizarError] = useState('');
+  const [anonimizarSuccess, setAnonimizarSuccess] = useState('');
   const [mergeError, setMergeError] = useState('');
   const [mergeSuccess, setMergeSuccess] = useState('');
   const [histPage, setHistPage] = useState(1);
@@ -89,6 +93,25 @@ export function ClienteDetailPage() {
     onError: (err) => {
       setShowDeleteModal(false);
       setDeleteError(err instanceof ApiError ? err.message : 'Erro ao excluir cliente');
+    },
+  });
+
+  const anonimizarMutation = useMutation({
+    mutationFn: () => api.post<AnonimizarClienteResponse>(`/api/clientes/${id}/anonimizar`, {}),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['cliente', id], data);
+      queryClient.invalidateQueries({ queryKey: ['cliente', id] });
+      queryClient.invalidateQueries({ queryKey: ['clientes-list'] });
+      setShowAnonimizarModal(false);
+      setAnonimizarSuccess(
+        data.anonimizacao.jaAnonimizado
+          ? 'Este cliente já estava anonimizado.'
+          : `Dados pessoais apagados. ${data.anonimizacao.comandasMantidas} venda(s) mantida(s) no histórico.`,
+      );
+    },
+    onError: (err) => {
+      setShowAnonimizarModal(false);
+      setAnonimizarError(err instanceof ApiError ? err.message : 'Erro ao anonimizar cliente');
     },
   });
 
@@ -202,7 +225,8 @@ export function ClienteDetailPage() {
       <div className="card space-y-2">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-bold">Dados</h2>
-          {!editMode && (
+          {!editMode && cliente.anonimizado && <span className="badge-warning">Anonimizado (LGPD)</span>}
+          {!editMode && !cliente.anonimizado && (
             <div className="flex gap-2">
               {isDono && (
                 <button
@@ -219,6 +243,20 @@ export function ClienteDetailPage() {
               <button type="button" className="touch-btn-secondary touch-btn-sm" onClick={() => startEdit()}>
                 Editar
               </button>
+              {isDono && (
+                <button
+                  type="button"
+                  className="touch-btn-secondary touch-btn-sm"
+                  disabled={anonimizarMutation.isPending}
+                  onClick={() => {
+                    setAnonimizarError('');
+                    setAnonimizarSuccess('');
+                    setShowAnonimizarModal(true);
+                  }}
+                >
+                  Anonimizar
+                </button>
+              )}
               {isDono && cliente.podeExcluir && (
                 <button
                   type="button"
@@ -312,7 +350,9 @@ export function ClienteDetailPage() {
           </dl>
         )}
 
-        {!editMode && isDono && !cliente.podeExcluir && cliente.motivoExclusao && (
+        {anonimizarSuccess && <div className="alert-success">{anonimizarSuccess}</div>}
+
+        {!editMode && isDono && !cliente.anonimizado && !cliente.podeExcluir && cliente.motivoExclusao && (
           <p className="text-sm text-ink-muted mt-2 leading-relaxed">{cliente.motivoExclusao}</p>
         )}
 
@@ -408,6 +448,14 @@ export function ClienteDetailPage() {
         onConfirm={confirmDelete}
       />
 
+      <AnonimizarClienteModal
+        open={showAnonimizarModal}
+        clienteNome={cliente.nome}
+        pending={anonimizarMutation.isPending}
+        onClose={() => setShowAnonimizarModal(false)}
+        onConfirm={() => anonimizarMutation.mutate()}
+      />
+
       <UnirClienteModal
         open={showMergeModal}
         destino={cliente}
@@ -436,6 +484,23 @@ export function ClienteDetailPage() {
         }
       >
         <p className="text-ink-soft leading-relaxed">{deleteError}</p>
+      </Modal>
+
+      <Modal
+        open={!!anonimizarError}
+        onClose={() => setAnonimizarError('')}
+        title="Não foi possível anonimizar"
+        footer={
+          <button
+            type="button"
+            className="touch-btn-primary w-full min-h-14"
+            onClick={() => setAnonimizarError('')}
+          >
+            Entendi
+          </button>
+        }
+      >
+        <p className="text-ink-soft leading-relaxed">{anonimizarError}</p>
       </Modal>
     </div>
   );
