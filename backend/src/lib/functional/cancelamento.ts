@@ -1,4 +1,5 @@
 import { addActionEntity, addActionFact, setActionLabel, type ActionScope } from './action-scope.js';
+import { reais } from './frases-operacao.js';
 
 /**
  * TAP-209 — cancelamentos na trilha funcional: frase de negócio e campos
@@ -51,7 +52,6 @@ export type CancelamentoItem = {
 };
 
 const daComanda = (numero?: number | null) => (numero != null ? ` da comanda nº ${numero}` : ' da comanda');
-const reais = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
 
 export function fraseCancelamentoItem(c: CancelamentoItem): string {
   const item = `${c.quantidade}× ${c.nome || 'item'}`;

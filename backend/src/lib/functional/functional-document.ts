@@ -119,14 +119,21 @@ function payloadText(snapshot: { data: unknown } | undefined): string | undefine
   }
 }
 
+/**
+ * Seção de banco. `detail: false` (consultas de atualização automática): só contagens,
+ * operações, tabelas e tempo total — sem o texto dos comandos nem os parâmetros, que
+ * repetiam ~9 KB de SQL idêntico em cada documento de polling.
+ */
 export function buildDatabaseSection(
   executions: CapturedExecution[],
   totals: { total: number; dropped: number; overflow?: Map<string, OverflowStatement>; overflowUntracked?: number },
   mode: CaptureMode = 'driver',
+  { detail = true }: { detail?: boolean } = {},
 ): Record<string, unknown> {
   if (mode === 'none') {
     return { capture: 'none', capture_reason: 'PRISMA_SQL_CAPTURE != driver', system: 'postgresql', query_count: 0 };
   }
+  if (!detail) return databaseSummary(executions, totals);
   const byText = new Map<string, StatementEntry>();
   const out: Array<Record<string, unknown>> = [];
   const fingerprints = new Map<string, number>();
@@ -239,6 +246,41 @@ export function buildDatabaseSection(
   };
 }
 
+function databaseSummary(
+  executions: CapturedExecution[],
+  totals: { total: number; dropped: number; overflow?: Map<string, OverflowStatement> },
+): Record<string, unknown> {
+  const fingerprints = new Map<string, number>();
+  const tables = new Set<string>();
+  const operations = new Set<string>();
+  let failed = 0;
+  let durationMs = 0;
+  const add = (text: string, n: number, failures: number, ms: number) => {
+    const fp = sqlFingerprint(text);
+    fingerprints.set(fp, (fingerprints.get(fp) ?? 0) + n);
+    operations.add(sqlOperation(text));
+    sqlTables(text).forEach((t) => tables.add(t));
+    failed += failures;
+    durationMs += ms;
+  };
+  for (const e of executions) add(e.text, 1, e.outcome === 'failure' ? 1 : 0, e.durationMs);
+  for (const [text, o] of totals.overflow ?? []) add(text, o.count, o.failures, o.durationMs);
+  return {
+    capture: 'in_process',
+    capture_method: 'pg_driver',
+    detail: 'omitted_polling',
+    system: 'postgresql',
+    query_count: totals.total,
+    distinct_statements: fingerprints.size,
+    max_repeats: Math.max(0, ...fingerprints.values()),
+    failed_count: failed,
+    duration_ms: Math.round(durationMs * 10) / 10,
+    operations: [...operations],
+    tables: [...tables],
+    fingerprints: [...fingerprints.keys()],
+  };
+}
+
 const VERB: Record<string, string> = { GET: 'consultar', POST: 'criar', PUT: 'alterar', PATCH: 'alterar', DELETE: 'excluir' };
 
 /** Nome derivado da rota quando o handler não declarou um: `<último segmento>.<verbo>`. */
@@ -269,12 +311,14 @@ export function buildFunctionalDocument(input: {
   const nameSource = scope.name ? (scope.nameSource ?? 'explicit') : 'route';
   const result = resultFor(http.statusCode);
   const outcome = result === 'accepted' ? 'success' : 'failure';
+  // Consulta de atualização automática (polling-gate): sem texto de SQL; ficam contagens e tempo.
+  const polling = scope.labels['app.consulta.automatica'] === true;
   const database = buildDatabaseSection(scope.executions, {
     total: scope.totalExecutions,
     dropped: scope.droppedExecutions,
     overflow: scope.overflow,
     overflowUntracked: scope.overflowUntracked,
-  }, input.captureMode);
+  }, input.captureMode, { detail: !polling });
   const screen = ctx.uiScreen;
 
   const factsText = input.facts.join(' · ');
@@ -357,7 +401,7 @@ export function buildFunctionalDocument(input: {
   const outputText = payloadText(scope.objects.output);
   if (inputText) attributes['app.payload.input'] = inputText;
   if (outputText) attributes['app.payload.output'] = outputText;
-  if (input.captureMode !== 'none' && scope.executions.length) {
+  if (input.captureMode !== 'none' && scope.executions.length && !polling) {
     const extra = scope.droppedExecutions > 0
       ? `
 -- + ${scope.droppedExecutions} comando(s) além do limite de detalhe: contados por texto em body.structured.app.database.statements`

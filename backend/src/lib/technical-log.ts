@@ -10,7 +10,7 @@ function asError(value: unknown): Error {
   return new Error('Erro interno do servidor');
 }
 
-/** One structured event for an unexpected 5xx; Fastify still owns the normal request-complete log. */
+/** One structured event for an unexpected 5xx; the per-request "request completed" log comes from telemetry-request.ts. */
 export function logUnhandledRequestError(
   logger: FastifyBaseLogger,
   request: FastifyRequest,

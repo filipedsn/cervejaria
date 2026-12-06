@@ -1,9 +1,12 @@
-import { addActionEntity, addActionFact, setActionIdentity, setActionLabel, type ActionScope } from './action-scope.js';
+import { createHash } from 'node:crypto';
+import { addActionEntity, addActionFact, currentActionScope, setActionIdentity, setActionLabel, type ActionScope } from './action-scope.js';
+import { snapshotObject } from './object-snapshot.js';
 
 /**
- * TAP-209 — login, esqueci a senha e redefinição na trilha funcional.
- * Só observa: nunca recebe senha, token nem hash; o e-mail digitado já aparece
- * em Dados enviados (o e-mail do usuário fica visível por decisão de produto).
+ * TAP-209 — login, logout, esqueci a senha e redefinição na trilha funcional.
+ * Só observa: nunca recebe senha, token nem hash de senha. No login que deu certo o
+ * e-mail do usuário fica visível (decisão de produto); no login recusado o e-mail
+ * digitado pode ser de outra pessoa e só entra mascarado ou como hash curto.
  */
 
 const PAPEL: Record<string, string> = { DONO: 'dono', ATENDENTE: 'atendente', ADMIN: 'administrador' };
@@ -46,16 +49,60 @@ export function registrarLogin(u: UsuarioLogin, scope?: ActionScope): void {
   addActionFact(`Login de ${u.nome || 'usuário'}${papel ? ` (${papel})` : ''}`, scope);
 }
 
+/** "fulano@example.com" → "f***@e***.com". Sem @ ou sem domínio: só a primeira letra. */
+export function mascararEmail(email: string): string {
+  const e = email.trim().toLowerCase();
+  const arroba = e.lastIndexOf('@');
+  if (arroba < 1) return e ? `${e[0]}***` : '';
+  const local = e.slice(0, arroba);
+  const dominio = e.slice(arroba + 1);
+  const ponto = dominio.lastIndexOf('.');
+  const nomeDominio = ponto > 0 ? dominio.slice(0, ponto) : dominio;
+  const tld = ponto > 0 ? dominio.slice(ponto) : '';
+  return `${local[0]}***@${nomeDominio ? `${nomeDominio[0]}***` : '***'}${tld}`;
+}
+
+/** Hash curto e estável do e-mail normalizado: liga tentativas repetidas sem guardar o e-mail. */
+export function hashCurtoEmail(email: string): string {
+  return createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 12);
+}
+
 export function registrarLoginRecusado(
   motivo: MotivoLoginRecusado,
   c: { email?: string | null; usuario?: UsuarioLogin },
-  scope?: ActionScope,
+  scope: ActionScope | undefined = currentActionScope(),
 ): void {
   if (c.usuario) identidade(c.usuario, scope);
   setActionLabel('app.login.resultado', 'recusado', scope);
   setActionLabel('app.login.motivo', MOTIVO_LOGIN[motivo], scope);
-  setActionLabel('app.login.email', c.email?.trim().toLowerCase(), scope);
-  addActionFact(`Login recusado${c.email ? ` para ${c.email.trim().toLowerCase()}` : ''}: ${MOTIVO_LOGIN[motivo]}`, scope);
+  const email = c.email?.trim();
+  if (email) {
+    setActionLabel('app.login.email_mascarado', mascararEmail(email), scope);
+    setActionLabel('app.login.email_hash', hashCurtoEmail(email), scope);
+  }
+  // "Dados enviados" sairia com o corpo da requisição (e-mail digitado inteiro): fica só o mascarado.
+  if (scope) scope.objects.input = snapshotObject(email ? { email: mascararEmail(email) } : {}, 'login.entrada');
+  addActionFact(`Recusado: Login — ${MOTIVO_LOGIN[motivo]}`, scope);
+}
+
+export type SessaoNoLogout = 'ativa' | 'expirada' | 'ausente';
+
+/**
+ * Logout: quem saiu, mesmo com a sessão já vencida (a tela costuma chamar o logout depois
+ * de a sessão expirar). O autor só vem de credencial com assinatura válida.
+ */
+export function registrarLogout(
+  c: { sessao: SessaoNoLogout; usuario?: UsuarioLogin },
+  scope: ActionScope | undefined = currentActionScope(),
+): void {
+  if (c.usuario) identidade(c.usuario, scope);
+  setActionLabel('app.logout.sessao', c.sessao, scope);
+  const frase = !c.usuario || c.sessao === 'ausente'
+    ? 'Saiu (sessão já expirada)'
+    : c.sessao === 'expirada'
+      ? 'Saiu do sistema (sessão já havia expirado neste aparelho)'
+      : 'Saiu do sistema (sessão encerrada neste aparelho)';
+  addActionFact(frase, scope);
 }
 
 /** Resposta da tela é sempre a mesma (não revela se o e-mail existe); a trilha registra o que de fato aconteceu. */

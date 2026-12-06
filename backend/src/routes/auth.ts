@@ -1,5 +1,7 @@
 import type { FastifyInstance } from 'fastify';
-import { registrarLogin, registrarLoginRecusado, registrarPedidoRedefinicao, registrarSenhaRedefinida } from '../lib/functional/auth-trail.js';
+import { registrarLogin, registrarLoginRecusado, registrarLogout, registrarPedidoRedefinicao, registrarSenhaRedefinida, type SessaoNoLogout } from '../lib/functional/auth-trail.js';
+import { resolveSlugByCervejariaId } from '../lib/telemetry-context.js';
+import type { JwtPayload } from '../types/auth.js';
 
 import { z } from 'zod';
 
@@ -336,11 +338,45 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.post('/logout', async (request, reply) => {
 
+    let sessao: SessaoNoLogout = 'ausente';
+    let quem: JwtPayload | undefined;
     try {
       await request.jwtVerify();
+      quem = request.user as JwtPayload;
+      sessao = 'ativa';
       emitAuthEvent(request, 'auth.logout');
     } catch {
-      // Logout is intentionally idempotent.
+      // Logout is intentionally idempotent. A tela costuma sair com a sessão já vencida:
+      // a assinatura ainda identifica quem saiu. Só a expiração é ignorada; credencial
+      // sem assinatura válida (ou de outro segredo) continua recusada e o autor fica desconhecido.
+      try {
+        const payload = await request.jwtVerify<JwtPayload>({ decode: {}, verify: { ignoreExpiration: true } });
+        if (payload && typeof payload.sub === 'string' && typeof payload.papel === 'string') {
+          quem = payload;
+          sessao = 'expirada';
+        }
+      } catch {
+        // sem sessão válida
+      }
+    }
+    let slug: string | undefined;
+    try {
+      slug = quem?.cervejariaId ? await resolveSlugByCervejariaId(quem.cervejariaId) : undefined;
+    } catch {
+      // sem slug: a ação sai com a empresa pelo id
+    }
+    try {
+      registrarLogout({
+        sessao,
+        ...(quem ? {
+          usuario: {
+            id: quem.sub, nome: quem.nome, email: quem.email, papel: quem.papel,
+            cervejariaId: quem.cervejariaId, cervejaria: slug ? { slug } : null,
+          },
+        } : {}),
+      });
+    } catch {
+      // trilha é best-effort: o logout nunca falha por ela
     }
 
     clearAuthCookie(reply);

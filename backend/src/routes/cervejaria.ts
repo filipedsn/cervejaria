@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { addActionFact } from '../lib/functional/action-scope.js';
-import { fraseConfiguracaoOperacional } from '../lib/functional/frases-operacao.js';
+import { fraseConfiguracaoOperacional, fraseOperacaoComandas } from '../lib/functional/frases-operacao.js';
 import { prisma } from '../lib/prisma.js';
 import { getAuthUser } from '../types/auth.js';
 import {
@@ -202,6 +202,11 @@ export async function cervejariaRoutes(app: FastifyInstance) {
   app.patch('/operacao', { preHandler: [app.requireDono] }, async (request) => {
     const user = getAuthUser(request);
     const body = updateOperacaoSchema.parse(request.body);
+    // Valores antes da mudança, só para a frase da trilha ("ligado (antes desligado)").
+    const antes = await prisma.cervejaria.findUnique({
+      where: { id: user.cervejariaId! },
+      select: { exibirKpisComanda: true, comandasColunaUnica: true, comandasAlarmeAtivo: true, comandasAlarmeIntervaloSegundos: true },
+    });
     const updated = await prisma.cervejaria.update({
       where: { id: user.cervejariaId! },
       data: {
@@ -213,6 +218,7 @@ export async function cervejariaRoutes(app: FastifyInstance) {
           : {}),
       },
     });
+    addActionFact(fraseOperacaoComandas(body, antes));
     return formatCervejariaAuth(updated);
   });
 

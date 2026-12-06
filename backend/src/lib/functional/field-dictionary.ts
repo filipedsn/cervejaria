@@ -28,7 +28,7 @@ export const FIELD_DICTIONARY: FieldEntry[] = [
   { field: 'attributes.app.action.name', label: 'Ação', group: 'Ação', description: 'Código da ação no formato objeto.verbo. A tradução de cada código está na tabela de ações do dicionário.', when: 'Sempre.', example: 'comanda.lancar_itens' },
   { field: 'attributes.app.action.result', label: 'Resultado', group: 'Ação', description: 'accepted = deu certo; rejected = recusada por regra de negócio ou validação (HTTP 4xx); error = falha do sistema (HTTP 5xx).', when: 'Sempre.', example: 'accepted' },
   { field: 'attributes.app.action.duration_ms', label: 'Duração (ms)', group: 'Ação', description: 'Tempo da requisição em milissegundos.', when: 'Sempre.', example: '84' },
-  { field: 'attributes.app.action.id', label: 'Id da ação', group: 'Ação', description: 'Identificador único da ação (correlation id). Liga o documento aos logs técnicos e ao trace.', when: 'Sempre.' },
+  { field: 'attributes.app.action.id', label: 'Id da ação', group: 'Ação', description: 'Identificador único da ação, gerado no servidor a cada requisição (requisição repetida pelo cliente ganha outro id). Para ligar aos logs técnicos e ao trace, use a Correlação.', when: 'Sempre.' },
   { field: 'attributes.ui.screen', label: 'Tela', group: 'Ação', description: 'Tela do sistema em que a ação foi feita.', when: 'Quando a rota tem tela conhecida.', example: 'Nova comanda' },
 
   // Quem
@@ -80,11 +80,17 @@ export const FIELD_DICTIONARY: FieldEntry[] = [
   // Operação (valores que os alertas leem)
   { field: 'attributes.app.pedido.tempo_preparo_min', label: 'Tempo de preparo (min)', group: 'Operação', description: 'Minutos entre o pedido chegar na cozinha/bar e ficar pronto (ou ser entregue, quando a estação não marca pronto). Alimenta o alerta de cozinha/bar atrasado.', when: 'Avançar pedido para pronto ou entregue.', example: '18' },
   { field: 'attributes.app.caixa.divergencia', label: 'Diferença no fechamento (R$)', group: 'Operação', description: 'Soma das diferenças (sem sinal) entre o contado e o esperado em dinheiro, Pix, débito e crédito. Alimenta o alerta de caixa fechado com diferença.', when: 'Fechar caixa.', example: '2.5' },
+  { field: 'attributes.app.caixa.esperado', label: 'Esperado no fechamento (R$)', group: 'Operação', description: 'Total que o sistema esperava no fechamento: dinheiro na gaveta (troco + vendas em dinheiro + suprimentos − sangrias) mais Pix, débito e crédito.', when: 'Fechar caixa.', example: '1480' },
+  { field: 'attributes.app.caixa.contado', label: 'Contado no fechamento (R$)', group: 'Operação', description: 'Soma do que foi informado como contado em dinheiro, Pix, débito e crédito ao fechar o caixa.', when: 'Fechar caixa.', example: '1400' },
+  { field: 'attributes.app.caixa.sem_contagem', label: 'Fechado sem contagem', group: 'Operação', description: 'true quando os quatro valores contados vieram zerados e havia valor esperado: ninguém contou o caixa. Nesse caso a diferença não é falta de dinheiro.', when: 'Fechar caixa.', example: 'true' },
 
   // Login e senha
   { field: 'attributes.app.login.resultado', label: 'Resultado do login', group: 'Login e senha', description: 'entrou ou recusado.', when: 'Login.', example: 'recusado' },
   { field: 'attributes.app.login.motivo', label: 'Motivo da recusa do login', group: 'Login e senha', description: 'e-mail ou senha não conferem, ou empresa inativa. A tela mostra a mesma mensagem genérica.', when: 'Login recusado.' },
-  { field: 'attributes.app.login.email', label: 'E-mail digitado', group: 'Login e senha', description: 'E-mail digitado no login recusado ou no esqueci a senha (pode não existir no cadastro).', when: 'Login recusado e esqueci a senha.', pii: true },
+  { field: 'attributes.app.login.email', label: 'E-mail digitado', group: 'Login e senha', description: 'E-mail digitado no esqueci a senha (pode não existir no cadastro). No login recusado não é gravado: veja E-mail mascarado e Hash do e-mail.', when: 'Esqueci a senha.', pii: true },
+  { field: 'attributes.app.login.email_mascarado', label: 'E-mail mascarado', group: 'Login e senha', description: 'E-mail digitado no login recusado, mascarado (primeira letra do nome e do domínio). Pode ser de outra pessoa, por isso não vai inteiro.', when: 'Login recusado.', example: 'f***@e***.com' },
+  { field: 'attributes.app.login.email_hash', label: 'Hash do e-mail', group: 'Login e senha', description: 'Hash curto (SHA-256, 12 caracteres) do e-mail digitado no login recusado, em minúsculas. Igual em tentativas com o mesmo e-mail: serve para ver tentativas repetidas.', when: 'Login recusado.', example: '3f2a9c0b1d4e' },
+  { field: 'attributes.app.logout.sessao', label: 'Sessão no logout', group: 'Login e senha', description: 'ativa = saiu com a sessão válida; expirada = sessão já vencida, mas a assinatura confere e o autor foi identificado; ausente = sem sessão válida (autor desconhecido).', when: 'Sair do sistema.', example: 'expirada' },
   { field: 'attributes.app.senha.usuario_encontrado', label: 'E-mail cadastrado', group: 'Login e senha', description: 'true quando o e-mail do esqueci a senha pertence a um usuário. A tela responde igual nos dois casos.', when: 'Esqueci a senha.' },
   { field: 'attributes.app.senha.email_enviado', label: 'Link enviado', group: 'Login e senha', description: 'true quando o e-mail com o link de redefinição saiu; false quando o envio falhou.', when: 'Esqueci a senha com e-mail cadastrado.' },
 
@@ -108,7 +114,7 @@ export const FIELD_DICTIONARY: FieldEntry[] = [
   { field: 'attributes.http.request.method', label: 'Método HTTP', group: 'Técnico', description: 'GET, POST, PUT, PATCH ou DELETE.', when: 'Sempre.' },
   { field: 'attributes.http.route', label: 'Rota', group: 'Técnico', description: 'Rota da API com parâmetros, por exemplo /api/operacao/comandas/:id/pedidos.', when: 'Sempre.' },
   { field: 'attributes.http.response.status_code', label: 'Status HTTP', group: 'Técnico', description: 'Código HTTP da resposta (200, 201, 400, 409, 500…).', when: 'Sempre.' },
-  { field: 'attributes.correlationId', label: 'Correlação', group: 'Técnico', description: 'Id da requisição que liga este documento aos logs técnicos, ao trace e à auditoria. Igual ao Id da ação.', when: 'Sempre.' },
+  { field: 'attributes.correlationId', label: 'Correlação', group: 'Técnico', description: 'Id de correlação enviado pela tela (ou gerado no servidor) que liga este documento aos logs técnicos, ao trace e à auditoria. Requisição repetida com o mesmo id aparece em mais de uma ação.', when: 'Sempre.' },
   { field: 'attributes.trace_id', label: 'Trace', group: 'Técnico', description: 'Id do trace no APM, para abrir a requisição completa.', when: 'Quando há trace ativo.' },
   { field: 'attributes.event.id', label: 'Id do evento', group: 'Técnico', description: 'Identificador único do documento. Para ligar com logs e trace use o Id da ação.', when: 'Sempre.' },
   { field: 'attributes.event.action', label: 'Tipo de evento', group: 'Técnico', description: 'Sempre functional.action neste índice (padrão ECS).', when: 'Sempre.' },
@@ -257,7 +263,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'configuracao.enviar_fundo_portal': 'Enviou fundo do portal',
   'configuracao.remover_fundo_portal': 'Removeu fundo do portal',
   'configuracao.alterar_chave_pix': 'Alterou a chave PIX',
-  'configuracao.alterar_modo_operacao': 'Alterou o modo de operação',
+  'configuracao.alterar_modo_operacao': 'Alterou as preferências da tela de comandas',
   'configuracao.consultar_categorias_portal': 'Consultou as categorias do portal',
   'configuracao.alterar_categorias_portal': 'Alterou as categorias do portal',
   'configuracao.consultar_alerta_balcao': 'Consultou o alerta de balcão do portal',

@@ -1,4 +1,4 @@
-import Fastify, { type FastifyBaseLogger } from 'fastify';
+import Fastify, { LogController, type FastifyBaseLogger } from 'fastify';
 import { registerPdvTenantContext } from './lib/pdv-tenant-activation.js';
 import { CanonicalPdvConfigurationError } from './lib/canonical-pdv-operational-config.js';
 import { registerWriteFreezeGuard } from './lib/write-freeze.js';
@@ -88,6 +88,7 @@ import { createLogger } from './lib/logger.js';
 import { logUnhandledRequestError } from './lib/technical-log.js';
 import { registerAuditHooks } from './lib/audit-hooks.js';
 import { registerCorrelationContext } from './lib/correlation-context.js';
+import { registerRequestTelemetry } from './lib/telemetry-request.js';
 import { emitAuthEvent, sessionReasonCode } from './lib/auth-observability.js';
 import { auditRoutes } from './routes/audit.js';
 import { pushRoutes } from './routes/push.js';
@@ -145,12 +146,26 @@ function resolveFrontendDist(): string | null {
   return null;
 }
 
-export async function buildApp() {
+export type BuildAppOptions = {
+  /** Observa cada rota registrada (portão de cobertura da trilha nos testes). */
+  onRoute?: (route: { method: string | string[]; url: string }) => void;
+};
+
+export async function buildApp(options: BuildAppOptions = {}) {
   installZodPtBrErrorMap();
   const startedAt = new Date().toISOString();
   const app = Fastify<HttpServer, IncomingMessage, ServerResponse<IncomingMessage>, FastifyBaseLogger>({
     loggerInstance: createLogger(),
+    // Um log por requisição, no fim e com a rota (registerRequestTelemetry), no lugar do par
+    // "incoming request"/"request completed" do Fastify.
+    logController: new LogController({ disableRequestLogging: true }),
   });
+  if (options.onRoute) {
+    const onRoute = options.onRoute;
+    app.addHook('onRoute', (route) => onRoute({ method: route.method, url: route.url }));
+  }
+  // Primeiro hook: o span ganha a rota e o log de fim sai mesmo quando um guarda recusa antes.
+  registerRequestTelemetry(app);
   registerPdvTenantContext(app);
   registerWriteFreezeGuard(app);
 

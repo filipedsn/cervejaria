@@ -7,7 +7,10 @@
  * nada de id interno (fica nas entidades) nem dado pessoal.
  */
 
-export const reais = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+const FORMATO_REAIS = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** Valor em reais como a tela mostra, com separador de milhar: 2367 vira "R$ 2.367,00". */
+export const reais = (v: number) => `R$ ${FORMATO_REAIS.format(Number.isFinite(v) ? v : 0)}`;
 const daComanda = (numero?: number | null) => (numero != null ? ` da comanda nº ${numero}` : ' da comanda');
 const naComanda = (numero?: number | null) => (numero != null ? ` na comanda nº ${numero}` : ' na comanda');
 const volume = (ml?: number | null) => (ml && ml > 1 ? ` ${ml} ml` : '');
@@ -55,6 +58,86 @@ export function fraseQuantidadeItem(p: { nome?: string | null; de: number; para:
   if (p.de === p.para) return `Quantidade de ${p.nome || 'item'} mantida em ${p.para}${naComanda(p.comandaNumero)} (nada mudou)`;
   const verbo = p.para > p.de ? 'aumentada' : 'reduzida';
   return `Quantidade de ${p.nome || 'item'} ${verbo} de ${p.de} para ${p.para}${naComanda(p.comandaNumero)}`;
+}
+
+export type ResumoFechamentoCaixa = {
+  /** Soma das diferenças sem sinal (dinheiro, Pix, débito e crédito), em centavos. */
+  divergenciaCentavos: number;
+  /** Total esperado (gaveta em dinheiro + Pix + débito + crédito), em centavos. */
+  esperadoCentavos: number;
+  /** Total contado nos quatro campos, em centavos. */
+  contadoCentavos: number;
+  /** Os quatro contados vieram zerados com valor esperado: ninguém contou o caixa. */
+  semContagem: boolean;
+};
+
+type ValoresPorForma = { dinheiro?: unknown; pix?: unknown; cartaoDebito?: unknown; cartaoCredito?: unknown } | null | undefined;
+
+const emCentavos = (v: unknown) => {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? Math.round(n * 100) : 0;
+};
+
+/** Totais do fechamento a partir do resumo do caixa (esperado, contado e diferenças por forma). */
+export function resumoFechamentoCaixa(r: {
+  gaveta?: { esperadoDinheiro?: unknown } | null;
+  esperado?: ValoresPorForma;
+  contado?: ValoresPorForma;
+  diferencas?: ValoresPorForma;
+}): ResumoFechamentoCaixa {
+  const esperadoCentavos = emCentavos(r.gaveta?.esperadoDinheiro ?? r.esperado?.dinheiro)
+    + emCentavos(r.esperado?.pix) + emCentavos(r.esperado?.cartaoDebito) + emCentavos(r.esperado?.cartaoCredito);
+  const contados = [r.contado?.dinheiro, r.contado?.pix, r.contado?.cartaoDebito, r.contado?.cartaoCredito].map(emCentavos);
+  const contadoCentavos = contados.reduce((a, b) => a + b, 0);
+  const d = r.diferencas;
+  const divergenciaCentavos = d
+    ? [d.dinheiro, d.pix, d.cartaoDebito, d.cartaoCredito].reduce<number>((a, v) => a + Math.abs(emCentavos(v)), 0)
+    : 0;
+  return { divergenciaCentavos, esperadoCentavos, contadoCentavos, semContagem: contados.every((c) => c === 0) && esperadoCentavos > 0 };
+}
+
+/**
+ * "Caixa fechado sem contagem — esperado R$ 1.400,00" (os quatro contados zerados),
+ * "Caixa fechado sem diferença" ou
+ * "Caixa fechado com diferença de R$ 80,00 (esperado R$ 1.480,00, contado R$ 1.400,00)".
+ */
+export function fraseFechamentoCaixa(r: ResumoFechamentoCaixa): string {
+  const esperado = reais(r.esperadoCentavos / 100);
+  if (r.semContagem) return `Caixa fechado sem contagem — esperado ${esperado}`;
+  if (r.divergenciaCentavos === 0) return 'Caixa fechado sem diferença';
+  return `Caixa fechado com diferença de ${reais(r.divergenciaCentavos / 100)} (esperado ${esperado}, contado ${reais(r.contadoCentavos / 100)})`;
+}
+
+/** Preferências da tela de comandas (PATCH /api/cervejaria/operacao) → como a tela chama. */
+const PREFERENCIA_COMANDAS: Record<string, string> = {
+  exibirKpisComanda: 'indicadores na comanda',
+  comandasColunaUnica: 'comandas em coluna única',
+  comandasAlarmeAtivo: 'alarme de comandas',
+  comandasAlarmeIntervaloSegundos: 'intervalo do alarme',
+};
+
+function valorPreferencia(campo: string, valor: unknown): string {
+  if (typeof valor === 'boolean') return valor ? 'ligado' : 'desligado';
+  if (campo === 'comandasAlarmeIntervaloSegundos' && typeof valor === 'number') return `${valor} s`;
+  return String(valor);
+}
+
+/**
+ * "Preferências da tela de comandas alteradas: alarme de comandas ligado (antes desligado) · intervalo do alarme 30 s (antes 15 s)".
+ * `antes` é o valor salvo antes da mudança; sem ele a frase traz só o novo.
+ */
+export function fraseOperacaoComandas(novo: Record<string, unknown>, antes?: Record<string, unknown> | null): string {
+  const partes: string[] = [];
+  for (const [campo, rotulo] of Object.entries(PREFERENCIA_COMANDAS)) {
+    const valor = novo[campo];
+    if (valor === undefined) continue;
+    const anterior = antes?.[campo];
+    const mudou = anterior !== undefined && anterior !== null && anterior !== valor;
+    const igual = anterior !== undefined && anterior !== null && anterior === valor;
+    partes.push(`${rotulo} ${valorPreferencia(campo, valor)}${mudou ? ` (antes ${valorPreferencia(campo, anterior)})` : igual ? ' (sem mudança)' : ''}`);
+  }
+  if (!partes.length) return 'Preferências da tela de comandas salvas sem mudanças';
+  return `Preferências da tela de comandas alteradas: ${partes.join(' · ')}`;
 }
 
 /** Campos da configuração operacional → como a tela chama. Campo sem tradução sai pelo nome técnico. */

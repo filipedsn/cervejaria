@@ -115,7 +115,7 @@ export function getTelemetryContextOrDefault(): TelemetryContext {
   );
 }
 
-async function resolveSlugByCervejariaId(cervejariaId: string): Promise<string | undefined> {
+export async function resolveSlugByCervejariaId(cervejariaId: string): Promise<string | undefined> {
   const cached = slugCache.get(cervejariaId);
   if (cached && cached.expiresAt > Date.now()) return cached.slug;
 
