@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma.js';
 import { readCanonicalPdvOperationalSettings, type CanonicalPdvOperationalSettings } from './canonical-pdv-operational-config.js';
 
@@ -138,32 +139,50 @@ export function deriveOperationalProfile(facts: OperationalProfileFacts): Operat
 }
 
 /**
+ * Só contagens, feitas pelo banco (TAP-222): o perfil roda em toda requisição
+ * da operação e não pode carregar as linhas de eventos, pontos, torneiras ou
+ * caixas, senão o custo cresce com o histórico da empresa.
+ */
+const TENANT_COUNTS_SELECT = {
+  _count: {
+    select: {
+      trailers: { where: { ativo: true } },
+      pontosVenda: { where: { ativo: true } },
+      taps: { where: { ativo: true } },
+      eventos: true,
+      sessoesCaixaOperacao: { where: { status: 'ABERTO' } },
+    },
+  },
+} satisfies Prisma.CervejariaSelect;
+
+/** Eventos abertos: contagem pelo índice (cervejariaId, status). */
+function countOpenPlannedOperations(tenantId: string): Promise<number> {
+  return prisma.evento.count({ where: { cervejariaId: tenantId, status: 'ABERTO' } });
+}
+
+/**
  * Lê a configuração do PDV único e as contagens do tenant. Só leitura: sem
  * escrita, transação, SQL cru, cache ou efeito colateral.
  */
 export const readOperationalProfileFacts: OperationalProfileFactsReader = async (tenantId) => {
-  const tenant = await prisma.cervejaria.findUnique({
-    where: { id: tenantId },
-    select: {
-      id: true,
-      trailers: { where: { ativo: true }, select: { id: true } },
-      pontosVenda: { where: { ativo: true }, select: { id: true } },
-      taps: { where: { ativo: true }, select: { id: true } },
-      eventos: { select: { status: true } },
-      sessoesCaixaOperacao: { where: { status: 'ABERTO' }, select: { id: true } },
-    },
-  });
+  const [tenant, openPlannedOperationCount, canonicalPdvSettings] = await Promise.all([
+    prisma.cervejaria.findUnique({
+      where: { id: tenantId },
+      select: { id: true, ...TENANT_COUNTS_SELECT },
+    }),
+    countOpenPlannedOperations(tenantId),
+    readCanonicalPdvOperationalSettings(tenantId),
+  ]);
   if (!tenant) return null;
-  const canonicalPdvSettings = await readCanonicalPdvOperationalSettings(tenantId);
   return {
     tenantId: tenant.id,
     canonicalPdvSettings,
-    activeTrailers: tenant.trailers.length,
-    activePointsOfSale: tenant.pontosVenda.length,
-    activeTaps: tenant.taps.length,
-    plannedOperationCount: tenant.eventos.length,
-    openPlannedOperationCount: tenant.eventos.filter((evento) => evento.status === 'ABERTO').length,
-    openCashRegisterCount: tenant.sessoesCaixaOperacao.length,
+    activeTrailers: tenant._count.trailers,
+    activePointsOfSale: tenant._count.pontosVenda,
+    activeTaps: tenant._count.taps,
+    plannedOperationCount: tenant._count.eventos,
+    openPlannedOperationCount,
+    openCashRegisterCount: tenant._count.sessoesCaixaOperacao,
   };
 };
 
