@@ -756,6 +756,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
           itens,
           temCozinha,
           temBar,
+          balcaoEntregueNoLancamento: true,
         });
 
         for (const { pedido, itens: itensPedido } of pedidosCriados) await inventoryService.consumeSale(tx, {
@@ -892,6 +893,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
         itens,
         temCozinha,
         temBar,
+        balcaoEntregueNoLancamento: true,
       });
 
       for (const { pedido, itens: itensPedido } of pedidosCriados) await inventoryService.consumeSale(tx, {
