@@ -265,6 +265,7 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `cardapio.excluir` | Excluiu cardápio |
 | `cardapio.listar` | Listou cardápios |
 | `cliente.alterar` | Alterou cadastro do cliente |
+| `cliente.anonimizar` | Anonimizou cliente (LGPD) |
 | `cliente.buscar_ou_criar` | Identificou cliente pelo telefone (cria se não existe) |
 | `cliente.consultar` | Abriu o cadastro do cliente |
 | `cliente.consultar_historico` | Consultou o histórico do cliente |

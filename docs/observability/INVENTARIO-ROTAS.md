@@ -51,6 +51,7 @@ Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de 
 | DELETE | `/api/clientes/:id` | `cliente.excluir` | Excluiu cliente | Clientes | sempre | catálogo |
 | GET | `/api/clientes/:id` | `cliente.consultar` | Abriu o cadastro do cliente | Clientes | sempre | genérica (leitura) |
 | PATCH | `/api/clientes/:id` | `cliente.alterar` | Alterou cadastro do cliente | Clientes | sempre | catálogo |
+| POST | `/api/clientes/:id/anonimizar` | `cliente.anonimizar` | Anonimizou cliente (LGPD) | Clientes | sempre | catálogo |
 | GET | `/api/clientes/:id/historico` | `cliente.consultar_historico` | Consultou o histórico do cliente | Clientes | sempre | genérica (leitura) |
 | POST | `/api/clientes/:id/unir` | `cliente.unir` | Uniu cadastros duplicados do cliente | Clientes | sempre | catálogo |
 | POST | `/api/clientes/find-or-create` | `cliente.buscar_ou_criar` | Identificou cliente pelo telefone (cria se não existe) | Clientes | sempre | catálogo |
