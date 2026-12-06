@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma.js';
 import { recordLegacyFallback, type LegacyFallbackRecorder } from './legacy-fallback.js';
 import { readCanonicalPdvOperationalSettingsIfEnabled, type CanonicalPdvOperationalSettings } from './canonical-pdv-operational-config.js';
@@ -189,40 +190,58 @@ export function deriveOperationalProfile(
 }
 
 /**
- * Performs exactly one tenant-scoped Prisma read. It intentionally has no
+ * Só contagens, feitas pelo banco (TAP-222): o perfil roda em toda requisição
+ * da operação e não pode carregar as linhas de eventos, pontos, torneiras ou
+ * caixas, senão o custo cresce com o histórico da empresa.
+ */
+const TENANT_COUNTS_SELECT = {
+  _count: {
+    select: {
+      trailers: { where: { ativo: true } },
+      pontosVenda: { where: { ativo: true } },
+      taps: { where: { ativo: true } },
+      eventos: true,
+      sessoesCaixaOperacao: { where: { status: 'ABERTO' } },
+    },
+  },
+} satisfies Prisma.CervejariaSelect;
+
+/** Eventos abertos: contagem pelo índice (cervejariaId, status). */
+function countOpenPlannedOperations(tenantId: string): Promise<number> {
+  return prisma.evento.count({ where: { cervejariaId: tenantId, status: 'ABERTO' } });
+}
+
+/**
+ * Tenant-scoped reads only (counts, never row lists). It intentionally has no
  * mutation delegate, transaction, raw SQL, cache or side effect.
  */
 export const readOperationalProfileFacts: OperationalProfileFactsReader = async (tenantId) => {
   const canonicalPdvSettings = await readCanonicalPdvOperationalSettingsIfEnabled(tenantId);
   if (canonicalPdvSettings) {
-    const tenant = await prisma.cervejaria.findUnique({
-      where: { id: tenantId },
-      select: {
-        id: true,
-        trailers: { where: { ativo: true }, select: { id: true } },
-        pontosVenda: { where: { ativo: true }, select: { id: true } },
-        taps: { where: { ativo: true }, select: { id: true } },
-        eventos: { select: { status: true } },
-        sessoesCaixaOperacao: { where: { status: 'ABERTO' }, select: { id: true } },
-      },
-    });
+    const [tenant, openPlannedOperationCount] = await Promise.all([
+      prisma.cervejaria.findUnique({
+        where: { id: tenantId },
+        select: { id: true, ...TENANT_COUNTS_SELECT },
+      }),
+      countOpenPlannedOperations(tenantId),
+    ]);
     if (!tenant) return null;
     return {
       tenantId: tenant.id,
       legacyOperacao: null,
-      activeTrailers: tenant.trailers.length,
-      activePointsOfSale: tenant.pontosVenda.length,
+      activeTrailers: tenant._count.trailers,
+      activePointsOfSale: tenant._count.pontosVenda,
       activePointOfSaleCashRegisterSettings: [null],
       canonicalPdvSettings,
       operationalEnablement: null,
-      activeTaps: tenant.taps.length,
-      plannedOperationCount: tenant.eventos.length,
-      openPlannedOperationCount: tenant.eventos.filter((evento) => evento.status === 'ABERTO').length,
-      openCashRegisterCount: tenant.sessoesCaixaOperacao.length,
+      activeTaps: tenant._count.taps,
+      plannedOperationCount: tenant._count.eventos,
+      openPlannedOperationCount,
+      openCashRegisterCount: tenant._count.sessoesCaixaOperacao,
     };
   }
 
-  const tenant = await prisma.cervejaria.findUnique({
+  const [tenant, openPlannedOperationCount] = await Promise.all([prisma.cervejaria.findUnique({
     where: { id: tenantId },
     select: {
       id: true,
@@ -252,13 +271,9 @@ export const readOperationalProfileFacts: OperationalProfileFactsReader = async 
           whatsappPedidoProntoNoBar: true,
         },
       },
-      trailers: { where: { ativo: true }, select: { id: true } },
-      pontosVenda: { where: { ativo: true }, select: { id: true } },
-      taps: { where: { ativo: true }, select: { id: true } },
-      eventos: { select: { status: true } },
-      sessoesCaixaOperacao: { where: { status: 'ABERTO' }, select: { id: true } },
+      ...TENANT_COUNTS_SELECT,
     },
-  });
+  }), countOpenPlannedOperations(tenantId)]);
 
   if (!tenant) return null;
 
@@ -271,20 +286,17 @@ export const readOperationalProfileFacts: OperationalProfileFactsReader = async 
         quantidadeMesas: tenant.configuracaoOperacao.quantidadeMesas,
       }
     : null;
-  const plannedOperationCount = tenant.eventos.length;
-  const openPlannedOperationCount = tenant.eventos.filter((evento) => evento.status === 'ABERTO').length;
-
   return {
     tenantId: tenant.id,
     legacyOperacao,
-    activeTrailers: tenant.trailers.length,
-    activePointsOfSale: tenant.pontosVenda.length,
-    activePointOfSaleCashRegisterSettings: tenant.pontosVenda.map(() => null),
+    activeTrailers: tenant._count.trailers,
+    activePointsOfSale: tenant._count.pontosVenda,
+    activePointOfSaleCashRegisterSettings: Array.from({ length: tenant._count.pontosVenda }, () => null),
     operationalEnablement: tenant.configuracaoOperacional,
-    activeTaps: tenant.taps.length,
-    plannedOperationCount,
+    activeTaps: tenant._count.taps,
+    plannedOperationCount: tenant._count.eventos,
     openPlannedOperationCount,
-    openCashRegisterCount: tenant.sessoesCaixaOperacao.length,
+    openCashRegisterCount: tenant._count.sessoesCaixaOperacao,
   };
 };
 
