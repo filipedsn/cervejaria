@@ -17,7 +17,7 @@ O logger Pino declara `data_stream.dataset=technical` em cada log técnico; os e
 - `info`: operação técnica relevante; `warn`: condição recuperável; `error`: falha que afetou uma operação/request; `fatal`: processo incapaz de continuar.
 - Exceções sem status conhecido geram exatamente um `error` estruturado 500 com `requestId`, `correlationId`, `method`, `route`, `statusCode`, `durationMs` e `err` (nome, mensagem e stack serializados pelo Pino).
 - Erros 4xx esperados retornam o contrato HTTP normal e não passam pelo log técnico 500; os eventos semânticos de auth e o audit HTTP continuam aplicáveis.
-- O contexto por request inclui, quando disponível, serviço, ambiente, usuário, papel e cervejaria. A versão/release permanece no atributo de recurso OTel já configurado (`service.version`); nenhum SHA foi inventado.
+- O contexto por request inclui, quando disponível, serviço, ambiente, usuário, papel e cervejaria. A versão/release vai no atributo de recurso OTel `service.version`, que recebe o `RELEASE_SHA` publicado na subida (`backend/scripts/otel-resource-policy.mjs`); sem SHA válido, vale o valor configurado em `OTEL_RESOURCE_ATTRIBUTES`. Nenhum SHA é inventado.
 - O logger redige recursivamente authorization, cookie, JWT/token, senha, secret, API key e connection string. Corpo de request não é logado pelo logger técnico por padrão.
 
 ## Volume e fail-safe
