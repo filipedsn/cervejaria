@@ -136,6 +136,17 @@ export function buildHeartbeatStaleText(now: Date, state: AlertPollerState): str
   ].join('\n');
 }
 
+/** Mandado uma vez quando o Telegram passa a entregar de verdade (sai do modo de teste ou liga pela primeira vez). */
+export function buildTelegramLiveText(state: AlertPollerState, releaseSha?: string): string {
+  const versao = releaseSha && /^[0-9a-f]{7,40}$/.test(releaseSha) ? releaseSha.slice(0, 8) : undefined;
+  return [
+    '[KIBANA] ✅ <b>Alertas no ar — Telegram ligado</b>',
+    'A partir de agora os alertas do Kibana chegam aqui.',
+    `Ambiente: ${escapeHtml(envLabel(state.lastHeartbeatEnv))}${versao ? ` · versão ${versao}` : ''}`,
+    `Resumo diário às ${DIGEST_HOUR_BRT}h (Brasília).`,
+  ].join('\n');
+}
+
 export function buildHeartbeatBackText(state: AlertPollerState): string {
   return [
     '[KIBANA] ✅ <b>OK — Kibana voltou a avaliar os alertas</b>',

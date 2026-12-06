@@ -37,6 +37,10 @@ export type AlertPollerState = {
   lastDigestAttemptAt?: string;
   /** Quando avisamos que o batimento parou; limpo quando ele volta. */
   heartbeatStaleNotifiedAt?: string;
+  /** Modo do Telegram no último ciclo (live | dry-run | off); a troca para live gera um aviso único. */
+  lastTelegramMode?: string;
+  /** Quando o aviso "Alertas no ar — Telegram ligado" foi entregue. */
+  telegramLiveNoticeAt?: string;
 };
 
 const STRING_KEYS = [
@@ -44,7 +48,7 @@ const STRING_KEYS = [
   'lastEventProcessedAt', 'lastDeliveryAttemptAt', 'lastSuccessfulDeliveryAt',
   'lastDeliveryErrorAt', 'lastDeliveryError', 'lastAbandonedAlertId', 'lastAbandonedAt',
   'lastHeartbeatAt', 'lastHeartbeatEnv', 'lastHeartbeatRows', 'lastDigestDate', 'lastDigestAttemptAt',
-  'heartbeatStaleNotifiedAt',
+  'heartbeatStaleNotifiedAt', 'lastTelegramMode', 'telegramLiveNoticeAt',
 ] as const;
 
 function stateFilePath(): string {

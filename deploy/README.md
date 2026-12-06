@@ -34,13 +34,13 @@ O fluxo completo está em [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## Publicação em produção pública
 
-O publisher vigente é o **VPS**. Hoje a publicação é manual via SSH/Tailscale; o runbook do workflow de CD futuro está no handoff §7.1. Exija autorização humana explícita para cada deploy. Não altere secrets, ACLs, chaves ou infraestrutura como parte de uma publicação documental.
+O publisher vigente é o **VPS**, pela esteira **"Deploy PRD (VPS)"** (ativa desde 2026-10-26): merge na `main` → CI → build por SHA → aprovação humana no environment `production` (painel Ops ou GitHub) → deploy via Tailscale → smoke público. Runbook no handoff §7.1. SSH manual só como contingência. Exija autorização humana explícita para cada deploy. Não altere secrets, ACLs, chaves ou infraestrutura como parte de uma publicação documental.
 
 `deploy.cmd`, `scripts/prod/deploy.ps1`, o watchdog Windows e os auxiliares Cloudflared foram mantidos por compatibilidade/histórico. São **legados** e não publicam `tap.quivercloud.com.br`. Não reative o tunnel do Tap no PC, não exponha portas administrativas e não use comandos Windows de produção para publicar o site público.
 
 ## Publicação do pacote de DEV
 
-O DEV oficial usa um pacote local em `deploy/dev-artifacts`; editar arquivos não atualiza a tela. Quando uma publicação de DEV for necessária, use o processo e os scripts documentados em [CONTRIBUTING.md](../CONTRIBUTING.md), com origem em commit enviado ao GitHub. O frontend/API de DEV usam localhost nas portas `:5202` e `:3002`.
+O DEV oficial roda da pasta canônica do projeto (TAP-136). A versão é trocada pelo painel Ops ou por `scripts/dev/sync-dev-main.ps1` / `switch-dev-code.ps1`; o pacote compilado em `deploy/dev-artifacts` é o modo alternativo. Detalhes em [CONTRIBUTING.md](../CONTRIBUTING.md). O frontend/API de DEV usam localhost nas portas `:5202` e `:3002`.
 
 ## Artefatos Windows legados
 

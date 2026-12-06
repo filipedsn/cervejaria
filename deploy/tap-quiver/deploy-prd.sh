@@ -310,6 +310,25 @@ if ((ALERT_POLLER == 1)); then
   log "recriando o alert poller"
   compose up -d --no-build --force-recreate alert-poller || log "AVISO: alert poller nao subiu; a API segue publicada. Veja: docker logs quiver-tap-alert-poller"
 fi
+# Crons do catálogo que ainda não existem no VPS (ex.: quiver-tap-host-net, quiver-tap-backup-uploads).
+# Só instala o que falta; não mexe no que o painel Ops desligou ou mudou de horário. Falha aqui não
+# derruba a publicação.
+install_missing_crons() {
+  local lib="$COMPOSE_DIR/cron-schedules.lib.sh" installed
+  [[ -f "$lib" ]] || return 0
+  installed="$( (
+    # shellcheck source=cron-schedules.lib.sh
+    source "$lib"
+    schedule_install_missing "$COMPOSE_DIR/cron.d"
+  ) )" || { log "AVISO: falha ao instalar crons que faltam; veja /etc/cron.d"; return 0; }
+  if [[ -n "$installed" ]]; then
+    log "crons instalados: $(printf '%s' "$installed" | tr '\n' ' ')"
+  else
+    log "crons do catálogo já presentes"
+  fi
+}
+install_missing_crons
+
 if ((ANALYST == 1)); then
   log "build e recriacao do support analyst"
   { compose build support-analyst && docker tag quiver-tap-support-analyst:staging "quiver-tap-support-analyst:$SHA" &&

@@ -72,6 +72,7 @@ Conforme handoff §11.0:
 4. ~~Smoke automático no promote~~ feito (smoke público da esteira)  
 5. ~~OTEL → ES PRD~~ feito (collector + EDOT na API)  
 6. Equalizar API DEV em Docker  
+7. Observabilidade TAP-209 em PRD: confirmar a entrega no Telegram, `rede-alta` e o 1º backup de uploads (handoff §11.0, item 7)  
 
 **NÃO é pendência:** “configurar backup OneDrive do banco”. Já está feito.
 

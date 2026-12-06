@@ -9,12 +9,13 @@ import {
   type AlertPollerState,
 } from './alert-poller-state.js';
 import { handleKibanaAlertWebhook, isAlertNotifyConfigured, type AlertNotifyResult } from './kibana-alert-email.js';
-import { isTelegramAlertConfigured, sendTelegramText } from './telegram-alert.js';
+import { isTelegramAlertConfigured, sendTelegramText, telegramAlertMode, type TelegramAlertMode } from './telegram-alert.js';
 import {
   brtParts,
   buildDailyDigest,
   buildHeartbeatBackText,
   buildHeartbeatStaleText,
+  buildTelegramLiveText,
   digestDue,
   heartbeatStale,
   isHeartbeatRule,
@@ -89,13 +90,26 @@ function activeNotifyChannels(): string[] {
   return channels;
 }
 
-async function markProcessedInEs(alertId: string): Promise<void> {
+/**
+ * Destino do evento, gravado junto com `processed` no índice de eventos. "Processado" não quer dizer
+ * "entregue": `dry-run` mostra no Elastic que o Telegram estava em modo de teste e ninguém recebeu.
+ */
+export type AlertDelivery = 'sent' | 'dry-run' | 'deduped' | 'not-sent' | 'abandoned' | 'heartbeat';
+
+export function deliveryOf(result: AlertNotifyResult): AlertDelivery {
+  if (result.deduped) return 'deduped';
+  if (!result.sent) return 'not-sent';
+  if (result.telegramDryRun && !result.channels?.email) return 'dry-run';
+  return 'sent';
+}
+
+async function markProcessedInEs(alertId: string, delivery: AlertDelivery): Promise<void> {
   try {
     await fetch(`${esUrl()}/${encodeURIComponent(esIndex())}/_update/${encodeURIComponent(alertId)}`, {
       method: 'POST',
       headers: esAuthHeaders(),
       body: JSON.stringify({
-        doc: { processed: true, processedAt: new Date().toISOString() },
+        doc: { processed: true, processedAt: new Date().toISOString(), delivery },
       }),
     });
   } catch {
@@ -110,6 +124,8 @@ export type AlertPollerHealth = {
   pollingActive: boolean;
   pollInFlight: boolean;
   notifyChannels: string[];
+  /** live = entrega de verdade; dry-run = só log (em produção deixa o health degradado); off = sem Telegram. */
+  telegramMode: TelegramAlertMode;
   authentication: 'api-key' | 'basic' | 'none';
   target: { origin: string | null; customPath: boolean; queryPresent: boolean; index: string };
   lastPollAttemptAt?: string;
@@ -135,6 +151,8 @@ export function getAlertPollerHealth(now = Date.now()): AlertPollerHealth {
   const errorIsHistorical = Boolean(state.lastPollError && (!Number.isFinite(errorAt) || now - errorAt > pollIntervalMs() * 3));
   const hasRecentError = Boolean(!errorIsHistorical && state.lastPollErrorAt && (!Number.isFinite(lastSuccess) || errorAt >= lastSuccess));
   const pendingRetries = Object.keys(state.deliveryFailures ?? {}).length;
+  const telegramMode = telegramAlertMode();
+  const silentInProduction = telegramMode === 'dry-run' && process.env.NODE_ENV === 'production';
   let origin: string | null = null;
   let customPath = false;
   let queryPresent = false;
@@ -147,12 +165,13 @@ export function getAlertPollerHealth(now = Date.now()): AlertPollerHealth {
   const keyConfigured = Boolean(process.env.KIBANA_ALERT_ES_API_KEY?.trim() || process.env.ELASTIC_API_KEY_ALERT_POLLER?.trim());
   const passwordConfigured = Boolean(process.env.KIBANA_ALERT_ES_PASSWORD?.trim() || process.env.ELASTIC_PASSWORD?.trim());
   return {
-    status: stale || hasRecentError || pendingRetries > 0 ? 'degraded' : 'healthy',
+    status: stale || hasRecentError || pendingRetries > 0 || silentInProduction ? 'degraded' : 'healthy',
     process: 'up',
     elasticsearch: hasRecentError ? 'error' : !stale && Number.isFinite(lastSuccess) ? 'ok' : 'unknown',
     pollingActive: timer !== null,
     pollInFlight: polling,
     notifyChannels: activeNotifyChannels(),
+    telegramMode,
     authentication: keyConfigured ? 'api-key' : passwordConfigured ? 'basic' : 'none',
     target: { origin, customPath, queryPresent, index: esIndex() },
     lastPollAttemptAt: state.lastPollAttemptAt,
@@ -207,8 +226,25 @@ async function housekeeping(
   now: Date,
   deps: PollOnceDependencies,
 ): Promise<void> {
-  if (!isTelegramAlertConfigured() && !deps.sendText) return;
+  const mode = telegramAlertMode();
+  if (!isTelegramAlertConfigured() && !deps.sendText) {
+    state = { ...state, lastTelegramMode: mode };
+    return;
+  }
   const send = deps.sendText ?? sendTelegramText;
+  if (mode === 'live' && state.lastTelegramMode !== 'live') {
+    // Prova de entrega: um aviso único quando o Telegram passa a entregar. Falhou? tenta no próximo ciclo.
+    try {
+      const env = state.lastHeartbeatEnv ?? (esIndex().endsWith('-dev') ? 'dev' : 'prd');
+      await send(buildTelegramLiveText({ ...state, lastHeartbeatEnv: env }, process.env.RELEASE_SHA));
+      state = { ...state, lastTelegramMode: 'live', telegramLiveNoticeAt: now.toISOString() };
+      log.info({ telegramMode: mode }, 'Kibana alert poller: aviso "Telegram ligado" enviado');
+    } catch (err) {
+      log.warn({ err: summarizeAlertPollerError(err) }, 'Kibana alert poller: falha ao avisar que o Telegram ligou; nova tentativa no próximo ciclo');
+    }
+  } else if (mode !== 'live') {
+    state = { ...state, lastTelegramMode: mode };
+  }
   if (heartbeatStale(now, state) && !state.heartbeatStaleNotifiedAt) {
     try {
       await send(buildHeartbeatStaleText(now, state));
@@ -310,7 +346,7 @@ export async function pollOnce(log: {
           }
         }
         state = markAlertProcessed(state, alertId);
-        void markProcessedInEs(alertId);
+        void markProcessedInEs(alertId, 'heartbeat');
         advance(ts);
         continue;
       }
@@ -318,7 +354,13 @@ export async function pollOnce(log: {
       try {
         state = { ...state, lastDeliveryAttemptAt: now().toISOString() };
         const result = await notify(src, alertId);
-        if (result.sent) {
+        const delivery = deliveryOf(result);
+        if (delivery === 'dry-run') {
+          log.warn(
+            { ruleName: src.ruleName ?? src.rule_name, alertId },
+            'Alerta Kibana NÃO entregue: Telegram em modo de teste (OBS_ALERT_TELEGRAM_DRY_RUN=true)',
+          );
+        } else if (result.sent) {
           state = { ...state, lastSuccessfulDeliveryAt: now().toISOString(), lastDeliveryErrorAt: undefined, lastDeliveryError: undefined };
           log.info(
             {
@@ -331,7 +373,7 @@ export async function pollOnce(log: {
         }
         state = clearDeliveryFailure(markAlertProcessed(state, alertId), alertId);
         state = { ...state, lastEventProcessedAt: now().toISOString() };
-        void markProcessedInEs(alertId);
+        void markProcessedInEs(alertId, delivery);
         advance(ts);
       } catch (err) {
         const msg = summarizeAlertPollerError(err);
@@ -340,7 +382,7 @@ export async function pollOnce(log: {
         if (failed.attempts >= MAX_DELIVERY_ATTEMPTS) {
           state = clearDeliveryFailure(markAlertProcessed(state, alertId), alertId);
           state = { ...state, lastAbandonedAlertId: alertId, lastAbandonedAt: now().toISOString() };
-          void markProcessedInEs(alertId);
+          void markProcessedInEs(alertId, 'abandoned');
           log.warn({ err: msg, alertId, attempts: failed.attempts }, 'Kibana alert poller: alerta DESCARTADO apos tentativas maximas');
           advance(ts);
         } else {
@@ -373,10 +415,14 @@ export function startKibanaAlertPoller(
 
   const interval = pollIntervalMs();
   const channels = activeNotifyChannels();
+  const telegramMode = telegramAlertMode();
   log.info(
-    { index: esIndex(), intervalMs: interval, esUrl: esUrl(), mode, channels },
+    { index: esIndex(), intervalMs: interval, esUrl: esUrl(), mode, channels, telegramMode },
     'Kibana alert poller iniciado (connector .index → ES → notificação)',
   );
+  if (telegramMode === 'dry-run' && process.env.NODE_ENV === 'production') {
+    log.warn({ telegramMode }, 'Kibana alert poller: Telegram em modo de teste em produção — alertas serão marcados como processados sem chegar a ninguém');
+  }
 
   void pollOnce(log);
   timer = setInterval(() => {

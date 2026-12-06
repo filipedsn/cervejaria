@@ -1,7 +1,7 @@
 import { sendObservabilityAlertEmail } from './email.js';
 import { enrichAlertContext } from './observability-alert-enrich.js';
 import type { AlertEnrichedContext } from './observability-alert-enrich.js';
-import { isTelegramAlertConfigured, sendObservabilityAlertTelegram } from './telegram-alert.js';
+import { isTelegramAlertConfigured, isTelegramAlertDryRun, sendObservabilityAlertTelegram } from './telegram-alert.js';
 
 export type KibanaAlertPayload = {
   ruleName?: string;
@@ -16,6 +16,8 @@ export type AlertNotifyResult = {
   sent: boolean;
   deduped?: boolean;
   channels?: { email?: boolean; telegram?: boolean };
+  /** Telegram em OBS_ALERT_TELEGRAM_DRY_RUN=true: o texto foi só para o log, ninguém recebeu. */
+  telegramDryRun?: boolean;
 };
 
 export function isAlertNotifyConfigured(): boolean {
@@ -114,5 +116,5 @@ export async function handleKibanaAlertWebhook(
   }
 
   markSent(payload, dedupKey);
-  return { sent: true, channels };
+  return channels.telegram && isTelegramAlertDryRun() ? { sent: true, channels, telegramDryRun: true } : { sent: true, channels };
 }

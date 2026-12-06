@@ -16,6 +16,18 @@ export function isTelegramAlertDryRun(): boolean {
   return process.env.OBS_ALERT_TELEGRAM_DRY_RUN?.trim().toLowerCase() === 'true';
 }
 
+/**
+ * live: entrega de verdade · dry-run: só escreve no log (nada chega ao Telegram) · off: sem token/chat.
+ * Dry-run marca o alerta como processado sem entregar: por isso o modo aparece no health, no log
+ * de início e no próprio evento (`delivery`).
+ */
+export type TelegramAlertMode = 'live' | 'dry-run' | 'off';
+
+export function telegramAlertMode(): TelegramAlertMode {
+  if (!isTelegramAlertConfigured()) return 'off';
+  return isTelegramAlertDryRun() ? 'dry-run' : 'live';
+}
+
 export async function sendObservabilityAlertTelegram(
   alert: ObservabilityAlertMessage,
 ): Promise<void> {

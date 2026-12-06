@@ -73,3 +73,16 @@ brt_hour_to_utc() {
   local h="$1"
   printf '%s' "$(( (10#$h + BRT_UTC_OFFSET) % 24 ))"
 }
+
+# Instala a partir dos modelos do repositório (deploy/tap-quiver/cron.d) os crons do catálogo
+# que não existem no VPS: nem ativo nem <id>.disabled. Nunca sobrescreve: horário trocado pelo
+# painel Ops e cron desligado continuam como estão. Imprime o id de cada cron instalado.
+schedule_install_missing() {
+  local template_dir="$1" id src
+  for id in "${SCHEDULE_IDS[@]}"; do
+    src="$template_dir/$id"
+    [[ -f "$src" && ! -L "$src" ]] || continue
+    [[ -e "$CRON_DIR/$id" || -L "$CRON_DIR/$id" || -e "$CRON_DIR/$id.disabled" || -L "$CRON_DIR/$id.disabled" ]] && continue
+    install -m 644 "$src" "$CRON_DIR/$id" && printf '%s\n' "$id"
+  done
+}
