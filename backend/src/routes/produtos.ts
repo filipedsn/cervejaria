@@ -185,7 +185,7 @@ export async function produtosRoutes(app: FastifyInstance) {
     const user = getTenantUser(app, request);
     return prisma.produto.findMany({
       where: { cervejariaId: user.cervejariaId },
-      include: { precos: { orderBy: { volumeMl: 'asc' } }, gruposOpcionais: { where: { ativo: true }, include: { opcoes: { where: { ativo: true }, orderBy: { ordem: 'asc' } } }, orderBy: { ordem: 'asc' } } },
+      include: { precos: { orderBy: { volumeMl: 'asc' } } },
       orderBy: [{ tipo: 'asc' }, { formato: 'asc' }, { nome: 'asc' }],
     });
   });

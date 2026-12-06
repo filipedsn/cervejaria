@@ -199,7 +199,7 @@ export function criarRotasEstacao(estacao: EstacaoPreparo) {
         const pedidoAtual = await tx.pedidoOperacao.findUniqueOrThrow({
           where: { id: pedido.id },
           include: {
-            itensComanda: { include: { produto: true, opcionais: { include: { opcional: true, opcionalCatalogo: { select: { produtoEstoqueId: true } } } } } },
+            itensComanda: { include: { produto: true, opcionais: { include: { opcionalCatalogo: { select: { produtoEstoqueId: true } } } } } },
             comanda: { select: { id: true, status: true, tipo: true } },
           },
         });
@@ -249,7 +249,7 @@ export function criarRotasEstacao(estacao: EstacaoPreparo) {
             volumeMl: item.volumeMl,
             registradoPorId: user.sub,
             opcionais: item.opcionais.map((opcional) => ({
-              produtoEstoqueId: opcional.opcional?.produtoEstoqueId ?? opcional.opcionalCatalogo?.produtoEstoqueId ?? null,
+              produtoEstoqueId: opcional.opcionalCatalogo?.produtoEstoqueId ?? null,
               quantidade: opcional.quantidade,
             })),
           });
