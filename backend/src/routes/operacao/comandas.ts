@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
 import { addActionFact, setActionFilters, setActionInput, setActionName } from '../../lib/functional/action-scope.js';
+import { comandaDaChave, comandaDaChaveAposConflito, frasePagamentoRepetido, registrarChave } from '../../lib/operacao/idempotencia.js';
 import { fraseAvisoCliente, fraseClienteComanda, fraseQuantidadeItem, fraseSolicitacaoPagamentoAtendida } from '../../lib/functional/frases-operacao.js';
 import { getAuthUser } from '../../types/auth.js';
 import { allocatePagamentosToComandas, type PagamentoInput } from '../../lib/fechar-comanda.js';
@@ -92,6 +93,8 @@ const adicionarPedidoSchema = z.object({
 const pagarSchema = z.object({
   pagamentos: z.array(pagamentoSchema).default([]),
   deixarPendente: z.boolean().default(false),
+  /** TAP-213: UUID por cobrança; reenviar devolve a comanda já fechada em vez de recusar com 409. */
+  idempotencyKey: z.string().uuid().optional(),
 });
 
 const descontoSchema = z.object({
@@ -1073,12 +1076,19 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
     const user = getAuthUser(request);
     const { id } = request.params as { id: string };
     const body = pagarSchema.parse(request.body);
+    const chave = body.idempotencyKey;
 
     const comanda = await prisma.comanda.findFirst({
       where: whereComandaOperacao(cervejariaId, { id }),
       include: INCLUDE_COMANDA_OPERACAO,
     });
     if (!comanda) return reply.status(404).send({ error: 'Comanda não encontrada' });
+    const responderRepeticao = async () => {
+      const atual = await prisma.comanda.findUniqueOrThrow({ where: { id: comanda.id }, include: INCLUDE_COMANDA_OPERACAO });
+      addActionFact(frasePagamentoRepetido(atual.numero));
+      return reply.status(200).send(resumoComanda(atual, request.operacao.cobrancaAoLancar));
+    };
+    if (chave && await comandaDaChave(prisma, chave, cervejariaId, id)) return responderRepeticao();
     if (comanda.status !== 'ABERTA') {
       return reply.status(409).send({ error: 'Esta comanda já foi fechada' });
     }
@@ -1120,26 +1130,36 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
     const totalEmCentavos = centavos(resumo.total);
     const pagamentos = body.deixarPendente ? [] : resolverPagamentos(body.pagamentos, totalEmCentavos);
 
-    const fechada = await prisma.$transaction(async (tx) => {
-      await lockCaixaEmTx(tx, cervejariaId, comanda.pontoVendaId!, comanda.diaOperacional!);
-      const sessao = await assertCaixaAberto(cervejariaId, comanda.pontoVendaId!, comanda.diaOperacional!, tx);
-      assertCommandOccurrenceMatchesSession(comanda, sessao);
-      await fecharComandaOperacaoInTx(tx, {
-        comanda,
-        pagamentos,
-        cervejariaId,
-        usuarioId: user.sub,
-        fechadaEm: new Date(),
-        sessaoCaixaId: sessao.id,
-        deixarPendente: body.deixarPendente,
-        cobrancaAoLancar: request.operacao.cobrancaAoLancar,
-      });
+    let fechada;
+    try {
+      fechada = await prisma.$transaction(async (tx) => {
+        await lockCaixaEmTx(tx, cervejariaId, comanda.pontoVendaId!, comanda.diaOperacional!);
+        // Reenvio que esperou o lock do caixa: a primeira cobrança já fechou a comanda.
+        if (chave && await comandaDaChave(tx, chave, cervejariaId, id)) return null;
+        const sessao = await assertCaixaAberto(cervejariaId, comanda.pontoVendaId!, comanda.diaOperacional!, tx);
+        assertCommandOccurrenceMatchesSession(comanda, sessao);
+        if (chave) await registrarChave(tx, chave, cervejariaId, id);
+        await fecharComandaOperacaoInTx(tx, {
+          comanda,
+          pagamentos,
+          cervejariaId,
+          usuarioId: user.sub,
+          fechadaEm: new Date(),
+          sessaoCaixaId: sessao.id,
+          deixarPendente: body.deixarPendente,
+          cobrancaAoLancar: request.operacao.cobrancaAoLancar,
+        });
 
-      return tx.comanda.findUniqueOrThrow({
-        where: { id: comanda.id },
-        include: INCLUDE_COMANDA_OPERACAO,
-      });
-    }, CAIXA_VENDA_TX);
+        return tx.comanda.findUniqueOrThrow({
+          where: { id: comanda.id },
+          include: INCLUDE_COMANDA_OPERACAO,
+        });
+      }, CAIXA_VENDA_TX);
+    } catch (err) {
+      if (await comandaDaChaveAposConflito(prisma, err, chave, cervejariaId, id)) return responderRepeticao();
+      throw err;
+    }
+    if (!fechada) return responderRepeticao();
 
     const resumoFechada = resumoComanda(fechada, request.operacao.cobrancaAoLancar);
     notificarComandaOperacaoAtualizada(app, cervejariaId, comanda.id);
