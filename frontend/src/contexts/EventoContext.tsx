@@ -12,9 +12,9 @@ import { api } from '../lib/api';
 import { joinEvento, leaveEvento, getSocket } from '../lib/socket';
 import { useAuth } from './AuthContext';
 import { useOperacaoContexto } from '../hooks/useOperacaoContexto';
+import { EVENTO_STORAGE_KEY, isFluxoEventoLegado, isModoPdv, limparEventoLegadoNoModoPdv } from '../lib/evento-storage';
 
 const TRAILER_STORAGE_KEY = 'trailerAtivo';
-const EVENTO_STORAGE_KEY = 'eventoAtivo';
 
 function readStoredTrailerId(): string | null {
   return localStorage.getItem(TRAILER_STORAGE_KEY);
@@ -51,8 +51,18 @@ const EventoContext = createContext<EventoContextType | null>(null);
 
 export function EventoProvider({ children }: { children: ReactNode }) {
   const { isAuthenticated, isDono } = useAuth();
-  const { contexto, isResolved } = useOperacaoContexto();
-  const legacyEnabled = isResolved && contexto.operationalSettingsSource === 'LEGACY';
+  const { contexto, isResolved, hasContexto } = useOperacaoContexto();
+  const contextoEvento = {
+    hasContexto,
+    operationMode: contexto.operationMode,
+    operationalSettingsSource: contexto.operationalSettingsSource,
+  };
+  const modoPdv = isModoPdv(contextoEvento);
+  // O evento do modelo antigo só vale com contexto conhecido, legado e fora do
+  // modo PDV. Antes disso (carregando ou com erro) ele não é exposto, para não
+  // consultar pedidos de um evento que não existe mais para a empresa.
+  const fluxoEventoLegado = isFluxoEventoLegado(contextoEvento);
+  const legacyEnabled = isResolved && fluxoEventoLegado;
   const [trailers, setTrailers] = useState<Trailer[]>([]);
   const [eventosAbertos, setEventosAbertos] = useState<Evento[]>([]);
   const [trailerId, setTrailerIdState] = useState<string | null>(() => {
@@ -70,6 +80,8 @@ export function EventoProvider({ children }: { children: ReactNode }) {
   trailerIdRef.current = trailerId;
   const eventosAbertosRef = useRef(eventosAbertos);
   eventosAbertosRef.current = eventosAbertos;
+  const modoPdvRef = useRef(modoPdv);
+  modoPdvRef.current = modoPdv;
 
   const applyTrailerSelection = useCallback((id: string | null, abertos: Evento[]) => {
     setTrailerIdState(id);
@@ -151,9 +163,20 @@ export function EventoProvider({ children }: { children: ReactNode }) {
     }
   }, [isAuthenticated, refreshOperacional]);
 
+  // Modo PDV: um eventoAtivo velho no aparelho é descartado ao carregar o app.
   useEffect(() => {
-    if (evento) joinEvento(evento.id);
-  }, [evento?.id]);
+    if (!modoPdv) return;
+    limparEventoLegadoNoModoPdv(localStorage, { hasContexto: true, operationMode: contexto.operationMode, operationalSettingsSource: contexto.operationalSettingsSource });
+    const prev = eventoRef.current;
+    if (prev) leaveEvento(prev.id);
+    setEventoState(null);
+  }, [modoPdv, contexto.operationMode, contexto.operationalSettingsSource]);
+
+  const eventoVisivel = fluxoEventoLegado ? evento : null;
+
+  useEffect(() => {
+    if (eventoVisivel) joinEvento(eventoVisivel.id);
+  }, [eventoVisivel?.id]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -166,7 +189,8 @@ export function EventoProvider({ children }: { children: ReactNode }) {
         eventosAbertosRef.current = next;
 
         const currentTrailerId = trailerIdRef.current;
-        if (currentTrailerId && updated.trailerId === currentTrailerId) {
+        // Modo PDV: aviso de evento antigo não volta a gravar o eventoAtivo.
+        if (!modoPdvRef.current && currentTrailerId && updated.trailerId === currentTrailerId) {
           if (updated.status === 'FECHADO') {
             const prevEvento = eventoRef.current;
             if (prevEvento?.id === updated.id) {
@@ -213,7 +237,7 @@ export function EventoProvider({ children }: { children: ReactNode }) {
       value={{
         trailerId,
         trailer,
-        evento,
+        evento: eventoVisivel,
         eventosAbertos,
         trailers,
         setTrailer,
