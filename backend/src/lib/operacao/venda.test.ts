@@ -107,27 +107,15 @@ describe('itemVaiParaPreparo', () => {
 });
 
 describe('resolverItens independent-order authority', () => {
-  it('only reads the persisted flag under the guarded activation and ignores a sale payload override', async () => {
-    const previous = {
-      flag: process.env.PDV_CANONICAL_CONFIG_QA, nodeEnv: process.env.NODE_ENV,
-      isolated: process.env.PDV_ISOLATED_QA, db: process.env.DATABASE_URL, qa: process.env.QA_DATABASE_URL,
-    };
-    const qaUrl = 'postgresql://postgres:test@127.0.0.1:55439/cervejaria_qa_pdv_unico';
-    Object.assign(process.env, { PDV_CANONICAL_CONFIG_QA: '1', NODE_ENV: 'test', PDV_ISOLATED_QA: '1', DATABASE_URL: qaUrl, QA_DATABASE_URL: qaUrl });
+  it('always reads the persisted flag and ignores a sale payload override', async () => {
     let receivedSelect: Record<string, unknown> | undefined;
     const tx: any = { produto: { findMany: async ({ select }: { select: Record<string, unknown> }) => {
       receivedSelect = select;
       return [{ id: 'persisted-product', nome: 'Persisted', tipo: 'COMIDA', formato: null, categoria: 'Comida', pontoVendaId: 'point', exigePreparo: true, controlaEstoque: false, prepararEmPedidoSeparado: false, precos: [{ volumeMl: 1, preco: 10 }] }];
     } } };
-    try {
-      const resolved = await resolverItens(tx, 'tenant', [{ produtoId: 'persisted-product', quantidade: 1, prepararEmPedidoSeparado: true } as any]);
-      assert.equal(receivedSelect?.prepararEmPedidoSeparado, true, 'canonical path explicitly requests the persisted scalar');
-      assert.equal(resolved[0]?.prepararEmPedidoSeparado, false, 'payload cannot override the stored false value');
-    } finally {
-      for (const [key, value] of Object.entries({ PDV_CANONICAL_CONFIG_QA: previous.flag, NODE_ENV: previous.nodeEnv, PDV_ISOLATED_QA: previous.isolated, DATABASE_URL: previous.db, QA_DATABASE_URL: previous.qa })) {
-        if (value === undefined) delete process.env[key]; else process.env[key] = value;
-      }
-    }
+    const resolved = await resolverItens(tx, 'tenant', [{ produtoId: 'persisted-product', quantidade: 1, prepararEmPedidoSeparado: true } as any]);
+    assert.equal(receivedSelect?.prepararEmPedidoSeparado, true, 'the persisted scalar is always requested');
+    assert.equal(resolved[0]?.prepararEmPedidoSeparado, false, 'payload cannot override the stored false value');
   });
 });
 
@@ -166,21 +154,20 @@ describe('resolverItens com combo (TAP-183)', () => {
   });
 });
 
-describe('validarChopeDoTurno legacy schema compatibility', () => {
-  it('uses the Trailer contract while activation is off and never queries Tap.pontoVendaId', async () => {
-    const previous = process.env.PDV_CANONICAL_CONFIG_QA;
-    delete process.env.PDV_CANONICAL_CONFIG_QA;
+describe('validarChopeDoTurno no PDV único (TAP-220)', () => {
+  const produtos = [{ id: 'beer', tipo: 'BEBIDA' as const, formato: 'CHOPE' as const, categoria: 'Chope', precos: [{ volumeMl: 500 }] }];
+  const itens = [{ produtoId: 'beer', quantidade: 1, tapId: 'tap-1', volumeMl: 500 }];
+
+  it('procura a montagem pelo Tap do PDV da sessão', async () => {
     const queries: any[] = [];
     const tx: any = { tapMontagem: { findFirst: async (args: any) => { queries.push(args); return { id: 'mount' }; } } };
-    try {
-      await validarChopeDoTurno(tx, 'session', 'legacy-trailer', 'point-present-on-session', 'company', [
-        { id: 'beer', tipo: 'BEBIDA', formato: 'CHOPE', categoria: 'Chope', precos: [{ volumeMl: 500 }] },
-      ], [{ produtoId: 'beer', quantidade: 1, tapId: 'legacy-tap', volumeMl: 500 }], true);
-      assert.deepEqual(queries[0].where.tap, { trailerId: 'legacy-trailer', ativo: true }, 'older generated Prisma clients do not receive the newer pointVendaId field');
-    } finally {
-      if (previous === undefined) delete process.env.PDV_CANONICAL_CONFIG_QA;
-      else process.env.PDV_CANONICAL_CONFIG_QA = previous;
-    }
+    await validarChopeDoTurno(tx, 'session', 'point-a', 'company', produtos as any, itens, true);
+    assert.deepEqual(queries[0].where.tap, { pontoVendaId: 'point-a', cervejariaId: 'company', ativo: true });
+  });
+
+  it('recusa chope quando a sessão não tem PDV', async () => {
+    const tx: any = { tapMontagem: { findFirst: async () => { throw new Error('must not query'); } } };
+    await assert.rejects(validarChopeDoTurno(tx, 'session', null, 'company', produtos as any, itens, true), VendaInvalidaError);
   });
 });
 
@@ -414,32 +401,9 @@ describe('resumoComanda e autoridade da cobrança de cozinha', () => {
     }],
   } as unknown as Parameters<typeof resumoComanda>[0];
 
-  it('com ativação desligada mantém o legado apesar de ConfiguracaoPontoVenda divergente', () => {
-    const previous = process.env.PDV_CANONICAL_CONFIG_QA;
-    delete process.env.PDV_CANONICAL_CONFIG_QA;
-    try {
-      // Contrato desligado: a relação aditiva não é autoridade. A chamada antiga
-      // reproduz o bug retornando total=0/pendente=10 em vez do legado 10/0.
-      const summary = resumoComanda(comanda);
-      assert.deepEqual([summary.total, summary.valorEmAberto], [10, 0]);
-    } finally {
-      if (previous === undefined) delete process.env.PDV_CANONICAL_CONFIG_QA;
-      else process.env.PDV_CANONICAL_CONFIG_QA = previous;
-    }
-  });
-
   it('permite que a configuração validada da requisição controle true e false', () => {
-    const previous = { flag: process.env.PDV_CANONICAL_CONFIG_QA, db: process.env.DATABASE_URL, qa: process.env.QA_DATABASE_URL, isolated: process.env.PDV_ISOLATED_QA, nodeEnv: process.env.NODE_ENV };
-    const target = 'postgresql://127.0.0.1:55439/cervejaria_qa_pdv_unico';
-    Object.assign(process.env, { PDV_CANONICAL_CONFIG_QA: '1', DATABASE_URL: target, QA_DATABASE_URL: target, PDV_ISOLATED_QA: '1', NODE_ENV: 'test' });
-    try {
-      assert.throws(() => resumoComanda(comanda), (error: unknown) => (error as { code?: string }).code === 'CANONICAL_PDV_SETTINGS_CONTEXT_REQUIRED');
-      assert.deepEqual([resumoComanda(comanda, true).total, resumoComanda(comanda, true).valorEmAberto], [10, 0]);
-      assert.deepEqual([resumoComanda(comanda, false).total, resumoComanda(comanda, false).valorEmAberto], [0, 10]);
-    } finally {
-      for (const [key, value] of Object.entries({ PDV_CANONICAL_CONFIG_QA: previous.flag, DATABASE_URL: previous.db, QA_DATABASE_URL: previous.qa, PDV_ISOLATED_QA: previous.isolated, NODE_ENV: previous.nodeEnv })) {
-        if (value === undefined) delete process.env[key]; else process.env[key] = value;
-      }
-    }
+    assert.throws(() => resumoComanda(comanda, undefined as any), (error: unknown) => (error as { code?: string }).code === 'CANONICAL_PDV_SETTINGS_CONTEXT_REQUIRED');
+    assert.deepEqual([resumoComanda(comanda, true).total, resumoComanda(comanda, true).valorEmAberto], [10, 0]);
+    assert.deepEqual([resumoComanda(comanda, false).total, resumoComanda(comanda, false).valorEmAberto], [0, 10]);
   });
 });

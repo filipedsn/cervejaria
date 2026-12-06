@@ -24,10 +24,10 @@ test('pending receivables filter only restricts the closing date when a period i
   const inicio = new Date(2026, 8, 1);
   const fim = new Date(2026, 8, 30, 23, 59, 59, 999);
 
-  const total = contasPendentesWhere('brewery-1', undefined, true);
+  const total = contasPendentesWhere('brewery-1', undefined);
   assert.equal((total.comanda as Record<string, unknown>).fechadaEm, undefined);
 
-  const doPeriodo = contasPendentesWhere('brewery-1', 'pdv-1', true, { inicio, fim });
+  const doPeriodo = contasPendentesWhere('brewery-1', 'pdv-1', { inicio, fim });
   assert.deepEqual(doPeriodo, {
     cliente: { cervejariaId: 'brewery-1' },
     comanda: {

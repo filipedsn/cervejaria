@@ -1,88 +1,48 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { CanonicalPdvOperationalSettings } from '../canonical-pdv-operational-config.js';
 import { deriveOperationalProfile, type OperationalProfileFacts } from '../operational-profile.js';
 import { hasCatalogAccess, hasComplementaryAccess, hasDirectSalesAccess, hasInventoryAccess, hasKitchenAccess } from './modulo.js';
 
-function facts(overrides: Partial<OperationalProfileFacts> = {}): OperationalProfileFacts {
+function facts(overrides: Partial<CanonicalPdvOperationalSettings> = {}): OperationalProfileFacts {
   return {
     tenantId: 'tenant-a',
-    legacyOperacao: null,
+    canonicalPdvSettings: {
+      source: 'CANONICAL_PDV', pointId: 'point-a', tapsEnabled: false, inventoryEnabled: false,
+      kitchenEnabled: false, kitchenItemsChargeAtLaunch: false,
+      allowCloseComandaWithPendingKitchenOrders: false, barEnabled: false, barItemsChargeAtLaunch: false,
+      allowCloseComandaWithPendingBarOrders: false, agendaEnabled: true, whatsappPedidoProntoEnabled: false,
+      whatsappPedidoProntoNaCozinha: false, whatsappPedidoProntoNoBar: false, quantidadeMesas: 0,
+      ...overrides,
+    },
     activeTrailers: 0,
-    activePointsOfSale: 0,
-    activePointOfSaleCashRegisterSettings: [],
+    activePointsOfSale: 1,
     activeTaps: 0,
     plannedOperationCount: 0,
     openPlannedOperationCount: 0,
     openCashRegisterCount: 0,
-    ...overrides,
   };
 }
 
-test('direct-sales guard preserves legacy active-operacao access when an active POS exists', () => {
-  const profile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: false, temCozinha: false },
-    activePointsOfSale: 1,
-  }));
-
-  assert.equal(hasDirectSalesAccess(profile), true);
-});
-
-test('direct-sales guard allows the default CAIXA mode', () => {
+test('direct-sales guard allows the PDV único and refuses a missing profile', () => {
   assert.equal(hasDirectSalesAccess(deriveOperationalProfile(facts())), true);
   assert.equal(hasDirectSalesAccess(null), false);
 });
 
-test('direct-sales guard does not infer access from cash-register capability', () => {
-  const profile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: false, temCozinha: false },
-    activePointsOfSale: 1,
-    activePointOfSaleCashRegisterSettings: [false],
-  }));
-
-  assert.equal(profile.capabilities.cashRegister, true);
-  assert.equal(hasDirectSalesAccess(profile), true);
-});
-
 test('kitchen context derives its global decision from the operational profile', () => {
-  const withKitchen = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: false, temCozinha: true },
-    activePointsOfSale: 1,
-  }));
-  const withoutKitchen = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: false, temCozinha: false },
-    activePointsOfSale: 1,
-  }));
-
-  assert.equal(hasKitchenAccess(withKitchen), true);
-  assert.equal(hasKitchenAccess(withoutKitchen), false);
+  assert.equal(hasKitchenAccess(deriveOperationalProfile(facts({ kitchenEnabled: true }))), true);
+  assert.equal(hasKitchenAccess(deriveOperationalProfile(facts({ kitchenEnabled: false }))), false);
 });
 
 test('inventory context derives its global decision from the operational profile', () => {
-  const withInventory = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: true, temCozinha: false },
-    activePointsOfSale: 1,
-  }));
-  const withoutInventory = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: false, temCozinha: false },
-    activePointsOfSale: 1,
-  }));
-
-  assert.equal(hasInventoryAccess(withInventory), true);
-  assert.equal(hasInventoryAccess(withoutInventory), false);
+  assert.equal(hasInventoryAccess(deriveOperationalProfile(facts({ inventoryEnabled: true }))), true);
+  assert.equal(hasInventoryAccess(deriveOperationalProfile(facts({ inventoryEnabled: false }))), false);
 });
 
-test('catalog access is independent of CAIXA/EVENTO mode but requires a tenant profile', () => {
-  const caixa = deriveOperationalProfile(facts({
-    operationalEnablement: { plannedOperationsEnabled: false, tapsEnabled: false, inventoryEnabled: false, kitchenEnabled: false },
-  }));
-  const evento = deriveOperationalProfile(facts({
-    operationalEnablement: { plannedOperationsEnabled: true, tapsEnabled: true, inventoryEnabled: false, kitchenEnabled: false },
-  }));
-
-  assert.equal(caixa.operationMode, 'CAIXA');
-  assert.equal(evento.operationMode, 'EVENTO');
-  assert.equal(hasCatalogAccess(caixa), true);
-  assert.equal(hasCatalogAccess(evento), true);
-  assert.equal(hasComplementaryAccess(evento), false);
+test('catalog and complementary access require a tenant profile', () => {
+  const profile = deriveOperationalProfile(facts());
+  assert.equal(profile.operationMode, 'CAIXA');
+  assert.equal(hasCatalogAccess(profile), true);
+  assert.equal(hasComplementaryAccess(profile), true);
   assert.equal(hasCatalogAccess(null), false);
 });

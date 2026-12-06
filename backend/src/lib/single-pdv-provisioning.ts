@@ -16,15 +16,12 @@ export type SinglePdvOperationalSettings = {
   quantidadeMesas: number | null;
 };
 
-export type SinglePdvProvisioningMode = 'CANONICAL' | 'LEGACY';
-
+/** TAP-220: o PDV nasce sempre com a configuração canônica (não há mais modo antigo). */
 type SinglePdvProvisioningRequest = {
   cervejariaId: string;
   nome: string;
-} & (
-  | { mode: 'CANONICAL'; operationalSettings: SinglePdvOperationalSettings }
-  | { mode: 'LEGACY'; operationalSettings?: never }
-);
+  operationalSettings: SinglePdvOperationalSettings;
+};
 
 export class SinglePdvProvisioningConflictError extends Error {
   readonly statusCode = 409;
@@ -59,15 +56,13 @@ export async function createSinglePdv(
   const pontoVenda = await tx.pontoVenda.create({
     data: { cervejariaId: params.cervejariaId, nome: params.nome.trim() || 'Principal' },
   });
-  const configuracaoPdv = params.mode === 'CANONICAL'
-    ? await tx.configuracaoPontoVenda.create({
-        data: {
-          cervejariaId: params.cervejariaId,
-          pontoVendaId: pontoVenda.id,
-          ...params.operationalSettings,
-        },
-      })
-    : null;
+  const configuracaoPdv = await tx.configuracaoPontoVenda.create({
+    data: {
+      cervejariaId: params.cervejariaId,
+      pontoVendaId: pontoVenda.id,
+      ...params.operationalSettings,
+    },
+  });
 
   return { pontoVenda, configuracaoPdv };
 }

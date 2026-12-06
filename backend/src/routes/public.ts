@@ -21,8 +21,6 @@ import { normalizePhone } from '../lib/phone.js';
 import { assertCaixaAberto, lockCaixaEmTx } from '../lib/operacao/caixa.js';
 import { atribuirTapMontado, diaOperacional, CAIXA_VENDA_TX, criarPedidos, resolverItens, resumoComanda } from '../lib/operacao/venda.js';
 import { INCLUDE_COMANDA_OPERACAO, recalcComandaTotalOperacao, whereComandaOperacao } from '../lib/operacao/comanda-adapter.js';
-import { CATEGORIAS_PRODUTO_OPERACAO, normalizarOrdemCategoriasProduto } from '../lib/operacao/categorias.js';
-import { catalogoCategoriasCanonicoAtivo } from '../lib/operacao/catalogo-categorias.js';
 import {
   notificarAtendimentoBalcaoPortal,
   notificarComandaOperacaoAtualizada,
@@ -33,29 +31,13 @@ import { cobrancaAoLancarDasConfiguracoes } from '../lib/operacao/estacao-prepar
 import { lockComandaItemsInTx } from '../lib/comanda-service.js';
 import { getOperationalProfile } from '../lib/operational-profile.js';
 import { proximoNumeroComandaOperacaoTurno } from '../lib/comanda-numero.js';
-import { assertCommandOccurrenceMatchesSession, cashOccurrenceContextEnabled } from '../lib/operacao/contexto-ocorrencia.js';
+import { assertCommandOccurrenceMatchesSession } from '../lib/operacao/contexto-ocorrencia.js';
 import { resolveUniqueOpenCashSession } from '../lib/operacao/cash-session-resolution.js';
 
-import {
-  getClienteSession,
-  clearClienteSessionCookie,
-} from '../lib/cliente-session.js';
 import { PDV_CLIENTE_COOKIE_NAME, type PdvClienteSessionPayload } from '../types/cliente-session.js';
 
-import {
 
-  buildPublicEventCardapio,
-
-  serializeComandaForCliente,
-
-  serializePedido,
-
-  pedidoInclude,
-
-} from '../lib/comanda-service.js';
-
-import { emitToEvento, emitToComanda, emitToCervejaria } from '../lib/realtime.js';
-import { notifyPedidoCreated } from '../lib/push-notifications.js';
+import { emitToCervejaria } from '../lib/realtime.js';
 import { registrarTransacao } from '../lib/transacao-log.js';
 import { addActionEntity, setActionIdentity } from '../lib/functional/action-scope.js';
 import { recordPaymentRequestTransition } from '../lib/payment-request-observability.js';
@@ -124,140 +106,8 @@ async function getPdvClienteSession(app: FastifyInstance, request: FastifyReques
 
 async function summarizePdvClientComanda(comanda: Parameters<typeof resumoComanda>[0], cervejariaId: string) {
   const profile = await getOperationalProfile(cervejariaId);
-  return resumoComanda(comanda, (profile ? cobrancaAoLancarDasConfiguracoes(profile.effectiveSettings) : undefined));
+  return resumoComanda(comanda, cobrancaAoLancarDasConfiguracoes(profile?.effectiveSettings));
 }
-
-
-
-const pedidoItemSchema = z.object({
-
-  produtoId: z.string(),
-
-  volumeMl: z.number().int().positive(),
-
-  quantidade: z.number().int().positive().default(1),
-
-  tapId: z.string().optional(),
-
-});
-
-
-
-const createPedidoSchema = z.object({
-
-  observacao: z.string().max(300).optional(),
-
-  itens: z.array(pedidoItemSchema).min(1),
-
-});
-
-
-
-async function validatePedidoItens(
-
-  eventoId: string,
-
-  trailerId: string,
-
-  cervejariaId: string,
-
-  itens: z.infer<typeof pedidoItemSchema>[],
-
-) {
-
-  const cardapio = await buildPublicEventCardapio(eventoId, trailerId, cervejariaId);
-
-  const chopeByTap = new Map(cardapio.chopes.map((c) => [c.tapId, c]));
-
-  const unitById = new Map(
-
-    [...cardapio.bebidas, ...cardapio.comidas].map((p) => [p.id, p]),
-
-  );
-
-
-
-  const normalized: {
-
-    produtoId: string;
-
-    volumeMl: number;
-
-    quantidade: number;
-
-    tapId: string | null;
-
-    precoUnit: number;
-
-  }[] = [];
-
-
-
-  for (const item of itens) {
-
-    if (item.tapId) {
-
-      const chope = chopeByTap.get(item.tapId);
-
-      if (!chope || chope.produto.id !== item.produtoId) {
-
-        return { error: 'Chope ou tap inválido no cardápio' as const };
-
-      }
-
-      const preco = chope.produto.precos.find((p) => p.volumeMl === item.volumeMl);
-
-      if (!preco) return { error: 'Volume inválido para este chope' as const };
-
-      normalized.push({
-
-        produtoId: item.produtoId,
-
-        volumeMl: item.volumeMl,
-
-        quantidade: item.quantidade,
-
-        tapId: item.tapId,
-
-        precoUnit: preco.preco,
-
-      });
-
-      continue;
-
-    }
-
-
-
-    const produto = unitById.get(item.produtoId);
-
-    if (!produto) return { error: 'Item não disponível no cardápio' as const };
-
-    const preco = produto.precos.find((p: { volumeMl: number }) => p.volumeMl === item.volumeMl);
-    if (!preco) return { error: 'Volume inválido para este produto' as const };
-
-    normalized.push({
-
-      produtoId: item.produtoId,
-
-      volumeMl: item.volumeMl,
-
-      quantidade: item.quantidade,
-
-      tapId: null,
-
-      precoUnit: preco.preco,
-
-    });
-
-  }
-
-
-
-  return { ok: true as const, itens: normalized };
-
-}
-
 
 
 export async function publicRoutes(app: FastifyInstance) {
@@ -291,7 +141,6 @@ export async function publicRoutes(app: FastifyInstance) {
     const { slug } = request.params as { slug: string };
 
 
-
     const cervejaria = await prisma.cervejaria.findFirst({
 
       where: { slug, ativo: true },
@@ -315,7 +164,6 @@ export async function publicRoutes(app: FastifyInstance) {
     });
 
 
-
     if (!cervejaria) {
 
       return reply.status(404).send({ error: 'Cervejaria não encontrada' });
@@ -323,19 +171,10 @@ export async function publicRoutes(app: FastifyInstance) {
     }
 
 
-
     return { ...cervejaria, logoVersion: resolveLogoVersion(cervejaria) };
 
   });
 
-
-
-  app.get('/cervejarias/:slug/trailers/:trailerId/info', async (_request, reply) => {
-    return reply.status(410).send({
-      error: 'Portal de evento descontinuado. Use o QR do ponto de venda (/c/:slug/p/:pontoVendaId).',
-      code: 'PORTAL_EVENTO_DESCONTINUADO',
-    });
-  });
 
   app.get('/cervejarias/:slug/pontos-venda/:pontoVendaId/info', async (request, reply) => {
     const { slug, pontoVendaId } = request.params as { slug: string; pontoVendaId: string };
@@ -351,7 +190,6 @@ export async function publicRoutes(app: FastifyInstance) {
     });
     if (!pontoVenda) return reply.status(404).send({ error: 'Link inválido' });
 
-    const dia = diaOperacional();
     const sessoes = await prisma.sessaoCaixaOperacao.findMany({
       where: { cervejariaId: cervejaria.id, pontoVendaId, status: 'ABERTO' },
       select: { id: true },
@@ -415,26 +253,13 @@ export async function publicRoutes(app: FastifyInstance) {
     }
     const profile = await getOperationalProfile(session.cervejariaId);
     const tapsEnabled = profile?.capabilities.taps ?? false;
-    if (catalogoCategoriasCanonicoAtivo()) {
-      const categories = await prisma.categoriaProdutoPdv.findMany({ where: { cervejariaId: session.cervejariaId }, select: { nome: true }, orderBy: [{ nomeNormalizado: 'asc' }, { nome: 'asc' }] });
-      const cervejaria = await prisma.cervejaria.findUnique({ where: { id: session.cervejariaId }, select: { operacaoCategoriasOrdem: true } });
-      const config = cervejaria?.operacaoCategoriasOrdem;
-      const raw = config && typeof config === 'object' && !Array.isArray(config) ? (config as Record<string, unknown>).catalogo : config;
-      const names = filtrarCategoriaChopeSeTapsDesligados(categories.map((category) => category.nome), tapsEnabled);
-      const saved = Array.isArray(raw) ? raw.filter((name): name is string => typeof name === 'string' && names.includes(name)) : [];
-      return { ordemCategorias: [...new Set(saved), ...names.filter((name) => !saved.includes(name))], catalogoCanonico: true };
-    }
-    const cervejaria = await prisma.cervejaria.findUnique({
-      where: { id: session.cervejariaId },
-      select: { operacaoCategoriasOrdem: true },
-    });
-    return {
-      ordemCategorias: normalizarOrdemCategoriasProduto(
-        cervejaria?.operacaoCategoriasOrdem ?? CATEGORIAS_PRODUTO_OPERACAO,
-        tapsEnabled,
-      ),
-      catalogoCanonico: false,
-    };
+    const categories = await prisma.categoriaProdutoPdv.findMany({ where: { cervejariaId: session.cervejariaId }, select: { nome: true }, orderBy: [{ nomeNormalizado: 'asc' }, { nome: 'asc' }] });
+    const cervejaria = await prisma.cervejaria.findUnique({ where: { id: session.cervejariaId }, select: { operacaoCategoriasOrdem: true } });
+    const config = cervejaria?.operacaoCategoriasOrdem;
+    const raw = config && typeof config === 'object' && !Array.isArray(config) ? (config as Record<string, unknown>).catalogo : config;
+    const names = filtrarCategoriaChopeSeTapsDesligados(categories.map((category) => category.nome), tapsEnabled);
+    const saved = Array.isArray(raw) ? raw.filter((name): name is string => typeof name === 'string' && names.includes(name)) : [];
+    return { ordemCategorias: [...new Set(saved), ...names.filter((name) => !saved.includes(name))], catalogoCanonico: true };
   });
 
   app.get('/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda', async (request, reply) => {
@@ -512,7 +337,7 @@ export async function publicRoutes(app: FastifyInstance) {
         pontoVendaId: session.pontoVendaId, pedidoId: pedido.id,
         registradoPorId: `PORTAL:${session.clienteId}`, items: itensPedido,
       });
-      await recalcComandaTotalOperacao(tx, session.comandaId, { cobrancaAoLancar: (profile ? cobrancaAoLancarDasConfiguracoes(profile.effectiveSettings) : undefined) });
+      await recalcComandaTotalOperacao(tx, session.comandaId, { cobrancaAoLancar: cobrancaAoLancarDasConfiguracoes(profile?.effectiveSettings) });
       return {
         pedidos: pedidosCriados.map((item) => item.pedido),
         comanda: await tx.comanda.findUniqueOrThrow({ where: { id: session.comandaId }, include: INCLUDE_COMANDA_OPERACAO }),
@@ -555,7 +380,7 @@ export async function publicRoutes(app: FastifyInstance) {
       session.comandaId,
       resultado.pedidos.map((pedido) => pedido.id),
     );
-    return reply.status(201).send(resumoComanda(resultado.comanda, (profile ? cobrancaAoLancarDasConfiguracoes(profile.effectiveSettings) : undefined)));
+    return reply.status(201).send(resumoComanda(resultado.comanda, cobrancaAoLancarDasConfiguracoes(profile?.effectiveSettings)));
   });
 
   app.post('/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda/solicitar-pagamento', async (request, reply) => {
@@ -600,17 +425,16 @@ export async function publicRoutes(app: FastifyInstance) {
         const cliente = await registerClientePortalPdv(tx, { cervejariaId: cervejaria.id, nome: body.nome, telefone });
         await lockCaixaEmTx(tx, cervejaria.id, pontoVenda.id, dia);
         const sessao = await assertCaixaAberto(cervejaria.id, pontoVenda.id, dia, tx);
-        const occurrenceScoped = cashOccurrenceContextEnabled();
         const existente = await tx.comanda.findFirst({ where: {
           origem: 'CAIXA', pontoVendaId: pontoVenda.id, clienteId: cliente.id, status: 'ABERTA',
-          ...(occurrenceScoped ? { ocorrenciaId: sessao.ocorrenciaId ?? null } : {}),
+          ocorrenciaId: sessao.ocorrenciaId ?? null,
         } });
         if (existente) return { clienteId: cliente.id, comanda: existente, reused: true };
         const numero = await proximoNumeroComandaOperacaoTurno(tx, cervejaria.id, pontoVenda.id, sessao.abertoEm);
         const comanda = await tx.comanda.create({ data: {
           origem: 'CAIXA', pontoVendaId: pontoVenda.id,
           sessaoCaixaRealizacaoId: sessao.id,
-          ...(occurrenceScoped ? { ocorrenciaId: sessao.ocorrenciaId ?? null } : {}),
+          ocorrenciaId: sessao.ocorrenciaId ?? null,
           clienteId: cliente.id, tipo: 'APELIDO', identificador: cliente.nome,
           numero, diaOperacional: sessao.diaOperacional, status: 'ABERTA', total: 0,
         } });
@@ -660,276 +484,6 @@ export async function publicRoutes(app: FastifyInstance) {
       return reply.status(409).send({ error: message });
     }
   });
-
-
-
-  app.get('/cervejarias/:slug/trailers/:trailerId/cliente-por-telefone', {
-    config: { rateLimit: { max: PUBLIC_RATE_LIMIT_MAX, timeWindow: '1 minute' } },
-  }, async (_request, reply) => {
-    return reply.status(410).send({
-      error: 'Portal de evento descontinuado. Use o QR do ponto de venda (/c/:slug/p/:pontoVendaId).',
-      code: 'PORTAL_EVENTO_DESCONTINUADO',
-    });
-  });
-
-  app.post('/cervejarias/:slug/trailers/:trailerId/sessao', {
-    config: { rateLimit: { max: PUBLIC_RATE_LIMIT_MAX, timeWindow: '1 minute' } },
-  }, async (_request, reply) => {
-    return reply.status(410).send({
-      error: 'Portal de evento descontinuado. Use o QR do ponto de venda (/c/:slug/p/:pontoVendaId).',
-      code: 'PORTAL_EVENTO_DESCONTINUADO',
-    });
-  });
-
-
-
-  app.post('/cliente/logout', async (_request, reply) => {
-
-    clearClienteSessionCookie(reply);
-
-    return reply.status(204).send();
-
-  });
-
-
-
-  app.register(async (clienteApp) => {
-
-    clienteApp.addHook('preHandler', app.authenticateCliente);
-
-
-
-    clienteApp.get('/cliente/comanda', async (request) => {
-
-      const session = getClienteSession(request);
-
-      return serializeComandaForCliente(session.comandaId);
-
-    });
-
-    clienteApp.get('/cliente/cardapio', async (request) => {
-
-      const session = getClienteSession(request);
-
-      let cardapio = await buildPublicEventCardapio(session.eventoId, session.trailerId, session.cervejariaId);
-      if (!catalogoCategoriasCanonicoAtivo()) return cardapio;
-      const categories = await prisma.categoriaProdutoPdv.findMany({ where: { cervejariaId: session.cervejariaId }, select: { nome: true }, orderBy: [{ nomeNormalizado: 'asc' }, { nome: 'asc' }] });
-      const brewery = await prisma.cervejaria.findUnique({ where: { id: session.cervejariaId }, select: { operacaoCategoriasOrdem: true } });
-      const config = brewery?.operacaoCategoriasOrdem;
-      const raw = config && typeof config === 'object' && !Array.isArray(config) ? (config as Record<string, unknown>).catalogo : config;
-      const names = categories.map((category) => category.nome);
-      const saved = Array.isArray(raw) ? raw.filter((name): name is string => typeof name === 'string' && names.includes(name)) : [];
-      const order = [...new Set(saved), ...names.filter((name) => !saved.includes(name))];
-      const priority = new Map(order.map((name, index) => [name, index]));
-      const byCategory = <T extends { categoria?: string | null }>(items: T[]) => [...items].sort(
-        (a, b) => (priority.get(a.categoria ?? '') ?? Number.MAX_SAFE_INTEGER) - (priority.get(b.categoria ?? '') ?? Number.MAX_SAFE_INTEGER),
-      );
-      return { ...cardapio, bebidas: byCategory(cardapio.bebidas), comidas: byCategory(cardapio.comidas), ordemCategorias: order };
-
-    });
-
-
-
-    clienteApp.get('/cliente/pedidos', async (request) => {
-
-      const session = getClienteSession(request);
-
-      const pedidos = await prisma.pedidoCliente.findMany({
-
-        where: { comandaId: session.comandaId, clienteId: session.clienteId },
-
-        include: pedidoInclude,
-
-        orderBy: { createdAt: 'desc' },
-
-      });
-
-      return pedidos.map(serializePedido);
-
-    });
-
-
-
-    clienteApp.post('/cliente/pedidos', {
-
-      config: { rateLimit: { max: PUBLIC_RATE_LIMIT_MAX, timeWindow: '1 minute' } },
-
-    }, async (request, reply) => {
-
-      const session = getClienteSession(request);
-
-      const body = createPedidoSchema.parse(request.body);
-      const evento = await prisma.evento.findFirst({
-
-        where: { id: session.eventoId, status: 'ABERTO', cervejariaId: session.cervejariaId },
-
-      });
-
-      if (!evento) return reply.status(400).send({ error: 'Evento encerrado' });
-
-
-
-      const comanda = await prisma.comanda.findFirst({
-
-        where: { id: session.comandaId, status: 'ABERTA', clienteId: session.clienteId },
-
-      });
-
-      if (!comanda) return reply.status(400).send({ error: 'Comanda não está aberta' });
-
-
-
-      const validated = await validatePedidoItens(
-
-        session.eventoId,
-
-        session.trailerId,
-
-        session.cervejariaId,
-
-        body.itens,
-
-      );
-
-      if ('error' in validated) return reply.status(400).send({ error: validated.error });
-
-
-
-      const pedido = await prisma.pedidoCliente.create({
-
-        data: {
-
-          eventoId: session.eventoId,
-
-          comandaId: session.comandaId,
-
-          clienteId: session.clienteId,
-
-          observacao: body.observacao?.trim() || null,
-
-          itens: {
-
-            create: validated.itens.map((i) => ({
-
-              produtoId: i.produtoId,
-
-              tapId: i.tapId,
-
-              volumeMl: i.volumeMl,
-
-              quantidade: i.quantidade,
-
-              precoUnit: i.precoUnit,
-
-            })),
-
-          },
-
-        },
-
-        include: pedidoInclude,
-
-      });
-
-
-
-      emitToEvento(app.io, session.eventoId, { type: 'pedido:created', data: serializePedido(pedido) });
-
-      const pendenteCount = await prisma.pedidoCliente.count({
-        where: { eventoId: session.eventoId, status: 'PENDENTE' },
-      });
-      const resumoItens = pedido.itens
-        .slice(0, 2)
-        .map((item) => `${item.quantidade}x ${item.produto.nome}`)
-        .join(', ');
-      void notifyPedidoCreated(session.cervejariaId, {
-        pedidoId: pedido.id,
-        eventoId: session.eventoId,
-        clienteNome: pedido.cliente?.nome ?? 'Cliente',
-        resumoItens: resumoItens || 'Pedido pendente',
-        pendenteCount,
-      });
-
-      void registrarTransacao({
-        cervejariaId: session.cervejariaId,
-        tipo: 'PORTAL_PEDIDO_CRIADO',
-        eventoId: session.eventoId,
-        comandaId: session.comandaId,
-        entidadeTipo: 'pedido',
-        entidadeId: pedido.id,
-        metadata: {
-          clienteId: session.clienteId,
-          itemCount: pedido.itens.length,
-          numero: pedido.comanda?.numero ?? null,
-        },
-        payload: serializePedido(pedido),
-      });
-
-      return reply.status(201).send(serializePedido(pedido));
-
-    });
-
-
-
-    clienteApp.post('/cliente/pedidos/:id/cancelar', async (request, reply) => {
-
-      const session = getClienteSession(request);
-
-      const { id } = request.params as { id: string };
-
-
-
-      const pedido = await prisma.pedidoCliente.findFirst({
-
-        where: {
-
-          id,
-
-          comandaId: session.comandaId,
-
-          clienteId: session.clienteId,
-
-          status: 'PENDENTE',
-
-        },
-
-      });
-
-      if (!pedido) return reply.status(404).send({ error: 'Pedido não encontrado ou já processado' });
-
-
-
-      const updated = await prisma.pedidoCliente.update({
-
-        where: { id },
-
-        data: { status: 'CANCELADO' },
-
-        include: pedidoInclude,
-
-      });
-
-
-
-      const serialized = serializePedido(updated);
-
-      emitToEvento(app.io, updated.eventoId, { type: 'pedido:cancelado', data: serialized });
-
-      emitToComanda(app.io, updated.comandaId, {
-        type: 'pedido:cancelado',
-        data: { comandaId: updated.comandaId },
-      });
-
-      emitToCervejaria(app.io, session.cervejariaId, { type: 'pedido:cancelado', data: serialized });
-
-
-
-      return serialized;
-
-    });
-
-  });
-
 }
 
 

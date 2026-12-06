@@ -142,27 +142,6 @@ export function emitToCervejaria(
   emitScoped(io, realtimeRoomTenant(cervejariaId), realtimeRoomTenantFinance(cervejariaId), realtimeRoomTenantOperations(cervejariaId), realtimeRoomTenantCommands(cervejariaId), realtimeRoomTenantKitchen(cervejariaId), realtimeRoomTenantBar(cervejariaId), event);
 }
 
-export function emitToEvento(
-  io: SocketIOServer | undefined,
-  eventoId: string,
-  event: RealtimeEvent
-): void {
-  emitScoped(io, realtimeRoomEvent(eventoId), realtimeRoomEventFinance(eventoId), realtimeRoomEventOperations(eventoId), realtimeRoomEventCommands(eventoId), realtimeRoomEventKitchen(eventoId), realtimeRoomEventBar(eventoId), event);
-}
-
-/** Financial-only event feed; restricted staff sockets never join this room. */
-export function emitFinancialToEvento(io: SocketIOServer | undefined, eventoId: string, event: RealtimeEvent): void {
-  io?.to(realtimeRoomEventFinance(eventoId)).emit(event.type, event.data);
-}
-
-export function emitToComanda(
-  io: SocketIOServer | undefined,
-  comandaId: string,
-  event: RealtimeEvent
-): void {
-  io?.to(`comanda:${comandaId}`).emit(event.type, event.data);
-}
-
 type SocketSessionData = {
   user?: { papel?: string; cervejariaId?: string | null };
   clienteSession?: { cervejariaId?: string };
@@ -188,15 +167,4 @@ export async function desconectarSocketsDaCervejaria(
     desconectados += 1;
   }
   return desconectados;
-}
-
-/** Notifica telas de ranking após venda, remoção ou ajuste de chope no evento. */
-export function emitRankingUpdated(
-  io: SocketIOServer | undefined,
-  cervejariaId: string,
-  eventoId: string
-): void {
-  const payload = { eventoId };
-  emitToEvento(io, eventoId, { type: 'ranking:updated', data: payload });
-  emitToCervejaria(io, cervejariaId, { type: 'ranking:updated', data: payload });
 }

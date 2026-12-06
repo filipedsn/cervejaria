@@ -3,7 +3,6 @@ import { z } from 'zod';
 import { prisma } from '../prisma.js';
 import type { Prisma } from '@prisma/client';
 import { getAuthUser, type JwtPayload } from '../../types/auth.js';
-import { tenantPdvActivation } from '../pdv-tenant-activation.js';
 
 export const PERMISSOES_OPERACAO = [
   'cash.open',
@@ -43,9 +42,12 @@ export type PermissaoOperacao = (typeof PERMISSOES_OPERACAO)[number];
 
 export const permissoesOperacaoSchema = z.array(z.enum(PERMISSOES_OPERACAO)).max(PERMISSOES_OPERACAO.length);
 
-/** Enables the canonical permission list only after the additive migration is installed. */
-export function permissoesIndividuaisAtivas(tenantId?: string): boolean {
-  return tenantPdvActivation(tenantId) ?? process.env.PDV_INDIVIDUAL_PERMISSIONS_ENABLED === '1';
+/**
+ * Permissões individuais estão sempre ligadas desde o TAP-220 (sem flag de
+ * ativação do PDV). O TAP-216 remove esta função e os ramos que ainda a consultam.
+ */
+export function permissoesIndividuaisAtivas(_tenantId?: string): boolean {
+  return true;
 }
 
 function negar(app: FastifyInstance, message = 'Você não tem permissão para esta ação'): never {

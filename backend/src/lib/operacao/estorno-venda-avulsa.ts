@@ -23,7 +23,7 @@ export function distribuirEstorno(pagamentos: PagamentoSaldo[], valorCentavos: n
 
 export async function estornarVendaAvulsaFechada(
   tx: Prisma.TransactionClient,
-  params: { comandaId: string; registradoPorId: string; sessaoCaixaId?: string; sessaoCaixaEventoId?: string },
+  params: { comandaId: string; registradoPorId: string; sessaoCaixaId?: string },
 ) {
   const comanda = await tx.comanda.findUniqueOrThrow({
     where: { id: params.comandaId },
@@ -57,7 +57,6 @@ export async function estornarVendaAvulsaFechada(
         valor,
         registradoPorId: params.registradoPorId,
         sessaoCaixaId: params.sessaoCaixaId ?? null,
-        sessaoCaixaEventoId: params.sessaoCaixaEventoId ?? null,
       })),
     });
   }

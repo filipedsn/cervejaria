@@ -26,9 +26,7 @@ import { estornarEstoqueItemPedido } from '../../lib/operacao/estoque.js';
 import { recalcComandaTotalOperacao } from '../../lib/operacao/comanda-adapter.js';
 import { lockComandaItemsInTx } from '../../lib/comanda-service.js';
 import { confirmarCancelamentoItemComandaOperacao } from '../../lib/operacao/comanda-itens.js';
-import { emitToEvento } from '../../lib/realtime.js';
 import { assertCaixaAberto, lockCaixaEmTx } from '../../lib/operacao/caixa.js';
-import { bloquearCaixaEvento, obterCaixaAtualEvento } from '../../lib/evento-caixa.js';
 import { estornarVendaAvulsaFechada } from '../../lib/operacao/estorno-venda-avulsa.js';
 import { permissoesIndividuaisAtivas, requirePermissao } from '../../lib/operacao/permissoes.js';
 
@@ -114,7 +112,7 @@ export function criarRotasEstacao(estacao: EstacaoPreparo) {
 
     const pedido = await prisma.pedidoOperacao.findFirst({
       where: { id, cervejariaId },
-      include: { ...INCLUDE_PEDIDO_COZINHA, comanda: { select: { id: true, tipo: true, identificador: true, status: true, origem: true, eventoId: true, pontoVendaId: true, diaOperacional: true } } },
+      include: { ...INCLUDE_PEDIDO_COZINHA, comanda: { select: { id: true, tipo: true, identificador: true, status: true, origem: true, pontoVendaId: true, diaOperacional: true } } },
     });
     if (!pedido) return reply.status(404).send({ error: 'Pedido não encontrado' });
     if (!pedidoVaiParaEstacao(pedido.itensComanda, estacao)) {
@@ -186,23 +184,15 @@ export function criarRotasEstacao(estacao: EstacaoPreparo) {
         }
 
         let sessaoCaixaId: string | undefined;
-        let sessaoCaixaEventoId: string | undefined;
         if (pedido.comanda.tipo === 'AVULSA' && pedido.comanda.status === 'FECHADA') {
-          if (pedido.comanda.origem === 'CAIXA') {
-            if (!pedido.comanda.pontoVendaId || !pedido.comanda.diaOperacional) {
-              throw Object.assign(new Error('Venda sem ponto de venda ou dia operacional'), { statusCode: 409 });
-            }
-            const diaAtual = diaOperacional();
-            await lockCaixaEmTx(tx, cervejariaId, pedido.comanda.pontoVendaId, diaAtual);
-            const caixa = await assertCaixaAberto(cervejariaId, pedido.comanda.pontoVendaId, diaAtual, tx);
-            sessaoCaixaId = caixa.id;
-          } else {
-            if (!pedido.comanda.eventoId) throw Object.assign(new Error('Venda sem evento'), { statusCode: 409 });
-            await bloquearCaixaEvento(tx, pedido.comanda.eventoId);
-            const caixa = await obterCaixaAtualEvento(pedido.comanda.eventoId, tx);
-            if (!caixa) throw Object.assign(new Error('Abra o caixa do evento para estornar esta venda'), { statusCode: 409 });
-            sessaoCaixaEventoId = caixa.id;
+          // O estorno de venda do modelo por evento saiu no TAP-220: só o caixa do PDV recebe estorno.
+          if (pedido.comanda.origem !== 'CAIXA' || !pedido.comanda.pontoVendaId || !pedido.comanda.diaOperacional) {
+            throw Object.assign(new Error('Venda sem ponto de venda ou dia operacional'), { statusCode: 409 });
           }
+          const diaAtual = diaOperacional();
+          await lockCaixaEmTx(tx, cervejariaId, pedido.comanda.pontoVendaId, diaAtual);
+          const caixa = await assertCaixaAberto(cervejariaId, pedido.comanda.pontoVendaId, diaAtual, tx);
+          sessaoCaixaId = caixa.id;
         }
 
         await lockComandaItemsInTx(tx, pedido.comandaId);
@@ -266,14 +256,13 @@ export function criarRotasEstacao(estacao: EstacaoPreparo) {
         }
 
         if (pedidoAtual.comanda.status === 'FECHADA') {
-          if (!sessaoCaixaId && !sessaoCaixaEventoId) {
+          if (!sessaoCaixaId) {
             throw new StatusPedidoCozinhaDesatualizadoError();
           }
           const estorno = await estornarVendaAvulsaFechada(tx, {
             comandaId: pedidoAtual.comandaId,
             registradoPorId: user.sub,
             sessaoCaixaId,
-            sessaoCaixaEventoId,
           });
           valorEstornado = estorno.valorEstornado;
         } else {
@@ -297,12 +286,6 @@ export function criarRotasEstacao(estacao: EstacaoPreparo) {
 
     if (status === 'ENTREGUE' || status === 'CANCELAMENTO_PENDENTE' || status === 'CANCELADO') {
       notificarComandaOperacaoAtualizada(app, cervejariaId, atualizado.comanda.id);
-      if (pedido.comanda.eventoId) {
-        emitToEvento(app.io, pedido.comanda.eventoId, {
-          type: 'comanda:updated',
-          data: { comandaId: pedido.comandaId },
-        });
-      }
     }
 
     if (status === 'ENTREGUE' && estacao === 'COZINHA') {
@@ -348,12 +331,6 @@ export function criarRotasEstacao(estacao: EstacaoPreparo) {
     if ('error' in resultado) {
       const status = resultado.error === 'Item não encontrado' ? 404 : 409;
       return reply.status(status).send({ error: resultado.error });
-    }
-    if (resultado.eventoId) {
-      emitToEvento(app.io, resultado.eventoId, {
-        type: 'item:removed',
-        data: { comandaId: resultado.comandaId },
-      });
     }
     return { ok: true };
   });
