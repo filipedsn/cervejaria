@@ -5,6 +5,7 @@ import {
   markAlertProcessed,
   recordDeliveryFailure,
   saveAlertPollerState,
+  trackActiveSince,
   summarizeAlertPollerError,
   type AlertPollerState,
 } from './alert-poller-state.js';
@@ -346,14 +347,16 @@ export async function pollOnce(log: {
           }
         }
         state = markAlertProcessed(state, alertId);
-        void markProcessedInEs(alertId, 'heartbeat');
+        await markProcessedInEs(alertId, 'heartbeat');
         advance(ts);
         continue;
       }
 
       try {
         state = { ...state, lastDeliveryAttemptAt: now().toISOString() };
-        const result = await notify(src, alertId);
+        const tracked = trackActiveSince(state, src, ts ?? now().toISOString());
+        const result = await notify(tracked.activeSince ? { ...src, activeSince: tracked.activeSince } : src, alertId);
+        state = { ...tracked.state, lastDeliveryAttemptAt: state.lastDeliveryAttemptAt };
         const delivery = deliveryOf(result);
         if (delivery === 'dry-run') {
           log.warn(
@@ -373,7 +376,7 @@ export async function pollOnce(log: {
         }
         state = clearDeliveryFailure(markAlertProcessed(state, alertId), alertId);
         state = { ...state, lastEventProcessedAt: now().toISOString() };
-        void markProcessedInEs(alertId, delivery);
+        await markProcessedInEs(alertId, delivery);
         advance(ts);
       } catch (err) {
         const msg = summarizeAlertPollerError(err);
@@ -382,7 +385,7 @@ export async function pollOnce(log: {
         if (failed.attempts >= MAX_DELIVERY_ATTEMPTS) {
           state = clearDeliveryFailure(markAlertProcessed(state, alertId), alertId);
           state = { ...state, lastAbandonedAlertId: alertId, lastAbandonedAt: now().toISOString() };
-          void markProcessedInEs(alertId, 'abandoned');
+          await markProcessedInEs(alertId, 'abandoned');
           log.warn({ err: msg, alertId, attempts: failed.attempts }, 'Kibana alert poller: alerta DESCARTADO apos tentativas maximas');
           advance(ts);
         } else {

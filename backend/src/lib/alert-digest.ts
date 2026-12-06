@@ -71,47 +71,66 @@ export type DigestInput = {
   pendingRetries: number;
 };
 
+/** Avisos informativos (não são problema): aparecem separados no resumo. */
+function isInformative(ruleName: string): boolean {
+  const copy = resolveAlertCopy(ruleName);
+  return copy.severity === 'info' || /caixa-movimento/.test(ruleName);
+}
+
 export function buildDailyDigest({ now, state, alertCounts, pendingRetries }: DigestInput): string {
-  const lines: string[] = [`[KIBANA] ℹ️ <b>Monitoramento ativo — últimas 24h</b>`, `Ambiente: ${escapeHtml(envLabel(state.lastHeartbeatEnv))}`, ''];
+  const lines: string[] = [`[RESUMO] ℹ️ <b>Resumo das últimas 24h</b>`, `Ambiente: ${escapeHtml(envLabel(state.lastHeartbeatEnv))}`, ''];
 
   lines.push('<b>Monitoramento</b>');
   const last = state.lastHeartbeatAt ? Date.parse(state.lastHeartbeatAt) : NaN;
   if (!Number.isFinite(last)) lines.push('⚠️ Nenhum batimento do Kibana registrado ainda: confira a regra monitoramento-ativo.');
   else if (now.getTime() - last > HEARTBEAT_STALE_MS) lines.push(`⚠️ Kibana sem batimento há ${idade(now.getTime() - last)}: as regras podem não estar rodando.`);
-  else lines.push(`Kibana avaliando as regras: último batimento às ${horaBr(state.lastHeartbeatAt)} (há ${idade(now.getTime() - last)}).`);
+  else lines.push(`Kibana avaliando as regras: último batimento às ${horaBr(state.lastHeartbeatAt)} (há ${idade(Math.max(0, now.getTime() - last))}).`);
   lines.push(`Telegram: funcionando (esta mensagem chegou)${pendingRetries ? ` · ${pendingRetries} alerta(s) aguardando nova tentativa` : ''}.`, '');
 
-  lines.push('<b>Alertas disparados</b>');
-  if (!alertCounts) lines.push('Não foi possível consultar os alertas das últimas 24h.');
+  if (!alertCounts) lines.push('<b>Problemas</b>', 'Não foi possível consultar os alertas das últimas 24h.', '');
   else {
     const relevant = alertCounts.filter((a) => !isHeartbeatRule(a.ruleName)).sort((a, b) => b.count - a.count);
-    const total = relevant.reduce((s, a) => s + a.count, 0);
+    const problemas = relevant.filter((a) => !isInformative(a.ruleName));
+    const avisos = relevant.filter((a) => isInformative(a.ruleName));
+    const total = problemas.reduce((s, a) => s + a.count, 0);
+    lines.push('<b>Problemas</b>');
     if (!total) lines.push('Nenhum. ✅');
     else {
-      lines.push(`${fmt(total)} no total:`);
-      for (const a of relevant.slice(0, 8)) lines.push(`• ${escapeHtml(resolveAlertCopy(a.ruleName).title)}: ${fmt(a.count)}`);
+      lines.push(`${fmt(total)} alerta(s):`);
+      for (const a of problemas.slice(0, 8)) lines.push(`• ${escapeHtml(resolveAlertCopy(a.ruleName).title)}: ${fmt(a.count)}`);
     }
+    if (avisos.length) {
+      lines.push('', '<b>Avisos</b>');
+      for (const a of avisos) lines.push(`• ${escapeHtml(resolveAlertCopy(a.ruleName).title)}: ${fmt(a.count)}`);
+    }
+    lines.push('');
   }
-  lines.push('');
 
   const rows = parseAlertRows({ rows: state.lastHeartbeatRows }).filter((r) => n(r.acoes) > 0);
+  // escritas: o que o bar fez. Batimento antigo (sem a coluna) cai no total de ações.
+  const temEscritas = rows.some((r) => r.escritas !== undefined && r.escritas !== null);
+  const feito = (r: Record<string, unknown>) => (temEscritas ? n(r.escritas) : n(r.acoes));
   lines.push('<b>Operação</b>');
   if (!rows.length) lines.push('Nenhuma ação registrada na trilha nas últimas 24h.');
   else {
-    const porBar = new Map<string, { acoes: number; recusadas: number; erros: number }>();
+    const porBar = new Map<string, { feitas: number; recusadas: number; erros: number }>();
     const recusas = new Map<string, number>();
+    let consultas = 0;
     for (const r of rows) {
       const bar = typeof r.bar === 'string' && r.bar.trim() ? r.bar.trim() : 'sem empresa (portal/login)';
-      const agg = porBar.get(bar) ?? { acoes: 0, recusadas: 0, erros: 0 };
-      agg.acoes += n(r.acoes); agg.recusadas += n(r.recusadas); agg.erros += n(r.erros_servidor);
+      const agg = porBar.get(bar) ?? { feitas: 0, recusadas: 0, erros: 0 };
+      agg.feitas += feito(r); agg.recusadas += n(r.recusadas); agg.erros += n(r.erros_servidor);
       porBar.set(bar, agg);
+      consultas += Math.max(0, n(r.acoes) - feito(r));
       if (n(r.recusadas) > 0) recusas.set(String(r.acao), (recusas.get(String(r.acao)) ?? 0) + n(r.recusadas));
     }
-    const tot = [...porBar.values()].reduce((s, a) => ({ acoes: s.acoes + a.acoes, recusadas: s.recusadas + a.recusadas, erros: s.erros + a.erros }), { acoes: 0, recusadas: 0, erros: 0 });
-    lines.push(`${fmt(tot.acoes)} ações · ${fmt(tot.recusadas)} recusadas · ${fmt(tot.erros)} erros no servidor`);
-    for (const [bar, a] of [...porBar.entries()].sort((x, y) => y[1].acoes - x[1].acoes).slice(0, 10)) {
-      lines.push(`• ${escapeHtml(bar)}: ${fmt(a.acoes)} ações${a.recusadas ? ` · ${fmt(a.recusadas)} recusadas` : ''}${a.erros ? ` · ${fmt(a.erros)} erros` : ''}`);
+    const tot = [...porBar.values()].reduce((s, a) => ({ feitas: s.feitas + a.feitas, recusadas: s.recusadas + a.recusadas, erros: s.erros + a.erros }), { feitas: 0, recusadas: 0, erros: 0 });
+    const nome = temEscritas ? 'ações (comandas, vendas, caixa…)' : 'ações';
+    lines.push(`${fmt(tot.feitas)} ${nome} · ${fmt(tot.recusadas)} recusadas · ${fmt(tot.erros)} erros no servidor`);
+    for (const [bar, a] of [...porBar.entries()].filter(([, a]) => a.feitas || a.recusadas || a.erros).sort((x, y) => y[1].feitas - x[1].feitas).slice(0, 10)) {
+      lines.push(`• ${escapeHtml(bar)}: ${fmt(a.feitas)} ações${a.recusadas ? ` · ${fmt(a.recusadas)} recusadas` : ''}${a.erros ? ` · ${fmt(a.erros)} erros` : ''}`);
     }
+    if (temEscritas && consultas) lines.push(`Telas abertas: ${fmt(consultas)} consultas automáticas (não contam como ação).`);
     const top = [...recusas.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5);
     if (top.length) {
       lines.push('', 'Recusas mais comuns:');
@@ -124,7 +143,7 @@ export function buildDailyDigest({ now, state, alertCounts, pendingRetries }: Di
 export function buildHeartbeatStaleText(now: Date, state: AlertPollerState): string {
   const last = state.lastHeartbeatAt ? Date.parse(state.lastHeartbeatAt) : NaN;
   return [
-    '[KIBANA] 🚨 <b>ALERTA — Kibana parou de avaliar os alertas</b>',
+    '[SAÚDE] 🚨 <b>Kibana parou de avaliar os alertas</b>',
     `Ambiente: ${escapeHtml(envLabel(state.lastHeartbeatEnv))}`,
     '',
     `<b>Problema:</b> o batimento de hora em hora não chega há ${Number.isFinite(last) ? idade(now.getTime() - last) : 'mais de 3 h'}.`,
@@ -140,7 +159,7 @@ export function buildHeartbeatStaleText(now: Date, state: AlertPollerState): str
 export function buildTelegramLiveText(state: AlertPollerState, releaseSha?: string): string {
   const versao = releaseSha && /^[0-9a-f]{7,40}$/.test(releaseSha) ? releaseSha.slice(0, 8) : undefined;
   return [
-    '[KIBANA] ✅ <b>Alertas no ar — Telegram ligado</b>',
+    '[SAÚDE] ✅ <b>Alertas no ar — Telegram ligado</b>',
     'A partir de agora os alertas do Kibana chegam aqui.',
     `Ambiente: ${escapeHtml(envLabel(state.lastHeartbeatEnv))}${versao ? ` · versão ${versao}` : ''}`,
     `Resumo diário às ${DIGEST_HOUR_BRT}h (Brasília).`,
@@ -149,7 +168,7 @@ export function buildTelegramLiveText(state: AlertPollerState, releaseSha?: stri
 
 export function buildHeartbeatBackText(state: AlertPollerState): string {
   return [
-    '[KIBANA] ✅ <b>OK — Kibana voltou a avaliar os alertas</b>',
+    '[SAÚDE] ✅ <b>Normalizado — Kibana voltou a avaliar os alertas</b>',
     `Ambiente: ${escapeHtml(envLabel(state.lastHeartbeatEnv))}`,
     `Batimento recebido às ${horaBr(state.lastHeartbeatAt) ?? '?'}.`,
   ].join('\n');

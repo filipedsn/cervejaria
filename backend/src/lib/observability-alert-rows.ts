@@ -79,7 +79,8 @@ function dataHoraBr(value: unknown): string | undefined {
 
 export function reais(value: unknown): string | undefined {
   const n = num(value);
-  return n === undefined ? undefined : `R$ ${n.toFixed(2).replace('.', ',')}`;
+  // pt-BR com separador de milhar: "R$ 2.367,00" (o Intl usa espaço não separável depois do R$).
+  return n === undefined ? undefined : n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ');
 }
 
 const line = (label: string, value: string | number | undefined) => (value === undefined || value === '' ? [] : [`${label}: ${value}`]);
@@ -118,11 +119,16 @@ const ROW_DETAILS: Record<string, RowFormatter> = {
     ...line('Aberto em', dataHoraBr(r.aberto_em)),
     ...line('Aberto há', num(r.horas) === undefined ? undefined : `${num(r.horas)} horas`),
   ],
-  'caixa-divergencia': (r) => [
-    ...line('Empresa', bar(r)),
-    ...line('Diferença', reais(r.diferenca)),
-    ...line('Fechado às', horaBr(r.fechado_em)),
-  ],
+  'caixa-divergencia': (r) => {
+    const semContagem = num(r.sem_contagem) === 1 || text(r.sem_contagem) === 'true';
+    return [
+      ...line('Empresa', bar(r)),
+      ...(semContagem
+        ? ['Fechado SEM CONTAGEM: nenhum valor foi contado, então não houve conferência.', ...line('Esperado no caixa', reais(r.esperado ?? r.diferenca))]
+        : [...line('Diferença', reais(r.diferenca)), ...line('Esperado', reais(r.esperado)), ...line('Contado', reais(r.contado))]),
+      ...line('Fechado às', horaBr(r.fechado_em)),
+    ];
+  },
   'cpu-alta': (r) => line('Uso médio da CPU', num(r.uso_pct) === undefined ? undefined : `${num(r.uso_pct)}%`),
   'memoria-alta': (r) => line('Memória em uso', num(r.uso_pct) === undefined ? undefined : `${num(r.uso_pct)}%`),
   'rede-alta': (r) => [
@@ -134,7 +140,7 @@ const ROW_DETAILS: Record<string, RowFormatter> = {
     ...line('Erro', text(r.erro)),
   ],
   'public-ready-down': (r) => ROW_DETAILS['api-ready-down']!(r),
-  'trilha-parou': (r) => line('Chamadas na API em 30 min', num(r.total)),
+  'trilha-parou': (r) => line('Escritas na API em 30 min sem registro na trilha', num(r.total)),
 };
 
 /** Linhas de detalhe para o Telegram; vazio quando a regra não tem formatador ou não há linhas. */

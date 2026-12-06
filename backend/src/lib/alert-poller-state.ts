@@ -11,6 +11,7 @@ const DEFAULT_STATE_FILE = path.join(
 
 const MAX_PROCESSED_IDS = 2000;
 const MAX_DELIVERY_FAILURES = 200;
+const MAX_ACTIVE_SINCE = 200;
 
 export type AlertPollerState = {
   lastPollIso: string;
@@ -41,6 +42,8 @@ export type AlertPollerState = {
   lastTelegramMode?: string;
   /** Quando o aviso "Alertas no ar — Telegram ligado" foi entregue. */
   telegramLiveNoticeAt?: string;
+  /** Quando cada alerta (regra|alertId) ficou ativo: a mensagem de "normalizado" diz quanto durou. */
+  activeSince?: Record<string, string>;
 };
 
 const STRING_KEYS = [
@@ -73,6 +76,14 @@ function trimFailures(value: unknown): Record<string, number> | undefined {
   return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
+function trimActiveSince(value: unknown): Record<string, string> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && !Number.isNaN(Date.parse(entry[1])))
+    .slice(-MAX_ACTIVE_SINCE);
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
 export function loadAlertPollerState(): AlertPollerState {
   const file = stateFilePath();
   try {
@@ -88,6 +99,8 @@ export function loadAlertPollerState(): AlertPollerState {
     }
     const failures = trimFailures(raw.deliveryFailures);
     if (failures) state.deliveryFailures = failures;
+    const since = trimActiveSince(raw.activeSince);
+    if (since) state.activeSince = since;
     return state;
   } catch {
     return defaultState();
@@ -107,6 +120,8 @@ export function saveAlertPollerState(state: AlertPollerState): void {
   }
   const failures = trimFailures(state.deliveryFailures);
   if (failures) trimmed.deliveryFailures = failures;
+  const since = trimActiveSince(state.activeSince);
+  if (since) trimmed.activeSince = since;
   const temp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temp, JSON.stringify(trimmed, null, 2), 'utf8');
   fs.renameSync(temp, file);
@@ -143,4 +158,32 @@ export function clearDeliveryFailure(state: AlertPollerState, alertId: string): 
   const rest = { ...state.deliveryFailures };
   delete rest[alertId];
   return { ...state, deliveryFailures: Object.keys(rest).length ? rest : undefined };
+}
+
+/** Chave do alerta para medir a duração: a mesma regra pode ter vários alertas (uma linha por bar). */
+export function activeKey(src: Record<string, unknown>): string {
+  const rule = typeof src.ruleName === 'string' ? src.ruleName : 'regra';
+  const id = typeof src.alertId === 'string' ? src.alertId : '';
+  return `${rule}|${id}`;
+}
+
+/**
+ * Registra o início de um alerta ativo ou devolve (e esquece) quando ele começou, no "recuperado".
+ * Fato pontual (sem "recuperado") nunca fica guardado além do limite de entradas.
+ */
+export function trackActiveSince(
+  state: AlertPollerState,
+  src: Record<string, unknown>,
+  ts: string,
+): { state: AlertPollerState; activeSince?: string } {
+  const key = activeKey(src);
+  const since = { ...(state.activeSince ?? {}) };
+  const recovered = String(src.alertState ?? '').toLowerCase() === 'recovered';
+  if (recovered) {
+    const started = since[key];
+    delete since[key];
+    return { state: { ...state, activeSince: since }, activeSince: started };
+  }
+  if (!since[key]) since[key] = ts;
+  return { state: { ...state, activeSince: since } };
 }

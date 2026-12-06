@@ -8,6 +8,8 @@ export type KibanaAlertPayload = {
   alertState?: string;
   reason?: string;
   viewInAppUrl?: string;
+  /** Quando o alerta ficou ativo (só no "recuperado"; vem do estado do poller). */
+  activeSince?: string;
   raw?: unknown;
   context?: AlertEnrichedContext;
 };
@@ -49,6 +51,7 @@ export function parseKibanaAlertPayload(body: unknown): KibanaAlertPayload {
     alertState: pickString(o.alertState, o.state, o.alert_state),
     reason: pickString(o.reason, context.reason, context.message, o.message),
     viewInAppUrl: pickString(o.viewInAppUrl, context.viewInAppUrl, o.view_in_app_url),
+    activeSince: pickString(o.activeSince),
     raw: body,
   };
 }

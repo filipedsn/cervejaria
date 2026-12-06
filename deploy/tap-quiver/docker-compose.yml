@@ -25,6 +25,9 @@ services:
       # remova estas duas linhas e publique pela esteira; `environment` vence o .env.staging.
       FUNCTIONAL_TRAIL: "1"
       PRISMA_SQL_CAPTURE: driver
+      # Um só poller de alertas (quiver-tap-alert-poller, docker-compose.alerts.yml). Se a API
+      # também lesse o índice, cada alerta podia sair duas vezes no Telegram; vence o .env.staging.
+      KIBANA_ALERT_POLL_IN_API: "false"
     volumes:
       - uploads_data:/app/uploads
     healthcheck:
