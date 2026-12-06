@@ -10,6 +10,8 @@ import { toNumber } from '../lib/utils.js';
 import { calcularEstatisticasCliente } from '../lib/cliente-stats.js';
 import { assertClientePodeExcluir, buildExclusaoMeta, getComandaCountsByClienteIds, getClienteComandaCounts } from '../lib/cliente-delete.js';
 import { ClienteMergeError, mergeClientes } from '../lib/cliente-merge.js';
+import { desvincularComandasCanceladasDoCliente } from '../lib/comanda-exclusao.js';
+import { isForeignKeyViolation } from '../lib/prisma-errors.js';
 import { requireDonoAtual, requirePermissao } from '../lib/operacao/permissoes.js';
 import { notificarComandaOperacaoAtualizada } from '../lib/operacao/cozinha.js';
 
@@ -444,7 +446,19 @@ export async function clientesRoutes(app: FastifyInstance) {
       return reply.status(409).send({ error: blockReason });
     }
 
-    await prisma.cliente.delete({ where: { id } });
+    // TAP-223: sem cascata no banco. As comandas canceladas ficam (histórico)
+    // sem o vínculo; qualquer outro histórico ligado faz o banco recusar.
+    try {
+      await prisma.$transaction(async (tx) => {
+        await desvincularComandasCanceladasDoCliente(tx, id);
+        await tx.cliente.delete({ where: { id } });
+      });
+    } catch (err) {
+      if (isForeignKeyViolation(err)) {
+        return reply.status(409).send({ error: 'Cliente com histórico registrado não pode ser excluído.' });
+      }
+      throw err;
+    }
     return reply.status(204).send();
   });
 
