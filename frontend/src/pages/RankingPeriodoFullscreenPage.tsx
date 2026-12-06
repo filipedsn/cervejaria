@@ -5,12 +5,12 @@ import { api } from '../lib/api';
 import type { RankingPeriodoResponse } from '../types';
 import { formatTrailerLabel } from '../types';
 import { buildDemoRankingResponse } from '../lib/ranking-demo';
-import { useEvento } from '../contexts/EventoContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useRankingLiveUpdates, useRankingSocketReconnect } from '../hooks/useRankingLiveUpdates';
 import { usePollInterval } from '../hooks/usePollInterval';
 import { Loading } from '../components/Loading';
 import { RankingTvView } from '../components/RankingTvView';
+import { rankingPeriodoPageUrl } from '../lib/ranking-tv-url';
 
 type Escopo = 'mensal' | 'geral';
 
@@ -31,13 +31,12 @@ export function RankingPeriodoFullscreenPage() {
   const { eventoId } = useParams<{ eventoId: string }>();
   const [searchParams] = useSearchParams();
   const { isLoading: authLoading } = useAuth();
-  const { evento: eventoAtivo } = useEvento();
 
   const demoCount = Number.parseInt(searchParams.get('demo') ?? '', 10);
   const isDemo = Number.isFinite(demoCount) && demoCount > 0;
   const escopo: Escopo = searchParams.get('escopo') === 'geral' ? 'geral' : 'mensal';
   const mes = searchParams.get('mes') ?? currentMesKey();
-  const liveEventoId = eventoAtivo?.id ?? eventoId;
+  const liveEventoId = eventoId;
   const alsoRefetch = useMemo(
     () => (eventoId ? [{ prefix: ['ranking-periodo', eventoId] as const }] : []),
     [eventoId],
@@ -85,9 +84,7 @@ export function RankingPeriodoFullscreenPage() {
       title={isDemo ? 'Simulação de ranking' : (data?.evento.nome ?? 'Evento')}
       subtitle={subtitle}
       badge={isDemo ? `Simulação · ${demoCount} participantes` : undefined}
-      exitTo={eventoId
-        ? `/ranking/${eventoId}?escopo=${escopo}${escopo === 'mensal' ? `&mes=${encodeURIComponent(mes)}` : ''}`
-        : '/eventos'}
+      exitTo={eventoId ? rankingPeriodoPageUrl(eventoId, escopo) : '/'}
       entries={entries}
       lastUpdatedAt={isDemo ? Date.now() : dataUpdatedAt}
       isDemo={isDemo}

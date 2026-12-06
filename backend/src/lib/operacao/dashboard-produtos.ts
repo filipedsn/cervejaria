@@ -2,7 +2,6 @@ import type { TipoMovimentoEstoqueOperacao } from '@prisma/client';
 import type { DashboardPeriodoResolvido } from '../cervejaria-dashboard-periodo.js';
 import { prisma } from '../prisma.js';
 import { toNumber } from '../utils.js';
-import { readCanonicalPdvOperationalSettingsIfEnabled } from '../canonical-pdv-operational-config.js';
 import { itemContaNaVendaLiquida } from '../venda-liquida.js';
 
 export type MovimentoAgg = {
@@ -261,7 +260,6 @@ async function fetchClosedSaleItems(
   inicio: Date,
   fim: Date,
   pontoVendaId: string | undefined,
-  canonicalPdvEnabled: boolean,
   produtoId?: string,
 ) {
   const itemWhere = produtoId
@@ -270,12 +268,7 @@ async function fetchClosedSaleItems(
           { produtoId },
           {
             opcionais: {
-              some: {
-                OR: [
-                  { opcional: { produtoEstoqueId: produtoId } },
-                  { opcionalCatalogo: { produtoEstoqueId: produtoId } },
-                ],
-              },
+              some: { opcionalCatalogo: { produtoEstoqueId: produtoId } },
             },
           },
         ],
@@ -284,9 +277,8 @@ async function fetchClosedSaleItems(
 
   const comandas = await prisma.comanda.findMany({
     where: {
-      ...(canonicalPdvEnabled
-        ? { origem: { in: ['CAIXA', 'EVENTO'] }, pontoVendaId: { not: null } }
-        : { origem: 'CAIXA' }),
+      origem: { in: ['CAIXA', 'EVENTO'] },
+      pontoVendaId: { not: null },
       pontoVenda: { cervejariaId },
       status: 'FECHADA',
       fechadaEm: { gte: inicio, lte: fim },
@@ -307,12 +299,6 @@ async function fetchClosedSaleItems(
             select: {
               quantidade: true,
               precoAdicional: true,
-              opcional: {
-                select: {
-                  produtoEstoqueId: true,
-                  produtoEstoque: { select: { nome: true } },
-                },
-              },
               opcionalCatalogo: {
                 select: {
                   produtoEstoqueId: true,
@@ -338,10 +324,8 @@ async function fetchClosedSaleItems(
         quantidade: item.quantidade,
         precoUnit: toNumber(item.precoUnit),
         opcionais: item.opcionais.map((op) => {
-          const produtoEstoqueId =
-            op.opcional?.produtoEstoqueId ?? op.opcionalCatalogo?.produtoEstoqueId ?? null;
-          const produtoEstoqueNome =
-            op.opcional?.produtoEstoque?.nome ?? op.opcionalCatalogo?.produtoEstoque?.nome ?? null;
+          const produtoEstoqueId = op.opcionalCatalogo?.produtoEstoqueId ?? null;
+          const produtoEstoqueNome = op.opcionalCatalogo?.produtoEstoque?.nome ?? null;
           return {
             quantidade: op.quantidade,
             precoAdicional: toNumber(op.precoAdicional),
@@ -409,8 +393,6 @@ export async function buildDashboardProdutosLista(
     incluirZerados?: boolean;
   },
 ) {
-  const canonical = await readCanonicalPdvOperationalSettingsIfEnabled(cervejariaId);
-  const canonicalPdvEnabled = canonical !== null;
   const incluirZerados = options.incluirZerados === true;
 
   const [saleItems, movimentos] = await Promise.all([
@@ -419,7 +401,6 @@ export async function buildDashboardProdutosLista(
       periodo.inicio,
       periodo.fim,
       options.pontoVendaId,
-      canonicalPdvEnabled,
     ),
     options.controlaEstoque
       ? fetchMovimentos(cervejariaId, periodo.inicio, periodo.fim, options.pontoVendaId)
@@ -490,16 +471,12 @@ export async function buildDashboardProdutoDetalhe(
   });
   if (!produto) return null;
 
-  const canonical = await readCanonicalPdvOperationalSettingsIfEnabled(cervejariaId);
-  const canonicalPdvEnabled = canonical !== null;
-
   const [saleItems, movimentos] = await Promise.all([
     fetchClosedSaleItems(
       cervejariaId,
       periodo.inicio,
       periodo.fim,
       options.pontoVendaId,
-      canonicalPdvEnabled,
       produtoId,
     ),
     options.controlaEstoque

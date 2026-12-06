@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { OPERACAO_NO_ACCESS_PATH, getOperacaoEntryPath, getTenantCashEntryPath } from '../src/lib/tenant-entry';
+import { OPERACAO_NO_ACCESS_PATH, contextoIndisponivelTitulo, getOperacaoEntryPath, getTenantCashEntryPath, getTenantEntryDecision } from '../src/lib/tenant-entry';
 
 const grants = (...permissions: string[]) => (permission: string) => permissions.includes(permission);
 const all = () => true;
@@ -54,4 +54,23 @@ test('bar staff enters the bar queue only when the bar is enabled', () => {
   assert.equal(getOperacaoEntryPath({ can, ...enabled }), OPERACAO_NO_ACCESS_PATH);
   // kitchen permission does not grant the bar queue and vice versa
   assert.equal(getOperacaoEntryPath({ can: grants('kitchen.read'), kitchenEnabled: false, barEnabled: true, inventoryEnabled: false }), OPERACAO_NO_ACCESS_PATH);
+});
+
+test('TAP-217: contexto com erro mostra a tela de erro e nunca aponta para o modelo antigo', () => {
+  assert.deepEqual(getTenantEntryDecision({ contextoIndisponivel: true, cashEntryPath: null }), { kind: 'contexto-indisponivel' });
+  assert.deepEqual(getTenantEntryDecision({ contextoIndisponivel: true, cashEntryPath: '/operacao/comandas' }), { kind: 'contexto-indisponivel' });
+});
+
+test('TAP-219: com contexto carregado a entrada segue o modo caixa e nunca abre o modelo por evento', () => {
+  assert.deepEqual(
+    getTenantEntryDecision({ contextoIndisponivel: false, cashEntryPath: '/operacao/comandas' }),
+    { kind: 'redirect', to: '/operacao/comandas' },
+  );
+  // Sem modo caixa não há tela de destino: as telas /eventos, /comandas e /trailer saíram.
+  assert.deepEqual(getTenantEntryDecision({ contextoIndisponivel: false, cashEntryPath: null }), { kind: 'sem-operacao' });
+});
+
+test('TAP-217: título da tela de erro distingue aparelho sem rede de erro da API', () => {
+  assert.equal(contextoIndisponivelTitulo(false), 'Sem conexão com o sistema');
+  assert.equal(contextoIndisponivelTitulo(true), 'Não foi possível carregar a operação');
 });

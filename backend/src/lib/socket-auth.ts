@@ -5,15 +5,6 @@ import { prisma } from './prisma.js';
 import { AUTH_COOKIE_NAME } from './security-config.js';
 import { verifyJwtPayload } from './session.js';
 import type { JwtPayload } from '../types/auth.js';
-import {
-  CLIENTE_COOKIE_NAME,
-  isClienteSessionPayload,
-  type ClienteSessionPayload,
-} from '../types/cliente-session.js';
-import {
-  ClienteSessionValidationError,
-  validateClienteSession,
-} from './cliente-session.js';
 import { validCorrelationId } from './correlation-context.js';
 import { usuarioPode } from './operacao/permissoes.js';
 import {
@@ -92,11 +83,6 @@ function extractStaffToken(socket: Socket): string | null {
   return null;
 }
 
-function extractClienteToken(socket: Socket): string | null {
-  const cookies = parseCookie(socket.handshake.headers.cookie ?? '');
-  return cookies[CLIENTE_COOKIE_NAME] ?? null;
-}
-
 function correlationId(socket: Socket): string | undefined {
   const value = socket.handshake.headers['x-correlation-id'];
   const candidate = Array.isArray(value) ? value[0] : value;
@@ -118,62 +104,17 @@ export function realtimeEvent(
   }
 }
 
-function logSocketAuthDenied(
-  app: FastifyInstance,
-  socket: Socket,
-  authType: 'cliente' | 'staff',
-  reason: string,
-  session?: ClienteSessionPayload,
-) {
-  realtimeEvent(app, socket, 'realtime.session.rejected', {
-    actorType: authType === 'cliente' ? 'portal' : 'staff',
-    reasonCode: authType === 'cliente' ? 'PORTAL_SESSION_INVALID' : 'SESSION_INVALID',
-    ...(session ? {
-      cervejariaId: session.cervejariaId,
-      eventoId: session.eventoId,
-      comandaId: session.comandaId,
-    } : {}),
-  });
+/** Só a equipe usa o tempo real: o portal de evento (sala `portal:evento`) saiu no TAP-220. */
+function logSocketAuthDenied(app: FastifyInstance, socket: Socket) {
+  realtimeEvent(app, socket, 'realtime.session.rejected', { actorType: 'staff', reasonCode: 'SESSION_INVALID' });
 }
 
 export function setupSocketAuth(io: SocketIOServer, app: FastifyInstance) {
   io.use(async (socket, next) => {
     try {
-      const clienteToken = extractClienteToken(socket);
-      if (clienteToken) {
-        let decoded: unknown;
-        try {
-          decoded = app.jwt.verify(clienteToken);
-        } catch {
-          logSocketAuthDenied(app, socket, 'cliente', 'token_invalido');
-          return next(new Error('Unauthorized'));
-        }
-
-        if (!isClienteSessionPayload(decoded)) {
-          logSocketAuthDenied(app, socket, 'cliente', 'payload_invalido');
-          return next(new Error('Unauthorized'));
-        }
-
-        try {
-          const session = await validateClienteSession(decoded);
-          socket.data.authType = 'cliente';
-          socket.data.clienteSession = session;
-          realtimeEvent(app, socket, 'realtime.session.accepted', {
-            actorType: 'portal', cervejariaId: session.cervejariaId, eventoId: session.eventoId, comandaId: session.comandaId,
-          });
-          return next();
-        } catch (error) {
-          const reason = error instanceof ClienteSessionValidationError
-            ? error.reason
-            : 'validacao_indisponivel';
-          logSocketAuthDenied(app, socket, 'cliente', reason, decoded);
-          return next(new Error('Unauthorized'));
-        }
-      }
-
       const raw = extractStaffToken(socket);
       if (!raw) {
-        logSocketAuthDenied(app, socket, 'staff', 'token_ausente');
+        logSocketAuthDenied(app, socket);
         return next(new Error('Unauthorized'));
       }
       const decoded = app.jwt.verify<JwtPayload>(raw);
@@ -185,23 +126,12 @@ export function setupSocketAuth(io: SocketIOServer, app: FastifyInstance) {
       });
       next();
     } catch {
-      logSocketAuthDenied(app, socket, 'staff', 'token_invalido');
+      logSocketAuthDenied(app, socket);
       next(new Error('Unauthorized'));
     }
   });
 
   io.on('connection', (socket) => {
-    if (socket.data.authType === 'cliente') {
-      const session = socket.data.clienteSession as ClienteSessionPayload;
-      socket.join(`portal:evento:${session.eventoId}`);
-      socket.join(`comanda:${session.comandaId}`);
-      realtimeEvent(app, socket, 'realtime.room.joined', { actorType: 'portal', roomType: 'portal_evento', entityId: session.eventoId, cervejariaId: session.cervejariaId });
-      realtimeEvent(app, socket, 'realtime.room.joined', { actorType: 'portal', roomType: 'comanda', entityId: session.comandaId, cervejariaId: session.cervejariaId });
-      socket.on('join:cervejaria', () => realtimeEvent(app, socket, 'realtime.room.denied', { actorType: 'portal', reasonCode: 'ROLE_DENIED', roomType: 'cervejaria' }));
-      socket.on('join:evento', () => realtimeEvent(app, socket, 'realtime.room.denied', { actorType: 'portal', reasonCode: 'ROLE_DENIED', roomType: 'evento' }));
-      return;
-    }
-
     const staffSocket = socket as StaffRealtimeSocket;
     const user = socket.data.user as JwtPayload;
     staffSocket.data.eventoSubscriptions = new Set();

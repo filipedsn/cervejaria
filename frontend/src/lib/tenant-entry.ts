@@ -26,3 +26,30 @@ export function getTenantCashEntryPath(
   if (operationMode !== 'CAIXA') return null;
   return activePointOfSaleCount > 0 ? getOperacaoEntryPath(access) : '/operacao/caixa';
 }
+
+export type TenantEntryInput = {
+  /** A consulta de `/api/operacao/contexto` falhou e não há contexto conhecido. */
+  contextoIndisponivel: boolean;
+  cashEntryPath: string | null;
+};
+
+export type TenantEntryDecision =
+  | { kind: 'contexto-indisponivel' }
+  | { kind: 'sem-operacao' }
+  | { kind: 'redirect'; to: string };
+
+/**
+ * Para onde vai quem abre o app. Erro ao carregar a operação mostra a tela de
+ * erro. Empresa fora do modo caixa não tem para onde ir: as telas do modelo por
+ * evento saíram do app (TAP-219), então ela vê um aviso em vez de um redirecionamento.
+ */
+export function getTenantEntryDecision({ contextoIndisponivel, cashEntryPath }: TenantEntryInput): TenantEntryDecision {
+  if (contextoIndisponivel) return { kind: 'contexto-indisponivel' };
+  if (cashEntryPath) return { kind: 'redirect', to: cashEntryPath };
+  return { kind: 'sem-operacao' };
+}
+
+/** Título da tela de erro do contexto: sem rede é diferente de erro da API. */
+export function contextoIndisponivelTitulo(online: boolean): string {
+  return online ? 'Não foi possível carregar a operação' : 'Sem conexão com o sistema';
+}

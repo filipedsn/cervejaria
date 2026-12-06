@@ -1,5 +1,7 @@
 # Runbook de cutover do PDV único
 
+> **Removido em TAP-221 (2026-12-06):** os scripts da migração PDV (`backend/scripts/pdv-unico-*`, `run-pdv-unico-*`, `run-pdv-gamified-category-qa.mjs`, `run-isolated-qa*.mjs` e afins), os comandos npm `qa:pdv-*` que dependiam deles, `plan:pdv-dev-cutover`, `inventory:pdv-dev:readonly`, `test:pdv-inventory-summary` e as tabelas `PdvMigrationRun`/`PdvMigrationBatch`/`PdvMigrationMap`, `PdvCategoriaTransformacao*` e `ProdutoMigracaoMapa` citados aqui não existem mais. O texto abaixo é registro histórico. Exportação e volta: [runbook do TAP-221](../ops/tap-221-limpeza-banco-modelo-antigo.md).
+
 Este runbook descreve o executor local DEV e o ensaio isolado. A entrega desta rodada implementa o comando, mas deliberadamente não aplica migration, saneamento ou ativação no banco DEV compartilhado.
 
 ## Plano sem conexão

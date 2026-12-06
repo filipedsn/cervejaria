@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { adaptLegacyProvisioning, provisionEstablishment } from './provision-establishment.js';
 
-function tx({ oldModel = false } = {}) {
+function tx() {
   const calls: string[] = [];
   let pointSequence = 0;
   const client: any = {
@@ -16,9 +16,8 @@ function tx({ oldModel = false } = {}) {
       findMany: async () => { calls.push('check-pdv'); return []; },
       create: async ({ data }: any) => { calls.push('pdv'); return { id: `point-${++pointSequence}`, ...data }; },
     },
-    trailer: { findFirst: async () => null },
+    configuracaoPontoVenda: { create: async ({ data }: any) => { calls.push('pdv-config'); return data; } },
   };
-  if (!oldModel) client.configuracaoPontoVenda = { create: async ({ data }: any) => { calls.push('pdv-config'); return data; } };
   return client;
 }
 
@@ -27,7 +26,7 @@ const input = { nome: 'Novo', slug: 'novo', dono: { nome: 'Dono', email: 'dono@x
 
 test('canonical provisioning atomically materializes one Por Caixa PDV and its configuration while preserving legacy metadata', async () => {
   const db = tx();
-  const result = await provisionEstablishment(db, { ...input, enablements: settings }, { mode: 'CANONICAL' });
+  const result = await provisionEstablishment(db, { ...input, enablements: settings });
   assert.deepEqual(db.calls, ['tenant', 'owner', 'enablement', 'tenant-lock', 'check-pdv', 'pdv', 'pdv-config']);
   assert.equal(result.pontoVenda.nome, 'Principal');
   assert.deepEqual({ taps: result.configuracaoPdv.tapsEnabled, inventory: result.configuracaoPdv.inventoryEnabled, kitchen: result.configuracaoPdv.kitchenEnabled }, { taps: true, inventory: true, kitchen: true });
@@ -36,7 +35,7 @@ test('canonical provisioning atomically materializes one Por Caixa PDV and its c
 
 test('canonical defaults remain disabled/null and setup waits for owner first access', async () => {
   const db = tx();
-  const result = await provisionEstablishment(db, input, { mode: 'CANONICAL' });
+  const result = await provisionEstablishment(db, input);
   assert.deepEqual(db.calls, ['tenant', 'owner', 'enablement', 'tenant-lock', 'check-pdv', 'pdv', 'pdv-config']);
   assert.equal(result.configuracaoOperacional.setupCompletedAt, null);
   assert.equal('plannedOperationsEnabled' in result.configuracaoOperacional, false);
@@ -46,23 +45,14 @@ test('canonical defaults remain disabled/null and setup waits for owner first ac
   assert.equal(result.configuracaoPdv.quantidadeMesas, null);
 });
 
-test('legacy JSON provisioning works with a client that has no PDV configuration model and preserves selector/response resources', async () => {
-  const db = tx({ oldModel: true });
-  const result = await provisionEstablishment(db, { ...input, enablements: settings }, { mode: 'LEGACY' });
-  assert.deepEqual(db.calls, ['tenant', 'owner', 'enablement']);
-  assert.equal(result.configuracaoOperacional.plannedOperationsEnabled, true);
-  assert.equal(result.pontoVenda, null);
-  assert.equal(result.configuracaoPdv, null);
-});
-
-test('legacy multipart adapter preserves Trailer, PDV and ConfiguracaoOperacao choices', async () => {
+test('multipart adapter keeps the PDV configuration and the ConfiguracaoOperacao projection, without Trailer (TAP-220)', async () => {
   const adapted = adaptLegacyProvisioning({ cervejariaNome: 'Legado', donoNome: 'Dono', donoEmail: 'd@x.test', senhaHash: 'hash', moduloCervejaria: true, moduloOperacao: true, operacaoControlaEstoque: true, operacaoTemCozinha: false }, 'legado');
   assert.deepEqual(adapted.input.enablements, { plannedOperations: true, taps: true, inventory: true, kitchen: false });
-  assert.deepEqual(adapted.resources, { createTrailer: true, createPointOfSale: true, legacyProjection: true, legacyExclusivo: false });
-  const db = tx({ oldModel: true });
-  const result = await provisionEstablishment(db, adapted.input, { ...adapted.resources, mode: 'LEGACY' });
-  assert.deepEqual(db.calls, ['tenant', 'owner', 'enablement', 'tenant-lock', 'check-pdv', 'pdv', 'legacy']);
-  assert.equal(result.cervejaria.trailers.create.nome, 'Principal');
+  assert.deepEqual(adapted.resources, { legacyProjection: true, legacyExclusivo: false });
+  const db = tx();
+  const result = await provisionEstablishment(db, adapted.input, adapted.resources);
+  assert.deepEqual(db.calls, ['tenant', 'owner', 'enablement', 'tenant-lock', 'check-pdv', 'pdv', 'pdv-config', 'legacy']);
+  assert.equal('trailers' in result.cervejaria, false);
   assert.equal(result.pontoVenda.id, 'point-1');
-  assert.equal(result.configuracaoPdv, null);
+  assert.equal(result.configuracaoPdv.inventoryEnabled, true);
 });

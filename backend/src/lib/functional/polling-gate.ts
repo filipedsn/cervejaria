@@ -18,9 +18,7 @@ const MAX_KEYS = 5000;
 /** Leituras de atualização automática: rota GET com um destes prefixos. */
 export const POLLING_GET_PREFIXES = [
   '/api/operacao/cozinha',
-  '/api/pedidos/eventos/',
   '/api/ranking/',
-  '/api/public/cliente/',
 ] as const;
 
 export function isPollingGet(url: string, method?: string): boolean {

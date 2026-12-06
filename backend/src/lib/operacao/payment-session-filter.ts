@@ -10,17 +10,15 @@ type OperationalSessionWindow = {
   tipoEncerramento?: 'FINANCEIRO' | 'ADMINISTRATIVO' | null;
 };
 
-/** Keep the historical interval fallback only while canonical PDV is disabled. */
+/**
+ * Pagamentos de um turno: só os vinculados explicitamente à sessão de caixa.
+ * A janela de horário do modelo antigo saiu com a flag do PDV canônico (TAP-220).
+ */
 export function paymentFilterForOperationalSession(
   session: OperationalSessionWindow,
   tenantId: string,
-  canonicalPdvEnabled: boolean,
 ): Prisma.PagamentoWhereInput {
-  const exactSession: Prisma.PagamentoWhereInput = {
-    sessaoCaixaId: session.id,
-    comanda: { origem: 'CAIXA', pontoVenda: { cervejariaId: tenantId } },
-  };
-  if (canonicalPdvEnabled) return {
+  return {
     sessaoCaixaId: session.id,
     comanda: {
       pontoVendaId: session.pontoVendaId,
@@ -31,23 +29,4 @@ export function paymentFilterForOperationalSession(
       ],
     },
   };
-  // Administrative closure does not establish a financial interval. Only
-  // payments with an explicit session link may be included in its projection.
-  if (session.status === 'FECHADO' && session.tipoEncerramento === 'ADMINISTRATIVO') {
-    return exactSession;
-  }
-  const closedAt = session.status === 'FECHADO' && session.fechadoEm ? session.fechadoEm : undefined;
-  const legacyWindow: Prisma.PagamentoWhereInput = {
-    sessaoCaixaId: null,
-    contaReceberId: null,
-    comanda: {
-      origem: 'CAIXA',
-      pontoVenda: { cervejariaId: tenantId },
-      pontoVendaId: session.pontoVendaId,
-      diaOperacional: session.diaOperacional,
-      status: 'FECHADA',
-      fechadaEm: { gte: session.abertoEm, ...(closedAt ? { lte: closedAt } : {}) },
-    },
-  };
-  return { OR: [exactSession, legacyWindow] };
 }
