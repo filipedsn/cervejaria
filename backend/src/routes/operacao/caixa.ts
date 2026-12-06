@@ -25,7 +25,7 @@ import { applyBusinessSpanContext } from '../../lib/journey-span.js';
 import { registrarTransacao } from '../../lib/transacao-log.js';
 import { caixaAuditNomes } from '../../lib/operacao/caixa-audit.js';
 import { recordFechamentoCaixa } from '../../lib/business-metrics.js';
-import { centavos } from '../../lib/operacao/venda.js';
+import { centavos } from '../../lib/dinheiro.js';
 import { diaOperacional } from '../../lib/operacao/venda.js';
 import { resumoComanda } from '../../lib/operacao/venda.js';
 import { INCLUDE_COMANDA_OPERACAO, whereComandaOperacao } from '../../lib/operacao/comanda-adapter.js';

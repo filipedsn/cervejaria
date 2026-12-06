@@ -6,6 +6,9 @@ import jwt from '@fastify/jwt';
 import Fastify from 'fastify';
 import { errorKind, registerAuditHooks, shouldSkipFunctional, withActionIdentity } from '../audit-hooks.js';
 import { registerCorrelationContext } from '../correlation-context.js';
+import { DomainError } from '../domain-error.js';
+import { VendaInvalidaError } from '../operacao/venda.js';
+import { CAIXA_FECHADO, CaixaInvalidoError } from '../operacao/caixa.js';
 import { actionSpecFor, applyActionCatalog, catalogActionNames, catalogEntries, ERRO_JWT_TRADUZIDO, motivoDoErro, pickPath } from './action-catalog.js';
 import { registrarFechamentoCaixa } from './caixa-trail.js';
 import { screenForHttp } from '../audit/semantic-screen.js';
@@ -587,6 +590,44 @@ test('exceções: frase de recusa/falha vale fora do catálogo, traduz erro téc
   assert.equal(errorKind({ code: 'P2002', message: 'Unique constraint failed on telefone 27999990000' }), 'P2002');
   assert.equal(errorKind(Object.assign(new Error('Telefone 2799 já usado'), { statusCode: 409 })), 'http_409');
   assert.equal(errorKind(new TypeError('cannot read x of undefined')), 'TypeError');
+  // TAP-230: erro de domínio mantém o tipo da recusa de regra (http_<status>), não o código interno.
+  assert.equal(errorKind(new DomainError('COMANDA_FECHADA', 409, 'Esta comanda já foi fechada')), 'http_409');
+  assert.equal(errorKind(new VendaInvalidaError('Informe como o cliente pagou')), 'http_400');
+  assert.equal(errorKind(new CaixaInvalidoError('Abra o caixa antes de registrar vendas', 400, CAIXA_FECHADO)), 'http_400');
+});
+
+test('TAP-230: DomainError gera o mesmo documento de recusa que o erro com statusCode que ele substitui', async () => {
+  const docs: FunctionalDocument[] = [];
+  const app = Fastify();
+  await app.register(cookie);
+  registerCorrelationContext(app);
+  registerAuditHooks(app, () => undefined, (doc) => docs.push(doc), fakeLookup());
+  // Mesmo formato de resposta do tratador central (app.ts) para erro com status.
+  app.setErrorHandler((error: { statusCode?: number; message: string }, _request, reply) => reply.status(error.statusCode ?? 500).send({ error: error.message }));
+  app.post('/api/operacao/comandas/:id/pedidos', async (request) => {
+    const { id } = request.params as { id: string };
+    if (id === 'legado') throw Object.assign(new Error('Esta comanda já foi fechada'), { statusCode: 409 });
+    throw new DomainError('COMANDA_FECHADA', 409, 'Esta comanda já foi fechada');
+  });
+  app.post('/api/operacao/vendas', async () => {
+    throw new CaixaInvalidoError('Abra o caixa antes de registrar vendas', 400, CAIXA_FECHADO);
+  });
+  try {
+    await app.inject({ method: 'POST', url: '/api/operacao/comandas/legado/pedidos', payload: { itens: [] } });
+    await app.inject({ method: 'POST', url: '/api/operacao/comandas/dominio/pedidos', payload: { itens: [] } });
+    await app.inject({ method: 'POST', url: '/api/operacao/vendas', payload: { itens: [] } });
+    for (let i = 0; i < 100 && docs.length < 3; i += 1) await new Promise((r) => setTimeout(r, 20));
+    const [legado, dominio, caixa] = docs;
+    for (const campo of ['app.erro.tipo', 'app.summary', 'app.action.name', 'app.action.result', 'http.response.status_code']) {
+      assert.equal(dominio.attributes[campo], legado.attributes[campo], campo);
+    }
+    assert.equal(dominio.attributes['app.erro.tipo'], 'http_409');
+    assert.match(String(dominio.attributes['app.summary']), /^Recusado: .* · Esta comanda já foi fechada$/);
+    assert.equal(caixa.attributes['app.erro.tipo'], 'http_400');
+    assert.match(String(caixa.attributes['app.summary']), /^Recusado: .* · Abra o caixa antes de registrar vendas$/);
+  } finally {
+    await app.close();
+  }
 });
 
 test('portal e modo evento: nomes de negócio e cancelamento pelo cliente', () => {

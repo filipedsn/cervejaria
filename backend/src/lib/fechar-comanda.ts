@@ -4,6 +4,8 @@ import { recalculateClienteStats } from './cliente-stats.js';
 import { registrarTransacao } from './transacao-log.js';
 import { recordComandaFechada } from './business-metrics.js';
 import { toNumber } from './utils.js';
+import { centavos } from './dinheiro.js';
+import { DomainError } from './domain-error.js';
 import { lockComandaItemsInTx } from './comanda-service.js';
 import { normalizePhone } from './phone.js';
 import { canonicalPdvQaActivationEnabled } from './canonical-pdv-operational-config.js';
@@ -42,13 +44,13 @@ export function assertPagamentosParaTotal(
   total: number,
   pagamentos: ReadonlyArray<{ valor: number }>,
 ): void {
-  const devidoCents = Math.round(toNumber(total) * 100);
+  const devidoCents = centavos(total);
   if (devidoCents > 0) {
     if (pagamentos.length === 0) {
-      throw Object.assign(new Error('Informe como o cliente pagou'), { statusCode: 400 });
+      throw new DomainError('PAGAMENTO_AUSENTE', 400, 'Informe como o cliente pagou');
     }
   } else if (pagamentos.length > 0) {
-    throw Object.assign(new Error('Conta zerada não exige pagamento'), { statusCode: 400 });
+    throw new DomainError('PAGAMENTO_EM_CONTA_ZERADA', 400, 'Conta zerada não exige pagamento');
   }
 }
 
@@ -58,11 +60,10 @@ export function assertValorPagamentosParaTotal(
 ): void {
   const totalPagamentos = pagamentos.reduce((sum, pagamento) => sum + pagamento.valor, 0);
   if (Math.abs(totalPagamentos - toNumber(total)) > 0.01) {
-    throw Object.assign(
-      new Error(
-        `Total dos pagamentos (R$ ${totalPagamentos.toFixed(2)}) difere do total da comanda (R$ ${toNumber(total).toFixed(2)})`,
-      ),
-      { statusCode: 400 },
+    throw new DomainError(
+      'PAGAMENTO_DIFERE_DO_TOTAL',
+      400,
+      `Total dos pagamentos (R$ ${totalPagamentos.toFixed(2)}) difere do total da comanda (R$ ${toNumber(total).toFixed(2)})`,
     );
   }
 }
@@ -86,7 +87,7 @@ export function allocatePagamentosToComandas(
   pagamentos: PagamentoInput[],
 ): Map<string, PagamentoInput[]> {
   const sorted = [...comandas].sort((a, b) => a.id.localeCompare(b.id));
-  const toCents = (value: number) => Math.round(toNumber(value) * 100);
+  const toCents = (value: number) => centavos(value);
   const totalDueCents = sorted.reduce((sum, comanda) => sum + toCents(comanda.total), 0);
   const totalPaidCents = pagamentos.reduce((sum, pagamento) => sum + toCents(pagamento.valor), 0);
   // Compare the pool globally in cents; per-comanda float tolerances can hide
@@ -156,7 +157,7 @@ export async function fecharComandaComPagamentos(
     include: comandaFechadaInclude,
   });
   if (!comandaAtual || comandaAtual.status !== 'ABERTA') {
-    throw Object.assign(new Error('Comanda não encontrada ou já fechada'), { statusCode: 404 });
+    throw new DomainError('COMANDA_NAO_ENCONTRADA', 404, 'Comanda não encontrada ou já fechada');
   }
 
   const total = toNumber(comandaAtual.total);
@@ -165,7 +166,7 @@ export async function fecharComandaComPagamentos(
   const linhasPagamento = params.pagamentosDetalhados ?? pagamentos;
   const canonicalPdv = canonicalPdvQaActivationEnabled();
   if (canonicalPdv && origem === 'CAIXA' && !params.sessaoCaixaId) {
-    throw Object.assign(new Error('O fechamento canônico exige a sessão Por Caixa de realização.'), { statusCode: 409 });
+    throw new DomainError('FECHAMENTO_SEM_SESSAO_CAIXA', 409, 'O fechamento canônico exige a sessão Por Caixa de realização.');
   }
 
   if (params.deixarPendente) {
@@ -181,7 +182,7 @@ export async function fecharComandaComPagamentos(
         })
       : null;
     if (!podeDeixarContaPendente(origem) || linhasPagamento.length > 0 || !cliente || !normalizePhone(cliente.telefone)) {
-      throw Object.assign(new Error('Conta pendente exige cliente cadastrado com telefone válido e nenhum pagamento no fechamento'), { statusCode: 400 });
+      throw new DomainError('CONTA_PENDENTE_INVALIDA', 400, 'Conta pendente exige cliente cadastrado com telefone válido e nenhum pagamento no fechamento');
     }
   } else {
     assertPagamentosParaTotal(total, linhasPagamento);
@@ -198,7 +199,7 @@ export async function fecharComandaComPagamentos(
     },
   });
   if (fechou.count === 0) {
-    throw Object.assign(new Error('Comanda não encontrada ou já fechada'), { statusCode: 404 });
+    throw new DomainError('COMANDA_NAO_ENCONTRADA', 404, 'Comanda não encontrada ou já fechada');
   }
 
   if (linhasPagamento.length > 0) {
@@ -265,7 +266,7 @@ export async function fecharComandaComPagamentos(
     tx,
   );
 
-  recordComandaFechada(Math.round(total * 100), origem === 'EVENTO' ? 'cervejaria' : 'operacao');
+  recordComandaFechada(centavos(total), origem === 'EVENTO' ? 'cervejaria' : 'operacao');
 
   if (comandaAtual.tipo !== 'AVULSA' && comandaAtual.clienteId) {
     await recalculateClienteStats(tx, comandaAtual.clienteId);
@@ -297,12 +298,10 @@ export async function cancelarComandaVaziaInTx(
   });
 
   if (!comanda) {
-    throw Object.assign(new Error('Comanda não encontrada ou já encerrada'), { statusCode: 404 });
+    throw new DomainError('COMANDA_NAO_ENCONTRADA', 404, 'Comanda não encontrada ou já encerrada');
   }
   if (comanda.itens.length > 0) {
-    throw Object.assign(new Error('Comanda com consumação deve ser fechada com pagamento'), {
-      statusCode: 400,
-    });
+    throw new DomainError('COMANDA_COM_CONSUMO', 400, 'Comanda com consumação deve ser fechada com pagamento');
   }
 
   await tx.comanda.update({

@@ -1,6 +1,7 @@
 import Fastify, { LogController, type FastifyBaseLogger } from 'fastify';
 import { registerPdvTenantContext } from './lib/pdv-tenant-activation.js';
 import { CanonicalPdvConfigurationError } from './lib/canonical-pdv-operational-config.js';
+import { DomainError } from './lib/domain-error.js';
 import { registerWriteFreezeGuard } from './lib/write-freeze.js';
 import { installZodPtBrErrorMap } from './lib/zod-pt-br.js';
 
@@ -312,6 +313,11 @@ export async function buildApp(options: BuildAppOptions = {}) {
 
     if (statusCode === 401 && !request.url.startsWith('/api/auth/login')) {
       emitAuthEvent(request, 'auth.session.rejected', { reasonCode: sessionReasonCode(error) });
+    }
+
+    // Regra de negócio (TAP-230): status e mensagem do próprio erro; o código não sai na resposta.
+    if (error instanceof DomainError) {
+      return reply.status(error.statusCode).send({ error: error.message });
     }
 
     if (error instanceof ZodError) {
