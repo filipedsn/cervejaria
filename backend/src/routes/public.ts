@@ -19,7 +19,8 @@ import {
   registerClientePortalPdv,
 } from '../lib/portal-cliente.js';
 import { normalizePhone } from '../lib/phone.js';
-import { assertCaixaAberto, lockCaixaEmTx } from '../lib/operacao/caixa.js';
+import { assertCaixaAberto, CAIXA_INDISPONIVEL_CODES, lockCaixaEmTx } from '../lib/operacao/caixa.js';
+import { DomainError } from '../lib/domain-error.js';
 import { atribuirTapMontado, diaOperacional, CAIXA_VENDA_TX, criarPedidos, resolverItens, resumoComanda } from '../lib/operacao/venda.js';
 import { INCLUDE_COMANDA_OPERACAO, recalcComandaTotalOperacao, whereComandaOperacao } from '../lib/operacao/comanda-adapter.js';
 import {
@@ -478,9 +479,8 @@ export async function publicRoutes(app: FastifyInstance) {
       }
       const message = error instanceof Error ? error.message : 'Não foi possível abrir a comanda';
       // Mensagens de caixa são jargão da equipe — no portal do cliente usamos copy amigável.
-      if (
-        /Abra o caixa|Caixa não habilitado|Ponto de venda não encontrado/i.test(message)
-      ) {
+      // TAP-230: decide pelo código do erro de domínio, não pelo texto da mensagem.
+      if (error instanceof DomainError && CAIXA_INDISPONIVEL_CODES.has(error.code)) {
         return reply.status(503).send({
           error: 'No momento não estamos aberto. Volte mais tarde.',
           code: 'PORTAL_CAIXA_FECHADO',

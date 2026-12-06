@@ -2,7 +2,9 @@ import type { PaymentMethod, Prisma } from '@prisma/client';
 import { addActionEntity } from '../functional/action-scope.js';
 import { prisma } from '../prisma.js';
 import { toNumber } from '../utils.js';
-import { centavos, diaOperacional, reais } from './venda.js';
+import { diaOperacional } from './venda.js';
+import { arredondarReais, centavos, reais, somarCentavos } from '../dinheiro.js';
+import { DomainError } from '../domain-error.js';
 import { STATUS_CANCELAMENTO_PENDENTE, STATUS_NA_FILA } from './cozinha.js';
 import { aplicarCardapioInicialTurno } from './sessao-cardapio.js';
 import { verifyPassword } from '../utils.js';
@@ -19,12 +21,17 @@ import { agregarRelatorioTurnoItens } from './relatorio-turno-itens.js';
 import { isUniqueViolation } from '../prisma-errors.js';
 export { lockCaixaEmTx } from './caixa-lock.js';
 
-export class CaixaInvalidoError extends Error {
-  statusCode: number;
+/** Códigos das recusas de caixa em que o código decide algo (o portal do cliente lê estes). */
+export const CAIXA_FECHADO = 'CAIXA_FECHADO';
+export const CAIXA_NAO_HABILITADO = 'CAIXA_NAO_HABILITADO';
+export const PONTO_VENDA_NAO_ENCONTRADO = 'PONTO_VENDA_NAO_ENCONTRADO';
+/** Caixa indisponível para vender: fechado, não habilitado ou ponto inexistente/inativo. */
+export const CAIXA_INDISPONIVEL_CODES: ReadonlySet<string> = new Set([CAIXA_FECHADO, CAIXA_NAO_HABILITADO, PONTO_VENDA_NAO_ENCONTRADO]);
 
-  constructor(message: string, statusCode = 400) {
-    super(message);
-    this.statusCode = statusCode;
+/** Recusa de regra do caixa (TAP-230: DomainError). Status 400 salvo indicação. */
+export class CaixaInvalidoError extends DomainError {
+  constructor(message: string, statusCode = 400, code = 'CAIXA_INVALIDO') {
+    super(code, statusCode, message);
   }
 }
 
@@ -63,20 +70,17 @@ export async function assertCashRegisterUnitEnabled(
       ativo: true,
     },
   });
-  if (!pontoVenda) throw new CaixaInvalidoError('Ponto de venda não encontrado');
+  if (!pontoVenda) throw new CaixaInvalidoError('Ponto de venda não encontrado', 400, PONTO_VENDA_NAO_ENCONTRADO);
 
   const profile = await profileReader(cervejariaId);
   const enabled = resolveCashRegisterCapability({
     pontoVendaAtivo: pontoVenda.ativo,
     operationMode: profile?.operationMode ?? 'EVENTO',
   });
-  if (!enabled) throw new CaixaInvalidoError('Caixa não habilitado para este ponto de venda');
+  if (!enabled) throw new CaixaInvalidoError('Caixa não habilitado para este ponto de venda', 400, CAIXA_NAO_HABILITADO);
 }
 
 /** Serializes cash-session mutations for a tenant and point across civil days. */
-function somaCentavos(valores: number[]): number {
-  return valores.reduce((soma, valor) => soma + valor, 0);
-}
 
 /** Dinheiro esperado na gaveta: troco inicial + vendas em espécie + suprimentos − sangrias. */
 export function calcularEsperadoDinheiroGaveta(params: {
@@ -112,7 +116,7 @@ export function totaisPorForma(pagamentos: Array<{ forma: PaymentMethod; valor: 
     pix: reais(centavosPorForma.PIX),
     cartaoDebito: reais(centavosPorForma.CARTAO_DEBITO),
     cartaoCredito: reais(centavosPorForma.CARTAO_CREDITO),
-    totalVendas: reais(somaCentavos(Object.values(centavosPorForma))),
+    totalVendas: reais(somarCentavos(Object.values(centavosPorForma))),
   };
 }
 
@@ -283,7 +287,7 @@ export async function assertCaixaAberto(
   });
   const sessao = resolveUniqueOpenCashSession(sessoes);
   if (!sessao || sessao.status !== 'ABERTO') {
-    throw new CaixaInvalidoError('Abra o caixa antes de registrar vendas');
+    throw new CaixaInvalidoError('Abra o caixa antes de registrar vendas', 400, CAIXA_FECHADO);
   }
   // Trilha funcional: toda ação que depende do caixa aberto fica ligada à sessão.
   addActionEntity('caixa_sessao', sessao.id);
@@ -838,7 +842,7 @@ export async function buscarRelatorioTurnoFechado(sessaoId: string, cervejariaId
       const conta = comanda.contaReceber;
       const recebido = conta.pagamentos.reduce((soma, pagamento) => soma + toNumber(pagamento.valor), 0);
       const valorOriginal = toNumber(conta.valorOriginal);
-      const saldo = Math.max(0, Math.round((valorOriginal - recebido) * 100) / 100);
+      const saldo = Math.max(0, arredondarReais(valorOriginal - recebido));
       const recebimentos = conta.pagamentos.map((pagamento) => ({
         forma: pagamento.forma,
         valor: toNumber(pagamento.valor),
@@ -851,7 +855,7 @@ export async function buscarRelatorioTurnoFechado(sessaoId: string, cervejariaId
         identificador: comanda.identificador,
         clienteNome: conta.cliente.nome,
         valorOriginal,
-        recebido: Math.round(recebido * 100) / 100,
+        recebido: arredondarReais(recebido),
         saldo,
         recebimentos,
       });
@@ -863,7 +867,7 @@ export async function buscarRelatorioTurnoFechado(sessaoId: string, cervejariaId
           clienteNome: conta.cliente.nome,
           valorOriginal,
           recebido,
-          saldo: Math.round(saldo * 100) / 100,
+          saldo: arredondarReais(saldo),
         });
       }
     }
@@ -874,7 +878,7 @@ export async function buscarRelatorioTurnoFechado(sessaoId: string, cervejariaId
     vendasTotal,
   );
   const porClienteArr = Array.from(porCliente.values())
-    .map((cliente) => ({ ...cliente, consumo: Math.round(cliente.consumo * 100) / 100 }))
+    .map((cliente) => ({ ...cliente, consumo: arredondarReais(cliente.consumo) }))
     .sort((a, b) => b.consumo - a.consumo)
     .slice(0, 5);
 
@@ -899,16 +903,16 @@ export async function buscarRelatorioTurnoFechado(sessaoId: string, cervejariaId
     contasReceber,
     ...resumirFiadoDoTurno(contasReceber),
     contasPendentes: contasPendentes.sort((a, b) => b.saldo - a.saldo),
-    totalPendente: Math.round(contasPendentes.reduce((soma, conta) => soma + conta.saldo, 0) * 100) / 100,
+    totalPendente: arredondarReais(contasPendentes.reduce((soma, conta) => soma + conta.saldo, 0)),
     topClientes: porClienteArr,
     ticketMedio:
       registrosVenda > 0
-        ? Math.round((vendasTotal / registrosVenda) * 100) / 100
+        ? arredondarReais(vendasTotal / registrosVenda)
         : 0,
     duracaoMinutos,
     receitaPorHora:
       duracaoHoras > 0
-        ? Math.round((vendasTotal / duracaoHoras) * 100) / 100
+        ? arredondarReais(vendasTotal / duracaoHoras)
         : 0,
   };
 }

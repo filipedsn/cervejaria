@@ -22,7 +22,7 @@ Estado em 2026-12-04: 278 rotas registradas, 245 na trilha, 4 fora de propósito
 - **Atualização automática (polling):** GET com prefixo em `POLLING_GET_PREFIXES` (`lib/functional/polling-gate.ts`: fila da cozinha e ranking; o portal do modo evento saiu no TAP-220) gera **1 documento por pessoa + empresa + rota a cada 10 min**, com `app.consulta.automatica` e `app.consulta.omitidas`. Falha (≥ 400) sempre gera documento. Sem audit HTTP técnico.
 - **SQL:** as 300 primeiras execuções têm detalhe (parâmetros, horário); as demais continuam contadas por texto em `statements`, `max_repeats` e falhas, e o total sai em `app.database.sem_detalhe`.
 - **Resultado:** `accepted` (<400), `rejected` (4xx) ou `error` (5xx). Toda recusa sai como `Recusado: <tradução> · <motivo>` (`fraseDeErro`).
-- **`app.erro.tipo`:** vem do hook `onError` (`errorKind`: `validacao`, `P####`, `FST_*`, classe do erro) ou, para a recusa que a rota devolve com `reply.status(4xx)`, de `http_<status>`, definido em `prepareFunctionalScope`.
+- **`app.erro.tipo`:** vem do hook `onError` (`errorKind`: `validacao`, `P####`, `FST_*`, `http_<status>` para `DomainError`, classe do erro) ou, para a recusa que a rota devolve com `reply.status(4xx)`, de `http_<status>`, definido em `prepareFunctionalScope`.
 - **Atores** (`actor.type`):
   - `usuario`: funcionário, com nome e e-mail;
   - `cliente-pdv`: portal do PDV;

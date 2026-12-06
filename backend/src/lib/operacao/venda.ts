@@ -2,14 +2,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { getZonedParts } from '../event-datetime.js';
 import { toNumber } from '../utils.js';
+import { DomainError } from '../domain-error.js';
+import { centavos, reais, totalEmCentavos } from '../dinheiro.js';
 import { registrarHistoricoStatusPedido } from './cozinha.js';
 import { kitchenService } from '../../services/kitchen-service.js';
 import { isBebidaChopeOperacao } from '../produto-utils.js';
 
-/**
- * Erro de regra de venda. O statusCode faz o Fastify responder 400 com a
- * mensagem pronta para o operador, em vez de registrar falha do servidor.
- */
 import { cardapioProdutoVolumeKey, mapPrecosCardapioOperacao } from '../cardapio-preco.js';
 import { operacaoUsaCardapio } from '../cardapio-toggle.js';
 import { assertProdutoNoCardapioTurno } from './sessao-cardapio.js';
@@ -24,8 +22,14 @@ import {
   type EstacaoPreparo,
 } from './estacao-preparo.js';
 
-export class VendaInvalidaError extends Error {
-  statusCode = 400;
+/**
+ * Erro de regra de venda. É um DomainError (TAP-230): o tratador central faz o Fastify responder 400 com a
+ * mensagem pronta para o operador, em vez de registrar falha do servidor.
+ */
+export class VendaInvalidaError extends DomainError {
+  constructor(message: string, code = 'VENDA_INVALIDA') {
+    super(code, 400, message);
+  }
 }
 
 /** Vendas concorrentes serializam no advisory lock do pedido; defaults do Prisma estouram antes. */
@@ -40,14 +44,8 @@ export function diaOperacional(referencia = new Date()): Date {
   return new Date(Date.UTC(year, month - 1, day));
 }
 
-/** Dinheiro em centavos: soma de float erra centavo em venda com muitos itens. */
-export function centavos(valor: unknown): number {
-  return Math.round(toNumber(valor) * 100);
-}
-
-export function reais(valorEmCentavos: number): number {
-  return valorEmCentavos / 100;
-}
+/** Dinheiro em centavos: módulo único em lib/dinheiro.ts (TAP-230); reexportado aqui para quem já importa da venda. */
+export { centavos, reais, totalEmCentavos } from '../dinheiro.js';
 
 export interface ItemVendaInput {
   produtoId: string;
@@ -347,13 +345,6 @@ export async function resolverItens(
       opcionais,
     };
   }))).flat();
-}
-
-export function totalEmCentavos(itens: Array<{ precoUnit: unknown; quantidade: number }>): number {
-  return itens.reduce(
-    (soma, item) => soma + centavos(item.precoUnit) * item.quantidade,
-    0,
-  );
 }
 
 /**

@@ -4,8 +4,12 @@ import fc from 'fast-check';
 import {
   assertCaixaAberto,
   assertSemPedidosCozinhaPendentes,
+  CAIXA_FECHADO,
+  CAIXA_INDISPONIVEL_CODES,
+  CAIXA_NAO_HABILITADO,
   CaixaInvalidoError,
   calcularEsperadoDinheiroGaveta,
+  PONTO_VENDA_NAO_ENCONTRADO,
   escopoComandasDoTurno,
   planoCorrecaoMovimento,
   resolveCashRegisterCapability,
@@ -15,6 +19,7 @@ import {
   totaisPorForma,
 } from './caixa.js';
 import { centavos, reais, resolverPagamentos } from './venda.js';
+import { DomainError } from '../domain-error.js';
 
 const FORMAS = ['DINHEIRO', 'PIX', 'CARTAO_DEBITO', 'CARTAO_CREDITO'] as const;
 
@@ -124,6 +129,44 @@ describe('caixa operacao (property-based)', () => {
       ),
       /Caixa não habilitado para este ponto de venda/,
     );
+  });
+
+  it('TAP-230: caixa indisponível sai com código (o portal decide pelo código, não pelo texto)', async () => {
+    const perfilCaixa = async () => ({ operationMode: 'CAIXA' }) as never;
+    const casos = [
+      {
+        db: { pontoVenda: { findFirst: async () => null }, sessaoCaixaOperacao: { findMany: async () => [] } },
+        perfil: perfilCaixa,
+        codigo: PONTO_VENDA_NAO_ENCONTRADO,
+        mensagem: 'Ponto de venda não encontrado',
+      },
+      {
+        db: { pontoVenda: { findFirst: async () => ({ ativo: true }) }, sessaoCaixaOperacao: { findMany: async () => [] } },
+        perfil: async () => ({ operationMode: 'EVENTO' }) as never,
+        codigo: CAIXA_NAO_HABILITADO,
+        mensagem: 'Caixa não habilitado para este ponto de venda',
+      },
+      {
+        db: { pontoVenda: { findFirst: async () => ({ ativo: true }) }, sessaoCaixaOperacao: { findMany: async () => [] } },
+        perfil: perfilCaixa,
+        codigo: CAIXA_FECHADO,
+        mensagem: 'Abra o caixa antes de registrar vendas',
+      },
+    ];
+    for (const caso of casos) {
+      await assert.rejects(assertCaixaAberto('tenant-a', 'unidade-a', new Date('2026-09-14'), caso.db as never, caso.perfil), (err: unknown) => {
+        assert.ok(err instanceof CaixaInvalidoError);
+        assert.ok(err instanceof DomainError);
+        assert.equal(err.code, caso.codigo);
+        assert.equal(err.statusCode, 400);
+        assert.equal(err.message, caso.mensagem);
+        assert.ok(CAIXA_INDISPONIVEL_CODES.has(err.code));
+        return true;
+      });
+    }
+    // Outras recusas de caixa não viram "estamos fechados" no portal.
+    assert.equal(CAIXA_INDISPONIVEL_CODES.has(new CaixaInvalidoError('O caixa deste ponto já está aberto').code), false);
+    assert.equal(new CaixaInvalidoError('Turno não encontrado', 404).statusCode, 404);
   });
 
   it('totaisPorForma: soma das formas = totalVendas', () => {
