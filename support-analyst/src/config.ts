@@ -1,4 +1,5 @@
 import type { AnalystEnvironment } from './types.js';
+import { DEFAULT_NOTIFY_DETECTORS, DETECTOR_RULES, type DetectorId } from './watch/types.js';
 
 export type AnalystConfig = {
   environment: AnalystEnvironment;
@@ -41,6 +42,10 @@ export type WatchConfig = {
   errorLogThreshold: number;
   reminderMinutes: number;
   digestHour: number;
+  /** Daily [VIGIA] digest; off by default because the Kibana poller already sends the 9h summary. */
+  digestEnabled: boolean;
+  /** Detectors allowed to reach Telegram; the others are still evaluated and recorded. */
+  notifyDetectors: DetectorId[];
   intervalMs: number;
   /** Silence window after boot: Elastic/network failures are recorded but not alerted. */
   bootQuietMinutes: number;
@@ -209,7 +214,25 @@ export function readWatchConfig(env: Env, environment: AnalystEnvironment): { ok
   if (!Number.isInteger(bootQuietMinutes) || bootQuietMinutes < 0 || bootQuietMinutes > 120) return { ok: false, reason: 'SUPPORT_ANALYST_BOOT_QUIET_MINUTES must be an integer between 0 and 120' };
   const digestHour = Number(env.SUPPORT_ANALYST_DIGEST_HOUR ?? '8');
   if (!Number.isInteger(digestHour) || digestHour < 0 || digestHour > 23) return { ok: false, reason: 'SUPPORT_ANALYST_DIGEST_HOUR must be an integer between 0 and 23' };
-  return { ok: true, config: { enabled: enabled === 'true', publicUrl, networkCheckUrl, freshnessMaxMinutes, errorLogThreshold, reminderMinutes, digestHour, intervalMs, bootQuietMinutes, kibanaUrl } };
+  const digestEnabled = env.SUPPORT_ANALYST_DIGEST_ENABLED ?? 'false';
+  if (digestEnabled !== 'true' && digestEnabled !== 'false') return { ok: false, reason: 'SUPPORT_ANALYST_DIGEST_ENABLED must be true or false' };
+  const notifyDetectors = readNotifyDetectors(env.SUPPORT_ANALYST_NOTIFY_DETECTORS);
+  if (!notifyDetectors.ok) return notifyDetectors;
+  return { ok: true, config: { enabled: enabled === 'true', publicUrl, networkCheckUrl, freshnessMaxMinutes, errorLogThreshold, reminderMinutes, digestHour, digestEnabled: digestEnabled === 'true', notifyDetectors: notifyDetectors.ids, intervalMs, bootQuietMinutes, kibanaUrl } };
+}
+
+/**
+ * SUPPORT_ANALYST_NOTIFY_DETECTORS: comma-separated detector ids, "all" (every detector that can notify)
+ * or empty (none). Unset = only the alert-path watch (DEFAULT_NOTIFY_DETECTORS).
+ */
+function readNotifyDetectors(raw: string | undefined): { ok: true; ids: DetectorId[] } | { ok: false; reason: string } {
+  const notifiable = (Object.keys(DETECTOR_RULES) as DetectorId[]).filter((id) => DETECTOR_RULES[id].notify);
+  if (raw === undefined) return { ok: true, ids: [...DEFAULT_NOTIFY_DETECTORS] };
+  const items = raw.split(',').map((item) => item.trim()).filter(Boolean);
+  if (items.length === 1 && items[0] === 'all') return { ok: true, ids: notifiable };
+  const invalid = items.filter((item) => !notifiable.includes(item as DetectorId));
+  if (invalid.length) return { ok: false, reason: `SUPPORT_ANALYST_NOTIFY_DETECTORS has unknown or silent detectors: ${invalid.join(', ')} (allowed: ${notifiable.join(', ')} or all)` };
+  return { ok: true, ids: [...new Set(items as DetectorId[])] };
 }
 
 /** Release notice enrichment: public GitHub API for PRs and the local Plane for work items. */
@@ -232,9 +255,12 @@ export function readReleaseInfoConfig(env: Env): { ok: true; config: ReleaseInfo
 
 export type CashNoticeConfig = { enabled: boolean; maxPerHour: number };
 
-/** [CAIXA] notices on cash open/close: on by default, with their own hourly budget apart from the alerts. */
+/**
+ * [CAIXA] notices on cash open/close, with their own hourly budget apart from the alerts.
+ * Off by default (TAP-209): the Kibana rule caixa-movimento is the single source of [CAIXA] cash notices.
+ */
 export function readCashNoticeConfig(env: Env): { ok: true; config: CashNoticeConfig } | { ok: false; reason: string } {
-  const enabled = env.SUPPORT_ANALYST_CASH_NOTICES ?? 'true';
+  const enabled = env.SUPPORT_ANALYST_CASH_NOTICES ?? 'false';
   if (enabled !== 'true' && enabled !== 'false') return { ok: false, reason: 'SUPPORT_ANALYST_CASH_NOTICES must be true or false' };
   const maxPerHour = Number(env.SUPPORT_ANALYST_CASH_MAX_PER_HOUR ?? '60');
   if (!Number.isSafeInteger(maxPerHour) || maxPerHour < 1 || maxPerHour > 100) return { ok: false, reason: 'SUPPORT_ANALYST_CASH_MAX_PER_HOUR must be an integer between 1 and 100' };

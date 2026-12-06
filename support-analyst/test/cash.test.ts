@@ -6,7 +6,7 @@ import test from 'node:test';
 import type { WatchConfig } from '../src/config.js';
 import { readCashNoticeConfig } from '../src/config.js';
 import { PRD_INDICES } from '../src/sources/constants.js';
-import { buildCashQuery, CashNotices, cashNoticeFromHit, emptyWatchState, WatchRunner, WatchStateStore, type WatchElasticReader } from '../src/watch/index.js';
+import { buildCashQuery, buildWatch, CashNotices, cashNoticeFromHit, DEFAULT_NOTIFY_DETECTORS, emptyWatchState, WatchRunner, WatchStateStore, type WatchElasticReader } from '../src/watch/index.js';
 
 type Hit = { _source: Record<string, unknown> };
 
@@ -114,8 +114,9 @@ test('página cheia continua do último evento lido no ciclo seguinte', async ()
   assert.equal(state.cash.since, page[49]!._source['@timestamp']);
 });
 
-test('config: ligado por padrão, cota própria validada', () => {
-  assert.deepEqual(readCashNoticeConfig({}), { ok: true, config: { enabled: true, maxPerHour: 60 } });
+test('config: desligado por padrão (TAP-209, o Kibana avisa o caixa), cota própria validada', () => {
+  assert.deepEqual(readCashNoticeConfig({}), { ok: true, config: { enabled: false, maxPerHour: 60 } });
+  assert.deepEqual(readCashNoticeConfig({ SUPPORT_ANALYST_CASH_NOTICES: 'true' }), { ok: true, config: { enabled: true, maxPerHour: 60 } });
   assert.deepEqual(readCashNoticeConfig({ SUPPORT_ANALYST_CASH_NOTICES: 'false', SUPPORT_ANALYST_CASH_MAX_PER_HOUR: '10' }), { ok: true, config: { enabled: false, maxPerHour: 10 } });
   assert.equal(readCashNoticeConfig({ SUPPORT_ANALYST_CASH_MAX_PER_HOUR: '0' }).ok, false);
 });
@@ -123,7 +124,7 @@ test('config: ligado por padrão, cota própria validada', () => {
 test('no ciclo do plantão: avisa mesmo na janela pós-boot e falha do caixa não derruba o ciclo', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'cash-'));
   try {
-    const config: WatchConfig = { enabled: true, publicUrl: 'https://tap.example.test', networkCheckUrl: 'https://net.example.test/trace', freshnessMaxMinutes: 10, errorLogThreshold: 20, reminderMinutes: 60, digestHour: 23, intervalMs: 60_000, bootQuietMinutes: 10 };
+    const config: WatchConfig = { enabled: true, publicUrl: 'https://tap.example.test', networkCheckUrl: 'https://net.example.test/trace', freshnessMaxMinutes: 10, errorLogThreshold: 20, reminderMinutes: 60, digestHour: 23, digestEnabled: false, notifyDetectors: [...DEFAULT_NOTIFY_DETECTORS], intervalMs: 60_000, bootQuietMinutes: 10 };
     const clock = { now: new Date('2026-11-01T21:00:00.000Z') };
     const fetchImpl = async (url: string): Promise<Response> => (url.endsWith('/api/health') ? new Response(JSON.stringify({ releaseSha: 'abc1234' }), { status: 200 }) : new Response('ok', { status: 200 }));
     const elastic: WatchElasticReader = {
@@ -141,6 +142,22 @@ test('no ciclo do plantão: avisa mesmo na janela pós-boot e falha do caixa nã
     const second = await runner.runCycle();
     assert.equal(second.skipped, false);
     assert.deepEqual(second.notified, []);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test('buildWatch: sem SUPPORT_ANALYST_CASH_NOTICES o plantão não monta os avisos [CAIXA]', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'cash-build-'));
+  try {
+    const env = { SUPPORT_ANALYST_ENV: 'dev', SUPPORT_ANALYST_ES_URL: 'http://127.0.0.1:9200', SUPPORT_ANALYST_ES_API_KEY: 'k', SUPPORT_ANALYST_RUNTIME_DIR: dir, SUPPORT_ANALYST_WATCH_ENABLED: 'true' };
+    const off = buildWatch(env);
+    if (!off.ok) throw new Error(off.reason);
+    assert.equal(off.cashNotices, 'off');
+    assert.equal(off.watch.digestEnabled, false);
+    const on = buildWatch({ ...env, SUPPORT_ANALYST_CASH_NOTICES: 'true' });
+    if (!on.ok) throw new Error(on.reason);
+    assert.equal(on.cashNotices, 'on');
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

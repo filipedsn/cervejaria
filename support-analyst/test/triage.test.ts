@@ -49,6 +49,10 @@ test('parseTelegramAlert detects recover and analyst detector', () => {
   const analyst = parseTelegramAlert('[ANALISTA] 🚨 SEV1 — Site público fora\nDetector: public-site-down\nDesde: 29/11/2026, 10:00 (Brasília)');
   assert.equal(analyst.channel, 'ANALISTA');
   assert.equal(analyst.detectorId, 'public-site-down');
+  // TAP-209: o prefixo novo é [VIGIA]; as mensagens antigas [ANALISTA] continuam lidas igual.
+  const watch = parseTelegramAlert('[VIGIA] ⚠️ SEV2 — Caminho de alertas parado (poller do Telegram)\nDetector: alert-path-unhealthy\nDesde: 06/12/2026, 10:00 (Brasília)');
+  assert.equal(watch.channel, 'ANALISTA');
+  assert.equal(watch.detectorId, 'alert-path-unhealthy');
 });
 
 test('classifyRuleFamily covers public, infra and business', () => {

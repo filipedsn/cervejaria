@@ -18,6 +18,7 @@ export type DetectorRule = {
   fireAfter: number;
   /** Consecutive good cycles before RESOLVED. */
   resolveAfter: number;
+  /** Whether the detector may ever reach Telegram; the active set comes from SUPPORT_ANALYST_NOTIFY_DETECTORS. */
   notify: boolean;
   nextStep: string;
 };
@@ -32,6 +33,13 @@ export const DETECTOR_RULES: Record<DetectorId, DetectorRule> = {
   'alert-path-unhealthy': { id: 'alert-path-unhealthy', title: 'Caminho de alertas parado (poller do Telegram)', severity: 'SEV2', fireAfter: 3, resolveAfter: 2, notify: true, nextStep: 'No VPS: docker ps e docker logs quiver-tap-alert-poller. Enquanto isso, alertas do Kibana não chegam ao Telegram.' },
   'error-log-surge': { id: 'error-log-surge', title: 'Surto de logs de erro na API', severity: 'SEV3', fireAfter: 1, resolveAfter: 3, notify: true, nextStep: 'Abrir o Discover em logs-technical*.otel-prd e filtrar severity_text: ERROR, ou rodar o comando jornada com um correlationId.' },
 };
+
+/**
+ * Uma fonte por fato (TAP-209): site, telemetria parada e erros já são avisados pelo Kibana.
+ * Por padrão o analista só fala do que o Kibana não consegue avisar sozinho — o próprio caminho de alertas.
+ * Os demais detectores continuam avaliados (estado, batimento, dossiês), só não vão ao Telegram.
+ */
+export const DEFAULT_NOTIFY_DETECTORS: readonly DetectorId[] = ['elastic-unreachable', 'elastic-auth-failed', 'alert-path-unhealthy'];
 
 export type DetectorStateEntry = {
   status: 'OK' | 'FIRING';
