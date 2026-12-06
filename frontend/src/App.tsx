@@ -1,12 +1,21 @@
 import { createBrowserRouter, RouterProvider, Navigate, Outlet, useSearchParams, useLocation } from 'react-router-dom';
-import { useEffect, type ReactNode } from 'react';
+import { Suspense, useEffect, type ReactNode } from 'react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider, restoreAppThemeFromStorage } from './contexts/ThemeContext';
 import { EventoProvider, useEvento } from './contexts/EventoContext';
 import { LoginPage } from './pages/LoginPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
-import { AdminCervejariasPage } from './pages/AdminCervejariasPage';
+// TAP-224: telas fora do fluxo do PDV carregam sob demanda (ver lazy-pages.ts).
+import {
+  AdminCervejariasPage, AdminConfiguracoesPage,
+  OperacaoCatalogoPage, OperacaoAgendaPage, OperacaoEstoquePage, OperacaoDashboardPage, OperacaoTurnoResumoPage, OperacaoConfiguracoesPage,
+  OperacaoCozinhaTvPage, OperacaoCozinhaTvDemoPage,
+  RankingPage, RankingPdvPage, RankingPeriodoPage, RankingSeriePage, RankingFullscreenPage, RankingSerieFullscreenPage, RankingPeriodoFullscreenPage,
+  DashboardPage, ResumoExecutivoPage, ConfiguracoesPage,
+  ClientesPage, NovoClientePage, ClienteDetailPage,
+  CadastroLinkDescontinuadoPage, PortalEventoRedirectPage, PortalPdvPage,
+} from './lazy-pages';
 import { OperacaoLayout } from './pages/operacao/OperacaoLayout';
 import { OperacaoComandasPage } from './pages/operacao/OperacaoComandasPage';
 import { OperacaoCaixaPage } from './pages/operacao/OperacaoCaixaPage';
@@ -14,17 +23,8 @@ import { OperacaoContasPendentesPage } from './pages/operacao/OperacaoContasPend
 import { OperacaoNovaComandaPage } from './pages/operacao/OperacaoNovaComandaPage';
 import { OperacaoVendaAvulsaPage } from './pages/operacao/OperacaoVendaAvulsaPage';
 import { OperacaoComandaDetailPage } from './pages/operacao/OperacaoComandaDetailPage';
-import { OperacaoCatalogoPage } from './pages/operacao/OperacaoCatalogoPage';
-import { OperacaoAgendaPage } from './pages/operacao/OperacaoAgendaPage';
 import { OperacaoCozinhaPage } from './pages/operacao/OperacaoCozinhaPage';
-import { OperacaoCozinhaTvPage } from './pages/operacao/OperacaoCozinhaTvPage';
-import { OperacaoCozinhaTvDemoPage } from './pages/operacao/OperacaoCozinhaTvDemoPage';
-import { OperacaoEstoquePage } from './pages/operacao/OperacaoEstoquePage';
-import { OperacaoDashboardPage } from './pages/operacao/OperacaoDashboardPage';
-import { OperacaoTurnoResumoPage } from './pages/operacao/OperacaoTurnoResumoPage';
-import { OperacaoConfiguracoesPage } from './pages/operacao/OperacaoConfiguracoesPage';
 import { useOperacaoContexto } from './hooks/useOperacaoContexto';
-import { AdminConfiguracoesPage } from './pages/AdminConfiguracoesPage';
 import { SelecionarTrailerPage } from './pages/SelecionarTrailerPage';
 import { EventoPage } from './pages/EventoPage';
 import { ComandasPage } from './pages/ComandasPage';
@@ -32,22 +32,6 @@ import { EventoContasPendentesPage } from './pages/EventoContasPendentesPage';
 import { ComandaDetailPage } from './pages/ComandaDetailPage';
 import { NovaComandaPage } from './pages/NovaComandaPage';
 import { VendaAvulsaPage } from './pages/VendaAvulsaPage';
-import { RankingPage } from './pages/RankingPage';
-import { RankingPdvPage } from './pages/RankingPdvPage';
-import { RankingPeriodoPage } from './pages/RankingPeriodoPage';
-import { RankingSeriePage } from './pages/RankingSeriePage';
-import { RankingFullscreenPage } from './pages/RankingFullscreenPage';
-import { RankingSerieFullscreenPage } from './pages/RankingSerieFullscreenPage';
-import { RankingPeriodoFullscreenPage } from './pages/RankingPeriodoFullscreenPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { ResumoExecutivoPage } from './pages/ResumoExecutivoPage';
-import { ConfiguracoesPage } from './pages/ConfiguracoesPage';
-import { ClientesPage } from './pages/ClientesPage';
-import { NovoClientePage } from './pages/NovoClientePage';
-import { ClienteDetailPage } from './pages/ClienteDetailPage';
-import { CadastroLinkDescontinuadoPage } from './pages/CadastroLinkDescontinuadoPage';
-import { PortalEventoRedirectPage } from './pages/PortalEventoRedirectPage';
-import { PortalPdvPage } from './pages/PortalPdvPage';
 import { Layout } from './components/Layout';
 import { AdminLayout } from './components/AdminLayout';
 import { InstallAppBanner } from './components/InstallAppBanner';
@@ -75,7 +59,10 @@ function RootLayout() {
     <AuditErrorBoundary>
       {!hideInstallBanner && <InstallAppBanner />}
       <AuditTracker />
-      <Outlet />
+      {/* TAP-224: telas lazy sem casca própria (TV, portal, admin) mostram o Loading enquanto o chunk chega. */}
+      <Suspense fallback={<Loading fullScreen />}>
+        <Outlet />
+      </Suspense>
     </AuditErrorBoundary>
   );
 }
