@@ -51,6 +51,7 @@ import { PortalPdvPage } from './pages/PortalPdvPage';
 import { Layout } from './components/Layout';
 import { AdminLayout } from './components/AdminLayout';
 import { InstallAppBanner } from './components/InstallAppBanner';
+import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { Loading } from './components/Loading';
 import { ensureAppShellBranding } from './lib/app-branding';
 import { resetBreweryTheme } from './lib/theme';
@@ -74,6 +75,7 @@ function RootLayout() {
   return (
     <AuditErrorBoundary>
       {!hideInstallBanner && <InstallAppBanner />}
+      <PwaUpdateBanner />
       <AuditTracker />
       <Outlet />
     </AuditErrorBoundary>

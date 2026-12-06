@@ -24,6 +24,7 @@ import { PAYMENT_LABELS } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
 import { usePollInterval } from '../../hooks/usePollInterval';
+import { useTrabalhoEmAndamento } from '../../hooks/useTrabalhoEmAndamento';
 import {
   estacaoDoPedido,
   isChopeOperacao,
@@ -61,6 +62,8 @@ export function OperacaoVendaAvulsaPage() {
   const [paymentForm, setPaymentForm] = useState<PaymentFormRow[]>([{ forma: 'PIX', valor: '' }]);
   const [descontoInput, setDescontoInput] = useState('');
   const [erro, setErro] = useState('');
+  // TAP-225: carrinho ou pagamento em andamento seguram a atualização do app.
+  useTrabalhoEmAndamento(carrinho.length > 0 || itensModal.length > 0 || showPayment);
 
   const pontoAtivo = pontoVendaId || pontosVenda[0]?.id || '';
   const controlaEstoque = contexto.ativo && contexto.controlaEstoque;

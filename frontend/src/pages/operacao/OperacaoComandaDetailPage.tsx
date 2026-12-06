@@ -22,6 +22,7 @@ import { formatCurrencyInputFromNumber, parseCurrencyInput } from '../../lib/cur
 import { PAYMENT_LABELS } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePollInterval } from '../../hooks/usePollInterval';
+import { useTrabalhoEmAndamento } from '../../hooks/useTrabalhoEmAndamento';
 import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
 import { connectSocket, getSocket } from '../../lib/socket';
 import { useAtendimentoBalcao } from '../../hooks/useAtendimentoBalcao';
@@ -99,6 +100,8 @@ export function OperacaoComandaDetailPage() {
   const [descontoInput, setDescontoInput] = useState('');
   const [erro, setErro] = useState('');
   const [itensAdicionadosMessage, setItensAdicionadosMessage] = useState('');
+  // TAP-225: itens no carrinho ou cobrança aberta seguram a atualização do app.
+  useTrabalhoEmAndamento(carrinho.length > 0 || showAddItem || showPayment);
   const [itemParaCancelar, setItemParaCancelar] = useState<{ id: string; nome: string; quantidade: number; precoUnit: number; entregue: boolean; controlaEstoque: boolean; idempotencyKey: string } | null>(null);
   const [pedidoWhatsAppAbertoId, setPedidoWhatsAppAbertoId] = useState<string | null>(() =>
     window.sessionStorage.getItem(avisoWhatsAppStorageKey),
