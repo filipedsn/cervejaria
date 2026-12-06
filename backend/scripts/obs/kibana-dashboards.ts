@@ -141,7 +141,7 @@ function negocio(ns: Ns): { title: string; description: string; panels: Panel[] 
     panels: [
       links(g(0, 0, 48, 3), ns, 'negocio'),
       metric(g(0, 3, 8, 6), 'Vendas', `${M} | STATS v = SUM(${V}) / 100.0`, 'v', brl),
-      metric(g(8, 3, 8, 6), 'Comandas fechadas', `${M} | STATS v = SUM(${C})`, 'v', int),
+      metric(g(8, 3, 8, 6), 'Vendas fechadas (comandas e avulsas)', `${M} | STATS v = SUM(${C})`, 'v', int),
       metric(g(16, 3, 8, 6), 'Ticket médio', `${M} | STATS v = SUM(${V}) / 100.0, c = SUM(${C}) | EVAL t = v / c`, 't', brl),
       metric(g(24, 3, 8, 6), 'Empresas que venderam', `${M} | WHERE metrics.quiver.vendas.valor_centavos IS NOT NULL | STATS v = COUNT_DISTINCT(attributes.cervejaria.slug)`, 'v', int),
       metric(g(32, 3, 8, 6), 'Caixas fechados sem diferença', `${M} | WHERE metrics.quiver.caixa.fechamentos IS NOT NULL | STATS t = SUM(TO_DOUBLE(metrics.quiver.caixa.fechamentos)), ok = SUM(CASE(attributes.quiver.caixa.com_divergencia == "nao", TO_DOUBLE(metrics.quiver.caixa.fechamentos), 0.0)) | EVAL v = ROUND(ok * 100.0 / t, 1)`, 'v', pct),

@@ -8,7 +8,8 @@
  * Passos: índice de tradução das ações (lookup) → campos dos painéis no índice de escrita atual
  * (os templates cobrem os próximos; ver rebuild-platform.mjs) → valida cada consulta ES|QL e para
  * se alguma falhar → confere a data view das buscas do Discover (kibana-discover.ts) → grava as
- * buscas ("Operação ao vivo" e "ações", que os dashboards usam) → grava os 4 dashboards por id e lê de volta.
+ * buscas ("Operação ao vivo", "ações", que os dashboards usam, e "Alertas enviados", que cria a data view
+ * do índice de alertas se faltar) → grava os 4 dashboards por id e lê de volta.
  *
  * Uso (em backend/): node --import ../scripts/node24-tsx-host.mjs --import tsx scripts/obs/kibana-dashboards-apply.ts dev [--check]
  */
@@ -16,7 +17,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUSINESS_METRICS_MAPPINGS, FUNCTIONAL_MAPPINGS } from '../../../scripts/observability/rebuild-platform.mjs';
 import { dashboards, esqlQueries, lookupDocs, LOOKUP_INDEX, type Ns } from './kibana-dashboards.js';
-import { dataViewId, discoverFields, discoverNdjson, discoverSessions } from './kibana-discover.js';
+import { alertDataView, dataViewId, discoverFields, discoverNdjson, discoverSessions } from './kibana-discover.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
@@ -110,6 +111,13 @@ async function main(): Promise<void> {
   const semDado = discoverFields(ns).filter((f) => !caps.fields?.[f]);
   console.log(`buscas do Discover: ${discoverSessions(ns).map((s) => s.id).join(', ')}${semDado.length ? ` · colunas ainda sem dado: ${semDado.join(', ')}` : ' · todas as colunas com dado'}`);
   if (check) { console.log('--check: consultas válidas; nada gravado'); return; }
+
+  // Data view da busca "Alertas enviados" (índice do poller); só cria se faltar, com id fixo.
+  const adv = alertDataView(ns);
+  if ((await call(kb, 'GET', `/api/data_views/data_view/${adv.id}`)).status === 404) {
+    ok(await call(kb, 'POST', '/api/data_views/data_view', { data_view: adv }), `criar data view ${adv.id}`);
+    console.log(`criada data view ${adv.id}`);
+  }
 
   const form = new FormData();
   form.append('file', new Blob([discoverNdjson(ns)], { type: 'application/ndjson' }), 'discover.ndjson');
