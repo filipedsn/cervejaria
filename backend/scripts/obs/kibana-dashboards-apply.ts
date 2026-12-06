@@ -39,6 +39,24 @@ export function readEnv(path: string): Record<string, string> {
   return env;
 }
 
+/** Mapeamento por bloco (attributes, metrics…): cada bloco tem `properties` com os campos, que podem ter ponto no nome. */
+export type PassthroughMapping = { properties: Record<string, { properties?: Record<string, unknown> } & Record<string, unknown>> };
+
+/** Caminhos completos dos campos (`attributes.app.caixa.esperado`), como a API _mapping/field devolve. */
+export function mappingFieldPaths(mapping: PassthroughMapping): string[] {
+  return Object.entries(mapping.properties).flatMap(([block, def]) => Object.keys(def.properties ?? {}).map((f) => `${block}.${f}`));
+}
+
+/** Só os campos ausentes do índice; null se não falta nenhum. Os parâmetros de cada bloco são mantidos. */
+export function missingMappingProperties(mapping: PassthroughMapping, existing: Set<string>): PassthroughMapping | null {
+  const out: PassthroughMapping = { properties: {} };
+  for (const [block, def] of Object.entries(mapping.properties)) {
+    const fields = Object.entries(def.properties ?? {}).filter(([f]) => !existing.has(`${block}.${f}`));
+    if (fields.length) out.properties[block] = { ...def, properties: Object.fromEntries(fields) };
+  }
+  return Object.keys(out.properties).length ? out : null;
+}
+
 /** DEV e PRD nunca se cruzam: DEV exige host local; PRD exige host remoto. */
 export function assertTargetHosts(ns: Ns, urls: string[]): void {
   for (const u of urls) {
@@ -85,10 +103,24 @@ async function main(): Promise<void> {
     ok(b, 'carregar lookup');
     if (JSON.parse(b.text).errors) throw new Error('carregar lookup: documentos com erro');
     console.log(`${LOOKUP_INDEX}: ${docs.length} ações`);
-    // Os templates só valem no próximo índice; o atual recebe os mesmos campos agora (aditivo).
-    ok(await call(es, 'PUT', `/metrics-generic.otel-${ns}/_mapping`, BUSINESS_METRICS_MAPPINGS), 'campos das métricas de negócio');
-    ok(await call(es, 'PUT', `/logs-functional.otel-${ns}/_mapping`, { properties: { attributes: FUNCTIONAL_MAPPINGS.properties.attributes } }), 'campos da trilha');
-    console.log('campos dos painéis garantidos nos índices atuais');
+    // Os templates só valem no próximo índice; o de escrita atual recebe agora só os campos que
+    // ainda não tem (aditivo). Campo já gravado com outro tipo fica como está: o Elastic não muda
+    // tipo de campo existente, e os índices anteriores não recebem mais documentos.
+    const ensureFields = async (stream: string, mapping: PassthroughMapping, what: string) => {
+      const ds = await call(es, 'GET', `/_data_stream/${stream}`);
+      ok(ds, `ler ${stream}`);
+      const writeIndex = JSON.parse(ds.text).data_streams?.[0]?.indices?.at(-1)?.index_name as string | undefined;
+      if (!writeIndex) throw new Error(`${what}: índice de escrita de ${stream} não encontrado`);
+      const has = await call(es, 'GET', `/${writeIndex}/_mapping/field/${mappingFieldPaths(mapping).join(',')}`);
+      ok(has, `ler campos de ${writeIndex}`);
+      const existing = new Set(Object.keys(JSON.parse(has.text)[writeIndex]?.mappings ?? {}));
+      const missing = missingMappingProperties(mapping, existing);
+      if (!missing) { console.log(`${what}: nada a acrescentar em ${stream}`); return; }
+      ok(await call(es, 'PUT', `/${stream}/_mapping?write_index_only=true`, missing), what);
+      console.log(`${what}: ${mappingFieldPaths(missing).join(', ')} em ${writeIndex}`);
+    };
+    await ensureFields(`metrics-generic.otel-${ns}`, BUSINESS_METRICS_MAPPINGS, 'campos das métricas de negócio');
+    await ensureFields(`logs-functional.otel-${ns}`, { properties: { attributes: FUNCTIONAL_MAPPINGS.properties.attributes } }, 'campos da trilha');
   }
 
   const all = dashboards(ns);
