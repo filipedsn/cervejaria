@@ -72,7 +72,8 @@ $pollerKey = New-ElasticApiKey -Name 'quiver-alert-poller' -RoleDescriptors @{
     cluster = @('monitor')
     index = @(
       @{
-        names = @('quiver-tap-alert-events')
+        # DEV grava em quiver-tap-alert-events-dev desde TAP-209 (catálogo em backend/scripts/obs/kibana-alerts.ts).
+        names = @('quiver-tap-alert-events', 'quiver-tap-alert-events-dev')
         privileges = @('read', 'write', 'index', 'create_index')
       }
     )

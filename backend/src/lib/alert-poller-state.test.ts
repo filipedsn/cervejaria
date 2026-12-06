@@ -210,3 +210,137 @@ test('alerta e descartado apos 10 falhas e deixa de bloquear o cursor', async ()
     fs.rmSync(stateFile, { force: true });
   }
 });
+
+test('deliveryOf separa entregue, modo de teste, duplicado e não enviado', async () => {
+  const { deliveryOf } = await import('./kibana-alert-poller.js');
+  assert.equal(deliveryOf({ sent: true, channels: { telegram: true } }), 'sent');
+  assert.equal(deliveryOf({ sent: true, channels: { telegram: true }, telegramDryRun: true }), 'dry-run');
+  assert.equal(deliveryOf({ sent: true, channels: { telegram: true, email: true }, telegramDryRun: true }), 'sent', 'e-mail entregue conta como entrega');
+  assert.equal(deliveryOf({ sent: false, deduped: true }), 'deduped');
+  assert.equal(deliveryOf({ sent: false }), 'not-sent');
+});
+
+function withTelegramEnv(dryRun: string | undefined, nodeEnv: string | undefined) {
+  const names = ['KIBANA_ALERT_POLL_STATE_FILE', 'KIBANA_ALERT_ES_URL', 'OBS_ALERT_TELEGRAM_BOT_TOKEN', 'OBS_ALERT_TELEGRAM_CHAT_ID', 'OBS_ALERT_TELEGRAM_DRY_RUN', 'OBS_ALERT_EMAIL_TO', 'NODE_ENV', 'RELEASE_SHA'] as const;
+  const previous = names.map((name) => process.env[name]);
+  const stateFile = path.join(os.tmpdir(), `alert-poller-telegram-${process.pid}-${Date.now()}-${Math.random()}.json`);
+  process.env.KIBANA_ALERT_POLL_STATE_FILE = stateFile;
+  process.env.KIBANA_ALERT_ES_URL = 'http://poller-test.invalid';
+  process.env.OBS_ALERT_TELEGRAM_BOT_TOKEN = 'synthetic-token';
+  process.env.OBS_ALERT_TELEGRAM_CHAT_ID = 'synthetic-chat';
+  if (dryRun === undefined) delete process.env.OBS_ALERT_TELEGRAM_DRY_RUN; else process.env.OBS_ALERT_TELEGRAM_DRY_RUN = dryRun;
+  if (nodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = nodeEnv;
+  delete process.env.OBS_ALERT_EMAIL_TO;
+  process.env.RELEASE_SHA = 'abcdef0123456789abcdef0123456789abcdef01';
+  return () => {
+    names.forEach((name, i) => { if (previous[i] === undefined) delete process.env[name]; else process.env[name] = previous[i]; });
+    fs.rmSync(stateFile, { force: true });
+  };
+}
+
+test('Telegram em modo de teste em produção: health degradado e evento marcado delivery=dry-run, sem aviso de ligado', async () => {
+  const restore = withTelegramEnv('true', 'production');
+  const originalFetch = globalThis.fetch;
+  const updates: unknown[] = [];
+  const sent: string[] = [];
+  const event = { _id: 'dry-1', _source: { ruleName: 'quiver-tap-caixa-movimento-prd', alertState: 'active', '@timestamp': '2029-12-31T23:59:00.000Z' } };
+  try {
+    globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).includes('/_update/')) { updates.push(JSON.parse(String(init?.body))); return new Response('{}', { status: 200 }); }
+      return new Response(JSON.stringify({ hits: { hits: [event] } }), { status: 200 });
+    };
+    await pollOnce({ warn() {}, info() {} }, {
+      now: () => new Date('2030-01-01T00:00:00.000Z'),
+      notify: async () => ({ sent: true, channels: { telegram: true }, telegramDryRun: true }),
+      sendText: async (text) => { sent.push(text); },
+      fetchAlertCounts: async () => [],
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    assert.deepEqual((updates[0] as { doc: { delivery: string } }).doc.delivery, 'dry-run');
+    assert.equal(sent.filter((t) => /Telegram ligado/.test(t)).length, 0);
+    const health = getAlertPollerHealth(Date.parse('2030-01-01T00:00:10.000Z'));
+    assert.equal(health.telegramMode, 'dry-run');
+    assert.equal(health.status, 'degraded');
+    assert.equal(loadAlertPollerState().lastTelegramMode, 'dry-run');
+  } finally {
+    globalThis.fetch = originalFetch;
+    restore();
+  }
+});
+
+test('Telegram ao vivo: um único aviso "Telegram ligado" e eventos com delivery=sent', async () => {
+  const restore = withTelegramEnv(undefined, 'production');
+  const originalFetch = globalThis.fetch;
+  const updates: unknown[] = [];
+  const sent: string[] = [];
+  const event = { _id: 'live-1', _source: { ruleName: 'quiver-tap-caixa-movimento-prd', alertState: 'active', '@timestamp': '2029-12-31T23:59:00.000Z' } };
+  try {
+    saveAlertPollerState({ lastPollIso: '2029-12-31T00:00:00.000Z', processedIds: [], lastTelegramMode: 'dry-run' });
+    globalThis.fetch = async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input).includes('/_update/')) { updates.push(JSON.parse(String(init?.body))); return new Response('{}', { status: 200 }); }
+      return new Response(JSON.stringify({ hits: { hits: [event] } }), { status: 200 });
+    };
+    const deps = {
+      now: () => new Date('2030-01-01T00:00:00.000Z'),
+      notify: async () => ({ sent: true, channels: { telegram: true } }),
+      sendText: async (text: string) => { sent.push(text); },
+      fetchAlertCounts: async () => [],
+    };
+    await pollOnce({ warn() {}, info() {} }, deps);
+    await pollOnce({ warn() {}, info() {} }, deps);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const avisos = sent.filter((t) => /Telegram ligado/.test(t));
+    assert.equal(avisos.length, 1, 'aviso só na troca para live');
+    assert.match(avisos[0]!, /Produção · versão abcdef01/);
+    assert.equal((updates[0] as { doc: { delivery: string } }).doc.delivery, 'sent');
+    const state = loadAlertPollerState();
+    assert.equal(state.lastTelegramMode, 'live');
+    assert.equal(state.telegramLiveNoticeAt, '2030-01-01T00:00:00.000Z');
+    assert.equal(getAlertPollerHealth(Date.parse('2030-01-01T00:00:10.000Z')).telegramMode, 'live');
+  } finally {
+    globalThis.fetch = originalFetch;
+    restore();
+  }
+});
+
+test('falha no aviso "Telegram ligado" tenta de novo no ciclo seguinte', async () => {
+  const restore = withTelegramEnv('false', 'production');
+  const originalFetch = globalThis.fetch;
+  let tentativas = 0;
+  try {
+    globalThis.fetch = async () => new Response(JSON.stringify({ hits: { hits: [] } }), { status: 200 });
+    const deps = {
+      now: () => new Date('2030-01-01T00:00:00.000Z'),
+      sendText: async (text: string) => { if (/Telegram ligado/.test(text)) { tentativas += 1; if (tentativas === 1) throw new Error('Telegram API: Bad Request'); } },
+      fetchAlertCounts: async () => [],
+    };
+    await pollOnce({ warn() {}, info() {} }, deps);
+    assert.notEqual(loadAlertPollerState().lastTelegramMode, 'live');
+    await pollOnce({ warn() {}, info() {} }, deps);
+    await pollOnce({ warn() {}, info() {} }, deps);
+    assert.equal(tentativas, 2);
+    assert.equal(loadAlertPollerState().lastTelegramMode, 'live');
+  } finally {
+    globalThis.fetch = originalFetch;
+    restore();
+  }
+});
+
+test('handleKibanaAlertWebhook em modo de teste devolve telegramDryRun e não chama a API do Telegram', async () => {
+  const restore = withTelegramEnv('true', 'test');
+  const originalFetch = globalThis.fetch;
+  const originalLog = console.log;
+  const chamadas: string[] = [];
+  try {
+    globalThis.fetch = async (input: string | URL | Request) => { chamadas.push(String(input)); return new Response('{}', { status: 500 }); };
+    console.log = () => {};
+    const { handleKibanaAlertWebhook } = await import('./kibana-alert-email.js');
+    const result = await handleKibanaAlertWebhook({ ruleName: 'quiver-tap-caixa-movimento-prd', alertState: 'active', reason: 'teste' }, `dry-webhook-${Date.now()}`);
+    assert.equal(result.telegramDryRun, true);
+    assert.equal(chamadas.some((u) => u.includes('api.telegram.org')), false);
+  } finally {
+    console.log = originalLog;
+    globalThis.fetch = originalFetch;
+    restore();
+  }
+});

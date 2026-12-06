@@ -65,8 +65,12 @@ async function main(): Promise<void> {
       ok(await call(es, 'PUT', `/${eventsIndex}`, { mappings: ALERT_EVENTS_MAPPINGS }), `criar ${eventsIndex}`);
       console.log(`criado ${eventsIndex}`);
     } else {
-      const { alertId, rows } = ALERT_EVENTS_MAPPINGS.properties;
-      ok(await call(es, 'PUT', `/${eventsIndex}/_mapping`, { properties: { alertId, rows } }), `campos novos em ${eventsIndex}`);
+      // Só os campos que faltam: se o poller já gravou `delivery` antes deste apply, o tipo dinâmico fica.
+      const current = json<Record<string, { mappings: { properties?: Record<string, unknown> } }>>(ok(await call(es, 'GET', `/${eventsIndex}/_mapping`), `ler ${eventsIndex}`));
+      const mapped = new Set(Object.values(current).flatMap((i) => Object.keys(i.mappings.properties ?? {})));
+      const { alertId, rows, delivery } = ALERT_EVENTS_MAPPINGS.properties;
+      const missing = Object.fromEntries(Object.entries({ alertId, rows, delivery }).filter(([k]) => !mapped.has(k)));
+      if (Object.keys(missing).length) ok(await call(es, 'PUT', `/${eventsIndex}/_mapping`, { properties: missing }), `campos novos em ${eventsIndex}`);
     }
     if (!connector) {
       connector = json(ok(await call(kb, 'POST', '/api/actions/connector', { name: CONNECTOR_NAME, connector_type_id: '.index', config: { index: eventsIndex, refresh: true, executionTimeField: '@timestamp' } }), 'criar conector'));

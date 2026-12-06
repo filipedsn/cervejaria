@@ -61,6 +61,8 @@ export const ALERT_EVENTS_MAPPINGS = {
     rows: { type: 'text', index: false },
     processed: { type: 'boolean' },
     processedAt: { type: 'date' },
+    // Gravado pelo poller: sent | dry-run | deduped | not-sent | abandoned | heartbeat.
+    delivery: { type: 'keyword' },
   },
 };
 export const HEARTBEAT_RULE = (ns: Ns) => `quiver-tap-monitoramento-ativo-${ns}`;
@@ -284,10 +286,13 @@ export function generatedRules(ns: Ns): AlertRule[] {
   }));
   add(esqlRule({
     name: 'cozinha-atrasada', ns, tags: ['business'], every: '5m', window: [30, 'm'], perRow: true,
+    // TO_DOUBLE: índices antigos podem ter o campo com outro tipo numérico (mapeamento dinâmico antes do
+    // template); sem a conversão o ES|QL recusa o campo ambíguo e a regra para de avaliar.
     esql: `FROM ${t}
-      | WHERE app.pedido.tempo_preparo_min > 25
+      | EVAL minutos = TO_DOUBLE(app.pedido.tempo_preparo_min)
+      | WHERE minutos > 25
       | EVAL setor = CASE(app.action.name LIKE "bar.*", "bar", "cozinha")
-      | STATS pedidos = COUNT(*), pior_min = MAX(app.pedido.tempo_preparo_min), media_min = ROUND(AVG(app.pedido.tempo_preparo_min)) BY bar = empresa.name, setor
+      | STATS pedidos = COUNT(*), pior_min = MAX(minutos), media_min = ROUND(AVG(minutos)) BY bar = empresa.name, setor
       | WHERE pedidos >= 3`,
   }), { fields: [{ index: t, field: 'attributes.app.pedido.tempo_preparo_min', type: 'long' }] });
   add(esqlRule({
@@ -309,9 +314,12 @@ export function generatedRules(ns: Ns): AlertRule[] {
   }));
   add(esqlRule({
     name: 'caixa-divergencia', ns, tags: ['business'], every: '5m', window: [30, 'm'], perRow: true,
+    // TO_DOUBLE: em PRD o índice de 2026-12-04 tem float e o de 2026-12-05 tem long (o template ainda não
+    // tinha o campo); sem a conversão a regra falha com "ambiguities".
     esql: `FROM ${t}
-      | WHERE app.action.name == "caixa.fechar" AND app.caixa.divergencia > 50
-      | STATS diferenca = MAX(app.caixa.divergencia), fechado_em = MAX(@timestamp) BY sessao = app.entity.caixa_sessao, bar = empresa.name`,
+      | EVAL dif = TO_DOUBLE(app.caixa.divergencia)
+      | WHERE app.action.name == "caixa.fechar" AND dif > 50
+      | STATS diferenca = MAX(dif), fechado_em = MAX(@timestamp) BY sessao = app.entity.caixa_sessao, bar = empresa.name`,
   }), { fields: [{ index: t, field: 'attributes.app.caixa.divergencia', type: 'float' }] });
 
   // --- Monitoramento ativo: batimento de hora em hora + números do resumo diário ---

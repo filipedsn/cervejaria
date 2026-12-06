@@ -40,14 +40,53 @@ Ele garante o índice de eventos e o conector, mapeia os campos que as consultas
 grava as regras com as ações, apaga as aposentadas e confere tudo lendo de volta.
 `rede-alta` só é criada depois que existir `logs-host_net.otel-infra*`.
 
+## Entrega no Telegram ("processado" não é "entregue")
+
+O poller marca cada evento como `processed` e grava também **`delivery`**, que diz o que aconteceu com ele:
+
+| `delivery` | Significado |
+|---|---|
+| `sent` | Entregue (Telegram ao vivo ou e-mail) |
+| `dry-run` | Telegram em modo de teste (`OBS_ALERT_TELEGRAM_DRY_RUN=true`): o texto foi só para o log, **ninguém recebeu** |
+| `deduped` | Repetição do mesmo alerta dentro da janela de deduplicação |
+| `not-sent` | Nenhum canal aceitou (ver `lastDeliveryError` no health) |
+| `abandoned` | Descartado depois de 10 falhas de envio |
+| `heartbeat` | Batimento do Kibana (vai para o resumo diário, não para o Telegram) |
+
+Em PRD o `docker-compose.alerts.yml` força `OBS_ALERT_TELEGRAM_DRY_RUN=false`, por cima do `.env.alert-poller` do VPS.
+Até 2026-12-06 o env de PRD tinha nascido do exemplo antigo, em modo de teste: os alertas eram processados sem chegar a ninguém.
+
+Como conferir, sem SSH: no Discover do Kibana, índice `quiver-tap-alert-events`, filtre `delivery : "dry-run"` ou `not delivery : ("sent" or "heartbeat" or "deduped")`.
+No VPS (com autorização), o health do poller (`127.0.0.1:3098/health`) traz `telegramMode` (`live`, `dry-run` ou `off`). Em produção, o modo de teste deixa o status `degraded`.
+
+**Prova de entrega:** quando o Telegram passa a entregar (primeiro início ao vivo ou saída do modo de teste), o poller manda uma vez
+"Alertas no ar — Telegram ligado". O alerta só conta como no ar depois que alguém confirma que essa mensagem chegou.
+
+## Crons do VPS
+
+Os modelos ficam em `deploy/tap-quiver/cron.d/` e o catálogo do painel Ops em `cron-schedules.lib.sh` (o teste `ops-deploy-contract.test.ts` exige os dois iguais).
+Cada deploy de PRD **instala os que faltam** em `/etc/cron.d/` e **nunca sobrescreve** um existente: horário trocado no Ops e cron desligado (`<id>.disabled`) continuam como estão.
+O script chamado pelo cron precisa estar executável no git (`git update-index --chmod=+x`). Sem isso o cron falha calado, e foi esse o motivo de o backup de uploads nunca ter rodado.
+
+## Backup de uploads
+
+`deploy/tap-quiver/backup-uploads.sh` (cron `quiver-tap-backup-uploads`, 01:15 BRT) compacta o volume `vps_uploads_data`.
+Ele usa o mesmo `backup-postgres.env`: mesma pasta local, mesma pasta off-site e rotação separada pelo prefixo `uploads-prod-`, sem tocar nos dumps do Postgres.
+O status vai para `/var/log/quiver-backup-status.log` com `job=uploads_backup` e é vigiado por `backup-uploads-failed/missing`.
+
 ## Rede do VPS (entrada e saída)
 
 O collector roda em contêiner e não enxerga a rede do host. O cron `quiver-tap-host-net` roda `deploy/tap-quiver/host-net.sh`
 a cada minuto e grava `/var/log/quiver-host-net.log`; o collector lê esse arquivo (`filelog/host_net`).
-Para ativar em PRD (com autorização): deploy do collector com a configuração nova, depois
+O deploy instala o cron. Depois que `logs-host_net.otel-infra*` existir (cerca de 1 minuto), rode o `kibana-alerts-apply.ts prd --confirm-prd` de novo, com autorização, para criar `rede-alta`.
 
-```
-install -m 644 /opt/quiver-tap/deploy/tap-quiver/cron.d/quiver-tap-host-net /etc/cron.d/quiver-tap-host-net
-```
+## Campos numéricos da trilha nas regras
 
-e, em seguida, rodar o `kibana-alerts-apply.ts prd` de novo para criar `rede-alta`.
+Índices antigos podem ter um campo com outro tipo numérico. Em PRD, `app.caixa.divergencia` está como `float` em 2026-12-04 e como `long` em 2026-12-05, porque o template ainda não tinha o campo.
+O ES|QL recusa campo ambíguo e a regra para de avaliar. Por isso as regras leem esses campos com `TO_DOUBLE(...)`, e o teste do catálogo exige isso.
+Campo numérico novo da trilha entra em `FUNCTIONAL_DASHBOARD_FIELDS` (`scripts/observability/rebuild-platform.mjs`) e nos templates de PRD via `apply-retention.mjs`.
+
+## Buscas do Discover
+
+"Operação ao vivo" (6 abas) e "Trilha funcional — ações" ficam em `backend/scripts/obs/kibana-discover.ts`.
+O `kibana-dashboards-apply.ts` grava as duas antes dos dashboards, que usam a segunda.

@@ -15,6 +15,9 @@ services:
       KIBANA_ALERT_POLL_ENABLED: "true"
       KIBANA_ALERT_POLL_IN_API: "false"
       KIBANA_ALERT_POLL_STATE_FILE: /app/state/alert-poller-state.json
+      # PRD entrega de verdade: vence o .env.alert-poller (o exemplo antigo vinha com true e os
+      # alertas eram marcados como processados sem chegar a ninguém).
+      OBS_ALERT_TELEGRAM_DRY_RUN: "false"
       ALERT_POLLER_HEALTH_PORT: "3098"
     command: ["node", "dist/alert-poller-worker.js"]
     volumes:

@@ -1,11 +1,11 @@
 # Handoff arquiteto / IA — Quiver Tap no VPS Hostinger
 
-**Data:** 2026-10-24 (cutover + hardening + CI/CD + segregação Dev/PRD + checklist canônico) · atualizado 2026-10-26 (esteira ativa, painel Ops, pasta única) · atualizado 2026-11-29 (TAP-192: Kibana público com Cloudflare Access)  
+**Data:** 2026-10-24 (cutover + hardening + CI/CD + segregação Dev/PRD + checklist canônico) · atualizado 2026-10-26 (esteira ativa, painel Ops, pasta única) · atualizado 2026-11-29 (TAP-192: Kibana público com Cloudflare Access) · atualizado 2026-12-06 (TAP-209: trilha funcional e alertas em PRD, crons instalados pelo deploy, IPs e e-mails retirados deste arquivo)  
 **Repo:** `filipedsn/cervejaria` (**público**) · clone típico `C:\Users\Papai\Documents\Desenvolvimento\Cervejaria`  
 **Escopo:** operação PRD no VPS Hostinger + Cloudflare + CI/CD + mapa Dev/PRD + postura de segurança  
 **Estado:** **PRD** só no VPS (`https://tap.quivercloud.com.br`) · **DEV** só no PC · clusters Elastic **separados** · CI Actions + branch protection em `main` · PC **não** serve clientes · Kibana PRD em `https://kibana.quivercloud.com.br` **somente** atrás de Cloudflare Access (ES nunca público)
 
-**Classificação:** documento **interno / restrito**. Contém topologia, paths e *localização* de credenciais (não as senhas). **Não** colar o arquivo inteiro em chat público, issue aberta, e-mail externo ou PR de terceiros. Em respostas a humanos, resumir o estado **sem** reproduzir IPs Tailscale, paths de `.env`/rclone nem inventário de chaves.
+**Classificação:** documento **interno / restrito**, mas o repositório é **público**: por isso IPs (público e Tailscale) e e-mails não ficam aqui — consulte o admin da Tailscale, da Hostinger e da Cloudflare, ou use o alias `ssh quiver-vps`. Contém topologia, paths e *localização* de credenciais (não as senhas). **Não** colar o arquivo inteiro em chat público, issue aberta, e-mail externo ou PR de terceiros. Em respostas a humanos, resumir o estado **sem** reproduzir IPs Tailscale, paths de `.env`/rclone nem inventário de chaves.
 
 **Leitor principal:** **Codex** (agente do dia a dia). Assuma zero contexto prévio. **Fonte da verdade = este arquivo na branch `main` do GitHub** (`origin/main`). Se a cópia local divergir, `git fetch` + ler `origin/main` — ignores WIP em feature branches.
 
@@ -25,6 +25,7 @@
 | Trabalho de agentes só na pasta canônica | **Regra** (2026-10-26, TAP-136) | Tudo na pasta `Cervejaria`; **proibido** criar worktree, clone ou cópia do repo em outra pasta. O DEV roda dessa pasta |
 | OTEL → ES PRD no VPS | **Feito** | Collector `deploy/tap-quiver/docker-compose.observability.yml` → `*.otel-prd`; cluster PRD ≠ DEV |
 | Equalizar API DEV em Docker | **Pendente** | Hoje API DEV = Node nativo |
+| Trilha funcional + alertas no Telegram (TAP-209) | **Feito — confirmar entrega** | Trilha com SQL em PRD desde 2026-12-04; 31 regras no Kibana PRD. O poller estava em modo de teste (nada chegava); o compose agora força entrega real e o evento grava `delivery` (§7 Fase D). Falta: 1ª mensagem confirmada no Telegram, `rede-alta` e 1º backup de uploads (§11.0) |
 
 **Não é pendência:** “configurar backup OneDrive do Postgres”. Isso já roda. Quem listar off-site como lacuna está lendo trecho riscado, mensagem velha ou confusão com *restore*.
 
@@ -34,7 +35,7 @@
 
 | Camada | DEV (PC Windows) | PRD (VPS Hostinger) |
 |---|---|---|
-| **Onde vive** | Máquina do Filipe | VPS `2093568` · `200.141.28.26` / Tailscale `100.120.170.89` |
+| **Onde vive** | Máquina do Filipe | VPS `2093568` · `<IP público do VPS>` / Tailscale `<IP Tailscale do VPS>` |
 | **Aplicação** | Node **nativo** (scripts locais) — ver §0.1 sobre equalizar em Docker | Docker `cervejaria-api` (`network_mode: host`) |
 | **Banco Postgres** | Docker local (`cervejaria-db` / `cervejaria-db-dev` em `docker-compose.yml`) | Docker `cervejaria-db` · só `127.0.0.1:5432` |
 | **Elasticsearch / Kibana** | **Cluster local** (Docker no PC) | **Cluster aparte no VPS** · ES `127.0.0.1:9200` (+ Tailscale) · Kibana `127.0.0.1:5601` + **público só via Access** |
@@ -67,7 +68,7 @@ Não é “o mesmo stack com `NODE_ENV` diferente”. São **hosts diferentes**,
 |---|---|---|---|
 | **App Quiver Tap** | Processo Node no PC (hoje) | Container `cervejaria-api` | **NUNCA** apontar o binário local para URL/DB/ES de PRD “só pra testar” |
 | **Postgres** | Compose raiz `docker-compose.yml` → `cervejaria-db` (`:5432`) e/ou `cervejaria-db-dev` (`:5434`, DB `cervejaria_dev`) | Container `cervejaria-db` no VPS, só loopback | **NUNCA** `pg_dump`/`restore` DEV→PRD sem pedido explícito + backup. Exceção decidida pelo usuário (2026-10-26, TAP-129): cópia **PRD→DEV** completa, sem mascarar, só pelo botão do painel (§ Painel Ops); o DEV continua sem conexão com o Postgres/Elastic do VPS |
-| **Elasticsearch** | Cluster Docker **no PC** (rede típica `elasticsearch-kibana_elastic`, `:9200` local) | Cluster Docker **no VPS** em `/docker/elasticsearch-kibana/` · `127.0.0.1:9200` · Tailscale `100.120.170.89:9200` | **NUNCA** — dois clusters; índices `*.otel-dev` ≠ `*.otel-prd` |
+| **Elasticsearch** | Cluster Docker **no PC** (rede típica `elasticsearch-kibana_elastic`, `:9200` local) | Cluster Docker **no VPS** em `/docker/elasticsearch-kibana/` · `127.0.0.1:9200` · Tailscale `<IP Tailscale do VPS>:9200` | **NUNCA** — dois clusters; índices `*.otel-dev` ≠ `*.otel-prd` |
 | **Kibana** | Local (PC) | `https://kibana.quivercloud.com.br` (Cloudflare Access) + Tailscale break-glass | Idem — Access ≠ permissão do app DEV indexar PRD |
 | **OTEL / EDOT Collector** | `docker-compose.observability.yml` → `quiver-edot-collector` · OTLP `127.0.0.1:4317/4318` · **só DEV** (`filter/dev-only`) | `deploy/tap-quiver/docker-compose.observability.yml` → `quiver-edot-collector-prd` · OTLP loopback · `filter/prd-only` → `*.otel-prd` | App DEV → ES **local**; app PRD → ES **VPS** |
 | **Backups DB** | Não são a retenção oficial | Cron VPS 01:00 BRT + rclone OneDrive `…/Backup banco/PRD` | Offsite PRD ≠ cópia do notebook |
@@ -82,7 +83,7 @@ PRD  →  Elasticsearch no VPS    →  telemetria/ops de produção (ex.: *.otel
 ```
 
 1. **São clusters distintos.** Mesmo que a versão do ES seja a mesma (ex. 9.5.5), os dados **não** são compartilhados.  
-2. App em DEV deve usar `ELASTICSEARCH_URL` (ou equivalente) apontando para **127.0.0.1:9200 do PC**, nunca para `100.120.170.89`.  
+2. App em DEV deve usar `ELASTICSEARCH_URL` (ou equivalente) apontando para **127.0.0.1:9200 do PC**, nunca para `<IP Tailscale do VPS>`.  
 3. App em PRD (container no VPS, host network) fala com **127.0.0.1:9200 do VPS**.  
 4. Abrir Kibana PRD (`https://kibana.quivercloud.com.br` com Access, ou Tailscale `:5601`) é **só leitura/ops** — não significa que o app DEV possa indexar lá.  
 5. Scripts em `scripts/observability/` e inventários TAP-96: se o alvo não disser “VPS/PRD”, assuma **cluster local DEV**. Mutação em PRD exige confirmação humana explícita.  
@@ -102,7 +103,7 @@ PRD  →  Elasticsearch no VPS    →  telemetria/ops de produção (ex.: *.otel
 
 | Sinal | DEV | PRD |
 |---|---|---|
-| Hostname / SSH | Sessão local no Windows | `ssh` → `100.120.170.89` / `quiver-vps` |
+| Hostname / SSH | Sessão local no Windows | `ssh` → `<IP Tailscale do VPS>` / `quiver-vps` |
 | URL no browser | `http://localhost:…` | `https://tap.quivercloud.com.br` |
 | `docker ps` no PC | `cervejaria-db`, `cervejaria-db-dev`, ES local, talvez `quiver-edot-collector` | Não é PRD |
 | `docker ps` no VPS | — | `cervejaria-api`, `cervejaria-db`, stack em `/docker/elasticsearch-kibana/` |
@@ -139,12 +140,12 @@ Se for equalizar DEV em Docker, proponha PR pequeno (compose dev) sem tocar PRD.
 | Item | Valor |
 |---|---|
 | App | Quiver Tap (Fastify + frontend estático no mesmo processo) |
-| VPS | Hostinger KVM 4 · `srv2093568.hstgr.cloud` · `200.141.28.26` · VM id `2093568` |
+| VPS | Hostinger KVM 4 · `srv2093568.hstgr.cloud` · `<IP público do VPS>` · VM id `2093568` |
 | SO | Ubuntu 26.04 LTS · 4 vCPU · 16 GB · 200 GB |
 | Gestão | Hostinger MCP/API + SSH (via Tailscale) + Cloudflare MCP |
-| Conta Cloudflare | `filipedsn@gmail.com` · zona `quivercloud.com.br` · plano Free |
+| Conta Cloudflare | `e-mail do dono da conta` · zona `quivercloud.com.br` · plano Free |
 | Apex site | `quivercloud.com.br` → A `2.57.91.91` (**outro** host, não o Tap) |
-| Tailscale | Free/Personal · PC `filipe` `100.71.18.99` · VPS `srv2093568` `100.120.170.89` |
+| Tailscale | Free/Personal · PC `filipe` `<IP Tailscale do PC>` · VPS `srv2093568` `<IP Tailscale do VPS>` |
 
 ### 1.1 Projetos Docker no VPS (renomeados)
 
@@ -183,10 +184,10 @@ Se for equalizar DEV em Docker, proponha PR pequeno (compose dev) sem tocar PRD.
 
 | Nome | Tipo | Destino | Proxy |
 |---|---|---|---|
-| `quivercloud.com.br` | A | `200.141.28.26` (VPS) | laranja |
-| `www.quivercloud.com.br` | A | `200.141.28.26` (VPS) | laranja |
-| **`tap.quivercloud.com.br`** | **A** | **`200.141.28.26` (VPS)** | **laranja** |
-| **`kibana.quivercloud.com.br`** | **A** | **`200.141.28.26` (VPS)** | **laranja** (TAP-192; protegido por Access) |
+| `quivercloud.com.br` | A | `<IP público do VPS>` (VPS) | laranja |
+| `www.quivercloud.com.br` | A | `<IP público do VPS>` (VPS) | laranja |
+| **`tap.quivercloud.com.br`** | **A** | **`<IP público do VPS>` (VPS)** | **laranja** |
+| **`kibana.quivercloud.com.br`** | **A** | **`<IP público do VPS>` (VPS)** | **laranja** (TAP-192; protegido por Access) |
 | `hostingermail-a/b/c._domainkey` | CNAME | Hostinger DKIM | **cinza** (e-mail) |
 
 **Removidos no cutover (DNS + tunnel):**  
@@ -210,7 +211,7 @@ Cliente → Cloudflare (HTTPS, WAF Free) → VPS :443 (só IPs Cloudflare; nginx
 Ops (ES/Kibana):
 
 ```
-PC (Tailscale) → 100.120.170.89:9200 / :5601
+PC (Tailscale) → <IP Tailscale do VPS>:9200 / :5601
               → tailscale serve → 127.0.0.1 (Docker)
 ```
 
@@ -222,7 +223,7 @@ PC (Tailscale) → 100.120.170.89:9200 / :5601
 - Auth Hostinger MCP; VPS acessível.
 - Banco: dump/restore do PC **sem alterar** Docker/dados locais; 38 tabelas validadas.
 - App Docker: `deploy/tap-quiver/` (Dockerfile, compose, `.env.staging`).
-- Validação inicial por `http://200.141.28.26:3001` (DNS ainda intacto).
+- Validação inicial por `http://<IP público do VPS>:3001` (DNS ainda intacto).
 
 ### 3.2 Bugs corrigidos no caminho
 1. **`Invalid PDV activation destination`** — `PDV_CANONICAL_ALL` exige DB em `127.0.0.1:5432/cervejaria` → `network_mode: host`.
@@ -232,7 +233,7 @@ PC (Tailscale) → 100.120.170.89:9200 / :5601
 ### 3.3 Cutover de produção (concluído)
 - nginx no VPS (80→443, proxy para `:3001`).
 - Origin CA Cloudflare + SSL **Full Strict**.
-- DNS `tap` **A → 200.141.28.26** (proxy laranja); removido CNAME do tunnel.
+- DNS `tap` **A → <IP público do VPS>** (proxy laranja); removido CNAME do tunnel.
 - `APP_URL` / `CORS_ORIGIN` = `https://tap.quivercloud.com.br`.
 - Porta `3001` removida do firewall público.
 - Watchdog local: tarefas **QuiverTap-AtLogon** e **QuiverTap-AtStartup** excluídas.
@@ -248,7 +249,7 @@ PC (Tailscale) → 100.120.170.89:9200 / :5601
 ### 3.5 Hardening de segurança (concluído nesta sessão)
 | Ação | Detalhe |
 |---|---|
-| SSH | Porta 22 **fechada** na internet; admin via Tailscale `100.120.170.89` |
+| SSH | Porta 22 **fechada** na internet; admin via Tailscale `<IP Tailscale do VPS>` |
 | Segredos | Rotacionados no VPS: `JWT_SECRET`, senha Postgres `cervejaria`, senha `elastic` |
 | Tunnel residual | Removidos DNS/ingress de hosts locais não usados |
 | Cookies / HTTPS | `APP_URL` https → cookies Secure + HSTS coerentes |
@@ -333,11 +334,11 @@ DKIM cinza (`hostingermail-*._domainkey`) é **só e-mail** (envio/autenticidade
 | Qualidade / gates locais | 4 | **4** | Intactos (`npm run ci` + atestado) |
 | Processo Git / PR | 3 | **4** | PR obrigatório + check `build-and-unit` em `main` |
 | CI remoto | veio 1 | **4** | Actions Free; Prisma com `working-directory: backend` + `npx prisma generate` |
-| CD / promoção a prod | 2 | **3** | Workflow de build SHA pronto; promote Tailscale ainda sem secrets |
+| CD / promoção a prod | 2 | **4** | Esteira "Deploy PRD (VPS)" ativa desde 2026-10-26: aprovação humana, backup, ensaio de migrations, smoke e rollback automático (§7.1) |
 | Infra portable / runtime | 2 | **4** | App+DB Docker no VPS = runtime oficial |
 | DR / multi-env | 2 | **4** | Backup cron 01:00 BRT + offsite OneDrive; restore ensaiado (TAP-129) |
 
-**Síntese:** o SPOF do notebook para **servir** produção foi eliminado. CI remoto e proteção de `main` estão ativos. A publicação no VPS passa a ser pela esteira com aprovação humana (§7.1), assim que o Tailscale do CI for ativado.
+**Síntese:** o SPOF do notebook para **servir** produção foi eliminado. CI remoto e proteção de `main` estão ativos. A publicação no VPS é pela esteira com aprovação humana (§7.1), ativa desde 2026-10-26.
 
 ### 5.4 Definição de pronto (plataforma ~4)
 
@@ -365,7 +366,7 @@ branch → PR → CI local → merge main
 ```
 # Já vigente no merge:
 branch → PR → CI remoto obrigatório (build-and-unit) → merge main
-# Ainda alvo no promote PRD:
+# Promote PRD (esteira §7.1, ativa desde 2026-10-26):
   → build imagem Docker (tag = SHA) → (opcional GHCR)
   → deploy VPS: backup DB → migrate → compose up → smoke
   → PC só DEV
@@ -393,7 +394,7 @@ branch → PR → CI remoto obrigatório (build-and-unit) → merge main
 3. [x] Branch protection em `main`: PR obrigatório + status check `build-and-unit`; sem push direto.  
 4. [x] Atestado local (`npm run ci`) permanece como complemento no fluxo Windows legado.
 
-### Fase B — CD para o VPS (próximo)
+### Fase B — CD para o VPS — **FEITA** (2026-10-26)
 1. [x] Esteira "Deploy PRD (VPS)" — CI + build por SHA + aprovação no environment `production` + deploy via Tailscale (TAP-126, §7.1).  
 2. [x] **Ativar** — policy `tag:ci` + OAuth Tailscale + 1º deploy aprovado (§7.1.B/C) — 2026-10-26.  
 3. [x] Endurecer: backup Postgres antes do recreate · migrations com guard + ensaio em cópia da PRD + `prisma migrate deploy` (§7.1.G) · `RELEASE_SHA` a cada deploy · rollback automático para a imagem anterior. (opcional) GHCR.  
@@ -410,7 +411,7 @@ branch → PR → CI remoto obrigatório (build-and-unit) → merge main
 1. [x] Backup Postgres no VPS (cron 01:00 BRT, 30 dumps) + rclone OneDrive PRD.  
 2. [x] Restore ensaiado (2026-10-26, TAP-129).  
 3. [x] Alertas no Telegram (bot `@Tap_Quiver_Bot`, desde 2026-11-01), em três camadas independentes:
-   - **Kibana PRD** (catálogo em `backend/scripts/obs/kibana-alerts.ts`: health check, VPS, erros técnicos e funcionais, caixa, backup, segurança, batimento) → índice `quiver-tap-alert-events` → `quiver-tap-alert-poller` → Telegram. Regras e ações aplicadas por `backend/scripts/obs/kibana-alerts-apply.ts` (TAP-209).
+   - **Kibana PRD** (catálogo em `backend/scripts/obs/kibana-alerts.ts`: health check, VPS, erros técnicos e funcionais, caixa, backup, segurança, batimento) → índice `quiver-tap-alert-events` → `quiver-tap-alert-poller` → Telegram. Regras e ações aplicadas por `backend/scripts/obs/kibana-alerts-apply.ts` (TAP-209). **"Processado" não é "entregue":** o `docker-compose.alerts.yml` força `OBS_ALERT_TELEGRAM_DRY_RUN=false` (o `.env.alert-poller` de PRD nasceu do exemplo antigo, em modo de teste, e os alertas eram marcados como processados sem chegar a ninguém). O poller grava em cada evento o campo `delivery` (`sent`, `dry-run`, `not-sent`, `abandoned`…), informa `telegramMode` no health e no log de início e manda uma vez "Alertas no ar — Telegram ligado" quando passa a entregar. Runbook: `docs/observability/ALERTAS.md`.
    - **Support Analyst** (contêiner `quiver-tap-support-analyst` no VPS desde TAP-171; `docker-compose.analyst.yml`, rede do Elastic, teto 256 MB; chaves `quiver-support-analyst-prd-vps` só leitura e `quiver-support-analyst-heartbeat-prd-vps` só escrita, criadas no próprio VPS): site visto de fora, Elastic inacessível/chave recusada, telemetria parada, surto de erros e **caminho de alertas parado** (`alert-path-unhealthy`, lê o estado do poller no `docker_state`). Manda direto ao Telegram, sem passar pelo poller. Também avisa `[CAIXA]` a cada abertura/fechamento do caixa da operação, com empresa, unidade, operador e horário (cota própria) — TAP-174. O `deploy-prd.sh` monta e recria o contêiner quando `.env.support-analyst` existe (falha nele não derruba a publicação). Grava um batimento por ciclo; a regra `quiver-tap-analyst-heartbeat-missing-prd` avisa uma vez quando ele some por 15 min — TAP-169. A queda do VPS inteiro fica com o monitor externo do GitHub. O agente PRD foi removido do PC em 2026-11-02 (tarefa apagada, chaves do PC revogadas; os scripts recusam watch PRD no PC); a `jornada` PRD roda no contêiner via `scripts/support-analyst/jornada-prd.ps1` (SSH + `docker exec`); no PC ficam só o analista contra a DEV e a IA local.
    - **Latência:** `quiver-tap-api-latency-p95-prd` (ES|QL nos spans de servidor): p95 > 1 s em 15 min com ≥ 20 requisições; base de 7 dias em 01/11: p95 26 ms, pior janela 53 ms — TAP-168.
    - **Monitor externo** (`.github/workflows/uptime-external.yml`, GitHub Actions a cada 5 min): `/api/ready` público; Telegram só na mudança de estado. Cobre VPS inteiro fora com o PC desligado. Teste manual: *Run workflow* com `teste_telegram`.
@@ -461,10 +462,10 @@ push na main (ou "Run workflow" manual)
 | Relatório só leitura | `deploy/tap-quiver/ops-report.sh` → `/usr/local/sbin/quiver-tap-ops-report` | forced command de uma chave SSH própria do painel (`OPS_VPS_SSH_HOST`); imprime JSON (container, banco, disco, último backup, histórico de deploy) e não altera nada. Opcional: sem ele o cartão PRD usa só os endpoints públicos |
 | Cópia do banco PRD→DEV (TAP-129) | `deploy/tap-quiver/prd-dump.sh` → `/usr/local/sbin/quiver-tap-prd-dump`; no PC `scripts/dev/copy-prd-to-dev.ps1` (botão "Copiar o banco do site", confirmação digitando COPIAR) | forced command de **outra** chave SSH dedicada (`restrict`, `from=` Tailscale, alias `quiver-vps-dump`): escreve só um `pg_dump -Fc` no stdout, sem arquivo no VPS, segurando o lock do deploy. O PC guarda backup do DEV, recria `cervejaria_dev`, restaura, apaga push subscriptions e desliga o SMTP (remove `passEnc`, `appUrl` → localhost), roda migrations e religa o DEV; o arquivo de PRD é apagado no fim. Revogar = remover a linha `quiver-tap-prd-dump` do `authorized_keys` |
 | Backups do banco no painel (TAP-134) | lista: `ops-report.sh` (campo `backups`, com o sha256 de cada dump); baixar/apagar: `deploy/tap-quiver/backup-files.sh` → `/usr/local/sbin/quiver-tap-backup-files`; no PC `ops-panel/src/backups.mjs` (`OPS_BACKUP_SSH_HOST`) | forced command de uma terceira chave SSH dedicada (`restrict`, `from=` Tailscale, alias `quiver-vps-backups`): só `get <nome>` (arquivo no stdout; o PC grava em Downloads só depois de conferir o sha256) e `delete <nome>` para nomes `PREFIX-*.dump/.sql` de `BACKUP_DIR`. Apagar segura o lock do deploy, recusa o mais recente e mantém no mínimo 3; não toca a cópia off-site. Confirmação no painel digitando o nome do arquivo. Revogar = remover a linha `quiver-tap-backup-files` do `authorized_keys` |
-| Crons de manutenção (TAP-158 / TAP-178) | templates em `deploy/tap-quiver/cron.d/*` (bootstrap); runtime em `/etc/cron.d/` (`root`, mode 644, LF). Lista no Ops: campo `schedules` do `ops-report.sh`. Ligar/desligar/horário: `deploy/tap-quiver/cron-manage.sh` → `/usr/local/sbin/quiver-tap-cron-manage`; no PC `ops-panel` (`OPS_CRON_SSH_HOST`) | O VPS está em **UTC** e o cron do Ubuntu **ignora `CRON_TZ`**: horários nos arquivos são UTC (BRT = UTC−3). Defaults: `quiver-tap-backup` = 01:00 BRT; `docker-image-prune` = 02:23 BRT (só imagens sem tag); `docker-builder-prune` = quarta 04:00 BRT; `quiver-tap-docker-state` = a cada minuto. Desligar no Ops = renomear para `<id>.disabled` (Ubuntu ignora nomes com `.` em `cron.d`). O `deploy-prd.sh` **não** reinstala `/etc/cron.d/`; o runtime pode divergir do template do repo. Forced command: chave dedicada `restrict,from=` Tailscale, alias `quiver-vps-cron`. Instalação: [docs/ops/cron-manage-ops.md](ops/cron-manage-ops.md) |
+| Crons de manutenção (TAP-158 / TAP-178) | templates em `deploy/tap-quiver/cron.d/*` (bootstrap); runtime em `/etc/cron.d/` (`root`, mode 644, LF). Lista no Ops: campo `schedules` do `ops-report.sh`. Ligar/desligar/horário: `deploy/tap-quiver/cron-manage.sh` → `/usr/local/sbin/quiver-tap-cron-manage`; no PC `ops-panel` (`OPS_CRON_SSH_HOST`) | O VPS está em **UTC** e o cron do Ubuntu **ignora `CRON_TZ`**: horários nos arquivos são UTC (BRT = UTC−3). Defaults: `quiver-tap-backup` = 01:00 BRT; `quiver-tap-backup-uploads` = 01:15 BRT (volume de uploads, mesmo `backup-postgres.env` e mesma pasta off-site, rotação separada pelo prefixo); `docker-image-prune` = 02:23 BRT (só imagens sem tag); `docker-builder-prune` = quarta 04:00 BRT; `quiver-tap-docker-state` e `quiver-tap-host-net` = a cada minuto. Desligar no Ops = renomear para `<id>.disabled` (Ubuntu ignora nomes com `.` em `cron.d`). Desde 2026-12-06 o `deploy-prd.sh` **instala os crons do catálogo que faltam** (nem `<id>` nem `<id>.disabled` em `/etc/cron.d/`), a partir dos modelos do repo; **nunca sobrescreve** um cron existente, então horário trocado e cron desligado no Ops continuam valendo e o runtime pode divergir do modelo. Script chamado pelo cron precisa estar executável no git (teste `ops-deploy-contract.test.ts`). Forced command: chave dedicada `restrict,from=` Tailscale, alias `quiver-vps-cron`. Instalação: [docs/ops/cron-manage-ops.md](ops/cron-manage-ops.md) |
 | Versão do DEV pelo painel (TAP-136) | `scripts/dev/switch-dev-code.ps1` (chamado pelo painel e por `sync-dev-main.ps1`) | só no PC; não toca VPS nem a esteira. O DEV continua rodando da pasta canônica do projeto (nenhuma outra pasta é criada); o script troca a versão dessa pasta, que precisa estar sem alterações versionadas: "Testar o PR" (head de PR com `build-and-unit` verde, antes de aceitar, em `detached HEAD`), "Igualar ao site" (`releaseSha` público de PRD, que precisa estar na `main`; banco do site opcional via `copy-prd-to-dev.ps1`) e "Trazer a versão oficial" (volta para a `main` com `origin/main`; só aparece quando a `main` difere do site, senão "Igualar ao site" faz o mesmo). `deploy/runtime/dev-code.json` diz qual versão está no DEV e por quê. No trilho do painel, a etapa "Ambiente de testes" fica entre "Em revisão (PR)" e "Testes e montagem" para PRs que mexem em `backend/` ou `frontend/`; código fora da `main` aparece como `V<base>+<n>` |
 
-**`deploy-prd.sh` (ordem):** lock (`flock`) → SHA ∈ `main` (e, no modo `head-only`, = HEAD da main) → **guard de migrations** desde o `RELEASE_SHA` atual (destrutiva sem `allow-destructive` ou migration alterada = recusa, código 6, nada muda) → **backup Postgres** (`backup-postgres.sh`, mesmo do cron, inclui off-site) → imagem atual vira `quiver-tap-api:rollback` → `git checkout` em `/opt/cervejaria-git` + `rsync --delete` para `/opt/quiver-tap` **preservando** `.env.staging`, `.env.observability`, `.env.alert-poller`, `backup-postgres.env*` e `backups/` (o `backup-postgres.sh` é versionado desde TAP-164) → `RELEASE_SHA` → `docker compose build api` (tag `:<sha>`) → **se houver migrations:** build do `migrator` → **ensaio** (restaura o backup recém-feito num Postgres descartável em `127.0.0.1:55432` e roda `prisma migrate deploy` nele; o contêiner sai com o volume, `docker rm -f -v`) → `prisma migrate deploy` em PRD → **collector** (TAP-209): se o sha256 de `otel-collector-config.prd.yml` mudou desde o último deploy (marca em `/var/lib/quiver-tap/collector-config.sha256`) e a config nova passa no `otelcol validate`, recria o `edot-collector`; senão mantém o atual e só avisa no log → `up -d --no-build --force-recreate api` → espera `/api/ready` + `releaseSha`. **Falha depois do sync = rollback automático** do código/imagem; o schema não é revertido (§7.1.G). Mantém as 5 últimas imagens `:<sha>` de api e migrator.
+**`deploy-prd.sh` (ordem):** lock (`flock`) → SHA ∈ `main` (e, no modo `head-only`, = HEAD da main) → **guard de migrations** desde o `RELEASE_SHA` atual (destrutiva sem `allow-destructive` ou migration alterada = recusa, código 6, nada muda) → **backup Postgres** (`backup-postgres.sh`, mesmo do cron, inclui off-site) → imagem atual vira `quiver-tap-api:rollback` → `git checkout` em `/opt/cervejaria-git` + `rsync --delete` para `/opt/quiver-tap` **preservando** `.env.staging`, `.env.observability`, `.env.alert-poller`, `backup-postgres.env*` e `backups/` (o `backup-postgres.sh` é versionado desde TAP-164) → `RELEASE_SHA` → `docker compose build api` (tag `:<sha>`) → **se houver migrations:** build do `migrator` → **ensaio** (restaura o backup recém-feito num Postgres descartável em `127.0.0.1:55432` e roda `prisma migrate deploy` nele; o contêiner sai com o volume, `docker rm -f -v`) → `prisma migrate deploy` em PRD → **collector** (TAP-209): se o sha256 de `otel-collector-config.prd.yml` mudou desde o último deploy (marca em `/var/lib/quiver-tap/collector-config.sha256`) e a config nova passa no `otelcol validate`, recria o `edot-collector`; senão mantém o atual e só avisa no log → `up -d --no-build --force-recreate api` → espera `/api/ready` + `releaseSha` → recria o alert poller → **instala os crons do catálogo que faltam** (sem sobrescrever; falha só avisa) → support analyst. **Falha depois do sync = rollback automático** do código/imagem; o schema não é revertido (§7.1.G). Mantém as 5 últimas imagens `:<sha>` de api e migrator.
 
 **Modos:** push na main = `head-only` (se um run antigo for aprovado depois de um merge mais novo, ele é ignorado com aviso — o run mais novo publica o HEAD). `workflow_dispatch` com `sha` = `allow-older` (rollback intencional).
 
@@ -576,7 +577,7 @@ Emergência sem GitHub/Tailscale do runner (SSH humano via Tailscale):
 | Env app | `/opt/quiver-tap/deploy/tap-quiver/.env.staging` (**600**; fora do git) |
 | nginx site | `/etc/nginx/sites-available/tap.quivercloud.com.br` |
 | Origin cert | `/etc/ssl/cloudflare/tap.pem` + `tap.key` |
-| Backups Postgres | Dumps locais + cron 01:00 BRT + **off-site rclone OneDrive** (feito). Config/credencial **só no VPS** (`backup-postgres.env`, `rclone.conf` mode 600). Log: `…/backups/logs/`. Cada execução grava status JSON em `/var/log/quiver-backup-status.log` → collector (`logs-backup_status.otel-infra`) → regras `quiver-tap-backup-failed-prd` (falha nas últimas 26 h) e `quiver-tap-backup-missing-prd` (nenhum sucesso em 26 h) → Telegram |
+| Backups Postgres | Dumps locais + cron 01:00 BRT + **off-site rclone OneDrive** (feito). Config/credencial **só no VPS** (`backup-postgres.env`, `rclone.conf` mode 600). Log: `…/backups/logs/`. Cada execução grava status JSON em `/var/log/quiver-backup-status.log` → collector (`logs-backup_status.otel-infra`) → regras `quiver-tap-backup-failed-prd` (falha nas últimas 26 h) e `quiver-tap-backup-missing-prd` (nenhum sucesso em 26 h) → Telegram. O backup do volume de uploads (`backup-uploads.sh`, cron `quiver-tap-backup-uploads`) grava no mesmo log com `job=uploads_backup` (regras `backup-uploads-failed/missing`) |
 | Snapshots Elasticsearch | SLM `quiver-daily-prd` (`deploy/observability/slm-policy-prd.json`): diário 06:30 UTC no repositório `quiver-fs`, 14 dias (mín. 3, máx. 14); conferido no `diagnose-prd.ps1` (SLM-01). Mesmo disco do VPS: protege contra erro/corrupção de índice, não contra perda do VPS (dados de observabilidade, não de negócio) |
 | DB | container `cervejaria-db` · project Banco de Dados |
 | API | container `cervejaria-api` · host network · health `:3001` |
@@ -590,11 +591,11 @@ Emergência sem GitHub/Tailscale do runner (SSH humano via Tailscale):
 | Destino | Como |
 |---|---|
 | App | https://tap.quivercloud.com.br |
-| Kibana (ops diário) | https://kibana.quivercloud.com.br — Cloudflare Access (OTP e-mail, allowlist `filipedsn@gmail.com`) + login Kibana (`quiver-obs-admin`; `elastic` = break-glass) |
-| SSH (humano) | chave GitHub `filipedsn@…` · Tailscale ligado · `ssh root@100.120.170.89` |
+| Kibana (ops diário) | https://kibana.quivercloud.com.br — Cloudflare Access (OTP e-mail, allowlist `e-mail do dono da conta`) + login Kibana (`quiver-obs-admin`; `elastic` = break-glass) |
+| SSH (humano) | chave GitHub `filipedsn@…` · Tailscale ligado · `ssh root@<IP Tailscale do VPS>` |
 | SSH (Cursor/agente) | chave `~/.ssh/quiver-vps/cursor-agent` · alias `ssh quiver-vps` · Tailscale ligado |
-| Elasticsearch | `http://100.120.170.89:9200` (credencial no `.env` do VPS) — **nunca** DNS/nginx público |
-| Kibana (break-glass) | `http://100.120.170.89:5601` via Tailscale |
+| Elasticsearch | `http://<IP Tailscale do VPS>:9200` (credencial no `.env` do VPS) — **nunca** DNS/nginx público |
+| Kibana (break-glass) | `http://<IP Tailscale do VPS>:5601` via Tailscale |
 
 ---
 
@@ -626,7 +627,7 @@ Alias SSH no PC (`%USERPROFILE%\.ssh\config`):
 
 ```
 Host quiver-vps
-  HostName 100.120.170.89
+  HostName <IP Tailscale do VPS>
   User root
   IdentityFile ~/.ssh/quiver-vps/cursor-agent
   IdentitiesOnly yes
@@ -639,8 +640,8 @@ Fingerprints (conferência; não são segredo):
 
 IPs Tailscale de referência (podem mudar — validar no admin Tailscale):
 
-- PC `filipe`: `100.71.18.99`
-- VPS `srv2093568`: `100.120.170.89`
+- PC `filipe`: `<IP Tailscale do PC>`
+- VPS `srv2093568`: `<IP Tailscale do VPS>`
 
 ### 10.3 Backup cifrado das chaves (PC pode queimar)
 
@@ -659,7 +660,7 @@ IPs Tailscale de referência (podem mudar — validar no admin Tailscale):
    - `%USERPROFILE%\.ssh\quiver-vps\cursor-agent`
    - `%USERPROFILE%\.ssh\id_ed25519_github`
 4. Restaurar o bloco `Host quiver-vps` no `~\.ssh\config`.  
-5. Testar: `ssh quiver-vps` e/ou `ssh -i …\cursor-agent root@100.120.170.89`.
+5. Testar: `ssh quiver-vps` e/ou `ssh -i …\cursor-agent root@<IP Tailscale do VPS>`.
 
 ### 10.4 Plano B (break-glass) — sem backup de chaves
 
@@ -694,6 +695,7 @@ Contas que são break-glass além das chaves: **Hostinger**, **Cloudflare**, **T
 4. [x] Smoke automático no promote (`/api/health` com `releaseSha` = SHA publicado)  
 5. [x] OTEL → ES **PRD** (collector + EDOT na API) 
 6. [ ] Equalizar **API DEV** em Docker  
+7. [ ] **Observabilidade TAP-209 — fechar em PRD** (cada passo com autorização): publicar o PR que força o Telegram ao vivo e instala os crons que faltam; confirmar no Telegram a mensagem "Alertas no ar — Telegram ligado"; atualizar os templates de PRD (`apply-retention.mjs --target prd --apply --confirm-prd`, campos `app.caixa.divergencia` e `app.pedido.tempo_preparo_min`); reaplicar `kibana-alerts-apply.ts prd --confirm-prd` depois que `logs-host_net.otel-infra*` existir (cria `rede-alta` e corrige `caixa-divergencia`); conferir o 1º `uploads_backup` no Elastic; reaplicar `kibana-dashboards-apply.ts prd --confirm-prd` (versiona as buscas do Discover) e ver a "Operação ao vivo — PRD" na tela  
 
 **Já fechado (não reabrir como lacuna):** cutover; HTTPS; tunnel/watchdog PC; SSH Tailscale; Cloudflared off; CI Actions + protection; backup local **e** off-site OneDrive; segregação Dev/PRD/Elastic; ES healthy.
 

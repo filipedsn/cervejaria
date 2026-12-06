@@ -7,7 +7,8 @@
  *
  * Passos: índice de tradução das ações (lookup) → campos dos painéis no índice de escrita atual
  * (os templates cobrem os próximos; ver rebuild-platform.mjs) → valida cada consulta ES|QL e para
- * se alguma falhar → grava os 4 dashboards por id e lê de volta.
+ * se alguma falhar → confere a data view das buscas do Discover (kibana-discover.ts) → grava as
+ * buscas ("Operação ao vivo" e "ações", que os dashboards usam) → grava os 4 dashboards por id e lê de volta.
  *
  * Uso (em backend/): node --import ../scripts/node24-tsx-host.mjs --import tsx scripts/obs/kibana-dashboards-apply.ts dev [--check]
  */
@@ -15,6 +16,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUSINESS_METRICS_MAPPINGS, FUNCTIONAL_MAPPINGS } from '../../../scripts/observability/rebuild-platform.mjs';
 import { dashboards, esqlQueries, lookupDocs, LOOKUP_INDEX, type Ns } from './kibana-dashboards.js';
+import { dataViewId, discoverFields, discoverNdjson, discoverSessions } from './kibana-discover.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
@@ -100,7 +102,24 @@ async function main(): Promise<void> {
     }
   }
   if (falhas) throw new Error(`${falhas} consulta(s) com falha; nenhum dashboard gravado`);
+
+  // Buscas do Discover: a data view precisa existir; coluna sem dado ainda só avisa (o rótulo vem do dicionário).
+  const dv = await call(kb, 'GET', `/api/data_views/data_view/${dataViewId(ns)}`);
+  if (dv.status !== 200) throw new Error(`data view ${dataViewId(ns)} ausente (rode functional-dictionary.ts kibana${ns === 'prd' ? ' prd' : ''}); nenhuma busca gravada`);
+  const caps = JSON.parse((await call(es, 'GET', `/logs-functional.otel-${ns}/_field_caps?fields=*`)).text) as { fields?: Record<string, unknown> };
+  const semDado = discoverFields(ns).filter((f) => !caps.fields?.[f]);
+  console.log(`buscas do Discover: ${discoverSessions(ns).map((s) => s.id).join(', ')}${semDado.length ? ` · colunas ainda sem dado: ${semDado.join(', ')}` : ' · todas as colunas com dado'}`);
   if (check) { console.log('--check: consultas válidas; nada gravado'); return; }
+
+  const form = new FormData();
+  form.append('file', new Blob([discoverNdjson(ns)], { type: 'application/ndjson' }), 'discover.ndjson');
+  const imp = await fetch(`${kb}/api/saved_objects/_import?overwrite=true`, { method: 'POST', headers: { authorization: auth, 'kbn-xsrf': 'true' }, body: form });
+  const impText = scrub(await imp.text());
+  if (imp.status >= 300 || !(JSON.parse(impText) as { success?: boolean }).success) throw new Error(`gravar buscas do Discover: ${imp.status} ${impText.slice(0, 300)}`);
+  for (const s of discoverSessions(ns)) {
+    const back = JSON.parse((await call(kb, 'GET', `/api/saved_objects/search/${s.id}`)).text) as { attributes: { title: string; tabs: unknown[] } };
+    console.log(`gravada ${s.id} · "${back.attributes.title}" · ${back.attributes.tabs.length} aba(s)`);
+  }
 
   for (const d of all) {
     if (!DASH_ID.test(d.id) || !d.id.endsWith(`-${ns}`)) throw new Error(`id inesperado ${d.id}`);

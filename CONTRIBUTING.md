@@ -57,7 +57,7 @@ Branches de backup (`backup/*`) e tags `archive/*` guardam trabalho que não est
 
 Há **dois** gates: (1) **GitHub Actions** job `build-and-unit` — obrigatório para merge em `main` (repo público + branch protection; supersede TAP-116 “Actions desligado”); (2) **`npm run ci` local** — complementar, grava atestado para o deploy Windows legado e exercita Pester/ops-panel no PC. Executa build do frontend, `prisma generate` e `prisma validate`, testes unitários e checagem de tipos do backend, testes do ops-panel e do support-analyst e, no Windows, os testes do gate de release. Para na primeira falha e imprime um resumo. Em sucesso grava `deploy/.local-ci-attestation.json` (gitignore) com o SHA de `HEAD`.
 
-Neste PC o alert poller de produção executa `backend/dist` com `backend/node_modules` da pasta principal. Por isso o CI local checa os tipos do backend com `tsc --noEmit` em vez de gravar `backend/dist`. Se o motor do Prisma estiver travado por esse processo, o `prisma generate` só é aceito quando o client já gerado corresponde ao schema atual.
+O CI local checa os tipos do backend com `tsc --noEmit` em vez de gravar `backend/dist`, para não trocar o build de um processo que esteja rodando da pasta principal. O alert poller de produção roda em contêiner no VPS (`deploy/tap-quiver/docker-compose.alerts.yml`), não neste PC. Se o motor do Prisma estiver travado por outro processo (por exemplo a API do DEV), o `prisma generate` só é aceito quando o client já gerado corresponde ao schema atual.
 
 ## Gate automático do deploy
 

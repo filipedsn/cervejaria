@@ -19,6 +19,19 @@ describe('catálogo de alertas do Kibana', () => {
       assert.deepEqual(sem, []);
     });
 
+    it(`${ns}: campos numéricos da trilha passam por TO_DOUBLE (índices antigos com outro tipo não quebram a regra)`, () => {
+      for (const campo of ['app.caixa.divergencia', 'app.pedido.tempo_preparo_min']) {
+        const usam = rules.filter((r) => String(r.body.params.esqlQuery?.esql ?? '').includes(campo));
+        assert.ok(usam.length > 0, `nenhuma regra lê ${campo}`);
+        for (const r of usam) {
+          const esql = String(r.body.params.esqlQuery?.esql);
+          const usos = esql.split(campo).length - 1;
+          const convertidos = esql.split(`TO_DOUBLE(${campo})`).length - 1;
+          assert.equal(convertidos, usos, `${r.body.name}: ${campo} sem TO_DOUBLE`);
+        }
+      }
+    });
+
     it(`${ns}: toda regra grava no índice que o poller lê`, () => {
       for (const r of rules) {
         const matched = r.body.actions.filter((a) => a.group === 'query matched' && a.id === 'conn-1');
