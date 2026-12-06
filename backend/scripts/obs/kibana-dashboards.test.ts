@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUSINESS_METRIC_FIELDS, FUNCTIONAL_DASHBOARD_FIELDS } from '../../../scripts/observability/rebuild-platform.mjs';
 import { dashboards, esqlEscape, esqlQueries, lookupDocs } from './kibana-dashboards.js';
-import { assertTargetHosts } from './kibana-dashboards-apply.js';
+import { assertTargetHosts, mappingFieldPaths, missingMappingProperties } from './kibana-dashboards-apply.js';
 
 /**
  * Campos da trilha que toda ação grava (não precisam estar no template). Qualquer outro campo
@@ -70,5 +70,30 @@ describe('dashboards do Kibana (TAP-209)', () => {
     assert.throws(() => assertTargetHosts('dev', ['https://kibana.exemplo.com']));
     assert.throws(() => assertTargetHosts('prd', ['http://127.0.0.1:5601']));
     assert.doesNotThrow(() => assertTargetHosts('prd', ['https://kibana.exemplo.com']));
+  });
+});
+
+describe('campos dos painéis no índice de escrita (aditivo)', () => {
+  const mapping = {
+    properties: {
+      attributes: { type: 'passthrough', priority: 20, dynamic: 'true', properties: { 'app.caixa.divergencia': { type: 'float' }, 'app.caixa.esperado': { type: 'float' } } },
+      metrics: { type: 'passthrough', priority: 10, properties: { 'quiver.vendas.valor_centavos': { type: 'double' } } },
+    },
+  };
+
+  it('lista os caminhos completos que a API _mapping/field devolve', () => {
+    assert.deepEqual(mappingFieldPaths(mapping), ['attributes.app.caixa.divergencia', 'attributes.app.caixa.esperado', 'metrics.quiver.vendas.valor_centavos']);
+  });
+
+  it('só envia o que falta e nunca tenta mudar o tipo de campo já gravado', () => {
+    // divergencia já existe no índice (mesmo que como long): não entra no PUT, que falharia.
+    const faltando = missingMappingProperties(mapping, new Set(['attributes.app.caixa.divergencia', 'metrics.quiver.vendas.valor_centavos']));
+    assert.deepEqual(faltando, {
+      properties: { attributes: { type: 'passthrough', priority: 20, dynamic: 'true', properties: { 'app.caixa.esperado': { type: 'float' } } } },
+    });
+  });
+
+  it('nada a enviar quando o índice já tem todos os campos', () => {
+    assert.equal(missingMappingProperties(mapping, new Set(mappingFieldPaths(mapping))), null);
   });
 });
