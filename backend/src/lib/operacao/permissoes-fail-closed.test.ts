@@ -8,10 +8,11 @@ import { PERMISSOES_OPERACAO, requirePermissao, usuarioPode, type PermissaoOpera
 // TAP-216: a autorização não pode depender de flag de ambiente nem do formato
 // da DATABASE_URL. Cada cenário roda com as flags apagadas, desligadas e com
 // URLs que a trava de ativação do PDV recusaria.
-const FLAG_KEYS = ['PDV_CANONICAL_ALL', 'PDV_CANONICAL_TENANTS', 'PDV_INDIVIDUAL_PERMISSIONS_ENABLED', 'DATABASE_URL', 'NODE_ENV'] as const;
+// As flags do PDV canônico saíram no TAP-220; resta a flag antiga de permissões.
+const FLAG_KEYS = ['PDV_INDIVIDUAL_PERMISSIONS_ENABLED', 'DATABASE_URL', 'NODE_ENV'] as const;
 const AMBIENTES: Record<string, Partial<Record<(typeof FLAG_KEYS)[number], string>>> = {
   'sem nenhuma flag': {},
-  'PDV_CANONICAL_ALL=0': { PDV_CANONICAL_ALL: '0', PDV_INDIVIDUAL_PERMISSIONS_ENABLED: '0' },
+  'flag antiga de permissões em 0': { PDV_INDIVIDUAL_PERMISSIONS_ENABLED: '0' },
   'banco pelo nome do contêiner': { NODE_ENV: 'production', DATABASE_URL: 'postgresql://fixture:fixture@cervejaria-db:5432/cervejaria' },
   'banco DEV em porta diferente': { NODE_ENV: 'development', DATABASE_URL: 'postgresql://fixture:fixture@localhost:5432/cervejaria_dev' },
   'URL inválida': { NODE_ENV: 'development', DATABASE_URL: 'nao-e-url' },
