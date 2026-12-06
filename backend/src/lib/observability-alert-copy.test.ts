@@ -45,10 +45,10 @@ describe('observability alert copy', () => {
 
   it('maps transaction actions to readable operation names', () => {
     assert.equal(resolveOperationLabel('transacao.comanda_fechada'), 'Fechar comanda');
-    assert.equal(resolveOperationLabel('transacao.operacao_caixa_aberto'), 'Abrir caixa do operacao');
+    assert.equal(resolveOperationLabel('transacao.operacao_caixa_aberto'), 'Abrir caixa do operação');
   });
 
-  it('operational telegram uses empresa, funcionalidade, usuario e cenario layout', () => {
+  it('operational telegram uses empresa, funcionalidade, usuário e cenário layout', () => {
     const text = formatObservabilityAlertTelegramText({
       ruleName: 'quiver-tap-transacao-failure-prd',
       alertState: 'active',
@@ -61,7 +61,7 @@ describe('observability alert copy', () => {
         cenario: 'Filipe falhou ao fechar comanda na CIA Maritima por timeout no banco.',
         errorDescription: 'Falha ao registrar pagamento — timeout no banco',
         technicalDetails: [
-          'Acao tecnica: transacao.comanda_fechada',
+          'Ação técnica: transacao.comanda_fechada',
           'HTTP: POST /api/comandas/fechar status 500',
           'Trace ID: abc123def456',
           'comandaId: cmd_01',
@@ -70,14 +70,14 @@ describe('observability alert copy', () => {
       raw: { '@timestamp': '2026-08-13T14:00:00.000Z' },
     });
 
-    assert.match(text, /ERRO NA OPERACAO/);
+    assert.match(text, /ERRO NA OPERAÇÃO/);
     assert.match(text, /Empresa:/);
     assert.match(text, /CIA Maritima/);
-    assert.match(text, /Usuario:/);
+    assert.match(text, /Usuário:/);
     assert.match(text, /Filipe/);
     assert.match(text, /Funcionalidade:/);
     assert.match(text, /Fechar comanda/);
-    assert.match(text, /Cenario:/);
+    assert.match(text, /Cenário:/);
     assert.match(text, /timeout no banco/);
     assert.doesNotMatch(text, /Descricao do erro:/);
     assert.match(text, /Detalhamento:/);
@@ -90,7 +90,7 @@ describe('observability alert copy', () => {
   it('maps ui.page detalhe de comanda to feature label', () => {
     assert.equal(
       resolveUiFeatureLabel('/operacao/comandas/cmw5mmn8b08cjl601ul30q44d'),
-      'Detalhe da comanda (Operacao)',
+      'Detalhe da comanda (Operação)',
     );
     assert.equal(
       resolveOperationLabel('ui.error', undefined, undefined, undefined),
@@ -98,17 +98,17 @@ describe('observability alert copy', () => {
     );
   });
 
-  it('401-surge telegram uses operational layout with business cenario', () => {
+  it('401-surge telegram uses operational layout with business cenário', () => {
     const text = formatObservabilityAlertTelegramText({
       ruleName: 'quiver-tap-401-surge-prd',
       alertState: 'active',
       reason: 'Document count is 46 in the last 10m in logs-audit*.otel-prd index. Alert when greater than 10.',
       context: {
         empresa: 'Churrasquinho Do Thiago',
-        usuario: 'Cliente do portal PDV (nao identificado)',
+        usuario: 'Cliente do portal PDV (não identificado)',
         operacao: 'Consultar comanda/cardapio do cliente (portal PDV)',
         cenario:
-          'Pico de 46 respostas 401 na janela analisada (~10 min). Dominante: Cliente do portal PDV (nao identificado) tentando consultar comanda/cardapio do cliente (portal pdv) em Churrasquinho Do Thiago, mas estava sem sessao valida (cookie ausente ou expirado). Motivo da API: "Sessão expirada. Identifique-se novamente.". Possiveis causas: sessao expirou, cookie limpo, ou aba aberta apos logout. Nao indica necessariamente ataque.',
+          'Pico de 46 respostas 401 na janela analisada (~10 min). Dominante: Cliente do portal PDV (não identificado) tentando consultar comanda/cardapio do cliente (portal pdv) em Churrasquinho Do Thiago, mas estava sem sessão valida (cookie ausente ou expirado). Motivo da API: "Sessão expirada. Identifique-se novamente.". Possíveis causas: sessão expirou, cookie limpo, ou aba aberta após logout. Não indica necessariamente ataque.',
         errorDescription: 'Sessão expirada. Identifique-se novamente.',
         technicalDetails: [
           'HTTP: GET /api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda status 401',
@@ -117,10 +117,10 @@ describe('observability alert copy', () => {
       },
     });
 
-    assert.match(text, /ERRO NA OPERACAO/);
+    assert.match(text, /ERRO NA OPERAÇÃO/);
     assert.match(text, /Empresa:/);
     assert.match(text, /Churrasquinho Do Thiago/);
-    assert.match(text, /Cenario:/);
+    assert.match(text, /Cenário:/);
     assert.match(text, /Pico de 46/);
     assert.match(text, /Sessão expirada/);
     assert.doesNotMatch(text, /<b>Problema:<\/b>/);
@@ -134,25 +134,31 @@ describe('observability alert copy', () => {
       viewInAppUrl: 'https://kibana.example/alerts',
     });
 
-    assert.match(text, /ALERTA/);
-    assert.match(text, /Problema:/);
-    assert.match(text, /Detalhamento:/);
+    assert.match(text, /🚨 API de produção fora do ar/);
+    assert.match(text, /O que aconteceu:/);
+    assert.match(text, /Impacto:/);
+    assert.match(text, /O que fazer:/);
     assert.match(text, /health check/i);
     assert.doesNotMatch(text, /Empresa:/);
-    assert.doesNotMatch(text, /O que fazer/);
+    // Regra, estado e horário saíam duas vezes na mesma mensagem (revisão de PRD 06/12/2026).
+    assert.doesNotMatch(text, /Regra:/);
+    assert.doesNotMatch(text, /Estado: active/);
+    assert.doesNotMatch(text, /Hor[aá]rio do alerta/);
+    assert.doesNotMatch(text, /Producao|Brasilia/);
   });
 
-  it('recovered infra telegram keeps problema layout', () => {
+  it('recovered infra telegram is one short line with the duration', () => {
     const text = formatObservabilityAlertTelegramText({
       ruleName: 'quiver-tap-api-ready-down-prd',
       alertState: 'recovered',
       reason: 'Health check OK novamente',
+      activeSince: '2026-12-04T19:30:00.000Z',
+      raw: { '@timestamp': '2026-12-04T19:34:10.000Z' },
     });
 
-    assert.match(text, /OK/);
-    assert.match(text, /Problema:/);
-    assert.match(text, /Detalhamento:/);
-    assert.match(text, /blip de publicacao/i);
+    assert.match(text, /^\[SAÚDE\] <b>✅ Normalizado — API de produção fora do ar<\/b>/);
+    assert.match(text, /durou cerca de 4 min/);
+    assert.doesNotMatch(text, /Problema:/);
   });
 
   it('hides Document count reason from infra telegram body', () => {
@@ -162,7 +168,7 @@ describe('observability alert copy', () => {
       reason: 'Document count is 12 in the last 3m in metrics-httpcheckreceiver.otel-infra* index. Alert when greater than 0.',
     });
 
-    assert.match(text, /ALERTA/);
+    assert.match(text, /🚨/);
     assert.doesNotMatch(text, /Document count is 12/i);
   });
 
@@ -173,13 +179,13 @@ describe('observability alert copy', () => {
       reason: 'Document count is 1',
       context: {
         empresa: 'Churrasquinho Do Thiago',
-        operacao: 'Detalhe da comanda (Operacao)',
+        operacao: 'Detalhe da comanda (Operação)',
         usuario: 'Thiago',
         cenario: 'O atendente Thiago ao tentar "Incluir 1x Churrasquinho": Estoque insuficiente.',
       },
     });
     assert.equal(active.startsWith('[NEGÓCIO] '), true);
-    assert.match(active, /AVISO DE OPERACAO/);
+    assert.match(active, /AVISO DE OPERAÇÃO/);
     assert.match(active, /ℹ️/);
 
     const recovered = formatObservabilityAlertTelegramText({
@@ -191,14 +197,14 @@ describe('observability alert copy', () => {
     assert.equal(recovered, '');
   });
 
-  it('operational recover repeats cenario', () => {
+  it('operational recover repeats cenário', () => {
     const text = formatObservabilityAlertTelegramText({
       ruleName: 'quiver-tap-ui-error-prd',
       alertState: 'recovered',
       reason: 'Document count is 0',
       context: {
         empresa: 'Churrasquinho Do Thiago',
-        operacao: 'Lista de comandas (Operacao)',
+        operacao: 'Lista de comandas (Operação)',
         cenario: 'O atendente Thiago ao usar "Lista de comandas": falha de rede.',
       },
     });
@@ -224,7 +230,7 @@ describe('observability alert copy', () => {
       {
         ruleName: 'quiver-tap-transacao-failure-prd',
         alertState: 'active',
-        reason: '1 falha de transacao em 15 min',
+        reason: '1 falha de transação em 15 min',
       },
     );
 
@@ -235,10 +241,10 @@ describe('observability alert copy', () => {
   });
 });
 
-describe('telegram [KIBANA] prefix and safe truncation', () => {
+describe('telegram prefix and safe truncation', () => {
   it('prefixes every Kibana telegram message', () => {
     const text = formatObservabilityAlertTelegramText({ ruleName: 'quiver-tap-api-ready-down-prd', alertState: 'active', reason: 'teste' });
-    assert.equal(text.startsWith('[KIBANA] '), true);
+    assert.equal(text.startsWith('[SAÚDE] '), true);
   });
 
   it('truncates long HTML without partial tags and closes open tags', () => {

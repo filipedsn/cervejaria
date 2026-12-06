@@ -47,7 +47,7 @@ describe('texto do Telegram', () => {
       alertState: 'active',
       raw: { rows: hit({ acao: 'caixa.abrir', bar: 'Bar <X>', quando: '2026-12-04T21:05:00.000Z', resumo: 'Caixa aberto — troco R$ 30,00' }) },
     });
-    assert.match(text, /^\[OPERAÇÃO\] 🟢 Caixa aberto — Bar &lt;X&gt;/);
+    assert.match(text, /^\[CAIXA\] 🟢 Caixa aberto — Bar &lt;X&gt;/);
     assert.match(text, /Às 18:05 · Caixa aberto — troco R\$ 30,00/);
   });
 
@@ -111,8 +111,30 @@ describe('resumo diário', () => {
     assert.match(text, /Ambiente: Produção/);
     assert.match(text, /40 ações · 2 recusadas · 1 erros no servidor/);
     assert.match(text, /• Bar A: 40 ações/);
-    assert.match(text, /2 no total/);
+    assert.match(text, /2 alerta\(s\):/);
     assert.doesNotMatch(text, /: 24\b/, 'o batimento não conta como alerta');
+  });
+
+  it('conta escritas em vez de leituras e separa avisos de problemas', () => {
+    const rows = [
+      hit({ acao: 'comanda.criar', bar: 'Bar A', acoes: '900', escritas: '12', recusadas: '0', erros_servidor: '0' }),
+      hit({ acao: 'comandas.consultar', bar: 'Bar A', acoes: '880', escritas: '0', recusadas: '0', erros_servidor: '0' }),
+    ].join(',');
+    const text = buildDailyDigest({
+      now: new Date('2026-12-06T12:00:00Z'),
+      state: { ...empty, lastHeartbeatAt: '2026-12-06T11:30:00Z', lastHeartbeatEnv: 'prd', lastHeartbeatRows: rows },
+      alertCounts: [
+        { ruleName: 'quiver-tap-acao-5xx-prd', count: 1 },
+        { ruleName: 'quiver-tap-caixa-movimento-prd', count: 4 },
+      ],
+      pendingRetries: 0,
+    });
+    // As leituras automáticas das telas não podem inflar o número de ações do dia.
+    assert.match(text, /12 ações \(comandas, vendas, caixa…\)/);
+    assert.doesNotMatch(text, /1780 ações|900 ações/);
+    assert.match(text, /Problemas/);
+    assert.match(text, /1 alerta\(s\):/);
+    assert.match(text, /Avisos/);
   });
 
   it('sem consulta de alertas e sem batimento avisa em vez de inventar', () => {
@@ -156,7 +178,7 @@ describe('poller com o batimento', () => {
       assert.equal(state.lastHeartbeatAt, '2026-12-04T11:50:00.000Z');
       assert.equal(state.lastDigestDate, '2026-12-04');
       assert.equal(sent.length, 1);
-      assert.match(sent[0]!, /Monitoramento ativo/);
+      assert.match(sent[0]!, /Resumo das últimas 24h/);
       assert.match(sent[0]!, /Bar A: 3 ações/);
     } finally {
       globalThis.fetch = originalFetch;

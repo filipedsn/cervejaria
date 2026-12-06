@@ -8,7 +8,8 @@ test('reset excludes system, malformed, wildcard and unrelated streams', () => {
   const functional = retentionSpecifications().find(s => s.name === 'quiver-tap-functional-dev');
   assert.equal(functional.pattern, 'logs-functional.otel-dev');
   assert.equal(functional.mappings.properties.body.properties.structured.ignore_above, 8191);
-  assert(retentionSpecifications().every(s => s.name === 'quiver-tap-audit-prd' || (s.retention > 0 && s.retention <= 30)));
+  assert(retentionSpecifications().every(s => ['quiver-tap-audit-prd', 'quiver-tap-functional-prd'].includes(s.name) || (s.retention > 0 && s.retention <= 30)));
+  assert.equal(retentionSpecifications().find(s => s.name === 'quiver-tap-functional-prd').retention, 90);
   assert.equal(retentionSpecifications().find(s => s.name === 'quiver-tap-audit-prd').retention, 180);
 });
 test('templates keep the fields the Kibana dashboards read (TAP-209)', () => {
@@ -16,6 +17,10 @@ test('templates keep the fields the Kibana dashboards read (TAP-209)', () => {
   const functional = spec('quiver-tap-functional-prd').mappings.properties.attributes;
   assert.equal(functional.type, 'passthrough');
   assert.equal(functional.properties['app.cancelamento.quantidade'].type, 'long');
+  // Todo numérico/booleano com tipo fixo: em PRD a divergência saiu float num índice e long no outro.
+  for (const [field, type] of [['app.caixa.divergencia', 'float'], ['app.caixa.esperado', 'float'], ['app.caixa.contado', 'float'], ['app.caixa.sem_contagem', 'boolean'], ['app.action.duration_ms', 'long'], ['app.database.query_count', 'long']]) {
+    assert.equal(functional.properties[field].type, type, field);
+  }
   for (const ns of ['dev', 'prd']) {
     const metrics = spec(`quiver-tap-metrics-${ns}`).mappings.properties;
     assert.equal(metrics.metrics.properties['quiver.caixa.fechamentos'].time_series_metric, 'counter');

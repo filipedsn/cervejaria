@@ -111,6 +111,15 @@ const HOST_METRICS = 'metrics-hostmetricsreceiver.otel-infra*';
 const HTTPCHECK = 'metrics-httpcheckreceiver.otel-infra*';
 const trail = (ns: Ns) => `logs-functional.otel-${ns}`;
 const audit = (ns: Ns) => `logs-audit*.otel-${ns}`;
+/** Diferença de caixa (R$, soma das formas de pagamento) que vira alerta. */
+const CAIXA_TOLERANCIA = 50;
+/** Campos do fechamento que as regras de caixa leem; sem eles no índice o ES|QL recusa a consulta. */
+const CAIXA_FIELDS = (t: string) => [
+  { index: t, field: 'attributes.app.caixa.divergencia', type: 'float' },
+  { index: t, field: 'attributes.app.caixa.esperado', type: 'float' },
+  { index: t, field: 'attributes.app.caixa.contado', type: 'float' },
+  { index: t, field: 'attributes.app.caixa.sem_contagem', type: 'boolean' },
+];
 
 type EsqlOpts = { name: string; ns: Ns; tags: string[]; every: string; window: [number, 'm' | 'h' | 'd']; esql: string; perRow?: boolean; size?: number };
 
@@ -163,16 +172,38 @@ function dslRule(o: DslOpts): Omit<RuleBody, 'actions'> {
   };
 }
 
-/** Health check: só avisa com 3 checagens seguidas falhando (~2 min), para o restart do deploy não disparar. */
+/**
+ * Health check: só avisa com 5 checagens seguidas falhando (~5 min). O restart do deploy derruba a
+ * API por 2–3 min (04/12/2026: 4 mensagens em 90 s) e não deve chegar ao Telegram.
+ */
+const READY_CHECKS = 5;
+const failedCheck = `CASE(attributes.error.message IS NOT NULL, 1, attributes.http.status_code IS NOT NULL AND attributes.http.status_code != 200, 1, 0)`;
 function readyDown(ns: Ns, name: string, urlPattern: string, tags: string[]) {
   return esqlRule({
-    name, ns, tags: ['healthcheck', ...tags], every: '1m', window: [3, 'm'],
+    name, ns, tags: ['healthcheck', ...tags], every: '1m', window: [READY_CHECKS + 1, 'm'],
     esql: `FROM ${HTTPCHECK}
       | WHERE attributes.http.url LIKE "${urlPattern}"
-      | EVAL falhou = CASE(attributes.error.message IS NOT NULL, 1, attributes.http.status_code IS NOT NULL AND attributes.http.status_code != 200, 1, 0)
+      | EVAL falhou = ${failedCheck}
       | STATS falhou = MAX(falhou), erro = MAX(attributes.error.message) BY minuto = DATE_TRUNC(1 minute, @timestamp)
       | STATS checagens = COUNT(*), falhas = SUM(falhou), erro = MAX(erro)
-      | WHERE checagens >= 3 AND falhas == checagens`,
+      | WHERE checagens >= ${READY_CHECKS} AND falhas == checagens`,
+  });
+}
+
+/**
+ * Site público fora com a API de pé: o problema é nginx/Cloudflare. Com a API fora, só a regra da
+ * API avisa (antes saíam as duas para a mesma queda).
+ */
+function publicDown(ns: Ns, publicPattern: string, apiPattern: string) {
+  return esqlRule({
+    name: 'public-ready-down', ns, tags: ['healthcheck', 'outside-in'], every: '1m', window: [READY_CHECKS + 1, 'm'],
+    esql: `FROM ${HTTPCHECK}
+      | WHERE attributes.http.url LIKE "${publicPattern}" OR attributes.http.url LIKE "${apiPattern}"
+      | EVAL alvo = CASE(attributes.http.url LIKE "${apiPattern}", "api", "site"), falhou = ${failedCheck}
+      | STATS falhou = MAX(falhou), erro = MAX(attributes.error.message) BY minuto = DATE_TRUNC(1 minute, @timestamp), alvo
+      | STATS checagens = SUM(CASE(alvo == "site", 1, 0)), falhas = SUM(CASE(alvo == "site", falhou, 0)), api_falhas = SUM(CASE(alvo == "api", falhou, 0)), api_checagens = SUM(CASE(alvo == "api", 1, 0)), erro = MAX(erro)
+      | WHERE checagens >= ${READY_CHECKS} AND falhas == checagens AND api_falhas < api_checagens
+      | KEEP checagens, falhas, erro`,
   });
 }
 
@@ -193,7 +224,7 @@ export function generatedRules(ns: Ns): AlertRule[] {
   // --- Saúde da aplicação (health check tradicional) ---
   if (ns === 'prd') {
     add(readyDown(ns, 'api-ready-down', '*3001/api/ready*', []));
-    add(readyDown(ns, 'public-ready-down', '*tap.quivercloud.com.br/api/ready*', ['outside-in']));
+    add(publicDown(ns, '*tap.quivercloud.com.br/api/ready*', '*3001/api/ready*'));
   } else {
     add(readyDown(ns, 'api-ready-down', '*3002/api/ready*', []));
   }
@@ -263,11 +294,14 @@ export function generatedRules(ns: Ns): AlertRule[] {
   }));
   add(esqlRule({
     name: 'trilha-parou', ns, tags: ['functional'], every: '10m', window: [30, 'm'],
-    // A API recebe chamadas (auditoria) e nenhuma vira trilha: a coleta da trilha quebrou.
+    // Escritas na API (auditoria) e nenhuma vira trilha: a coleta da trilha quebrou. Só escritas: as
+    // consultas automáticas passam pelo portão de polling da trilha e, num horário calmo, a conta dava
+    // zero sem haver problema (falso positivo em 05/12/2026 07:15).
     esql: `FROM ${audit(ns)}, ${t} METADATA _index
+      | WHERE http.request.method IS NOT NULL AND http.request.method != "GET" AND NOT (COALESCE(http.route, "") LIKE "/api/audit*")
       | EVAL trilha = CASE(_index LIKE "*functional*", 1, 0)
       | STATS total = COUNT(*), trilha = SUM(trilha)
-      | WHERE trilha == 0 AND total >= 20`,
+      | WHERE trilha == 0 AND total >= 5`,
   }));
 
   // --- Operação dos bares ---
@@ -297,11 +331,15 @@ export function generatedRules(ns: Ns): AlertRule[] {
   }), { fields: [{ index: t, field: 'attributes.app.pedido.tempo_preparo_min', type: 'long' }] });
   add(esqlRule({
     name: 'caixa-movimento', ns, tags: ['business'], every: '1m', window: [15, 'm'], perRow: true,
+    // Fechamento com diferença ou sem contagem vai só pela regra caixa-divergencia (antes o mesmo
+    // fechamento gerava duas mensagens).
     esql: `FROM ${t}
       | WHERE app.action.name IN ("caixa.abrir", "caixa.fechar") AND app.action.result == "accepted"
+      | EVAL dif = COALESCE(TO_DOUBLE(app.caixa.divergencia), 0), sem_contagem = COALESCE(app.caixa.sem_contagem, false)
+      | WHERE app.action.name == "caixa.abrir" OR (dif <= ${CAIXA_TOLERANCIA} AND sem_contagem == false)
       | STATS quando = MAX(@timestamp), resumo = MAX(app.summary) BY acao = app.action.name, sessao = app.entity.caixa_sessao, bar = empresa.name
       | LIMIT 50`,
-  }));
+  }), { fields: CAIXA_FIELDS(t) });
   add(esqlRule({
     name: 'caixa-esquecido', ns, tags: ['business'], every: '30m', window: [7, 'd'], perRow: true,
     esql: `FROM ${t}
@@ -315,20 +353,25 @@ export function generatedRules(ns: Ns): AlertRule[] {
   add(esqlRule({
     name: 'caixa-divergencia', ns, tags: ['business'], every: '5m', window: [30, 'm'], perRow: true,
     // TO_DOUBLE: em PRD o índice de 2026-12-04 tem float e o de 2026-12-05 tem long (o template ainda não
-    // tinha o campo); sem a conversão a regra falha com "ambiguities".
+    // tinha o campo); sem a conversão a regra falha com "ambiguities". sem_contagem: os quatro valores
+    // contados zerados (os dois casos reais de 04–05/12) são outro fato e outra mensagem.
     esql: `FROM ${t}
-      | EVAL dif = TO_DOUBLE(app.caixa.divergencia)
-      | WHERE app.action.name == "caixa.fechar" AND dif > 50
-      | STATS diferenca = MAX(dif), fechado_em = MAX(@timestamp) BY sessao = app.entity.caixa_sessao, bar = empresa.name`,
-  }), { fields: [{ index: t, field: 'attributes.app.caixa.divergencia', type: 'float' }] });
+      | WHERE app.action.name == "caixa.fechar" AND app.action.result == "accepted"
+      | EVAL dif = COALESCE(TO_DOUBLE(app.caixa.divergencia), 0), sem = COALESCE(app.caixa.sem_contagem, false)
+      | WHERE dif > ${CAIXA_TOLERANCIA} OR sem == true
+      | STATS diferenca = MAX(dif), esperado = MAX(TO_DOUBLE(app.caixa.esperado)), contado = MAX(TO_DOUBLE(app.caixa.contado)), sem_contagem = MAX(CASE(sem, 1, 0)), fechado_em = MAX(@timestamp) BY sessao = app.entity.caixa_sessao, bar = empresa.name`,
+  }), { fields: CAIXA_FIELDS(t) });
 
   // --- Monitoramento ativo: batimento de hora em hora + números do resumo diário ---
   // As métricas do host garantem uma linha mesmo sem movimento (bar/acao nulos).
   add(esqlRule({
     name: 'monitoramento-ativo', ns, tags: ['heartbeat'], every: '1h', window: [24, 'h'], size: 300,
+    // escritas: o que o bar fez (comandas, vendas, caixa); as consultas automáticas das telas ficam em
+    // acoes e não entram no resumo como "ações". Recusa de sessão expirada (401) não conta como recusa.
     esql: `FROM ${t}, ${HOST_METRICS}
-      | STATS acoes = COUNT(app.action.name), recusadas = SUM(CASE(app.action.result == "rejected", 1, 0)), erros_servidor = SUM(CASE(http.response.status_code >= 500, 1, 0)) BY acao = app.action.name, bar = empresa.name
-      | SORT acoes DESC
+      | EVAL escrita = CASE(app.action.name IS NOT NULL AND http.request.method != "GET", 1, 0), recusa = CASE(app.action.result == "rejected" AND http.response.status_code != 401, 1, 0)
+      | STATS acoes = COUNT(app.action.name), escritas = SUM(escrita), recusadas = SUM(recusa), erros_servidor = SUM(CASE(http.response.status_code >= 500, 1, 0)) BY acao = app.action.name, bar = empresa.name
+      | SORT escritas DESC, acoes DESC
       | LIMIT 300`,
   }));
   return rules;

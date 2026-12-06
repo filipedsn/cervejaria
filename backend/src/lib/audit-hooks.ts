@@ -261,8 +261,10 @@ export function registerAuditHooks(
     if (!shouldInitializeTelemetry(request.url, request.method)) return;
 
     const base = await resolveTelemetryFromRequest(request);
+    // Id da ação gerado no servidor, um por requisição: o cliente (ou um proxy) pode repetir a
+    // mesma requisição com o mesmo x-correlation-id, que continua como correlação (correlationId).
     const ctx = withHttpRoute(
-      functionalTrailEnabled() ? { ...base, action: createActionScope(request.correlationId ?? randomUUID()) } : base,
+      functionalTrailEnabled() ? { ...base, action: createActionScope(randomUUID()) } : base,
       request,
     );
     enterTelemetryContext(ctx);

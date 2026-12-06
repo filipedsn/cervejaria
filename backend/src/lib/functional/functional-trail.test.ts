@@ -1,15 +1,19 @@
 import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
 import { test } from 'node:test';
 import cookie from '@fastify/cookie';
+import jwt from '@fastify/jwt';
 import Fastify from 'fastify';
-import { errorKind, registerAuditHooks, withActionIdentity } from '../audit-hooks.js';
+import { errorKind, registerAuditHooks, shouldSkipFunctional, withActionIdentity } from '../audit-hooks.js';
 import { registerCorrelationContext } from '../correlation-context.js';
-import { actionSpecFor, applyActionCatalog, catalogActionNames, catalogEntries, pickPath } from './action-catalog.js';
+import { actionSpecFor, applyActionCatalog, catalogActionNames, catalogEntries, ERRO_JWT_TRADUZIDO, motivoDoErro, pickPath } from './action-catalog.js';
+import { registrarFechamentoCaixa } from './caixa-trail.js';
 import { screenForHttp } from '../audit/semantic-screen.js';
 import { createPollingGate, frasePolling, isPollingGet, pollingKey } from './polling-gate.js';
 import {
   fraseAvisoCliente, fraseCardapioTurno, fraseClienteComanda, fraseConfiguracaoOperacional, fraseEstoqueMinimo,
-  frasePrecoCardapio, fraseQuantidadeItem, fraseRemocaoChope, fraseSolicitacaoPagamentoAtendida, fraseTrocaChope,
+  fraseFechamentoCaixa, fraseOperacaoComandas, frasePrecoCardapio, fraseQuantidadeItem, fraseRemocaoChope, fraseSolicitacaoPagamentoAtendida, fraseTrocaChope,
+  reais, resumoFechamentoCaixa,
 } from './frases-operacao.js';
 import { ACTION_LABELS, CANCEL_SCENARIOS, FIELD_DICTIONARY, KIBANA_DESCRIPTION_MAX, kibanaDescription } from './field-dictionary.js';
 import { formatSemanticFact } from '../audit/semantic-fact.js';
@@ -181,7 +185,7 @@ test('sem captura no driver o documento declara capture=none em vez de inventar 
   assert.equal(section.capture, 'none');
 });
 
-test('hooks: uma ação = um documento, com filtros efetivos, saída e chave = correlationId', async () => {
+test('hooks: uma ação = um documento, com filtros efetivos, saída e correlação = correlationId', async () => {
   const docs: FunctionalDocument[] = [];
   const app = Fastify();
   await app.register(cookie);
@@ -211,7 +215,8 @@ test('hooks: uma ação = um documento, com filtros efetivos, saída e chave = c
     for (let i = 0; i < 100 && docs.length < 2; i += 1) await new Promise((r) => setTimeout(r, 20));
     assert.equal(docs.length, 2);
     const [listar, lancar] = docs;
-    assert.equal(listar.attributes['app.action.id'], correlationId);
+    assert.equal(listar.attributes.correlationId, correlationId);
+    assert.notEqual(listar.attributes['app.action.id'], correlationId, 'id da ação é gerado no servidor');
     assert.equal(listar.attributes['app.action.name'], 'comanda.filtrar');
     const app1 = listar.body.app as Record<string, Record<string, unknown>>;
     assert.deepEqual((app1.filters.effective as { data: unknown }).data, { status: 'ABERTA', dia: '2026-12-02' });
@@ -509,9 +514,18 @@ test('login: quem entrou vira o autor; recusa e esqueci a senha sem senha nem to
 
   const recusado = createActionScope('r');
   registrarLoginRecusado('credenciais_invalidas', { email: ' Fulano@Example.test ' }, recusado);
-  assert.equal(recusado.facts[0], 'Login recusado para fulano@example.test: e-mail ou senha não conferem');
-  assert.equal(recusado.labels['app.login.email'], 'fulano@example.test');
+  assert.equal(recusado.facts[0], 'Recusado: Login — e-mail ou senha não conferem');
+  assert.equal(recusado.labels['app.login.email'], undefined, 'e-mail digitado não vai inteiro para a trilha');
+  assert.equal(recusado.labels['app.login.email_mascarado'], 'f***@e***.test');
+  assert.match(String(recusado.labels['app.login.email_hash']), /^[0-9a-f]{12}$/);
+  assert.deepEqual(recusado.objects.input?.data, { email: 'f***@e***.test' });
   assert.equal(recusado.identity, undefined);
+  const docRecusado = buildFunctionalDocument({ ctx: { slug: 'unknown', env: 'dev', actor: { type: 'anonymous' } } as never, scope: recusado, http: { method: 'POST', route: '/api/auth/login', statusCode: 401, durationMs: 4 }, facts: recusado.facts, captureMode: 'driver' });
+  assert.doesNotMatch(JSON.stringify(docRecusado), /fulano@example/i);
+  const outroRecusado = createActionScope('r2');
+  registrarLoginRecusado('empresa_inativa', { email: 'FULANO@example.test' }, outroRecusado);
+  assert.equal(outroRecusado.labels['app.login.email_hash'], recusado.labels['app.login.email_hash'], 'mesmo e-mail, mesmo hash');
+  assert.equal(outroRecusado.facts[0], 'Recusado: Login — empresa inativa');
 
   const naoExiste = createActionScope('n');
   registrarPedidoRedefinicao({ email: 'ninguem@example.test', emailEnviado: false }, naoExiste);
@@ -786,4 +800,242 @@ test('TAP-209 rodada 4: frases de comanda aberta, estoque, torneira e valores em
   const tap = actionSpecFor('POST', '/api/taps')!;
   assert.equal(tap.describe!({ input: { numero: 1 }, output: { numero: 1, produto: { nome: 'Pilsen' } } }), 'Torneira 1 cadastrada com Pilsen');
   assert.equal(tap.describe!({ input: { numero: 2 } }), 'Torneira 2 cadastrada');
+});
+
+// ---- Revisão de produção (TAP-209): itens 1 a 8 ----
+
+test('caixa: fechamento sem contagem, sem diferença e com diferença — campos numéricos e frase com milhar', () => {
+  const zerado = { gaveta: { esperadoDinheiro: 400 }, esperado: { dinheiro: 380, pix: 600, cartaoDebito: 250, cartaoCredito: 150 }, contado: { dinheiro: 0, pix: 0, cartaoDebito: 0, cartaoCredito: 0 }, diferencas: { dinheiro: -400, pix: -600, cartaoDebito: -250, cartaoCredito: -150 } };
+  const scope = createActionScope('caixa-fechar');
+  const semContagem = registrarFechamentoCaixa(zerado, 140_000, scope);
+  assert.deepEqual(semContagem, { esperadoCentavos: 140_000, contadoCentavos: 0, divergenciaCentavos: 140_000, semContagem: true });
+  assert.equal(scope.labels['app.caixa.divergencia'], 1400);
+  assert.equal(scope.labels['app.caixa.esperado'], 1400);
+  assert.equal(scope.labels['app.caixa.contado'], 0);
+  assert.equal(scope.labels['app.caixa.sem_contagem'], true);
+  assert.equal(fraseFechamentoCaixa(semContagem), 'Caixa fechado sem contagem — esperado R$ 1.400,00');
+
+  const certo = resumoFechamentoCaixa({ ...zerado, contado: { dinheiro: 400, pix: 600, cartaoDebito: 250, cartaoCredito: 150 }, diferencas: { dinheiro: 0, pix: 0, cartaoDebito: 0, cartaoCredito: 0 } });
+  assert.equal(certo.semContagem, false);
+  assert.equal(fraseFechamentoCaixa(certo), 'Caixa fechado sem diferença');
+
+  const faltou = resumoFechamentoCaixa({ gaveta: { esperadoDinheiro: 480 }, esperado: { pix: 600, cartaoDebito: 250, cartaoCredito: 150 }, contado: { dinheiro: 400, pix: 600, cartaoDebito: 250, cartaoCredito: 150 }, diferencas: { dinheiro: -80, pix: 0, cartaoDebito: 0, cartaoCredito: 0 } });
+  assert.equal(fraseFechamentoCaixa(faltou), 'Caixa fechado com diferença de R$ 80,00 (esperado R$ 1.480,00, contado R$ 1.400,00)');
+
+  // Caixa sem movimento (nada esperado, nada contado) não é "sem contagem".
+  assert.equal(resumoFechamentoCaixa({ gaveta: { esperadoDinheiro: 0 }, esperado: { pix: 0, cartaoDebito: 0, cartaoCredito: 0 }, contado: { dinheiro: 0, pix: 0, cartaoDebito: 0, cartaoCredito: 0 }, diferencas: { dinheiro: 0, pix: 0, cartaoDebito: 0, cartaoCredito: 0 } }).semContagem, false);
+
+  // A frase do documento vem da transação: mesmo texto, e registros antigos continuam legíveis.
+  assert.equal(formatTransacaoDescricao('CASH_REGISTER_CLOSED', { divergenciaCentavos: 140_000, esperadoCentavos: 140_000, contadoCentavos: 0, semContagem: true }), 'Caixa fechado sem contagem — esperado R$ 1.400,00');
+  assert.equal(formatSemanticFact('CASH_REGISTER_CLOSED', { divergenciaCentavos: 8_000, esperadoCentavos: 148_000, contadoCentavos: 140_000, semContagem: false }), 'Caixa fechado com diferença de R$ 80,00 (esperado R$ 1.480,00, contado R$ 1.400,00)');
+  assert.equal(formatTransacaoDescricao('CASH_REGISTER_CLOSED', { divergenciaCentavos: 236_700 }), 'Caixa fechado — divergência R$ 2.367,00');
+
+  // Valores em reais sempre com separador de milhar, inclusive o troco da abertura.
+  assert.equal(reais(2367), 'R$ 2.367,00');
+  assert.equal(reais(1234567.891), 'R$ 1.234.567,89');
+  assert.equal(formatTransacaoDescricao('CASH_REGISTER_OPENED', { trocoInicial: 2367 }), 'Caixa aberto — troco R$ 2.367,00');
+  assert.equal(actionSpecFor('POST', '/api/operacao/caixa/abrir')!.describe!({ input: { trocoInicial: 1500 } }), 'Caixa aberto com troco inicial de R$ 1.500,00');
+
+  const campos = new Set(FIELD_DICTIONARY.map((f) => f.field));
+  for (const campo of ['app.caixa.esperado', 'app.caixa.contado', 'app.caixa.sem_contagem']) assert.ok(campos.has(`attributes.${campo}`), campo);
+});
+
+test('id da ação: gerado no servidor, um por requisição, mesmo com o x-correlation-id repetido', async () => {
+  const docs: FunctionalDocument[] = [];
+  const app = Fastify();
+  await app.register(cookie);
+  registerCorrelationContext(app);
+  registerAuditHooks(app, () => undefined, (doc) => docs.push(doc), fakeLookup());
+  app.post('/api/operacao/caixa/movimentos', async () => ({ ok: true }));
+  try {
+    const correlationId = '123e4567-e89b-42d3-a456-426614174055';
+    for (let i = 0; i < 2; i += 1) {
+      await app.inject({ method: 'POST', url: '/api/operacao/caixa/movimentos', headers: { 'x-correlation-id': correlationId }, payload: { valor: 10 } });
+    }
+    for (let i = 0; i < 100 && docs.length < 2; i += 1) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(docs.length, 2);
+    const [a, b] = docs;
+    assert.notEqual(a.attributes['app.action.id'], b.attributes['app.action.id']);
+    assert.match(String(a.attributes['app.action.id']), /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    assert.equal(a.attributes.correlationId, correlationId);
+    assert.equal(b.attributes.correlationId, correlationId);
+    assert.equal(((a.body.app as Record<string, unknown>).correlation_id), correlationId);
+  } finally {
+    await app.close();
+  }
+});
+
+test('recusa 401 antes do handler: nome de negócio do catálogo e motivo em português (FST_JWT_*)', async () => {
+  const docs: FunctionalDocument[] = [];
+  const app = Fastify();
+  await app.register(cookie);
+  await app.register(jwt, { secret: 'segredo-de-teste-com-tamanho-suficiente', cookie: { cookieName: 'token', signed: false } });
+  registerCorrelationContext(app);
+  registerAuditHooks(app, () => undefined, (doc) => docs.push(doc), fakeLookup());
+  // Mesmo contrato do handler global (app.ts): a recusa do @fastify/jwt sai como { error: mensagem }.
+  app.setErrorHandler((error, _request, reply) => reply.status((error as { statusCode?: number }).statusCode ?? 500).send({ error: (error as Error).message }));
+  app.get('/api/operacao/comandas', { preHandler: [async (request) => { await request.jwtVerify(); }] }, async () => {
+    setActionName('comanda.filtrar');
+    return [];
+  });
+  try {
+    const res = await app.inject({ method: 'GET', url: '/api/operacao/comandas' });
+    assert.equal(res.statusCode, 401);
+    for (let i = 0; i < 100 && docs.length < 1; i += 1) await new Promise((r) => setTimeout(r, 20));
+    const [doc] = docs;
+    assert.equal(doc.attributes['app.action.name'], 'comanda.filtrar');
+    assert.equal(doc.attributes['app.summary'], 'Recusado: Listou comandas · sessão ausente ou expirada — faça login de novo');
+    assert.doesNotMatch(String(doc.attributes['app.summary']), /No Authorization|request\.cookies/);
+  } finally {
+    await app.close();
+  }
+
+  // Todos os códigos conhecidos do @fastify/jwt têm tradução, pelo código ou pela mensagem padrão.
+  const codigos = ['FST_JWT_NO_AUTHORIZATION_IN_COOKIE', 'FST_JWT_NO_AUTHORIZATION_IN_HEADER', 'FST_JWT_AUTHORIZATION_TOKEN_EXPIRED', 'FST_JWT_AUTHORIZATION_TOKEN_INVALID',
+    'FST_JWT_AUTHORIZATION_TOKEN_UNTRUSTED', 'FAST_JWT_MISSING_SIGNATURE', 'FST_JWT_BAD_REQUEST', 'FST_JWT_BAD_COOKIE_REQUEST'];
+  assert.deepEqual(Object.keys(ERRO_JWT_TRADUZIDO).sort(), [...codigos].sort());
+  for (const codigo of codigos) assert.match(motivoDoErro('qualquer coisa', codigo), /[áãçéêíóôõú]|sessão|login/i, codigo);
+  const mensagens = ['No Authorization was found in request.cookies', 'No Authorization was found in request.headers', 'Authorization token expired',
+    'Authorization token is invalid: The token signature is invalid.', 'Untrusted authorization token', 'Unsigned authorization token',
+    'Format is Authorization: Bearer [token]', 'Cookie could not be parsed in request'];
+  for (const m of mensagens) assert.doesNotMatch(motivoDoErro(m), /Authorization|token|Cookie/, m);
+  assert.equal(motivoDoErro('Authorization token expired'), 'sessão expirada — faça login de novo');
+  assert.equal(motivoDoErro('Comanda não encontrada'), 'Comanda não encontrada');
+});
+
+test('portão: toda rota registrada no app tem nome de negócio no catálogo e tradução (vale para recusa antes do handler)', async () => {
+  const { buildApp } = await import('../../app.js');
+  const rotas: Array<{ method: string; url: string }> = [];
+  const app = await buildApp({
+    onRoute: ({ method, url }) => {
+      for (const m of Array.isArray(method) ? method : [method]) if (m !== 'HEAD' && m !== 'OPTIONS') rotas.push({ method: m, url });
+    },
+  });
+  try {
+    await app.ready();
+  } finally {
+    await app.close();
+  }
+  const naTrilha = rotas.filter((r) => r.url.startsWith('/api/') && !shouldSkipFunctional(r.url.replace(/:[A-Za-z]+/g, 'x'), r.method));
+  assert.ok(naTrilha.length > 100, `rotas na trilha: ${naTrilha.length}`);
+  const semNome = naTrilha.filter((r) => !actionSpecFor(r.method, r.url)).map((r) => `${r.method} ${r.url}`);
+  assert.deepEqual(semNome, [], 'rota sem entrada no catálogo sai com nome cru (ex.: comandas.consultar) quando é recusada antes do handler');
+  const semTraducao = naTrilha.map((r) => actionSpecFor(r.method, r.url)!.name).filter((n) => !ACTION_LABELS[n]);
+  assert.deepEqual([...new Set(semTraducao)], []);
+  assert.equal(actionSpecFor('GET', '/api/operacao/comandas')?.name, 'comanda.filtrar');
+  assert.equal(actionSpecFor('GET', '/api/operacao/comandas/:id')?.name, 'comanda.consultar');
+});
+
+function tokenAssinado(payload: Record<string, unknown>, segredo: string | null): string {
+  const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url');
+  const cabecalho = b64({ alg: segredo ? 'HS256' : 'none', typ: 'JWT' });
+  const corpo = b64(payload);
+  const assinatura = segredo ? createHmac('sha256', segredo).update(`${cabecalho}.${corpo}`).digest('base64url') : '';
+  return `${cabecalho}.${corpo}.${assinatura}`;
+}
+
+test('logout: autor identificado pela assinatura mesmo com a sessão vencida; sem credencial válida, "Saiu (sessão já expirada)"', async () => {
+  const segredo = 'segredo-de-teste-com-tamanho-suficiente';
+  const docs: FunctionalDocument[] = [];
+  const app = Fastify();
+  await app.register(cookie);
+  await app.register(jwt, { secret: segredo, cookie: { cookieName: 'token', signed: false } });
+  app.decorate('authenticate', async () => undefined);
+  registerCorrelationContext(app);
+  registerAuditHooks(app, () => undefined, (doc) => docs.push(doc), fakeLookup());
+  const { authRoutes } = await import('../../routes/auth.js');
+  await app.register(authRoutes, { prefix: '/api/auth' });
+  const agora = Math.floor(Date.now() / 1000);
+  const usuario = { sub: 'u-logout', nome: 'Pessoa Teste', email: 'pessoa@example.test', papel: 'ATENDENTE', cervejariaId: null, pwdAt: 1 };
+  const casos: Array<[string, string | undefined]> = [
+    ['ativa', tokenAssinado({ ...usuario, iat: agora, exp: agora + 3600 }, segredo)],
+    ['expirada', tokenAssinado({ ...usuario, iat: agora - 7200, exp: agora - 3600 }, segredo)],
+    ['outro segredo', tokenAssinado({ ...usuario, iat: agora - 7200, exp: agora - 3600 }, 'outro-segredo-qualquer-de-teste')],
+    ['sem assinatura', tokenAssinado({ ...usuario, iat: agora - 7200, exp: agora + 3600 }, null)],
+    ['sem cookie', undefined],
+  ];
+  try {
+    for (const [n, [, token]] of casos.entries()) {
+      const res = await app.inject({ method: 'POST', url: '/api/auth/logout', ...(token ? { cookies: { token } } : {}) });
+      assert.equal(res.statusCode, 200);
+      // Um documento por vez, na ordem dos casos.
+      for (let i = 0; i < 100 && docs.length < n + 1; i += 1) await new Promise((r) => setTimeout(r, 20));
+    }
+    assert.equal(docs.length, casos.length);
+    const [ativa, expirada, outroSegredo, semAssinatura, semCookie] = docs;
+    assert.equal(ativa.attributes['user.id'], 'u-logout');
+    assert.equal(ativa.attributes['app.logout.sessao'], 'ativa');
+    assert.equal(ativa.attributes['app.summary'], 'Saiu do sistema (sessão encerrada neste aparelho)');
+    assert.equal(expirada.attributes['actor.type'], 'usuario');
+    assert.equal(expirada.attributes['user.id'], 'u-logout');
+    assert.equal(expirada.attributes['app.logout.sessao'], 'expirada');
+    assert.equal(expirada.attributes['app.action.name'], 'sessao.logout');
+    for (const doc of [outroSegredo, semAssinatura, semCookie]) {
+      assert.equal(doc.attributes['actor.type'], 'anonymous');
+      assert.equal(doc.attributes['user.id'], undefined);
+      assert.equal(doc.attributes['app.logout.sessao'], 'ausente');
+      assert.equal(doc.attributes['app.summary'], 'Saiu (sessão já expirada)');
+    }
+  } finally {
+    await app.close();
+  }
+});
+
+test('preferências da tela de comandas: frase diz o valor novo e o anterior', () => {
+  assert.equal(
+    fraseOperacaoComandas({ comandasAlarmeAtivo: true, comandasAlarmeIntervaloSegundos: 30 }, { comandasAlarmeAtivo: false, comandasAlarmeIntervaloSegundos: 15, exibirKpisComanda: true }),
+    'Preferências da tela de comandas alteradas: alarme de comandas ligado (antes desligado) · intervalo do alarme 30 s (antes 15 s)',
+  );
+  assert.equal(fraseOperacaoComandas({ comandasColunaUnica: true }, { comandasColunaUnica: true }), 'Preferências da tela de comandas alteradas: comandas em coluna única ligado (sem mudança)');
+  assert.equal(fraseOperacaoComandas({ exibirKpisComanda: false }), 'Preferências da tela de comandas alteradas: indicadores na comanda desligado');
+  assert.equal(fraseOperacaoComandas({ usaCardapio: true }), 'Preferências da tela de comandas salvas sem mudanças');
+  const spec = actionSpecFor('PATCH', '/api/cervejaria/operacao')!;
+  assert.equal(spec.name, 'configuracao.alterar_modo_operacao');
+  assert.equal(spec.describe!({ input: { comandasAlarmeAtivo: false } }), 'Preferências da tela de comandas alteradas: alarme de comandas desligado');
+  assert.doesNotMatch(ACTION_LABELS[spec.name]!, /modo de operação/i);
+});
+
+test('polling: documento sem texto de SQL (só contagens e tempo); escrita continua com o SQL completo', async (t) => {
+  const captura = process.env.PRISMA_SQL_CAPTURE;
+  process.env.PRISMA_SQL_CAPTURE = 'driver';
+  t.after(() => { if (captura === undefined) delete process.env.PRISMA_SQL_CAPTURE; else process.env.PRISMA_SQL_CAPTURE = captura; });
+  const docs: FunctionalDocument[] = [];
+  const app = Fastify();
+  await app.register(cookie);
+  registerCorrelationContext(app);
+  registerAuditHooks(app, () => undefined, (doc) => docs.push(doc), fakeLookup(), createPollingGate(60_000));
+  const sql = 'SELECT "public"."Pedido"."id" FROM "public"."Pedido" WHERE "public"."Pedido"."status" = $1';
+  app.get('/api/operacao/cozinha', async () => {
+    recordExecution(currentActionScope(), exec(sql, ['RECEBIDO']));
+    recordExecution(currentActionScope(), exec(sql, ['EM_PREPARO']));
+    return [];
+  });
+  app.post('/api/operacao/estoque/entrada', async () => {
+    recordExecution(currentActionScope(), exec('UPDATE "public"."Saldo" SET "q" = $1 WHERE "id" = $2', [5, 'p1']));
+    return { ok: true };
+  });
+  try {
+    await app.inject({ method: 'GET', url: '/api/operacao/cozinha' });
+    await app.inject({ method: 'POST', url: '/api/operacao/estoque/entrada', payload: { produtoId: 'p1', quantidade: 5 } });
+    for (let i = 0; i < 100 && docs.length < 2; i += 1) await new Promise((r) => setTimeout(r, 20));
+    const polling = docs.find((d) => d.attributes['app.consulta.automatica'] === true)!;
+    const escrita = docs.find((d) => d !== polling)!;
+    assert.equal(polling.attributes['app.database.capture'], 'in_process');
+    assert.equal(polling.attributes['app.sql.text'], undefined);
+    assert.equal(polling.attributes['app.database.query_count'], 2);
+    assert.equal(polling.attributes['app.database.max_repeats'], 2);
+    assert.equal(typeof polling.attributes['app.action.duration_ms'], 'number');
+    const db = (polling.body.app as Record<string, Record<string, unknown>>).database;
+    assert.equal(db.detail, 'omitted_polling');
+    assert.equal(db.statements, undefined);
+    assert.equal(db.executions, undefined);
+    assert.equal(db.duration_ms, 3);
+    assert.deepEqual(db.tables, ['public.Pedido']);
+    assert.doesNotMatch(JSON.stringify(polling), /RECEBIDO|EM_PREPARO|"public"\."Pedido"\."status"/);
+
+    assert.match(String(escrita.attributes['app.sql.text']), /UPDATE "public"\."Saldo" SET "q" = 5/);
+    assert.ok(Array.isArray((escrita.body.app as Record<string, Record<string, unknown>>).database.statements));
+  } finally {
+    await app.close();
+  }
 });

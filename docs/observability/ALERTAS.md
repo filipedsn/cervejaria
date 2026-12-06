@@ -3,6 +3,10 @@
 Catálogo único: `backend/scripts/obs/kibana-alerts.ts`. Textos do Telegram: `backend/src/lib/observability-alert-copy.ts`.
 O teste `backend/scripts/obs/kibana-alerts.test.ts` falha se alguma regra não tiver texto próprio ou a ação que leva ao Telegram.
 
+**Uma fonte por fato.** Cada fato chega ao Telegram por um único caminho. O Kibana avisa o que está nos dados (aplicação, VPS, caixa, segurança).
+O Support Analyst (`[VIGIA]`) só avisa quando o próprio caminho dos alertas falha (Elastic fora, credencial recusada, poller parado).
+A tabela completa, com as variáveis que garantem isso, está em [FONTES-DE-AVISO.md](FONTES-DE-AVISO.md).
+
 Caminho: regra `.es-query` → conector `.index` `quiver-tap-alert-index` → índice de eventos
 (`quiver-tap-alert-events` em PRD, `quiver-tap-alert-events-dev` no DEV) → `quiver-tap-alert-poller` → Telegram.
 
@@ -10,20 +14,21 @@ Caminho: regra `.es-query` → conector `.index` `quiver-tap-alert-index` → í
 
 | Tema | Regra | Dispara quando |
 |---|---|---|
-| Aplicação no ar | `api-ready-down`, `public-ready-down` | 3 checagens seguidas de `/api/ready` falhando (~2 min; o restart do deploy não dispara) |
+| Aplicação no ar | `api-ready-down`, `public-ready-down` | 5 checagens seguidas de `/api/ready` falhando (~5 min; o restart do deploy não dispara). `public-ready-down` só dispara com a API respondendo: se a API caiu, quem avisa é `api-ready-down` |
 | VPS | `cpu-alta`, `memoria-alta`, `disk-high`, `rede-alta` | CPU > 85% ou memória > 90% por 10 min; disco cheio; rede > 50 Mbit/s (entrada ou saída) por 10 min |
 | Banco | `postgres-tcp-down` | Postgres não responde |
 | Erro técnico | `acao-5xx`, `5xx-rate`, `nginx-5xx-surge`, `api-latency-p95`, `eventloop-high`, `container-restart` | Ação de negócio com erro no servidor (com empresa e ação), taxa de 5xx, lentidão, reinício |
 | Erro funcional | `recusa-em-serie`, `transacao-failure`, `ui-error-surge` | ≥5 recusas da mesma ação em 15 min, por ≥2 pessoas; erros de tela de ≥3 pessoas |
-| Operação | `caixa-movimento`, `caixa-esquecido`, `caixa-divergencia`, `cozinha-atrasada`, `bar-parado` | Abertura/fechamento de caixa (aviso informativo); caixa aberto > 16 h; diferença > R$ 50; ≥3 pedidos > 25 min; bar sem movimento há 45 min entre 18h45 e 22h |
+| Operação | `caixa-movimento`, `caixa-esquecido`, `caixa-divergencia`, `cozinha-atrasada`, `bar-parado` | Abertura/fechamento de caixa sem problema (aviso informativo); caixa aberto > 16 h; caixa fechado com diferença > R$ 50 **ou sem contagem** (nada contado); ≥3 pedidos > 25 min; bar sem movimento há 45 min entre 18h45 e 22h. Um fechamento gera uma mensagem só: ou o aviso informativo, ou o de diferença |
 | Segurança | `login-recusado`, `ssh-bruteforce`, `ssh-login` | ≥10 logins recusados em 10 min (fora do portal público); SSH |
 | Backup | `backup-failed/missing`, `backup-uploads-failed/missing` | Falha ou ausência em 26 h, por job |
-| Monitoramento | `telemetry-gap`, `trilha-parou`, `analyst-heartbeat-missing`, `monitoramento-ativo` | Telemetria ou trilha parada; batimento de hora em hora |
+| Monitoramento | `telemetry-gap`, `trilha-parou`, `analyst-heartbeat-missing`, `monitoramento-ativo` | Telemetria parada; ≥5 escritas na API em 30 min sem documento na trilha (leituras e `/api/audit` não contam); batimento de hora em hora |
 
 Recusas isoladas não viram alerta: entram no resumo diário.
 "Recuperado" só é enviado para alertas crítico/alto que não sejam eventos pontuais.
 
-**Resumo diário:** às 9h (Brasília) o poller manda "Monitoramento ativo — últimas 24h", com os alertas disparados e as ações por empresa.
+**Resumo diário:** às 9h (Brasília) o poller manda "Resumo das últimas 24h": problemas (alertas) separados dos avisos (caixa, informativos),
+e por empresa só as ações que mudam algo (comandas, vendas, caixa). As consultas automáticas das telas aparecem numa linha à parte.
 Se o batimento do Kibana sumir por mais de 3 h, o poller avisa que as regras pararam de rodar.
 
 ## Aplicar
@@ -39,6 +44,13 @@ node --import ../scripts/node24-tsx-host.mjs --import tsx scripts/obs/kibana-ale
 Ele garante o índice de eventos e o conector, mapeia os campos que as consultas leem, valida cada consulta ES|QL nos dados reais,
 grava as regras com as ações, apaga as aposentadas e confere tudo lendo de volta.
 `rede-alta` só é criada depois que existir `logs-host_net.otel-infra*`.
+
+## Formato da mensagem
+
+O prefixo diz o tipo: `[CAIXA]`, `[SEGURANÇA]`, `[NEGÓCIO]` (erros de tela), `[OPERAÇÃO]`, `[APLICAÇÃO]`, `[SAÚDE]` (infraestrutura e o próprio monitoramento)
+e `[VIGIA]` (Support Analyst). Depois vêm o título, a hora em Brasília com o ambiente, "O que aconteceu" (com os números da regra),
+"Impacto", "O que fazer" e o motivo técnico. Regra, estado e horário saem uma vez só. Valores em reais usam separador de milhar (R$ 2.367,00).
+O "Normalizado" é uma linha com quanto tempo o problema durou; o poller guarda o início de cada alerta para calcular isso.
 
 ## Entrega no Telegram ("processado" não é "entregue")
 
@@ -56,11 +68,20 @@ O poller marca cada evento como `processed` e grava também **`delivery`**, que 
 Em PRD o `docker-compose.alerts.yml` força `OBS_ALERT_TELEGRAM_DRY_RUN=false`, por cima do `.env.alert-poller` do VPS.
 Até 2026-12-06 o env de PRD tinha nascido do exemplo antigo, em modo de teste: os alertas eram processados sem chegar a ninguém.
 
-Como conferir, sem SSH: no Discover do Kibana, índice `quiver-tap-alert-events`, filtre `delivery : "dry-run"` ou `not delivery : ("sent" or "heartbeat" or "deduped")`.
+Como conferir, sem SSH: no Discover do Kibana, busca **"Alertas enviados — PRD"** (sem o batimento, últimas 24 h, quebrada por `delivery`), ou filtre `delivery : "dry-run"` ou `not delivery : ("sent" or "heartbeat" or "deduped")`.
 No VPS (com autorização), o health do poller (`127.0.0.1:3098/health`) traz `telegramMode` (`live`, `dry-run` ou `off`). Em produção, o modo de teste deixa o status `degraded`.
 
 **Prova de entrega:** quando o Telegram passa a entregar (primeiro início ao vivo ou saída do modo de teste), o poller manda uma vez
 "Alertas no ar — Telegram ligado". O alerta só conta como no ar depois que alguém confirma que essa mensagem chegou.
+
+Só existe um poller: o contêiner `quiver-tap-alert-poller`. O compose da API fixa `KIBANA_ALERT_POLL_IN_API=false`, e o poller só marca
+um alerta como processado depois que o Elastic confirma a gravação, para que um segundo leitor não o envie de novo.
+
+## Monitor externo (GitHub Actions)
+
+O `[MONITOR EXTERNO]` roda no cron do GitHub Actions, que não garante horário: pode atrasar vários minutos ou pular execuções em horário de pico.
+Ele é o único aviso quando o VPS inteiro cai (Kibana e poller caem junto), então fica ligado, mas não serve para medir disponibilidade.
+Um serviço de uptime externo de verdade é decisão pendente (custo e conta nova).
 
 ## Crons do VPS
 
@@ -88,5 +109,6 @@ Campo numérico novo da trilha entra em `FUNCTIONAL_DASHBOARD_FIELDS` (`scripts/
 
 ## Buscas do Discover
 
-"Operação ao vivo" (6 abas) e "Trilha funcional — ações" ficam em `backend/scripts/obs/kibana-discover.ts`.
-O `kibana-dashboards-apply.ts` grava as duas antes dos dashboards, que usam a segunda.
+"Operação ao vivo" (6 abas), "Trilha funcional — ações" e "Alertas enviados" ficam em `backend/scripts/obs/kibana-discover.ts`.
+O `kibana-dashboards-apply.ts` grava as três antes dos dashboards, que usam a segunda. "Alertas enviados" usa uma data view própria
+sobre o índice de eventos de alerta, que o apply cria se faltar.

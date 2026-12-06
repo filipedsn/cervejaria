@@ -1,6 +1,7 @@
 import { addActionEntity, setActionLabel, type ActionScope } from './action-scope.js';
 import { ACTION_LABELS } from './field-dictionary.js';
 import { AREA_CATALOG, nomeDoObjeto } from './action-catalog-areas.js';
+import { reais } from './frases-operacao.js';
 
 /**
  * Catálogo das ações de negócio por rota (TAP-209): nome funcional (objeto.verbo),
@@ -87,8 +88,10 @@ function estacaoSpecs(estacao: 'cozinha' | 'bar'): Record<string, ActionSpec> {
   };
 }
 
-function numero(v: unknown): string {
-  return typeof v === 'number' ? v.toFixed(2) : String(v);
+/** Valor em reais (com separador de milhar); valor não numérico sai como veio. */
+function emReais(v: unknown): string {
+  const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+  return Number.isFinite(n) ? reais(n) : `R$ ${String(v)}`;
 }
 
 const CATALOG: Record<string, ActionSpec> = {
@@ -103,7 +106,7 @@ const CATALOG: Record<string, ActionSpec> = {
   'POST /api/operacao/caixa/abrir': {
     name: 'caixa.abrir',
     entities: [out('caixa_sessao', 'id'), inp('ponto_venda', 'pontoVendaId')],
-    describe: ({ input }) => `Caixa aberto com troco inicial de R$ ${numero(get(input, 'trocoInicial'))}`,
+    describe: ({ input }) => `Caixa aberto com troco inicial de ${emReais(get(input, 'trocoInicial'))}`,
   },
   'POST /api/operacao/caixa/fechar': { frase: 'fato',
     name: 'caixa.fechar',
@@ -129,6 +132,9 @@ const CATALOG: Record<string, ActionSpec> = {
   ...estacaoSpecs('cozinha'),
   ...estacaoSpecs('bar'),
 
+  // O handler também declara o nome (setActionName); no catálogo vale para a recusa antes do handler (ex.: 401).
+  'GET /api/operacao/comandas': { name: 'comanda.filtrar' },
+  'GET /api/operacao/comandas/:id': { name: 'comanda.consultar' },
   'POST /api/operacao/comandas': { frase: 'fato', name: 'comanda.abrir', entities: [out('comanda', 'id'), inp('ponto_venda', 'pontoVendaId')] },
   'POST /api/operacao/comandas/:id/pedidos': { frase: 'fato', name: 'comanda.lancar_itens', entities: [out('pedido', 'pedidos[].id')] },
   'POST /api/operacao/comandas/:id/pagamentos': { frase: 'fato', name: 'comanda.fechar', entities: [out('pedido', 'pedidos[].id')] },
@@ -200,10 +206,46 @@ const ERRO_TRADUZIDO: Record<string, string> = {
   'Forbidden': 'sem permissão',
 };
 
+const SESSAO_AUSENTE = 'sessão ausente ou expirada — faça login de novo';
+
+/**
+ * Recusas do @fastify/jwt (antes do handler), pelo código do erro. A mensagem original
+ * é em inglês ("No Authorization was found in request.cookies").
+ */
+export const ERRO_JWT_TRADUZIDO: Record<string, string> = {
+  FST_JWT_NO_AUTHORIZATION_IN_COOKIE: SESSAO_AUSENTE,
+  FST_JWT_NO_AUTHORIZATION_IN_HEADER: SESSAO_AUSENTE,
+  FST_JWT_AUTHORIZATION_TOKEN_EXPIRED: 'sessão expirada — faça login de novo',
+  FST_JWT_AUTHORIZATION_TOKEN_INVALID: 'sessão inválida (credencial adulterada ou de outro ambiente) — faça login de novo',
+  FST_JWT_AUTHORIZATION_TOKEN_UNTRUSTED: 'sessão não confiável (credencial revogada) — faça login de novo',
+  FAST_JWT_MISSING_SIGNATURE: 'sessão sem assinatura — recusada; faça login de novo',
+  FST_JWT_BAD_REQUEST: 'cabeçalho de autorização mal formado — faça login de novo',
+  FST_JWT_BAD_COOKIE_REQUEST: 'cookie de sessão ilegível — faça login de novo',
+};
+
+/** Mesmas recusas pela mensagem padrão do @fastify/jwt (quando o código do erro não chegou à ação). */
+const MENSAGEM_JWT: Array<[RegExp, string]> = [
+  [/^No Authorization was found in request\.(cookies|headers)$/, 'FST_JWT_NO_AUTHORIZATION_IN_COOKIE'],
+  [/^Authorization token expired$/, 'FST_JWT_AUTHORIZATION_TOKEN_EXPIRED'],
+  [/^Authorization token is invalid/, 'FST_JWT_AUTHORIZATION_TOKEN_INVALID'],
+  [/^Untrusted authorization token$/, 'FST_JWT_AUTHORIZATION_TOKEN_UNTRUSTED'],
+  [/^Unsigned authorization token$/, 'FAST_JWT_MISSING_SIGNATURE'],
+  [/^Format is Authorization: Bearer \[token\]$/, 'FST_JWT_BAD_REQUEST'],
+  [/^Cookie could not be parsed in request$/, 'FST_JWT_BAD_COOKIE_REQUEST'],
+];
+
+/** Motivo em português: código FST_JWT_* da ação, mensagem conhecida ou a própria mensagem. */
+export function motivoDoErro(erro: string, codigo?: unknown): string {
+  if (typeof codigo === 'string' && ERRO_JWT_TRADUZIDO[codigo]) return ERRO_JWT_TRADUZIDO[codigo];
+  const jwt = MENSAGEM_JWT.find(([re]) => re.test(erro));
+  if (jwt) return ERRO_JWT_TRADUZIDO[jwt[1]]!;
+  return ERRO_TRADUZIDO[erro] ?? erro;
+}
+
 /** Ação que não deu certo: o que foi tentado e o porquê (o erro que a tela mostrou). Vale também fora do catálogo. */
 function fraseDeErro(scope: ActionScope, erro: string, statusCode?: number): string {
   const acao = scope.name ? ACTION_LABELS[scope.name] ?? scope.name : undefined;
-  const motivo = ERRO_TRADUZIDO[erro] ?? erro;
+  const motivo = motivoDoErro(erro, scope.labels['app.erro.tipo']);
   const prefixo = statusCode !== undefined && statusCode >= 500 ? 'Falhou' : 'Recusado';
   return acao ? `${prefixo}: ${acao} · ${motivo}` : `${prefixo} · ${motivo}`;
 }

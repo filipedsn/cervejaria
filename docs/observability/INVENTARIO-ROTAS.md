@@ -52,7 +52,7 @@ Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de 
 | GET | `/api/cervejaria/configuracao-portal-categorias` | `configuracao.consultar_categorias_portal` | Consultou as categorias do portal | Configurações do portal | sempre | genérica (leitura) |
 | PUT | `/api/cervejaria/configuracao-portal-categorias` | `configuracao.alterar_categorias_portal` | Alterou as categorias do portal | Configurações do portal | sempre | catálogo |
 | GET | `/api/cervejaria/dashboard` | `dashboard.consultar_empresa` | Abriu o dashboard da empresa | Quadro | sempre | genérica (leitura) |
-| PATCH | `/api/cervejaria/operacao` | `configuracao.alterar_modo_operacao` | Alterou o modo de operação | Configurações da operação | sempre | catálogo |
+| PATCH | `/api/cervejaria/operacao` | `configuracao.alterar_modo_operacao` | Alterou as preferências da tela de comandas | Configurações da operação | sempre | catálogo |
 | GET | `/api/clientes` | `cliente.listar` | Listou clientes | Clientes | sempre | genérica (leitura) |
 | POST | `/api/clientes` | `cliente.criar` | Cadastrou cliente | Clientes | sempre | catálogo |
 | DELETE | `/api/clientes/:id` | `cliente.excluir` | Excluiu cliente | Clientes | sempre | catálogo |

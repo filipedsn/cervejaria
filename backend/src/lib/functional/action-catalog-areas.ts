@@ -1,4 +1,5 @@
 import type { ActionSpec } from './action-catalog.js';
+import { fraseOperacaoComandas } from './frases-operacao.js';
 
 /**
  * Catálogo das áreas fora do PDV de balcão (TAP-209): contas pendentes, venda avulsa,
@@ -142,7 +143,12 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
   'POST /api/cervejaria/branding/portal-background': { name: 'configuracao.enviar_fundo_portal', describe: fixo('Fundo do portal enviado') },
   'DELETE /api/cervejaria/branding/portal-background': { name: 'configuracao.remover_fundo_portal', describe: fixo('Fundo do portal removido') },
   'PATCH /api/cervejaria/chave-pix': { name: 'configuracao.alterar_chave_pix', describe: fixo('Chave PIX alterada') },
-  'PATCH /api/cervejaria/operacao': { name: 'configuracao.alterar_modo_operacao', describe: fixo('Modo de operação alterado') },
+  // Preferências da tela de comandas (indicadores, coluna única, alarme). O handler registra o
+  // fato com o valor anterior; o describe cobre o caso sem fato (só o valor novo, da entrada).
+  'PATCH /api/cervejaria/operacao': {
+    name: 'configuracao.alterar_modo_operacao',
+    describe: ({ input }) => fraseOperacaoComandas(input && typeof input === 'object' ? input as Record<string, unknown> : {}),
+  },
   'GET /api/cervejaria/configuracao-portal-categorias': { name: 'configuracao.consultar_categorias_portal' },
   'PUT /api/cervejaria/configuracao-portal-categorias': { name: 'configuracao.alterar_categorias_portal', describe: fixo('Categorias do portal alteradas') },
   'GET /api/cervejaria/configuracao-portal-alerta-balcao': { name: 'configuracao.consultar_alerta_balcao' },

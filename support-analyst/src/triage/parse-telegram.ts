@@ -1,3 +1,4 @@
+import { LEGACY_WATCH_PREFIX, WATCH_PREFIX } from '../notify/format.js';
 import type { AlertChannel, ParsedTelegramAlert } from './types.js';
 
 /** Strips Telegram HTML tags / entities enough to parse labels reliably. */
@@ -27,7 +28,8 @@ function detectChannel(plain: string): AlertChannel {
   const head = plain.slice(0, 40).toUpperCase();
   if (head.includes('[NEGÓCIO]') || head.includes('[NEGOCIO]')) return 'NEGOCIO';
   if (head.includes('[KIBANA]')) return 'KIBANA';
-  if (head.includes('[ANALISTA]')) return 'ANALISTA';
+  // [VIGIA] since TAP-209; [ANALISTA] in older messages. Both are the Support Analyst watch.
+  if (head.includes(WATCH_PREFIX) || head.includes(LEGACY_WATCH_PREFIX)) return 'ANALISTA';
   if (head.includes('[MONITOR EXTERNO]')) return 'MONITOR_EXTERNO';
   if (head.includes('[CAIXA]')) return 'CAIXA';
   return 'UNKNOWN';

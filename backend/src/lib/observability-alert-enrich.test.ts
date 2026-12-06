@@ -57,10 +57,10 @@ describe('observability alert enrich', () => {
       actorType: 'anonymous',
       httpRoute: '/api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda',
     });
-    assert.equal(label, 'Cliente do portal PDV (nao identificado)');
+    assert.equal(label, 'Cliente do portal PDV (não identificado)');
   });
 
-  it('builds 401 surge cenario with empresa, funcionalidade and API reason', () => {
+  it('builds 401 surge cenário with empresa, funcionalidade and API reason', () => {
     const logs = Array.from({ length: 3 }, () =>
       parseAuditLogSource({
         attributes: {
@@ -87,10 +87,10 @@ describe('observability alert enrich', () => {
     assert.match(cenario, /Churrasquinho Do Thiago/);
     assert.match(cenario, /comanda\/cardapio/i);
     assert.match(cenario, /Sessão expirada/);
-    assert.match(cenario, /Nao indica necessariamente ataque/);
+    assert.match(cenario, /Não indica necessariamente ataque/);
   });
 
-  it('enrich context for 401-surge exposes empresa, usuario, operacao and cenario', () => {
+  it('enrich context for 401-surge exposes empresa, usuário, operação and cenário', () => {
     const log = parseAuditLogSource({
       attributes: {
         'event.action': 'http.get',
@@ -115,10 +115,10 @@ describe('observability alert enrich', () => {
 
     assert.ok(ctx);
     assert.equal(ctx?.empresa, 'Churrasquinho Do Thiago');
-    assert.equal(ctx?.usuario, 'Cliente do portal PDV (nao identificado)');
+    assert.equal(ctx?.usuario, 'Cliente do portal PDV (não identificado)');
     assert.equal(ctx?.operacao, 'Consultar comanda/cardapio do cliente (portal PDV)');
     assert.equal(ctx?.errorDescription, 'Comanda encerrada. Identifique-se novamente.');
-    assert.match(ctx?.cenario ?? '', /comanda nao esta mais aberta/i);
+    assert.match(ctx?.cenario ?? '', /comanda não está mais aberta/i);
     assert.ok(ctx?.technicalDetails?.some((line) => line.includes('Erro da API')));
   });
 
@@ -142,7 +142,7 @@ describe('observability alert enrich', () => {
     assert.equal(formatUsuario(log), 'Thiago Silva (thiago@example.test)');
   });
 
-  it('builds ui.error network cenario with empresa, funcionalidade and no restart instruction', () => {
+  it('builds ui.error network cenário with empresa, funcionalidade and no restart instruction', () => {
     const log = parseAuditLogSource({
       attributes: {
         'event.action': 'ui.error',
@@ -169,12 +169,12 @@ describe('observability alert enrich', () => {
     assert.match(cenario, /O atendente Thiago Silva/);
     assert.match(cenario, /Churrasquinho Do Thiago/);
     assert.match(cenario, /Detalhe da comanda/i);
-    assert.match(cenario, /navegador nao conseguiu falar com o servidor/i);
-    assert.match(cenario, /Nao prova que a API caiu/i);
+    assert.match(cenario, /navegador não conseguiu falar com o servidor/i);
+    assert.match(cenario, /Não prova que a API caiu/i);
     assert.doesNotMatch(cenario, /Execute npm run restart/i);
   });
 
-  it('enrich context for ui-error exposes empresa, usuario, funcionalidade and cenario', () => {
+  it('enrich context for ui-error exposes empresa, usuário, funcionalidade and cenário', () => {
     const log = parseAuditLogSource({
       attributes: {
         'event.action': 'ui.error',
@@ -201,12 +201,12 @@ describe('observability alert enrich', () => {
     assert.ok(ctx);
     assert.equal(ctx?.empresa, 'Churrasquinho Do Thiago');
     assert.equal(ctx?.usuario, 'Thiago Silva');
-    assert.equal(ctx?.operacao, 'Detalhe da comanda (Operacao)');
-    assert.match(ctx?.cenario ?? '', /navegador nao conseguiu falar com o servidor/i);
+    assert.equal(ctx?.operacao, 'Detalhe da comanda (Operação)');
+    assert.match(ctx?.cenario ?? '', /navegador não conseguiu falar com o servidor/i);
     assert.doesNotMatch(ctx?.cenario ?? '', /Execute npm run restart/i);
   });
 
-  it('ui.error cenario prefers metadata.kind/feature/operation/scenario', () => {
+  it('ui.error cenário prefers metadata.kind/feature/operation/scenario', () => {
     const log = parseAuditLogSource({
       attributes: {
         'event.action': 'ui.error',
@@ -228,10 +228,10 @@ describe('observability alert enrich', () => {
 
     assert.match(cenario, /O atendente Thiago Silva/);
     assert.match(cenario, /Detalhe da comanda/i);
-    assert.match(cenario, /navegador nao conseguiu falar com o servidor/i);
+    assert.match(cenario, /navegador não conseguiu falar com o servidor/i);
   });
 
-  it('cenario e detalhamento trazem comanda, intencao, itens e IDs; stack fica por ultimo', () => {
+  it('cenário e detalhamento trazem comanda, intencao, itens e IDs; stack fica por último', () => {
     const log = parseAuditLogSource({
       '@timestamp': '2026-11-06T22:10:00.000Z',
       attributes: {
@@ -265,7 +265,7 @@ describe('observability alert enrich', () => {
     assert.match(cenario, /na Comanda #42 · Mesa 3/);
     assert.match(cenario, /Churrasquinho Do Thiago/);
     assert.match(cenario, /Não foi possível falar com o servidor/);
-    assert.match(cenario, /navegador nao conseguiu falar com o servidor/i);
+    assert.match(cenario, /navegador não conseguiu falar com o servidor/i);
 
     const ctx = buildEnrichedContextFromLogs(payload, [log]);
     const details = ctx?.technicalDetails ?? [];

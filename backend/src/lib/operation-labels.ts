@@ -8,7 +8,7 @@ const OPERATION_LABELS: Record<string, string> = {
   'transacao.comanda_fechada': 'Fechar comanda',
   'transacao.comanda_cancelada': 'Cancelar comanda',
   'transacao.evento_criado': 'Criar evento',
-  'transacao.evento_sessao_iniciada': 'Iniciar sessao do evento',
+  'transacao.evento_sessao_iniciada': 'Iniciar sessão do evento',
   'transacao.evento_atualizado': 'Atualizar evento',
   'transacao.evento_fechado': 'Encerrar evento',
   'transacao.evento_reaberto': 'Reabrir evento',
@@ -17,14 +17,14 @@ const OPERATION_LABELS: Record<string, string> = {
   'transacao.tap_chope_posicionado': 'Posicionar chope no tap',
   'transacao.tap_chope_removido': 'Remover chope do tap',
   'transacao.tap_ativo_alterado': 'Alterar tap ativo',
-  'transacao.operacao_caixa_aberto': 'Abrir caixa do operacao',
-  'transacao.operacao_caixa_movimento': 'Movimentar caixa do operacao',
-  'transacao.operacao_caixa_fechado': 'Fechar caixa do operacao',
-  'transacao.operacao_comanda_criada': 'Abrir comanda do operacao',
-  'transacao.operacao_comanda_fechada': 'Fechar comanda do operacao',
-  'transacao.operacao_comanda_cancelada': 'Cancelar comanda do operacao',
-  'transacao.operacao_pedido_criado': 'Criar pedido no operacao',
-  'transacao.operacao_pagamento_registrado': 'Registrar pagamento no operacao',
+  'transacao.operacao_caixa_aberto': 'Abrir caixa do operação',
+  'transacao.operacao_caixa_movimento': 'Movimentar caixa do operação',
+  'transacao.operacao_caixa_fechado': 'Fechar caixa do operação',
+  'transacao.operacao_comanda_criada': 'Abrir comanda do operação',
+  'transacao.operacao_comanda_fechada': 'Fechar comanda do operação',
+  'transacao.operacao_comanda_cancelada': 'Cancelar comanda do operação',
+  'transacao.operacao_pedido_criado': 'Criar pedido no operação',
+  'transacao.operacao_pagamento_registrado': 'Registrar pagamento no operação',
   'transacao.operacao_comanda_grupo_fechado': 'Fechar grupo de comandas',
   'transacao.operacao_pedido_cozinha': 'Atualizar pedido da cozinha',
   'transacao.operacao_estoque_movimento': 'Movimentar estoque',
@@ -33,8 +33,8 @@ const OPERATION_LABELS: Record<string, string> = {
   'transacao.portal_pedido_criado': 'Criar pedido pelo portal',
   'transacao.portal_pedido_recusado': 'Recusar pedido do portal',
   'ui.error': 'Erro na tela do app',
-  'ui.click': 'Acao na tela',
-  'ui.page_view': 'Abrir pagina',
+  'ui.click': 'Ação na tela',
+  'ui.page_view': 'Abrir página',
 };
 
 function humanizeActionToken(token: string): string {
@@ -57,13 +57,13 @@ export function resolveRouteOperationLabel(route?: string, method?: string): str
       : 'Atualizar comanda do cliente (portal PDV)';
   }
   if (r.includes('/api/public/') && r.includes('/cardapio')) {
-    return 'Consultar cardapio publico';
+    return 'Consultar cardapio público';
   }
   if (r === '/api/auth/login' || r.endsWith('/api/auth/login')) {
     return 'Login';
   }
   if (r === '/api/auth/me' || r.endsWith('/api/auth/me')) {
-    return 'Verificar sessao';
+    return 'Verificar sessão';
   }
   return undefined;
 }
@@ -96,16 +96,16 @@ export function resolveUiFeatureLabel(path?: string): string | undefined {
     '/': 'Inicio',
     '/login': 'Login',
     '/operacao': 'Operacao',
-    '/operacao/comandas': 'Lista de comandas (Operacao)',
-    '/operacao/comandas/nova': 'Nova comanda (Operacao)',
-    '/operacao/comandas/:id': 'Detalhe da comanda (Operacao)',
-    '/operacao/caixa': 'Caixa (Operacao)',
-    '/operacao/cozinha': 'Cozinha (Operacao)',
-    '/operacao/estoque': 'Estoque (Operacao)',
-    '/operacao/catalogo': 'Catalogo (Operacao)',
-    '/operacao/venda-avulsa': 'Venda avulsa (Operacao)',
-    '/operacao/contas-pendentes': 'Contas pendentes (Operacao)',
-    '/operacao/dashboard': 'Dashboard (Operacao)',
+    '/operacao/comandas': 'Lista de comandas (Operação)',
+    '/operacao/comandas/nova': 'Nova comanda (Operação)',
+    '/operacao/comandas/:id': 'Detalhe da comanda (Operação)',
+    '/operacao/caixa': 'Caixa (Operação)',
+    '/operacao/cozinha': 'Cozinha (Operação)',
+    '/operacao/estoque': 'Estoque (Operação)',
+    '/operacao/catalogo': 'Catalogo (Operação)',
+    '/operacao/venda-avulsa': 'Venda avulsa (Operação)',
+    '/operacao/contas-pendentes': 'Contas pendentes (Operação)',
+    '/operacao/dashboard': 'Dashboard (Operação)',
     '/comandas': 'Lista de comandas',
     '/comandas/:id': 'Detalhe da comanda',
     '/caixa': 'Caixa',
@@ -121,10 +121,10 @@ export function resolveUiFeatureLabel(path?: string): string | undefined {
 
   if (exact[p]) return exact[p];
 
-  if (p.startsWith('/operacao/comandas/')) return 'Detalhe da comanda (Operacao)';
+  if (p.startsWith('/operacao/comandas/')) return 'Detalhe da comanda (Operação)';
   if (p.startsWith('/operacao/')) {
     const rest = p.replace('/operacao/', '').split('/')[0] ?? '';
-    if (rest) return `${humanizeActionToken(rest)} (Operacao)`;
+    if (rest) return `${humanizeActionToken(rest)} (Operação)`;
     return 'Operacao';
   }
   if (p.startsWith('/portal') || p.includes('/p/')) return 'Portal do cliente';
@@ -155,7 +155,7 @@ export function resolveOperationLabel(
   }
 
   if (key?.startsWith('http.')) {
-    return `Requisicao HTTP (${key.replace('http.', '')})`;
+    return `Requisição HTTP (${key.replace('http.', '')})`;
   }
 
   if (key) return humanizeActionToken(key.replace(/\./g, '_'));
@@ -163,7 +163,7 @@ export function resolveOperationLabel(
   const msg = fallbackMessage?.trim();
   if (msg) return msg.length > 80 ? `${msg.slice(0, 77)}...` : msg;
 
-  return 'Nao identificada';
+  return 'Não identificada';
 }
 
 export function slugToDisplayName(slug?: string): string | undefined {

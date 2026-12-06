@@ -336,7 +336,7 @@ export function formatUsuario(log: ParsedLog): string | undefined {
 
   const publicRoute = log.httpRoute?.includes('/api/public/') ?? false;
   if ((log.actorType === 'anonymous' || !log.actorType) && publicRoute) {
-    return 'Cliente do portal PDV (nao identificado)';
+    return 'Cliente do portal PDV (não identificado)';
   }
 
   if (log.actorId) {
@@ -349,27 +349,27 @@ export function formatUsuario(log: ParsedLog): string | undefined {
 
 function interpret401Reason(apiError?: string): { short: string; causes: string; includesAttackNote: boolean } {
   const err = (apiError ?? '').toLowerCase();
-  if (err.includes('sessão expirada') || err.includes('sessao expirada')) {
+  if (err.includes('sessão expirada') || err.includes('sessão expirada')) {
     return {
-      short: 'estava sem sessao valida (cookie ausente ou expirado)',
+      short: 'estava sem sessão valida (cookie ausente ou expirado)',
       causes:
-        'Possiveis causas: sessao expirou, cookie limpo, ou aba aberta apos logout.',
+        'Possíveis causas: sessão expirou, cookie limpo, ou aba aberta após logout.',
       includesAttackNote: false,
     };
   }
   if (err.includes('comanda encerrada')) {
     return {
-      short: 'a comanda nao esta mais aberta',
+      short: 'a comanda não está mais aberta',
       causes:
-        'Possiveis causas: comanda ja foi encerrada/fechada ou o turno/caixa fechou.',
+        'Possíveis causas: comanda já foi encerrada/fechada ou o turno/caixa fechou.',
       includesAttackNote: false,
     };
   }
-  if (err.includes('sessão inválida') || err.includes('sessao invalida') || err.includes('sessão inválida')) {
+  if (err.includes('sessão inválida') || err.includes('sessão inválida') || err.includes('sessão inválida')) {
     return {
-      short: 'a sessao foi rejeitada (token invalido)',
+      short: 'a sessão foi rejeitada (token inválido)',
       causes:
-        'Possiveis causas: cookie adulterado, chave JWT trocada apos deploy, ou sessao de outro ambiente.',
+        'Possíveis causas: cookie adulterado, chave JWT trocada após deploy, ou sessão de outro ambiente.',
       includesAttackNote: false,
     };
   }
@@ -377,14 +377,14 @@ function interpret401Reason(apiError?: string): { short: string; causes: string;
     return {
       short: `a API recusou com "${apiError}"`,
       causes:
-        'Possiveis causas: sessao expirada, comanda encerrada, turno fechado ou tentativa invalida. Nao indica necessariamente ataque.',
+        'Possíveis causas: sessão expirada, comanda encerrada, turno fechado ou tentativa inválida. Não indica necessariamente ataque.',
       includesAttackNote: true,
     };
   }
   return {
     short: 'o acesso veio sem autorizacao valida',
     causes:
-      'Possiveis causas: sessao expirada, comanda encerrada, turno fechado ou tentativa invalida. Nao indica necessariamente ataque.',
+      'Possíveis causas: sessão expirada, comanda encerrada, turno fechado ou tentativa inválida. Não indica necessariamente ataque.',
     includesAttackNote: true,
   };
 }
@@ -454,12 +454,12 @@ export function build401Cenario(
 
   const slug =
     dominantValue(set.map((row) => row.cervejariaSlug)) ?? primary.cervejariaSlug;
-  const empresa = slugToDisplayName(slug) ?? slug ?? 'empresa nao identificada';
+  const empresa = slugToDisplayName(slug) ?? slug ?? 'empresa não identificada';
   const dominantError =
     dominantValue(set.map((row) => extractResponseErrorMessage(row.metadata))) ??
     extractResponseErrorMessage(primary.metadata);
   const interp = interpret401Reason(dominantError);
-  const usuario = formatUsuario(primary) ?? 'usuario nao identificado';
+  const usuario = formatUsuario(primary) ?? 'usuário não identificado';
   const operacao = resolveOperacao(primary).toLowerCase();
 
   const parts = [
@@ -471,15 +471,15 @@ export function build401Cenario(
   }
   parts.push(interp.causes);
   if (!interp.includesAttackNote) {
-    parts.push('Nao indica necessariamente ataque.');
+    parts.push('Não indica necessariamente ataque.');
   }
   return parts.join(' ');
 }
 
 function buildGenericCenario(log: ParsedLog, payload: KibanaAlertPayload): string {
   const empresa =
-    slugToDisplayName(log.cervejariaSlug) ?? log.cervejariaSlug ?? 'empresa nao identificada';
-  const usuario = formatUsuario(log) ?? 'usuario nao identificado';
+    slugToDisplayName(log.cervejariaSlug) ?? log.cervejariaSlug ?? 'empresa não identificada';
+  const usuario = formatUsuario(log) ?? 'usuário não identificado';
   const operacao = resolveOperacao(log);
   const apiError = extractResponseErrorMessage(log.metadata);
   const detail = apiError ?? log.message.trim() ?? payload.reason?.trim() ?? 'falha sem detalhe';
@@ -510,7 +510,7 @@ function classifyUiErrorKind(log: ParsedLog): 'network' | 'server_unavailable' |
   const text = normalizeUiErrorText(log);
   if (
     text.includes('servidor indispon') ||
-    text.includes('nao foi possivel falar com o servidor') ||
+    text.includes('não foi possível falar com o servidor') ||
     text.includes('não foi possível falar com o servidor') ||
     text.includes('failed to fetch') ||
     text.includes('networkerror') ||
@@ -572,8 +572,8 @@ function sanitizeUiErrorDetail(text: string): string {
  */
 export function buildUiErrorCenario(log: ParsedLog, payload: KibanaAlertPayload): string {
   const empresa =
-    slugToDisplayName(log.cervejariaSlug) ?? log.cervejariaSlug ?? 'empresa nao identificada';
-  const usuario = formatUsuario(log) ?? 'atendente nao identificado';
+    slugToDisplayName(log.cervejariaSlug) ?? log.cervejariaSlug ?? 'empresa não identificada';
+  const usuario = formatUsuario(log) ?? 'atendente não identificado';
   const funcionalidade = resolveOperacao(log);
   const kind = classifyUiErrorKind(log);
   const intent = functionalIntentSummary(log);
@@ -602,14 +602,14 @@ export function buildUiErrorCenario(log: ParsedLog, payload: KibanaAlertPayload)
 
   if (kind === 'network') {
     return (
-      `${head} O navegador nao conseguiu falar com o servidor (rede no dispositivo ou caminho ate a API). ` +
-      `Nao prova que a API caiu; se so este alerta disparou, trate como problema pontual do usuario/rede.`
+      `${head} O navegador não conseguiu falar com o servidor (rede no dispositivo ou caminho até a API). ` +
+      `Não prova que a API caiu; se só este alerta disparou, trate como problema pontual do usuário/rede.`
     );
   }
   if (kind === 'server_unavailable') {
     return (
-      `${head} O servidor respondeu indisponivel (502/503 ou equivalente). ` +
-      `Verifique saude da API/site publico e deploys recentes.`
+      `${head} O servidor respondeu indisponível (502/503 ou equivalente). ` +
+      `Verifique saúde da API/site público e deploys recentes.`
     );
   }
   if (kind === 'ui_bug') {
@@ -621,7 +621,7 @@ export function buildUiErrorCenario(log: ParsedLog, payload: KibanaAlertPayload)
 const CONTEXT_LABELS: Record<string, string> = {
   tela: 'Tela',
   comandaId: 'Comanda ID',
-  comandaNumero: 'Comanda numero',
+  comandaNumero: 'Comanda número',
   comandaTipo: 'Comanda tipo',
   comandaIdentificador: 'Mesa/ficha',
   comandaStatus: 'Comanda status',
@@ -701,7 +701,7 @@ function appendMetadataDetails(lines: string[], metadata?: Record<string, unknow
   if (error && error !== apiError) pushLine(lines, 'Erro registrado', error);
 
   const tipo = asString(metadata.tipo);
-  if (tipo) pushLine(lines, 'Tipo transacao', tipo);
+  if (tipo) pushLine(lines, 'Tipo transação', tipo);
 
   const businessKeys = [
     'comandaId',
@@ -762,7 +762,7 @@ export function buildTechnicalDetailsFromLog(
   const lines: string[] = buildFunctionalDetails(log);
 
   pushLine(lines, 'Mensagem do log', log.message);
-  pushLine(lines, 'Acao tecnica', log.eventAction);
+  pushLine(lines, 'Ação técnica', log.eventAction);
   pushLine(lines, 'Resultado', log.eventOutcome);
   pushLine(lines, 'Categoria', log.eventCategory);
 
@@ -816,7 +816,7 @@ export function buildTechnicalDetailsFromLog(
   appendMetadataDetails(lines, log.metadata);
 
   if (log.transacaoPayload != null) {
-    pushLine(lines, 'Payload transacao', formatJsonValue(log.transacaoPayload));
+    pushLine(lines, 'Payload transação', formatJsonValue(log.transacaoPayload));
   }
 
   pushLine(lines, 'Trace ID', log.traceId);
@@ -824,7 +824,7 @@ export function buildTechnicalDetailsFromLog(
   pushLine(lines, 'Servico', log.serviceName);
 
   const logTimeBr = formatTimestampBr(log.timestamp);
-  if (logTimeBr) pushLine(lines, 'Horario do log', `${logTimeBr} (Brasilia)`);
+  if (logTimeBr) pushLine(lines, 'Horário do log', `${logTimeBr} (Brasília)`);
 
   const alertReason = payload.reason?.trim();
   if (alertReason && alertReason !== log.message.trim()) {
@@ -851,7 +851,7 @@ function buildTechnicalDetailsFromPayload(payload: KibanaAlertPayload): string[]
   const raw = payload.raw;
   if (raw && typeof raw === 'object') {
     const ts = formatTimestampBr(normalizeTimestamp((raw as Record<string, unknown>)['@timestamp']));
-    if (ts) pushLine(lines, 'Horario do alerta', `${ts} (Brasilia)`);
+    if (ts) pushLine(lines, 'Horário do alerta', `${ts} (Brasília)`);
   }
 
   return lines;

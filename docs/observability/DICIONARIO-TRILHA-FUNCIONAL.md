@@ -38,7 +38,7 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 | **Ação** | `attributes.app.action.name` | Código da ação no formato objeto.verbo. A tradução de cada código está na tabela de ações do dicionário. | Sempre. | `comanda.lancar_itens` |  |
 | **Resultado** | `attributes.app.action.result` | accepted = deu certo; rejected = recusada por regra de negócio ou validação (HTTP 4xx); error = falha do sistema (HTTP 5xx). | Sempre. | `accepted` |  |
 | **Duração (ms)** | `attributes.app.action.duration_ms` | Tempo da requisição em milissegundos. | Sempre. | `84` |  |
-| **Id da ação** | `attributes.app.action.id` | Identificador único da ação (correlation id). Liga o documento aos logs técnicos e ao trace. | Sempre. |  |  |
+| **Id da ação** | `attributes.app.action.id` | Identificador único da ação, gerado no servidor a cada requisição (requisição repetida pelo cliente ganha outro id). Para ligar aos logs técnicos e ao trace, use a Correlação. | Sempre. |  |  |
 | **Tela** | `attributes.ui.screen` | Tela do sistema em que a ação foi feita. | Quando a rota tem tela conhecida. | `Nova comanda` |  |
 | **Atualização automática** | `attributes.app.consulta.automatica` | true quando a ação é uma consulta que a tela repete sozinha (fila da cozinha, ranking, portal do cliente). Só a primeira de cada 10 min por pessoa e rota vira documento. | Consultas de atualização automática. | `true` |  |
 | **Repetições omitidas** | `attributes.app.consulta.omitidas` | Quantas consultas automáticas iguais (mesma pessoa, empresa e rota) aconteceram desde o documento anterior e não foram registradas. | Consultas de atualização automática. | `19` |  |
@@ -113,6 +113,9 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 |---|---|---|---|---|---|
 | **Tempo de preparo (min)** | `attributes.app.pedido.tempo_preparo_min` | Minutos entre o pedido chegar na cozinha/bar e ficar pronto (ou ser entregue, quando a estação não marca pronto). Alimenta o alerta de cozinha/bar atrasado. | Avançar pedido para pronto ou entregue. | `18` |  |
 | **Diferença no fechamento (R$)** | `attributes.app.caixa.divergencia` | Soma das diferenças (sem sinal) entre o contado e o esperado em dinheiro, Pix, débito e crédito. Alimenta o alerta de caixa fechado com diferença. | Fechar caixa. | `2.5` |  |
+| **Esperado no fechamento (R$)** | `attributes.app.caixa.esperado` | Total que o sistema esperava no fechamento: dinheiro na gaveta (troco + vendas em dinheiro + suprimentos − sangrias) mais Pix, débito e crédito. | Fechar caixa. | `1480` |  |
+| **Contado no fechamento (R$)** | `attributes.app.caixa.contado` | Soma do que foi informado como contado em dinheiro, Pix, débito e crédito ao fechar o caixa. | Fechar caixa. | `1400` |  |
+| **Fechado sem contagem** | `attributes.app.caixa.sem_contagem` | true quando os quatro valores contados vieram zerados e havia valor esperado: ninguém contou o caixa. Nesse caso a diferença não é falta de dinheiro. | Fechar caixa. | `true` |  |
 
 ### Login e senha
 
@@ -120,7 +123,10 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 |---|---|---|---|---|---|
 | **Resultado do login** | `attributes.app.login.resultado` | entrou ou recusado. | Login. | `recusado` |  |
 | **Motivo da recusa do login** | `attributes.app.login.motivo` | e-mail ou senha não conferem, ou empresa inativa. A tela mostra a mesma mensagem genérica. | Login recusado. |  |  |
-| **E-mail digitado** | `attributes.app.login.email` | E-mail digitado no login recusado ou no esqueci a senha (pode não existir no cadastro). | Login recusado e esqueci a senha. |  | sim |
+| **E-mail digitado** | `attributes.app.login.email` | E-mail digitado no esqueci a senha (pode não existir no cadastro). No login recusado não é gravado: veja E-mail mascarado e Hash do e-mail. | Esqueci a senha. |  | sim |
+| **E-mail mascarado** | `attributes.app.login.email_mascarado` | E-mail digitado no login recusado, mascarado (primeira letra do nome e do domínio). Pode ser de outra pessoa, por isso não vai inteiro. | Login recusado. | `f***@e***.com` |  |
+| **Hash do e-mail** | `attributes.app.login.email_hash` | Hash curto (SHA-256, 12 caracteres) do e-mail digitado no login recusado, em minúsculas. Igual em tentativas com o mesmo e-mail: serve para ver tentativas repetidas. | Login recusado. | `3f2a9c0b1d4e` |  |
+| **Sessão no logout** | `attributes.app.logout.sessao` | ativa = saiu com a sessão válida; expirada = sessão já vencida, mas a assinatura confere e o autor foi identificado; ausente = sem sessão válida (autor desconhecido). | Sair do sistema. | `expirada` |  |
 | **E-mail cadastrado** | `attributes.app.senha.usuario_encontrado` | true quando o e-mail do esqueci a senha pertence a um usuário. A tela responde igual nos dois casos. | Esqueci a senha. |  |  |
 | **Link enviado** | `attributes.app.senha.email_enviado` | true quando o e-mail com o link de redefinição saiu; false quando o envio falhou. | Esqueci a senha com e-mail cadastrado. |  |  |
 
@@ -150,7 +156,7 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 | **Método HTTP** | `attributes.http.request.method` | GET, POST, PUT, PATCH ou DELETE. | Sempre. |  |  |
 | **Rota** | `attributes.http.route` | Rota da API com parâmetros, por exemplo /api/operacao/comandas/:id/pedidos. | Sempre. |  |  |
 | **Status HTTP** | `attributes.http.response.status_code` | Código HTTP da resposta (200, 201, 400, 409, 500…). | Sempre. |  |  |
-| **Correlação** | `attributes.correlationId` | Id da requisição que liga este documento aos logs técnicos, ao trace e à auditoria. Igual ao Id da ação. | Sempre. |  |  |
+| **Correlação** | `attributes.correlationId` | Id de correlação enviado pela tela (ou gerado no servidor) que liga este documento aos logs técnicos, ao trace e à auditoria. Requisição repetida com o mesmo id aparece em mais de uma ação. | Sempre. |  |  |
 | **Trace** | `attributes.trace_id` | Id do trace no APM, para abrir a requisição completa. | Quando há trace ativo. |  |  |
 | **Id do evento** | `attributes.event.id` | Identificador único do documento. Para ligar com logs e trace use o Id da ação. | Sempre. |  |  |
 | **Tipo de evento** | `attributes.event.action` | Sempre functional.action neste índice (padrão ECS). | Sempre. |  |  |
@@ -299,7 +305,7 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `configuracao.alterar_categorias_portal` | Alterou as categorias do portal |
 | `configuracao.alterar_chave_pix` | Alterou a chave PIX |
 | `configuracao.alterar_marca` | Alterou a marca (cores e textos) |
-| `configuracao.alterar_modo_operacao` | Alterou o modo de operação |
+| `configuracao.alterar_modo_operacao` | Alterou as preferências da tela de comandas |
 | `configuracao.alterar_modulos` | Alterou módulos da operação |
 | `configuracao.alterar_operacao` | Alterou as configurações da operação |
 | `configuracao.consultar_alerta_balcao` | Consultou o alerta de balcão do portal |

@@ -12,7 +12,7 @@ import {
 import { formatCaixaMovimento, parseAlertRows, ruleBaseName, rowDetailLines } from './observability-alert-rows.js';
 
 const TELEGRAM_MAX_CHARS = 4000;
-const MISSING = 'Nao identificado';
+const MISSING = 'Não identificado';
 const TELEGRAM_ALLOWED_TAGS = ['b', 'i', 'code', 'pre', 'a'];
 
 /** Cuts Telegram HTML without leaving a partial tag/entity and closes open tags. */
@@ -58,6 +58,9 @@ function appendTechnicalSection(lines: string[], title: string, details: string[
   lines.push('', `<b>${title}:</b>`, escapeHtml(formatTechnicalBlock(details)));
 }
 
+/** Linhas técnicas que já aparecem no cabeçalho (regra, estado, horário) não se repetem no corpo. */
+const REPEATED_HEADER_LINE = /^(Regra|Estado|Hor[aá]rio do alerta|Motivo do alerta):/i;
+
 function operationalEmoji(severity: ReturnType<typeof resolveAlertCopy>['severity'], isRecovered: boolean): string {
   if (isRecovered) return '✅';
   if (severity === 'critical') return '🚨';
@@ -80,8 +83,8 @@ function formatOperationalTelegram(payload: KibanaAlertPayload): string {
   const headline = state.isRecovered
     ? `${emoji} RECUPERADO — ${escapeHtml(ctx.operacao ?? copy.title)}`
     : negocio
-      ? `${emoji} AVISO DE OPERACAO`
-      : `${emoji} ERRO NA OPERACAO`;
+      ? `${emoji} AVISO DE OPERAÇÃO`
+      : `${emoji} ERRO NA OPERAÇÃO`;
 
   const cenario = fieldOrMissing(ctx.cenario ?? ctx.errorDescription ?? payload.reason);
   const lines: string[] = [headline, ''];
@@ -90,36 +93,30 @@ function formatOperationalTelegram(payload: KibanaAlertPayload): string {
     lines.push(
       `<b>Empresa:</b> ${escapeHtml(fieldOrMissing(ctx.empresa))}`,
       `<b>Funcionalidade:</b> ${escapeHtml(fieldOrMissing(ctx.operacao))}`,
-      `<b>Usuario:</b> ${escapeHtml(fieldOrMissing(ctx.usuario))}`,
-      `<b>Cenario:</b> ${escapeHtml(cenario)}`,
+      `<b>Usuário:</b> ${escapeHtml(fieldOrMissing(ctx.usuario))}`,
+      `<b>Cenário:</b> ${escapeHtml(cenario)}`,
     );
     appendTechnicalSection(
       lines,
       'Detalhamento',
-      ctx.technicalDetails ?? buildInfraTechnicalDetails(payload),
+      (ctx.technicalDetails ?? buildInfraTechnicalDetails(payload)).filter((line) => !REPEATED_HEADER_LINE.test(line)),
     );
   } else {
     lines.push(
       `<b>Empresa:</b> ${escapeHtml(fieldOrMissing(ctx.empresa))}`,
       `<b>Funcionalidade:</b> ${escapeHtml(fieldOrMissing(ctx.operacao))}`,
-      `<b>Cenario:</b> ${escapeHtml(cenario)}`,
+      `<b>Cenário:</b> ${escapeHtml(cenario)}`,
       `<b>Detalhamento:</b> ${escapeHtml(
         cenario !== MISSING
-          ? `${cenario} — voltou ao normal. Confira se a operacao concluiu corretamente no app.`
-          : 'O monitoramento indica que a condicao normalizou. Confira se a operacao concluiu corretamente no app.',
+          ? `${cenario} — voltou ao normal. Confira se a operação concluiu corretamente no app.`
+          : 'O monitoramento indica que a condição normalizou. Confira se a operação concluiu corretamente no app.',
       )}`,
     );
   }
 
-  lines.push('', `Estado: ${escapeHtml(state.label)} | Ambiente: ${escapeHtml(env)}`);
-
-  if (sections.timestampBr) {
-    lines.push(`Horario: ${escapeHtml(sections.timestampBr)} (Brasilia)`);
-  }
-
-  if (payload.ruleName) {
-    lines.push(`Regra: <code>${escapeHtml(payload.ruleName)}</code>`);
-  }
+  const raw = payload.raw && typeof payload.raw === 'object' ? (payload.raw as Record<string, unknown>) : {};
+  const duracao = state.isRecovered ? formatDuration(payload.activeSince, raw['@timestamp']) : undefined;
+  lines.push('', escapeHtml([sections.timestampBr, env, duracao].filter(Boolean).join(' · ')));
 
   if (sections.viewInAppUrl) {
     lines.push('', `<a href="${escapeHtml(sections.viewInAppUrl)}">Abrir no Kibana</a>`);
@@ -128,76 +125,72 @@ function formatOperationalTelegram(payload: KibanaAlertPayload): string {
   return lines.join('\n');
 }
 
+/** "durou cerca de 4 min" a partir do início guardado pelo poller. */
+export function formatDuration(activeSince?: string, endedAt?: unknown): string | undefined {
+  if (!activeSince) return undefined;
+  const start = Date.parse(activeSince);
+  const end = typeof endedAt === 'string' || typeof endedAt === 'number' ? new Date(endedAt).getTime() : Date.now();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return undefined;
+  const min = Math.max(1, Math.round((end - start) / 60_000));
+  if (min < 60) return `durou cerca de ${min} min`;
+  const h = Math.floor(min / 60);
+  const rest = min % 60;
+  return `durou cerca de ${h} h${rest ? ` ${rest} min` : ''}`;
+}
+
+/** Linhas técnicas que já aparecem no cabeçalho (regra, estado, horário) não se repetem no corpo. */
+
 function formatInfraTelegram(payload: KibanaAlertPayload): string {
   const sections = buildObservabilityAlertSections(payload);
   const copy = resolveAlertCopy(payload.ruleName);
   const state = formatAlertStateLabel(payload.alertState);
+  const raw = payload.raw && typeof payload.raw === 'object' ? (payload.raw as Record<string, unknown>) : {};
+  const when = [sections.timestampBr, sections.environment].filter(Boolean).join(' · ');
 
-  const emoji = state.isRecovered ? '✅' : copy.severity === 'critical' ? '🚨' : copy.severity === 'info' ? 'ℹ️' : '⚠️';
-  const headline = state.isRecovered
-    ? `${emoji} ${state.headlinePrefix} — ${escapeHtml(copy.title)}`
-    : `${emoji} ${state.headlinePrefix} — ${escapeHtml(copy.title)}`;
-
-  const problema = state.isRecovered
-    ? copy.title
-    : copy.summary;
-
-  const detalhamentoParts: string[] = [];
-  // TAP-209: o que a regra encontrou (bar, ação, contagens), vindo das linhas do ES|QL.
-  const rowLines = state.isRecovered ? [] : rowDetailLines(payload.ruleName, parseAlertRows(payload.raw));
-  if (rowLines.length > 0) detalhamentoParts.push(...rowLines, '');
   if (state.isRecovered) {
-    detalhamentoParts.push(
-      sections.summary,
-      sections.impact,
-    );
-  } else {
-    detalhamentoParts.push(sections.impact);
-    sections.actions.forEach((action, index) => {
-      detalhamentoParts.push(`${index + 1}. ${action}`);
-    });
+    const duracao = formatDuration(payload.activeSince, raw['@timestamp']);
+    const lines = [
+      `<b>✅ Normalizado — ${escapeHtml(copy.title)}</b>`,
+      escapeHtml([when, duracao].filter(Boolean).join(' · ')),
+    ];
+    if (sections.viewInAppUrl) lines.push(`<a href="${escapeHtml(sections.viewInAppUrl)}">Abrir no Kibana</a>`);
+    return lines.join('\n');
   }
 
+  const emoji = copy.severity === 'critical' ? '🚨' : copy.severity === 'info' ? 'ℹ️' : '⚠️';
+  // TAP-209: o que a regra encontrou (bar, ação, contagens), vindo das linhas do ES|QL.
+  const rowLines = rowDetailLines(payload.ruleName, parseAlertRows(payload.raw));
+  const extra = buildInfraTechnicalDetails(payload).filter(
+    (line) => !isDocumentCountReason(line) && !REPEATED_HEADER_LINE.test(line) && !rowLines.includes(line),
+  );
+
+  const lines: string[] = [`<b>${emoji} ${escapeHtml(copy.title)}</b>`, escapeHtml(when), '', `<b>O que aconteceu:</b> ${escapeHtml(copy.summary)}`];
+  if (rowLines.length > 0) lines.push(escapeHtml(rowLines.join('\n')));
+  lines.push('', `<b>Impacto:</b> ${escapeHtml(sections.impact)}`);
+  if (sections.actions.length > 0) {
+    lines.push('<b>O que fazer:</b>');
+    sections.actions.forEach((action, index) => lines.push(`${index + 1}. ${escapeHtml(action)}`));
+  }
   if (sections.technicalReason && !isDocumentCountReason(sections.technicalReason)) {
-    detalhamentoParts.push(`Motivo tecnico: ${sections.technicalReason}`);
+    lines.push(`<i>Motivo técnico: ${escapeHtml(sections.technicalReason)}</i>`);
   }
-
-  const infraTechnical = buildInfraTechnicalDetails(payload).filter(
-    (line) => !isDocumentCountReason(line),
-  );
-  for (const line of infraTechnical) {
-    if (!detalhamentoParts.some((part) => part.includes(line))) {
-      detalhamentoParts.push(line);
-    }
-  }
-
-  const lines: string[] = [
-    `<b>${headline}</b>`,
-    `Estado: ${escapeHtml(sections.stateLabel)}`,
-    `Ambiente: ${escapeHtml(sections.environment)}`,
-  ];
-
-  if (sections.timestampBr) {
-    lines.push(`Horario: ${escapeHtml(sections.timestampBr)} (Brasilia)`);
-  }
-
-  lines.push(
-    '',
-    `<b>Problema:</b> ${escapeHtml(problema)}`,
-    '',
-    `<b>Detalhamento:</b>`,
-    escapeHtml(detalhamentoParts.join('\n')),
-  );
-
-  if (sections.ruleId) {
-    lines.push(`Regra: <code>${escapeHtml(sections.ruleId)}</code>`);
-  }
-
-  if (sections.viewInAppUrl) {
-    lines.push('', `<a href="${escapeHtml(sections.viewInAppUrl)}">Abrir no Kibana</a>`);
-  }
-
+  if (extra.length > 0) lines.push(escapeHtml(extra.join('\n')));
+  if (sections.viewInAppUrl) lines.push('', `<a href="${escapeHtml(sections.viewInAppUrl)}">Abrir no Kibana</a>`);
   return lines.join('\n');
+}
+
+const SECURITY_RULES = ['login-recusado', 'ssh-bruteforce', 'ssh-login', '401-surge'];
+
+/** Prefixo pelo tipo do alerta: quem lê sabe do que se trata sem abrir a mensagem. */
+export function telegramPrefix(ruleName?: string): string {
+  const base = ruleBaseName(ruleName);
+  const copy = resolveAlertCopy(ruleName);
+  if (base.startsWith('caixa-')) return '[CAIXA]';
+  if (SECURITY_RULES.some((key) => base.includes(key))) return '[SEGURANÇA]';
+  if (isNegocioAlertRule(ruleName)) return '[NEGÓCIO]';
+  if (copy.category === 'business') return '[OPERAÇÃO]';
+  if (copy.category === 'app') return '[APLICAÇÃO]';
+  return '[SAÚDE]';
 }
 
 export function formatObservabilityAlertTelegramText(payload: KibanaAlertPayload): string {
@@ -208,14 +201,13 @@ export function formatObservabilityAlertTelegramText(payload: KibanaAlertPayload
   if (copy.kind === 'event' && state.isRecovered) return '';
   if (ruleBaseName(payload.ruleName) === 'caixa-movimento') {
     const aviso = formatCaixaMovimento(parseAlertRows(payload.raw), resolveEnvironmentLabel(payload.ruleName));
-    return aviso ? truncateTelegramHtml(`[OPERAÇÃO] ${escapeHtml(aviso)}`) : '';
+    return aviso ? truncateTelegramHtml(`[CAIXA] ${escapeHtml(aviso)}`) : '';
   }
   const body = isOperationalAlertRule(payload.ruleName)
     ? formatOperationalTelegram(payload)
     : formatInfraTelegram(payload);
   if (!body.trim()) return '';
-  const prefix = isNegocioAlertRule(payload.ruleName) ? '[NEGÓCIO]' : copy.category === 'business' ? '[OPERAÇÃO]' : '[KIBANA]';
-  return truncateTelegramHtml(`${prefix} ${body}`);
+  return truncateTelegramHtml(`${telegramPrefix(payload.ruleName)} ${body}`);
 }
 
 function formatOperationalEmailHtml(payload: KibanaAlertPayload): string {
@@ -226,13 +218,13 @@ function formatOperationalEmailHtml(payload: KibanaAlertPayload): string {
   const sections = buildObservabilityAlertSections(payload);
   const headline = state.isRecovered
     ? `Recuperado — ${ctx.operacao ?? copy.title}`
-    : `Erro na operacao — ${ctx.operacao ?? copy.title}`;
+    : `Erro na operação — ${ctx.operacao ?? copy.title}`;
 
   const cenario = fieldOrMissing(ctx.cenario ?? ctx.errorDescription ?? payload.reason);
   const recoveredDetail =
     cenario !== MISSING
-      ? `${cenario} — voltou ao normal. Confira se a operacao concluiu corretamente no app.`
-      : 'O monitoramento indica que a condicao normalizou. Confira se a operacao concluiu corretamente no app.';
+      ? `${cenario} — voltou ao normal. Confira se a operação concluiu corretamente no app.`
+      : 'O monitoramento indica que a condição normalizou. Confira se a operação concluiu corretamente no app.';
 
   const bodyRows = state.isRecovered
     ? `
@@ -262,7 +254,7 @@ function formatOperationalEmailHtml(payload: KibanaAlertPayload): string {
       <h2 style="color:#e69500; margin-bottom: 0.25rem;">${escapeHtml(headline)}</h2>
       <p style="margin-top: 0;"><strong>Estado:</strong> ${escapeHtml(state.label)}<br>
       <strong>Ambiente:</strong> ${escapeHtml(env)}${
-        sections.timestampBr ? `<br><strong>Horario:</strong> ${escapeHtml(sections.timestampBr)} (Brasilia)` : ''
+        sections.timestampBr ? `<br><strong>Horário:</strong> ${escapeHtml(sections.timestampBr)} (Brasília)` : ''
       }</p>
       ${bodyRows}
       ${payload.ruleName ? `<p style="font-size: 13px; color: #555;"><strong>Regra:</strong> <code>${escapeHtml(payload.ruleName)}</code></p>` : ''}
@@ -289,7 +281,7 @@ function formatInfraEmailHtml(payload: KibanaAlertPayload): string {
   }
 
   if (sections.technicalReason && !isDocumentCountReason(sections.technicalReason)) {
-    detalhamentoParts.push(`Motivo tecnico: ${sections.technicalReason}`);
+    detalhamentoParts.push(`Motivo técnico: ${sections.technicalReason}`);
   }
 
   const infraTechnical = buildInfraTechnicalDetails(payload).filter(
@@ -306,7 +298,7 @@ function formatInfraEmailHtml(payload: KibanaAlertPayload): string {
       <h2 style="color:#e69500; margin-bottom: 0.25rem;">${escapeHtml(sections.headline)}</h2>
       <p style="margin-top: 0;"><strong>Estado:</strong> ${escapeHtml(sections.stateLabel)}<br>
       <strong>Ambiente:</strong> ${escapeHtml(sections.environment)}${
-        sections.timestampBr ? `<br><strong>Horario:</strong> ${escapeHtml(sections.timestampBr)} (Brasilia)` : ''
+        sections.timestampBr ? `<br><strong>Horário:</strong> ${escapeHtml(sections.timestampBr)} (Brasília)` : ''
       }</p>
 
       <h3 style="margin-bottom: 0.25rem;">Problema</h3>

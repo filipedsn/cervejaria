@@ -1,7 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
-import { addActionFact, setActionLabel } from '../../lib/functional/action-scope.js';
+import { addActionFact } from '../../lib/functional/action-scope.js';
 import { fraseCardapioTurno, frasePrecoCardapio, fraseRemocaoChope, fraseTrocaChope } from '../../lib/functional/frases-operacao.js';
+import { registrarFechamentoCaixa } from '../../lib/functional/caixa-trail.js';
 import { prisma } from '../../lib/prisma.js';
 import { getAuthUser } from '../../types/auth.js';
 import {
@@ -689,7 +690,8 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
         Math.abs(centavos(dif.cartaoCredito))
       : 0;
     recordFechamentoCaixa(divCent);
-    setActionLabel('app.caixa.divergencia', divCent / 100);
+    // Totais do fechamento: "sem contagem" (os quatro contados zerados) não é diferença real.
+    const fechamento = registrarFechamentoCaixa(resumo, divCent);
     void caixaAuditNomes(cervejariaId, body.pontoVendaId).then((nomes) => registrarTransacao({
       cervejariaId,
       tipo: 'CASH_REGISTER_CLOSED',
@@ -700,6 +702,9 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
         ...nomes,
         pontoVendaId: body.pontoVendaId,
         divergenciaCentavos: divCent,
+        esperadoCentavos: fechamento.esperadoCentavos,
+        contadoCentavos: fechamento.contadoCentavos,
+        semContagem: fechamento.semContagem,
         operation: 'caixa.fechar',
         ...(resumo.fechadoEm ? { fechadoEm: new Date(resumo.fechadoEm).toISOString() } : {}),
       },

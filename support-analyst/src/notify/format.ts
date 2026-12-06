@@ -1,6 +1,14 @@
 import type { DetectorRule, ErrorContext, Severity } from '../watch/types.js';
 import { scrubPersonalData, toSafeErrorContext } from './privacy.js';
 
+/**
+ * Prefix of every watch message. "[VIGIA]" (TAP-209): what is left in the Analyst is the watch over the
+ * monitoring itself; business, availability and errors come from the Kibana. Before 2026-12 it was "[ANALISTA]";
+ * the triage parser still reads both (LEGACY_WATCH_PREFIX).
+ */
+export const WATCH_PREFIX = '[VIGIA]';
+export const LEGACY_WATCH_PREFIX = '[ANALISTA]';
+
 const EMOJI: Record<Severity, string> = { SEV1: '🚨', SEV2: '⚠️', SEV3: 'ℹ️' };
 const brasilia = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
 
@@ -14,7 +22,7 @@ export type FiringExtras = { context?: ErrorContext; kibanaUrl?: string; environ
 
 export function formatFiring(rule: DetectorRule, since: string, detail: string, extras: FiringExtras = {}): string {
   const lines = [
-    `[ANALISTA] ${EMOJI[rule.severity]} ${rule.severity} — ${rule.title}`,
+    `${WATCH_PREFIX} ${EMOJI[rule.severity]} ${rule.severity} — ${rule.title}`,
     `Detector: ${rule.id}`,
     `Desde: ${formatBrasilia(since)} (Brasília)`,
     `Detalhe: ${scrubPersonalData(detail)}`,
@@ -31,19 +39,19 @@ export function formatFiring(rule: DetectorRule, since: string, detail: string, 
 }
 
 export function formatReminder(rule: DetectorRule, minutes: number, detail: string): string {
-  return [`[ANALISTA] ⏳ AINDA EM ANDAMENTO — ${rule.title} (há ${minutes} min)`, `Detalhe: ${scrubPersonalData(detail)}`].join('\n');
+  return [`${WATCH_PREFIX} ⏳ AINDA EM ANDAMENTO — ${rule.title} (há ${minutes} min)`, `Detalhe: ${scrubPersonalData(detail)}`].join('\n');
 }
 
 export function formatResolved(rule: DetectorRule, minutes: number): string {
-  return [`[ANALISTA] ✅ RESOLVIDO — ${rule.title}`, `Duração: ${minutes} min`].join('\n');
+  return [`${WATCH_PREFIX} ✅ RESOLVIDO — ${rule.title}`, `Duração: ${minutes} min`].join('\n');
 }
 
 export function formatInfo(text: string): string {
-  return `[ANALISTA] ℹ️ ${scrubPersonalData(text)}`;
+  return `${WATCH_PREFIX} ℹ️ ${scrubPersonalData(text)}`;
 }
 
 export function formatChannelTest(now: Date): string {
-  return `[ANALISTA] TESTE de canal — ${formatBrasilia(now.toISOString())} (Brasília)`;
+  return `${WATCH_PREFIX} TESTE de canal — ${formatBrasilia(now.toISOString())} (Brasília)`;
 }
 
 export type DigestInput = {
@@ -60,7 +68,7 @@ export type DigestInput = {
 export function formatDigest(input: DigestInput): string {
   const [year, month, day] = input.date.split('-');
   return [
-    `[ANALISTA] 📋 Resumo diário (prova de vida) — ${day}/${month}/${year}`,
+    `${WATCH_PREFIX} 📋 Resumo diário (prova de vida) — ${day}/${month}/${year}`,
     `Agente rodando desde: ${input.startedAt ? formatBrasilia(input.startedAt) : 'desconhecido'} (Brasília)`,
     `Ciclos desde o último resumo: ${input.cycles} completos, ${input.skipped} pulados (rede do PC fora)`,
     `Detectores agora: ${input.firing.length ? `EM ALERTA: ${input.firing.join('; ')}` : 'todos OK'}`,

@@ -1,4 +1,6 @@
-# Support Analyst PRD (plantão): detectores a cada 60 s, Telegram [ANALISTA] e batimento no Elastic.
+# Support Analyst PRD (plantão): detectores a cada 60 s, Telegram [VIGIA] e batimento no Elastic.
+# Uma fonte por fato (TAP-209, docs/observability/FONTES-DE-AVISO.md): caixa, site, telemetria, erros e resumo
+# diário são do Kibana; aqui só a vigilância do caminho de alertas fala no Telegram.
 # Incluido pelo deploy-prd.sh somente quando .env.support-analyst existe neste diretorio.
 # Fica na rede do Elastic (elasticsearch:9200): a trava de PRD do analista recusa loopback.
 services:
@@ -14,6 +16,11 @@ services:
     environment:
       NODE_ENV: production
       SUPPORT_ANALYST_RUNTIME_DIR: /app/runtime
+      # Valores fixos aqui vencem o env_file: o deploy impõe a divisão mesmo que o .env do VPS diga outra coisa.
+      # Para mudar, edite este arquivo (versionado), não o .env do VPS.
+      SUPPORT_ANALYST_CASH_NOTICES: "false"
+      SUPPORT_ANALYST_DIGEST_ENABLED: "false"
+      SUPPORT_ANALYST_NOTIFY_DETECTORS: "elastic-unreachable,elastic-auth-failed,alert-path-unhealthy"
     networks:
       - elastic
     volumes:

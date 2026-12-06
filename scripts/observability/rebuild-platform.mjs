@@ -34,6 +34,20 @@ export const FUNCTIONAL_DASHBOARD_FIELDS = {
   // Alertas (backend/scripts/obs/kibana-alerts.ts): sem o campo a regra ES|QL falha até o primeiro evento.
   'app.pedido.tempo_preparo_min': { type: 'long' },
   'app.caixa.divergencia': { type: 'float' },
+  'app.caixa.esperado': { type: 'float' },
+  'app.caixa.contado': { type: 'float' },
+  'app.caixa.sem_contagem': { type: 'boolean' },
+  // Tipo fixo de todo campo numérico/booleano: no mapeamento dinâmico cada índice diário pega o tipo do
+  // primeiro valor (2026-12-05: divergencia float num dia e long no outro) e o ES|QL recusa o campo.
+  'app.action.duration_ms': { type: 'long' },
+  'app.database.query_count': { type: 'long' },
+  'app.database.distinct_statements': { type: 'long' },
+  'app.database.max_repeats': { type: 'long' },
+  'app.database.failed_count': { type: 'long' },
+  'app.consulta.omitidas': { type: 'long' },
+  'app.consulta.automatica': { type: 'boolean' },
+  'app.cancelamento.pedido_cancelado': { type: 'boolean' },
+  'app.cancelamento.estoque_estornado': { type: 'boolean' },
 };
 
 export const FUNCTIONAL_MAPPINGS = {
@@ -70,7 +84,9 @@ export function retentionSpecifications() {
   // TAP-209: trilha funcional (um documento por ação). O corpo estruturado vai em
   // body.structured (flattened); ignore_above evita que um SQL longo rejeite o
   // documento inteiro (o texto continua no _source, só não é indexado).
-  for (const [namespace, retention] of [['dev', 7], ['prd', 30]]) {
+  // Retenção de PRD: 90 dias — a trilha é a prova de negócio (fechamento de caixa, cancelamentos) e
+  // ficava menos tempo que a auditoria técnica. Com o SQL fora das consultas automáticas o volume cai.
+  for (const [namespace, retention] of [['dev', 7], ['prd', 90]]) {
     result.push({ name: `quiver-tap-functional-${namespace}`, type: 'logs', namespace, retention, priority: 520, pattern: `logs-functional.otel-${namespace}`, mappings: FUNCTIONAL_MAPPINGS });
   }
   return result;

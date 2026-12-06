@@ -22,7 +22,8 @@ export type WatchElasticReader = {
 };
 export type WatchNotifications = { send(kind: string, text: string, detectorId?: string): Promise<void>; flushPending(): Promise<void> };
 export type WatchEvent = { kind: 'FIRING' | 'RESOLVED'; detectorId: DetectorId };
-export type WatchCycleResult = { skipped: boolean; quiet: boolean; observations: Observation[]; events: WatchEvent[]; notified: string[]; heartbeat?: HeartbeatResult };
+/** notified = sent to Telegram; silenced = handled (state + handoff) without Telegram, see config.notifyDetectors. */
+export type WatchCycleResult = { skipped: boolean; quiet: boolean; observations: Observation[]; events: WatchEvent[]; notified: string[]; silenced: string[]; heartbeat?: HeartbeatResult };
 export type WatchRunnerDependencies = {
   config: WatchConfig;
   elastic: WatchElasticReader;
@@ -59,6 +60,7 @@ export class WatchRunner {
     const events: WatchEvent[] = [];
     const resolved: Resolved[] = [];
     const notified: string[] = [];
+    const silenced: string[] = [];
     const observe = (observation: Observation) => { observations.push(observation); this.apply(state, observation, now, events, resolved); };
 
     // 1. Without the PC network nothing below is meaningful (and nothing could be sent).
@@ -67,7 +69,7 @@ export class WatchRunner {
     if (!network.ok) {
       state.cyclesSkippedSinceDigest += 1;
       await this.deps.store.save(state);
-      return { skipped: true, quiet, observations, events, notified };
+      return { skipped: true, quiet, observations, events, notified, silenced };
     }
 
     await this.deps.notifications.flushPending();
@@ -116,6 +118,8 @@ export class WatchRunner {
     // 4. Notifications. API telemetry stale is a consequence while the site is failing, and a missing
     //    poller state is a consequence while the collector is stale: hold them.
     //    During the post-boot quiet window nothing fires; detectors keep counting and fire afterwards.
+    //    Detectors outside config.notifyDetectors (TAP-209: the Kibana already warns about them) go through
+    //    the same bookkeeping and FIRING/RESOLVED handoffs, but never reach Telegram and get no reminders.
     const siteBad = (state.detectors['public-site-down']?.consecutiveBad ?? 0) > 0;
     const collectorBad = state.detectors['collector-telemetry-stale']?.status === 'FIRING';
     for (const id of Object.keys(DETECTOR_RULES) as DetectorId[]) {
@@ -124,9 +128,10 @@ export class WatchRunner {
       if (quiet || !rule.notify || !entry || entry.status !== 'FIRING') continue;
       if (id === 'api-telemetry-stale' && siteBad) continue;
       if (id === 'alert-path-unhealthy' && collectorBad) continue;
+      const speaks = this.speaks(id);
       if (!entry.lastNotifiedAt) {
         const context = id === 'error-log-surge' ? surgeContext : undefined;
-        await this.deps.notifications.send('FIRING', formatFiring(rule, entry.firingSince ?? now.toISOString(), entry.lastDetail ?? '', { context, kibanaUrl: this.deps.config.kibanaUrl, environment: this.deps.environment }), id);
+        if (speaks) await this.deps.notifications.send('FIRING', formatFiring(rule, entry.firingSince ?? now.toISOString(), entry.lastDetail ?? '', { context, kibanaUrl: this.deps.config.kibanaUrl, environment: this.deps.environment }), id);
         await this.writeHandoff({
           kind: 'FIRING',
           detectorId: id,
@@ -136,10 +141,11 @@ export class WatchRunner {
           releaseSha: state.lastReleaseSha,
           context,
         });
+        // For a silenced detector this marks the firing as handled (handoff written), so RESOLVED pairs with it.
         entry.lastNotifiedAt = now.toISOString();
         state.firingsSinceDigest[rule.severity] += 1;
-        notified.push(`FIRING:${id}`);
-      } else if (now.getTime() - Date.parse(entry.lastNotifiedAt) >= this.deps.config.reminderMinutes * 60_000) {
+        (speaks ? notified : silenced).push(`FIRING:${id}`);
+      } else if (speaks && now.getTime() - Date.parse(entry.lastNotifiedAt) >= this.deps.config.reminderMinutes * 60_000) {
         await this.deps.notifications.send('REMINDER', formatReminder(rule, minutesSince(entry.firingSince, now), entry.lastDetail ?? ''), id);
         await this.writeHandoff({
           kind: 'REMINDER',
@@ -154,7 +160,8 @@ export class WatchRunner {
       }
     }
     for (const item of resolved) {
-      await this.deps.notifications.send('RESOLVED', formatResolved(item.rule, item.minutes), item.rule.id);
+      const speaks = this.speaks(item.rule.id);
+      if (speaks) await this.deps.notifications.send('RESOLVED', formatResolved(item.rule, item.minutes), item.rule.id);
       await this.writeHandoff({
         kind: 'RESOLVED',
         detectorId: item.rule.id,
@@ -163,7 +170,7 @@ export class WatchRunner {
         firingSince: undefined,
         releaseSha: state.lastReleaseSha,
       });
-      notified.push(`RESOLVED:${item.rule.id}`);
+      (speaks ? notified : silenced).push(`RESOLVED:${item.rule.id}`);
     }
 
     // Business events are not health alerts: they ignore the post-boot quiet window.
@@ -186,28 +193,37 @@ export class WatchRunner {
     if (release) state.lastReleaseSha = release;
 
     // 6. Daily digest (proof of life), once per Brasília day after the configured hour.
+    //    Off by default (TAP-209): the Kibana poller sends the 9h summary. The daily counters still roll,
+    //    so turning it back on reports one day, not everything since the last digest.
     state.cyclesSinceDigest += 1;
     const local = brasiliaParts(now);
     if (local.hour >= this.deps.config.digestHour && state.lastDigestDate !== local.date) {
-      let kibanaAlerts24h: number | undefined;
-      if (!failure) {
-        try { kibanaAlerts24h = await this.deps.elastic.countLastMinutes(indices.alerts, 1440, []); } catch { kibanaAlerts24h = undefined; }
+      if (this.deps.config.digestEnabled) {
+        let kibanaAlerts24h: number | undefined;
+        if (!failure) {
+          try { kibanaAlerts24h = await this.deps.elastic.countLastMinutes(indices.alerts, 1440, []); } catch { kibanaAlerts24h = undefined; }
+        }
+        const firing = (Object.keys(DETECTOR_RULES) as DetectorId[])
+          .filter((id) => DETECTOR_RULES[id].notify && state.detectors[id]?.status === 'FIRING')
+          .map((id) => DETECTOR_RULES[id].title);
+        await this.deps.notifications.send('DIGEST', formatDigest({ date: local.date, startedAt: state.startedAt, cycles: state.cyclesSinceDigest, skipped: state.cyclesSkippedSinceDigest, firing, firings: state.firingsSinceDigest, kibanaAlerts24h, releaseSha: state.lastReleaseSha }));
+        notified.push('DIGEST');
       }
-      const firing = (Object.keys(DETECTOR_RULES) as DetectorId[])
-        .filter((id) => DETECTOR_RULES[id].notify && state.detectors[id]?.status === 'FIRING')
-        .map((id) => DETECTOR_RULES[id].title);
-      await this.deps.notifications.send('DIGEST', formatDigest({ date: local.date, startedAt: state.startedAt, cycles: state.cyclesSinceDigest, skipped: state.cyclesSkippedSinceDigest, firing, firings: state.firingsSinceDigest, kibanaAlerts24h, releaseSha: state.lastReleaseSha }));
       state.lastDigestDate = local.date;
       state.cyclesSinceDigest = 0;
       state.cyclesSkippedSinceDigest = 0;
       state.firingsSinceDigest = { SEV1: 0, SEV2: 0, SEV3: 0 };
-      notified.push('DIGEST');
     }
 
     await this.deps.store.save(state);
     const firingCount = (Object.keys(DETECTOR_RULES) as DetectorId[]).filter((id) => state.detectors[id]?.status === 'FIRING').length;
     const heartbeat = await this.deps.heartbeat?.send({ firing: firingCount, skipped: false, quiet, releaseSha: state.lastReleaseSha }, now);
-    return { skipped: false, quiet, observations, events, notified, ...(heartbeat ? { heartbeat } : {}) };
+    return { skipped: false, quiet, observations, events, notified, silenced, ...(heartbeat ? { heartbeat } : {}) };
+  }
+
+  /** Detector allowed to reach Telegram (SUPPORT_ANALYST_NOTIFY_DETECTORS). */
+  private speaks(id: DetectorId): boolean {
+    return DETECTOR_RULES[id].notify && this.deps.config.notifyDetectors.includes(id);
   }
 
   private async writeHandoff(input: {

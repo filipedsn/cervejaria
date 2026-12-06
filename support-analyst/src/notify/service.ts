@@ -2,6 +2,7 @@ import { appendFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises
 import { dirname, join } from 'node:path';
 import type { TelegramConfig } from '../config.js';
 import { sanitizeFreeText } from '../privacy/sanitize.js';
+import { WATCH_PREFIX } from './format.js';
 import { scrubPersonalData } from './privacy.js';
 import { TelegramClient, type TelegramSender } from './telegram.js';
 
@@ -9,7 +10,7 @@ const HOUR_MS = 3_600_000;
 const MAX_PENDING = 50;
 const MAX_ATTEMPTS = 10;
 
-export const RATE_LIMIT_NOTICE = '[ANALISTA] Limite de mensagens por hora atingido; as próximas ficam só no outbox local até a janela liberar.';
+export const RATE_LIMIT_NOTICE = `${WATCH_PREFIX} Limite de mensagens por hora atingido; as próximas ficam só no outbox local até a janela liberar.`;
 
 type Pending = { kind: string; detectorId?: string; text: string; attempts: number };
 type NotifyState = { sentAt: string[]; pending: Pending[]; rateLimitNoticeAt?: string };

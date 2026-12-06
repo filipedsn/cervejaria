@@ -10,6 +10,7 @@ import { redactObject } from './audit/redact.js';
 import { logger } from './logger.js';
 import { classifyDbError, prismaErrorCode } from './prisma-observability.js';
 import { addActionEntity, trackActionWork } from './functional/action-scope.js';
+import { fraseFechamentoCaixa, reais } from './functional/frases-operacao.js';
 
 export type RegistrarTransacaoInput = {
   cervejariaId: string;
@@ -165,8 +166,8 @@ function num(v: unknown): number | undefined {
   return undefined;
 }
 
-/** Valor em reais com vírgula, como a tela mostra: 31 vira "R$ 31,00". */
-export const brl = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+/** Valor em reais como a tela mostra: 31 vira "R$ 31,00"; 2367 vira "R$ 2.367,00". */
+export const brl = reais;
 
 export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown): string {
   const m = (metadata && typeof metadata === 'object' ? metadata : {}) as Record<string, unknown>;
@@ -254,8 +255,16 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
       return `${str(m.tipo) ?? 'Movimento'} ${brl((num(m.valor) ?? 0))}`;
     case 'CASH_MOVEMENT_CORRECTED':
       return `Movimento de caixa corrigido — ${brl((num(m.valorOriginal) ?? 0))} → ${brl((num(m.valorCorrigido) ?? 0))}`;
-    case 'CASH_REGISTER_CLOSED':
-      return `Caixa fechado${num(m.divergenciaCentavos) != null ? ` — divergência ${brl(((num(m.divergenciaCentavos) ?? 0) / 100))}` : ''}`;
+    case 'CASH_REGISTER_CLOSED': {
+      const divergenciaCentavos = num(m.divergenciaCentavos);
+      const esperadoCentavos = num(m.esperadoCentavos);
+      const contadoCentavos = num(m.contadoCentavos);
+      if (divergenciaCentavos != null && esperadoCentavos != null && contadoCentavos != null) {
+        return fraseFechamentoCaixa({ divergenciaCentavos, esperadoCentavos, contadoCentavos, semContagem: m.semContagem === true });
+      }
+      // Registros antigos (antes do esperado/contado no metadata): só a divergência.
+      return `Caixa fechado${divergenciaCentavos != null ? ` — divergência ${brl(divergenciaCentavos / 100)}` : ''}`;
+    }
     case 'CASH_REGISTER_ADMINISTRATIVE_CLOSED':
       return `Caixa encerrado administrativamente — conferência financeira pendente`;
     case 'COMANDA_CRIADA':

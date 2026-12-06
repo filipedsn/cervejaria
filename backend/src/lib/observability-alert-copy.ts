@@ -20,41 +20,41 @@ const DEFAULT_COPY: AlertCopy = {
   title: 'Alerta de observabilidade',
   severity: 'medium',
   category: 'app',
-  summary: 'O monitoramento detectou uma condicao fora do normal.',
-  impact: 'Pode afetar o uso do Quiver Tap ate a causa ser verificada.',
+  summary: 'O monitoramento detectou uma condição fora do normal.',
+  impact: 'Pode afetar o uso do Quiver Tap até a causa ser verificada.',
   actions: [
-    'Abra o ops-panel (npm run ops:open) e confira o status de producao.',
+    'Abra o ops-panel (npm run ops:open) e confira o status de produção.',
     'No Kibana (Discover), filtre service.name e log.level=error na janela do alerta.',
   ],
 };
 
 const RULE_COPY: Record<string, AlertCopy> = {
   'quiver-tap-5xx-rate-prd': {
-    title: 'Erros no servidor (producao)',
+    title: 'Erros no servidor (produção)',
     severity: 'critical',
     category: 'app',
     summary:
-      'A API de producao respondeu com erro 5xx (falha interna) mais vezes do que o limite em 15 minutos.',
+      'A API de produção respondeu com erro 5xx (falha interna) mais vezes do que o limite em 15 minutos.',
     impact:
-      'Operacoes podem falhar para a equipe e clientes: comandas, pagamentos, ranking e operacao.',
+      'Operacoes podem falhar para a equipe e clientes: comandas, pagamentos, ranking e operação.',
     actions: [
-      'Abra o ops-panel (npm run ops:open) e confira se a API de producao esta no ar.',
+      'Abra o ops-panel (npm run ops:open) e confira se a API de produção está no ar.',
       'No Kibana, filtre service.name=quiver-tap-api e log.level=error e veja o erro mais recente.',
-      'Se comecou apos um deploy, avalie rollback no ops-panel.',
+      'Se começou após um deploy, avalie rollback no ops-panel.',
     ],
   },
   'quiver-tap-ui-error-prd': {
-    title: 'Erro de tela no app (producao)',
+    title: 'Erro de tela no app (produção)',
     severity: 'high',
     category: 'app',
     summary:
-      'O frontend registrou erro de interface (ui.error) — algo quebrou na experiencia do usuario.',
+      'O frontend registrou erro de interface (ui.error) — algo quebrou na experiencia do usuário.',
     impact:
-      'Usuarios podem ver tela em branco, acao que nao responde ou mensagem de erro no navegador.',
+      'Usuarios podem ver tela em branco, ação que não responde ou mensagem de erro no navegador.',
     actions: [
-      'Leia o cenario do alerta (quem, comanda, o que tentou).',
+      'Leia o cenário do alerta (quem, comanda, o que tentou).',
       'No Kibana, filtre por ui.error e veja a rota e a mensagem.',
-      'Se for apos deploy, confira o console do navegador e o manifest do frontend.',
+      'Se for após deploy, confira o console do navegador e o manifest do frontend.',
     ],
   },
   'quiver-tap-ui-error-dev': {
@@ -64,122 +64,122 @@ const RULE_COPY: Record<string, AlertCopy> = {
     summary: 'O frontend DEV registrou erro de interface (ui.error).',
     impact: 'Fluxo de teste no DEV pode estar quebrado na tela indicada.',
     actions: [
-      'Leia o cenario do alerta.',
+      'Leia o cenário do alerta.',
       'No Kibana DEV, filtre por ui.error.',
     ],
   },
   'quiver-tap-ui-negocio-prd': {
-    title: 'Aviso de operacao (producao)',
+    title: 'Aviso de operação (produção)',
     severity: 'medium',
     category: 'app',
     summary:
-      'Erro de negocio tratado na UI (estoque, comanda fechada, validacao, etc.) — o usuario viu a mensagem.',
+      'Erro de negocio tratado na UI (estoque, comanda fechada, validação, etc.) — o usuário viu a mensagem.',
     impact:
-      'A operacao nao concluiu o que tentava; em geral nao e queda do sistema.',
+      'A operação não concluiu o que tentava; em geral não e queda do sistema.',
     actions: [
-      'Leia o cenario (atendente, comanda, cliente, o que tentou e a mensagem).',
+      'Leia o cenário (atendente, comanda, cliente, o que tentou e a mensagem).',
       'Se for recorrente no mesmo produto/estoque, ajuste cadastro ou estoque no app.',
     ],
   },
   'quiver-tap-ui-negocio-dev': {
-    title: 'Aviso de operacao (DEV)',
+    title: 'Aviso de operação (DEV)',
     severity: 'medium',
     category: 'app',
     summary: 'Erro de negocio tratado na UI no DEV (validation/api_client).',
     impact: 'Fluxo de teste encontrou regra de negocio; normalmente esperado.',
-    actions: ['Leia o cenario do alerta no Telegram/Kibana DEV.'],
+    actions: ['Leia o cenário do alerta no Telegram/Kibana DEV.'],
   },
   'quiver-tap-transacao-failure-prd': {
-    title: 'Falha em operacao de negocio',
+    title: 'Falha em operação de negocio',
     severity: 'critical',
     category: 'app',
     summary:
-      'Uma acao importante (fechar comanda, pagamento, estoque, etc.) falhou de forma registrada como transacao.',
+      'Uma ação importante (fechar comanda, pagamento, estoque, etc.) falhou de forma registrada como transação.',
     impact:
-      'Dados podem ficar inconsistentes ou a operacao nao concluir para o cliente.',
+      'Dados podem ficar inconsistentes ou a operação não concluir para o cliente.',
     actions: [
-      'Identifique qual operacao falhou no motivo tecnico abaixo.',
+      'Identifique qual operação falhou no motivo técnico abaixo.',
       'Verifique no app se a comanda/pedido ficou em estado estranho.',
-      'Consulte os logs de auditoria no Kibana pela acao (event.action).',
+      'Consulte os logs de auditoria no Kibana pela ação (event.action).',
     ],
   },
   'quiver-tap-401-surge-prd': {
-    title: 'Pico de acesso nao autorizado',
+    title: 'Pico de acesso não autorizado',
     severity: 'medium',
     category: 'app',
-    summary: 'Pico de respostas HTTP 401 — veja empresa, usuario e cenario no enriquecimento.',
+    summary: 'Pico de respostas HTTP 401 — veja empresa, usuário e cenário no enriquecimento.',
     impact:
-      'Quem tentava a operacao pode precisar se identificar de novo; nao indica necessariamente ataque.',
+      'Quem tentava a operação pode precisar se identificar de novo; não indica necessariamente ataque.',
     actions: [
-      'Leia o cenario do alerta (empresa, funcionalidade e motivo da API).',
-      'Se persistir sem explicacao de sessao/comanda, verifique IPs e rotas no Kibana.',
+      'Leia o cenário do alerta (empresa, funcionalidade e motivo da API).',
+      'Se persistir sem explicacao de sessão/comanda, verifique IPs e rotas no Kibana.',
     ],
   },
   'quiver-tap-401-surge-dev': {
-    title: 'Pico de acesso nao autorizado (DEV)',
+    title: 'Pico de acesso não autorizado (DEV)',
     severity: 'medium',
     category: 'app',
-    summary: 'Pico de respostas HTTP 401 no DEV — veja empresa, usuario e cenario no enriquecimento.',
+    summary: 'Pico de respostas HTTP 401 no DEV — veja empresa, usuário e cenário no enriquecimento.',
     impact:
-      'Quem tentava a operacao pode precisar se identificar de novo; nao indica necessariamente ataque.',
+      'Quem tentava a operação pode precisar se identificar de novo; não indica necessariamente ataque.',
     actions: [
-      'Leia o cenario do alerta (empresa, funcionalidade e motivo da API).',
-      'Se persistir sem explicacao de sessao/comanda, verifique IPs e rotas no Kibana.',
+      'Leia o cenário do alerta (empresa, funcionalidade e motivo da API).',
+      'Se persistir sem explicacao de sessão/comanda, verifique IPs e rotas no Kibana.',
     ],
   },
   'quiver-tap-api-ready-down-prd': {
-    title: 'API de producao fora do ar',
+    title: 'API de produção fora do ar',
     severity: 'critical',
     category: 'infra',
     summary:
-      'O health check /api/ready na porta 3001 falhou em 3 checagens seguidas (cerca de 2 minutos). Uma falha isolada no restart do deploy nao dispara.',
+      'O health check /api/ready na porta 3001 falhou em 3 checagens seguidas (cerca de 2 minutos). Uma falha isolada no restart do deploy não dispara.',
     impact:
-      'O Quiver Tap em producao fica indisponivel — ninguem consegue usar o sistema.',
+      'O Quiver Tap em produção fica indisponível — ninguém consegue usar o sistema.',
     actions: [
-      'Abra o ops-panel (npm run ops:open) e confira o estado de producao.',
+      'Abra o ops-panel (npm run ops:open) e confira o estado de produção.',
       'No VPS (via Tailscale): docker ps e docker logs --tail 200 cervejaria-api.',
-      'Se nao voltar sozinha, docker restart cervejaria-api; se comecou apos deploy, rollback pelo ops-panel.',
+      'Se não voltar sozinha, docker restart cervejaria-api; se começou após deploy, rollback pelo ops-panel.',
     ],
   },
   'quiver-tap-public-ready-down-prd': {
-    title: 'Site publico inacessivel',
+    title: 'Site público inacessível',
     severity: 'critical',
     category: 'infra',
     summary:
-      'O endereco publico (tap.quivercloud.com.br/api/ready) falhou em 3 checagens seguidas (cerca de 2 minutos).',
+      'O endereco público (tap.quivercloud.com.br/api/ready) falhou em 3 checagens seguidas (cerca de 2 minutos).',
     impact:
-      'Clientes e equipe nao conseguem abrir o app pela internet.',
+      'Clientes e equipe não conseguem abrir o app pela internet.',
     actions: [
-      'Se o alerta de API (porta 3001) tambem disparou, o problema e a aplicacao; senao, e nginx ou Cloudflare.',
+      'Se o alerta de API (porta 3001) também disparou, o problema é a aplicação; senão, é nginx ou Cloudflare.',
       'No VPS (via Tailscale): systemctl status nginx e curl http://127.0.0.1:3001/api/ready.',
       'Confira o status da Cloudflare e se a faixa de IP da borda continua liberada no firewall da Hostinger.',
     ],
   },
   'quiver-tap-public-ready-down-dev': {
-    title: 'Ambiente de desenvolvimento inacessivel',
+    title: 'Ambiente de desenvolvimento inacessível',
     severity: 'medium',
     category: 'infra',
-    summary: 'O monitoramento nao conseguiu validar o ambiente de desenvolvimento.',
-    impact: 'Afeta testes locais e tapdev — nao impacta clientes em producao.',
-    actions: ['Rode npm run dev:status e reinicie com npm run dev:start se necessario.'],
+    summary: 'O monitoramento não conseguiu validar o ambiente de desenvolvimento.',
+    impact: 'Afeta testes locais e tapdev — não impacta clientes em produção.',
+    actions: ['Rode npm run dev:status e reinicie com npm run dev:start se necessário.'],
   },
   'quiver-tap-postgres-tcp-down-prd': {
-    title: 'Banco de dados de producao inacessivel',
+    title: 'Banco de dados de produção inacessível',
     severity: 'critical',
     category: 'infra',
-    summary: 'O PostgreSQL de producao nao aceitou conexao TCP no monitoramento.',
-    impact: 'A API nao consegue ler nem gravar dados — o sistema para de funcionar.',
+    summary: 'O PostgreSQL de produção não aceitou conexão TCP no monitoramento.',
+    impact: 'A API não consegue ler nem gravar dados — o sistema para de funcionar.',
     actions: [
-      'Verifique se o container cervejaria-db esta rodando (docker ps).',
-      'No VPS: docker logs --tail 200 cervejaria-db; no Kibana, erros de conexao Prisma da API.',
-      'Nao faca deploy ate o banco voltar.',
+      'Verifique se o container cervejaria-db está rodando (docker ps).',
+      'No VPS: docker logs --tail 200 cervejaria-db; no Kibana, erros de conexão Prisma da API.',
+      'Não faca deploy até o banco voltar.',
     ],
   },
   'quiver-tap-postgres-tcp-down-dev': {
-    title: 'Banco de desenvolvimento inacessivel',
+    title: 'Banco de desenvolvimento inacessível',
     severity: 'high',
     category: 'infra',
-    summary: 'O PostgreSQL de desenvolvimento nao respondeu no monitoramento.',
+    summary: 'O PostgreSQL de desenvolvimento não respondeu no monitoramento.',
     impact: 'Desenvolvimento e testes locais ficam bloqueados.',
     actions: ['Suba o Docker do banco dev e rode npm run dev:status.'],
   },
@@ -188,20 +188,20 @@ const RULE_COPY: Record<string, AlertCopy> = {
     severity: 'high',
     category: 'infra',
     summary:
-      'O cluster Elasticsearch nao esta verde — indices podem estar amarelos ou vermelhos.',
+      'O cluster Elasticsearch não está verde — índices podem estar amarelos ou vermelhos.',
     impact:
-      'Logs, metricas e alertas podem atrasar ou falhar; o app pode continuar rodando.',
+      'Logs, métricas e alertas podem atrasar ou falhar; o app pode continuar rodando.',
     actions: [
-      'Rode npm run obs:kibana e confira saude do cluster.',
+      'Rode npm run obs:kibana e confira saúde do cluster.',
       'Em single-node, npm run obs:fix-es-replicas pode resolver replicas.',
     ],
   },
   'quiver-tap-telemetry-gap-prd': {
-    title: 'Lacuna de telemetria (producao)',
+    title: 'Lacuna de telemetria (produção)',
     severity: 'medium',
     category: 'infra',
     summary:
-      'Parou de chegar telemetria da API de producao no Elasticsearch por um periodo.',
+      'Parou de chegar telemetria da API de produção no Elasticsearch por um período.',
     impact:
       'Alertas e dashboards podem ficar cegos; o app pode estar no ar sem monitoramento.',
     actions: [
@@ -214,7 +214,7 @@ const RULE_COPY: Record<string, AlertCopy> = {
     severity: 'medium',
     category: 'infra',
     summary: 'Telemetria do ambiente dev parou de chegar ao Elasticsearch.',
-    impact: 'Afeta apenas observabilidade de dev, nao clientes.',
+    impact: 'Afeta apenas observabilidade de dev, não clientes.',
     actions: ['Reinicie dev e o collector com npm run dev:start e npm run obs:up.'],
   },
   'quiver-tap-eventloop-high-prd': {
@@ -225,8 +225,8 @@ const RULE_COPY: Record<string, AlertCopy> = {
       'O Node.js ficou com o event loop ocupado demais — a API pode travar ou responder devagar.',
     impact: 'Telas demoram, timeouts e erros 5xx podem aparecer em cascata.',
     actions: [
-      'Veja metricas de CPU e event loop no dashboard de infra no Kibana.',
-      'Se nao houver deploy recente, considere docker restart cervejaria-api no VPS.',
+      'Veja métricas de CPU e event loop no dashboard de infra no Kibana.',
+      'Se não houver deploy recente, considere docker restart cervejaria-api no VPS.',
     ],
   },
   'quiver-tap-eventloop-high-dev': {
@@ -234,29 +234,29 @@ const RULE_COPY: Record<string, AlertCopy> = {
     severity: 'medium',
     category: 'infra',
     summary: 'Event loop alto no ambiente de desenvolvimento.',
-    impact: 'Desenvolvimento fica lento; nao afeta producao.',
-    actions: ['Reinicie o dev e investigue queries ou loops no codigo em teste.'],
+    impact: 'Desenvolvimento fica lento; não afeta produção.',
+    actions: ['Reinicie o dev e investigue queries ou loops no código em teste.'],
   },
   'quiver-tap-disk-high-prd': {
     title: 'Disco do servidor quase cheio',
     severity: 'high',
     category: 'infra',
-    summary: 'O uso de disco do VPS de producao passou do limite configurado.',
+    summary: 'O uso de disco do VPS de produção passou do limite configurado.',
     impact: 'Banco, backups e logs podem parar de gravar; a API pode falhar.',
     actions: [
       'No VPS: df -h e docker system df para ver o que cresceu.',
-      'Confira backups locais antigos e a retencao dos indices no Elasticsearch.',
+      'Confira backups locais antigos e a retenção dos índices no Elasticsearch.',
     ],
   },
   'quiver-tap-container-restart-prd': {
     title: 'Container reiniciou ou ficou doente',
     severity: 'high',
     category: 'infra',
-    summary: 'Um container do VPS reiniciou, foi morto por falta de memoria, ficou unhealthy ou parou.',
-    impact: 'O servico afetado pode ter ficado fora do ar por alguns segundos ou continuar fora.',
+    summary: 'Um container do VPS reiniciou, foi morto por falta de memória, ficou unhealthy ou parou.',
+    impact: 'O serviço afetado pode ter ficado fora do ar por alguns segundos ou continuar fora.',
     actions: [
       'No VPS: docker ps -a e docker logs --tail 200 do container citado no motivo.',
-      'Se foi OOM, confira memoria do host (free -h) e limites do container.',
+      'Se foi OOM, confira memória do host (free -h) e limites do container.',
     ],
   },
   'quiver-tap-nginx-5xx-surge-prd': {
@@ -275,65 +275,65 @@ const RULE_COPY: Record<string, AlertCopy> = {
     severity: 'high',
     category: 'infra',
     summary: 'Muitas tentativas de login SSH falharam no VPS.',
-    impact: 'Indica varredura ou ataque; o SSH publico deveria estar fechado no firewall.',
+    impact: 'Indica varredura ou ataque; o SSH público deveria estar fechado no firewall.',
     actions: [
       'Confirme no painel da Hostinger que a porta 22 segue fechada para a internet.',
       'No Kibana, veja source.address nos logs ssh_auth.',
     ],
   },
   'quiver-tap-ssh-login-prd': {
-    title: 'Login SSH no servidor de producao',
+    title: 'Login SSH no servidor de produção',
     severity: 'medium',
     category: 'infra',
-    summary: 'Alguem entrou no VPS por SSH.',
-    impact: 'Esperado se foi voce (via Tailscale); inesperado indica acesso indevido.',
-    actions: ['Se nao foi voce, troque as chaves SSH e revise o Tailscale imediatamente.'],
+    summary: 'Alguém entrou no VPS por SSH.',
+    impact: 'Esperado se foi você (via Tailscale); inesperado indica acesso indevido.',
+    actions: ['Se não foi você, troque as chaves SSH e revise o Tailscale imediatamente.'],
   },
   'quiver-tap-backup-failed-prd': {
     title: 'Backup do banco falhou',
     severity: 'critical',
     category: 'infra',
-    summary: 'O backup diario do PostgreSQL de producao terminou com erro.',
-    impact: 'Sem backup recente, uma perda de dados nao teria como ser recuperada ate o ultimo dump bom.',
+    summary: 'O backup diario do PostgreSQL de produção terminou com erro.',
+    impact: 'Sem backup recente, uma perda de dados não teria como ser recuperada até o último dump bom.',
     actions: [
       'No VPS: tail -n 50 /opt/quiver-tap/backups/logs/backup-postgres.log.',
       'Rode o backup manualmente (deploy/tap-quiver/backup-postgres.sh) depois de corrigir a causa.',
     ],
   },
   'quiver-tap-backup-missing-prd': {
-    title: 'Backup do banco nao rodou',
+    title: 'Backup do banco não rodou',
     severity: 'critical',
     category: 'infra',
-    summary: 'Nenhum backup do PostgreSQL de producao terminou com sucesso nas ultimas 26 horas.',
-    impact: 'O cron pode ter parado; a protecao contra perda de dados esta vencendo.',
+    summary: 'Nenhum backup do PostgreSQL de produção terminou com sucesso nas últimas 26 horas.',
+    impact: 'O cron pode ter parado; a proteção contra perda de dados está vencendo.',
     actions: [
       'No VPS: confira /etc/cron.d e o log do backup em /opt/quiver-tap/backups/logs.',
       'Rode o backup manualmente e confirme a copia off-site.',
     ],
   },
   'quiver-tap-api-latency-p95-prd': {
-    title: 'API lenta (producao)',
+    title: 'API lenta (produção)',
     severity: 'high',
     category: 'app',
     summary:
-      'O p95 das requisicoes da API passou de 1 segundo nos ultimos 15 minutos (normal: abaixo de 60 ms).',
+      'O p95 das requisições da API passou de 1 segundo nos últimos 15 minutos (normal: abaixo de 60 ms).',
     impact: 'Caixa, comandas e cozinha respondem devagar; a equipe sente travamento no atendimento.',
     actions: [
-      'Abra o ops-panel (npm run ops:open) e confira CPU, memoria e disco do VPS.',
-      'No Kibana, abra traces-*.otel-prd ordenado por duration e veja quais url.path estao lentos.',
-      'Se comecou apos um deploy, avalie rollback no ops-panel.',
+      'Abra o ops-panel (npm run ops:open) e confira CPU, memória e disco do VPS.',
+      'No Kibana, abra traces-*.otel-prd ordenado por duration e veja quais url.path estão lentos.',
+      'Se começou após um deploy, avalie rollback no ops-panel.',
     ],
   },
   'quiver-tap-analyst-heartbeat-missing-prd': {
     title: 'Analista sem sinal',
     severity: 'medium',
     category: 'infra',
-    summary: 'O Support Analyst (conteiner no VPS) nao manda batimento ha mais de 15 minutos.',
+    summary: 'O Support Analyst (contêiner no VPS) não manda batimento há mais de 15 minutos.',
     impact:
-      'A vigilancia complementar do analista esta fora (conteiner parado, travado ou sem acesso ao Elastic); Kibana e o monitor externo seguem ativos.',
+      'A vigilância complementar do analista está fora (contêiner parado, travado ou sem acesso ao Elastic); Kibana e o monitor externo seguem ativos.',
     actions: [
       'No VPS: docker ps --filter name=quiver-tap-support-analyst e docker logs --tail 50 quiver-tap-support-analyst.',
-      'Se o conteiner sumiu, publique de novo pela esteira ou rode docker compose up -d support-analyst em /opt/quiver-tap/deploy/tap-quiver.',
+      'Se o contêiner sumiu, publique de novo pela esteira ou rode docker compose up -d support-analyst em /opt/quiver-tap/deploy/tap-quiver.',
     ],
   },
   'quiver-tap-slo-availability-burn-prd': {
@@ -341,20 +341,20 @@ const RULE_COPY: Record<string, AlertCopy> = {
     severity: 'high',
     category: 'slo',
     summary:
-      'A taxa de erro esta consumindo o orcamento de disponibilidade mais rapido que o normal.',
+      'A taxa de erro está consumindo o orçamento de disponibilidade mais rápido que o normal.',
     impact:
-      'Indicador de saude geral — pode preceder indisponibilidade se nao for tratado.',
+      'Indicador de saúde geral — pode preceder indisponibilidade se não for tratado.',
     actions: [
-      'Abra o dashboard SLO no Kibana e veja qual servico puxou o burn rate.',
+      'Abra o dashboard SLO no Kibana e veja qual serviço puxou o burn rate.',
       'Priorize alertas especificos (5xx, API down) que dispararam na mesma janela.',
     ],
   },
   'quiver-tap-slo-transacao-failure-rate-prd': {
-    title: 'Meta de transacoes em risco (SLO)',
+    title: 'Meta de transações em risco (SLO)',
     severity: 'high',
     category: 'slo',
-    summary: 'Falhas de transacao de negocio estao acima do aceitavel na janela do SLO.',
-    impact: 'Operacoes criticas (pagamento, fechamento) podem estar falhando com frequencia.',
+    summary: 'Falhas de transação de negocio estão acima do aceitavel na janela do SLO.',
+    impact: 'Operacoes criticas (pagamento, fechamento) podem estar falhando com frequência.',
     actions: [
       'Confira o alerta quiver-tap-transacao-failure-prd para detalhes acionaveis.',
       'Revise comandas recentes com erro no app.',
@@ -364,26 +364,26 @@ const RULE_COPY: Record<string, AlertCopy> = {
     title: 'Cozinha lenta (SLO)',
     severity: 'medium',
     category: 'slo',
-    summary: 'Pedidos estao demorando mais que o esperado para sair da fila da cozinha.',
-    impact: 'Clientes esperam mais; operacao do operacao fica prejudicada.',
+    summary: 'Pedidos estão demorando mais que o esperado para sair da fila da cozinha.',
+    impact: 'Clientes esperam mais; operação do operação fica prejudicada.',
     actions: [
-      'Confira a tela de cozinha e fila de pedidos no operacao.',
-      'Verifique se ha pico de pedidos ou problema de rede no local.',
+      'Confira a tela de cozinha e fila de pedidos no operação.',
+      'Verifique se há pico de pedidos ou problema de rede no local.',
     ],
   },
 
   // ---- TAP-209: alertas da operação (regras em backend/scripts/obs/kibana-alerts.ts) ----
   // Uma entrada -prd vale também para a regra -dev de mesmo nome (resolveAlertCopy).
   'quiver-tap-ui-error-surge-prd': {
-    title: 'Erros de tela para varias pessoas',
+    title: 'Erros de tela para várias pessoas',
     severity: 'high',
     category: 'app',
     summary: 'Pelo menos 3 pessoas diferentes viram erro de rede, de servidor ou falha da tela em 10 minutos.',
-    impact: 'Pode ser queda de rede no bar, API instavel ou bug numa versao nova do app.',
+    impact: 'Pode ser queda de rede no bar, API instável ou bug numa versão nova do app.',
     actions: [
       'Veja abaixo a empresa e a tela do erro mais recente.',
-      'Se varios bares aparecem juntos, confira a saude da API e o ultimo deploy.',
-      'Se e um bar so, provavelmente e a internet do local.',
+      'Se vários bares aparecem juntos, confira a saúde da API e o último deploy.',
+      'Se é um bar só, provavelmente é a internet do local.',
     ],
   },
   'quiver-tap-login-recusado-prd': {
@@ -391,7 +391,7 @@ const RULE_COPY: Record<string, AlertCopy> = {
     severity: 'high',
     category: 'app',
     summary: '10 ou mais acessos recusados (401) no login ou nas telas internas em 10 minutos. O portal do cliente (QR code) fica de fora.',
-    impact: 'Pode ser alguem da equipe sem conseguir entrar ou tentativa de adivinhar senha.',
+    impact: 'Pode ser alguém da equipe sem conseguir entrar ou tentativa de adivinhar senha.',
     actions: [
       'Veja abaixo a empresa e o motivo dominante.',
       'Se forem muitos IPs ou e-mails diferentes, trate como tentativa de invasao e confira o fail2ban.',
@@ -401,7 +401,7 @@ const RULE_COPY: Record<string, AlertCopy> = {
     title: 'Backup das imagens (uploads) falhou',
     severity: 'critical',
     category: 'infra',
-    summary: 'O backup diario do volume de uploads (fotos de produtos e logos) terminou com erro nas ultimas 26 horas.',
+    summary: 'O backup diario do volume de uploads (fotos de produtos e logos) terminou com erro nas últimas 26 horas.',
     impact: 'Sem backup recente, uma perda do disco apaga as imagens enviadas pelos bares.',
     actions: [
       'No VPS: tail -50 do log backup-uploads.log na pasta de logs do backup.',
@@ -409,60 +409,60 @@ const RULE_COPY: Record<string, AlertCopy> = {
     ],
   },
   'quiver-tap-backup-uploads-missing-prd': {
-    title: 'Backup das imagens (uploads) nao rodou',
+    title: 'Backup das imagens (uploads) não rodou',
     severity: 'critical',
     category: 'infra',
-    summary: 'Nenhum backup do volume de uploads terminou com sucesso nas ultimas 26 horas.',
+    summary: 'Nenhum backup do volume de uploads terminou com sucesso nas últimas 26 horas.',
     impact: 'Sem backup recente, uma perda do disco apaga as imagens enviadas pelos bares.',
     actions: [
-      'No painel Ops, confira se o agendamento quiver-tap-backup-uploads esta ligado.',
-      'Se esta ligado, veja o log backup-uploads.log no VPS.',
+      'No painel Ops, confira se o agendamento quiver-tap-backup-uploads está ligado.',
+      'Se está ligado, veja o log backup-uploads.log no VPS.',
     ],
   },
   'quiver-tap-acao-5xx-prd': {
-    title: 'Acao falhou no servidor',
+    title: 'Ação falhou no servidor',
     severity: 'critical',
     category: 'app',
     kind: 'event',
-    summary: 'Uma acao do sistema deu erro interno (5xx) para quem estava usando.',
-    impact: 'A pessoa nao conseguiu concluir o que tentava fazer.',
+    summary: 'Uma ação do sistema deu erro interno (5xx) para quem estava usando.',
+    impact: 'A pessoa não conseguiu concluir o que tentava fazer.',
     actions: [
-      'No Kibana, abra a trilha funcional filtrando a acao e a empresa abaixo e veja o erro no log tecnico pelo correlationId.',
-      'Se repetir com varias pessoas, avalie rollback do ultimo deploy.',
+      'No Kibana, abra a trilha funcional filtrando a ação e a empresa abaixo e veja o erro no log técnico pelo correlationId.',
+      'Se repetir com várias pessoas, avalie rollback do último deploy.',
     ],
   },
   'quiver-tap-recusa-em-serie-prd': {
-    title: 'Bug suspeito: mesma acao recusada varias vezes',
+    title: 'Bug suspeito: mesma ação recusada várias vezes',
     severity: 'high',
     category: 'app',
     kind: 'event',
-    summary: 'A mesma acao foi recusada 5 vezes ou mais, por 2 pessoas ou mais, em 15 minutos.',
-    impact: 'Quando varias pessoas esbarram na mesma recusa, costuma ser regra errada ou bug, nao erro de uso.',
+    summary: 'A mesma ação foi recusada 5 vezes ou mais, por 2 pessoas ou mais, em 15 minutos.',
+    impact: 'Quando várias pessoas esbarram na mesma recusa, costuma ser regra errada ou bug, não erro de uso.',
     actions: [
       'Leia o motivo e o exemplo abaixo e reproduza no DEV.',
-      'Fale com o bar se a recusa for de configuracao (modulo desligado, permissao).',
+      'Fale com o bar se a recusa for de configuração (modulo desligado, permissao).',
     ],
   },
   'quiver-tap-bar-parado-prd': {
-    title: 'Bar parado no horario de pico',
+    title: 'Bar parado no horário de pico',
     severity: 'high',
     category: 'business',
     kind: 'event',
-    summary: 'Um bar que costuma operar neste dia nao registrou nenhuma acao nos ultimos 45 minutos (entre 18h45 e 22h).',
+    summary: 'Um bar que costuma operar neste dia não registrou nenhuma ação nos últimos 45 minutos (entre 18h45 e 22h).',
     impact: 'Pode ser internet do bar, app travado ou o bar fechado hoje.',
     actions: [
-      'Ligue ou mande mensagem para o bar e pergunte se o sistema esta funcionando.',
-      'Se outros bares tambem pararam, o problema e da plataforma: confira a saude da API.',
+      'Ligue ou mande mensagem para o bar e pergunte se o sistema está funcionando.',
+      'Se outros bares também pararam, o problema e da plataforma: confira a saúde da API.',
     ],
   },
   'quiver-tap-cozinha-atrasada-prd': {
     title: 'Cozinha ou bar atrasado',
     severity: 'high',
     category: 'business',
-    summary: '3 ou mais pedidos levaram mais de 25 minutos para ficar prontos na ultima meia hora.',
+    summary: '3 ou mais pedidos levaram mais de 25 minutos para ficar prontos na última meia hora.',
     impact: 'Clientes esperando demais; pode ser pico de pedidos ou a tela da cozinha sem atualizar.',
     actions: [
-      'Confira com o bar se a tela da cozinha/bar esta atualizando.',
+      'Confira com o bar se a tela da cozinha/bar está atualizando.',
       'Se for pico, avise o dono para reforcar a equipe.',
     ],
   },
@@ -472,34 +472,34 @@ const RULE_COPY: Record<string, AlertCopy> = {
     category: 'business',
     kind: 'event',
     summary: 'Um bar abriu ou fechou o caixa.',
-    impact: 'Informativo: mostra quem esta operando agora.',
+    impact: 'Informativo: mostra quem está operando agora.',
     actions: [],
   },
   'quiver-tap-caixa-esquecido-prd': {
     title: 'Caixa esquecido aberto',
     severity: 'medium',
     category: 'business',
-    summary: 'Um caixa esta aberto ha mais de 16 horas.',
+    summary: 'Um caixa está aberto há mais de 16 horas.',
     impact: 'As vendas do dia seguinte entram no turno anterior e o fechamento fica errado.',
-    actions: ['Avise o bar para fechar o caixa (ou faca o encerramento administrativo).'],
+    actions: ['Avise o bar para fechar o caixa (ou faça o encerramento administrativo).'],
   },
   'quiver-tap-caixa-divergencia-prd': {
-    title: 'Caixa fechado com diferenca',
+    title: 'Caixa fechado com diferença ou sem contagem',
     severity: 'medium',
     category: 'business',
     kind: 'event',
-    summary: 'Um caixa foi fechado com diferenca acima de R$ 50 entre o contado e o esperado.',
-    impact: 'Pode ser erro de contagem, pagamento lancado na forma errada ou falta de dinheiro.',
-    actions: ['Confira com o bar o fechamento e os movimentos do caixa.'],
+    summary: 'Um caixa foi fechado com diferença acima de R$ 50 entre o contado e o esperado, ou sem nenhum valor contado.',
+    impact: 'Sem contagem, o fechamento não confere nada: a diferença mostrada é o valor esperado inteiro. Com diferença real, pode ser erro de contagem, pagamento lançado na forma errada ou falta de dinheiro.',
+    actions: ['Confira com o bar o fechamento e os movimentos do caixa; se foi fechado sem contar, peça a contagem e o ajuste.'],
   },
   'quiver-tap-trilha-parou-prd': {
     title: 'Trilha funcional parou',
     severity: 'high',
     category: 'infra',
-    summary: 'A API recebeu chamadas nos ultimos 30 minutos, mas nenhuma acao foi registrada na trilha funcional.',
-    impact: 'Os dashboards e os alertas da operacao ficam cegos ate a trilha voltar.',
+    summary: 'A API recebeu escritas (comandas, vendas, caixa) nos últimos 30 minutos, mas nenhuma virou registro na trilha funcional.',
+    impact: 'Os dashboards e os alertas da operação ficam cegos até a trilha voltar.',
     actions: [
-      'Confira se o collector (quiver-edot-collector-prd) esta de pe e sem erro.',
+      'Confira se o collector (quiver-edot-collector-prd) está de pé e sem erro.',
       'Confira se FUNCTIONAL_TRAIL=1 continua no ambiente da API.',
     ],
   },
@@ -507,26 +507,26 @@ const RULE_COPY: Record<string, AlertCopy> = {
     title: 'CPU do servidor alta',
     severity: 'high',
     category: 'infra',
-    summary: 'O processador do VPS ficou acima de 85% em media por 10 minutos.',
+    summary: 'O processador do VPS ficou acima de 85% em média por 10 minutos.',
     impact: 'O sistema fica lento para todos os bares.',
     actions: [
-      'No VPS: docker stats --no-stream e top para ver quem esta consumindo.',
+      'No VPS: docker stats --no-stream e top para ver quem está consumindo.',
       'Se for o Elasticsearch ou um build, espere terminar; se for a API, veja os logs.',
     ],
   },
   'quiver-tap-memoria-alta-prd': {
-    title: 'Memoria do servidor alta',
+    title: 'Memória do servidor alta',
     severity: 'high',
     category: 'infra',
-    summary: 'A memoria em uso no VPS (sem contar cache) ficou acima de 90% em media por 10 minutos.',
-    impact: 'Risco de o sistema matar containers por falta de memoria (OOM).',
-    actions: ['No VPS: docker stats --no-stream e free -m para ver quem esta consumindo.'],
+    summary: 'A memória em uso no VPS (sem contar cache) ficou acima de 90% em média por 10 minutos.',
+    impact: 'Risco de o sistema matar containers por falta de memória (OOM).',
+    actions: ['No VPS: docker stats --no-stream e free -m para ver quem está consumindo.'],
   },
   'quiver-tap-rede-alta-prd': {
     title: 'Trafego de rede alto no servidor',
     severity: 'high',
     category: 'infra',
-    summary: 'A entrada ou a saida de rede do VPS ficou acima de 50 Mbit/s em media por 10 minutos.',
+    summary: 'A entrada ou a saida de rede do VPS ficou acima de 50 Mbit/s em média por 10 minutos.',
     impact: 'Pode ser ataque, robo baixando dados ou backup grande. O normal do sistema e muito menor.',
     actions: [
       'Veja no nginx (access.log) quais IPs e rotas concentram o trafego.',
@@ -538,7 +538,7 @@ const RULE_COPY: Record<string, AlertCopy> = {
     severity: 'info',
     category: 'infra',
     kind: 'heartbeat',
-    summary: 'Batimento do monitoramento: o Kibana esta avaliando as regras.',
+    summary: 'Batimento do monitoramento: o Kibana está avaliando as regras.',
     impact: 'Informativo.',
     actions: [],
   },
@@ -615,9 +615,9 @@ function humanizeRuleId(ruleId: string): string {
 
 export function resolveEnvironmentLabel(ruleName?: string): string {
   const key = normalizeRuleName(ruleName) ?? '';
-  if (key.includes('-prd') || key.includes('prod')) return 'Producao';
+  if (key.includes('-prd') || key.includes('prod')) return 'Produção';
   if (key.includes('-dev')) return 'Desenvolvimento';
-  return 'Ambiente nao identificado';
+  return 'Ambiente não identificado';
 }
 
 export function formatAlertStateLabel(alertState?: string): {
@@ -665,7 +665,9 @@ function formatTimestampBr(iso?: string): string | undefined {
   if (!iso) return undefined;
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  return date
+    .toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+    .replace(',', '');
 }
 
 export function buildObservabilityAlertSections(payload: KibanaAlertPayload): {
@@ -700,17 +702,17 @@ export function buildObservabilityAlertSections(payload: KibanaAlertPayload): {
 
   const recoveredSummary = state.isRecovered
     ? isAvailability
-      ? 'O endpoint voltou a responder OK. Se a queda durou cerca de 1 minuto e houve deploy recente, e provavel blip de publicacao (recreate do container) — confira o Actions/ops-panel se quiser fechar a causa.'
-      : 'O monitoramento indica que a condicao normalizou. Vale conferir se tudo voltou ao esperado.'
+      ? 'O endpoint voltou a responder OK. Se a queda durou cerca de 1 minuto e houve deploy recente, e provavel blip de publicação (recreate do container) — confira o Actions/ops-panel se quiser fechar a causa.'
+      : 'O monitoramento indica que a condição normalizou. Vale conferir se tudo voltou ao esperado.'
     : copy.summary;
 
   const recoveredActions = state.isRecovered
     ? isAvailability
       ? [
-          'Nenhuma acao urgente se ja recuperou.',
+          'Nenhuma ação urgente se já recuperou.',
           'Se repetir fora de janela de deploy, investigue logs da API no VPS.',
         ]
-      : ['Nenhuma acao urgente. Opcional: confira o dashboard no Kibana para confirmar estabilidade.']
+      : ['Nenhuma ação urgente. Opcional: confira o dashboard no Kibana para confirmar estabilidade.']
     : copy.actions;
 
   return {
@@ -720,7 +722,7 @@ export function buildObservabilityAlertSections(payload: KibanaAlertPayload): {
     summary: recoveredSummary,
     impact: state.isRecovered
       ? isAvailability
-        ? 'Impacto deve ter cessado. Quedas curtas apos deploy sao esperadas sem zero-downtime.'
+        ? 'Impacto deve ter cessado. Quedas curtas após deploy são esperadas sem zero-downtime.'
         : 'O impacto deve ter cessado. Monitore por alguns minutos.'
       : copy.impact,
     actions: recoveredActions,
