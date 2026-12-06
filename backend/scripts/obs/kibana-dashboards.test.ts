@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUSINESS_METRIC_FIELDS, FUNCTIONAL_DASHBOARD_FIELDS } from '../../../scripts/observability/rebuild-platform.mjs';
 import { dashboards, esqlEscape, esqlQueries, lookupDocs } from './kibana-dashboards.js';
-import { assertTargetHosts, mappingFieldPaths, missingMappingProperties } from './kibana-dashboards-apply.js';
+import { assertTargetHosts, LOOKUP_SETTINGS, mappingFieldPaths, missingMappingProperties } from './kibana-dashboards-apply.js';
 
 /**
  * Campos da trilha que toda ação grava (não precisam estar no template). Qualquer outro campo
@@ -95,5 +95,12 @@ describe('campos dos painéis no índice de escrita (aditivo)', () => {
 
   it('nada a enviar quando o índice já tem todos os campos', () => {
     assert.equal(missingMappingProperties(mapping, new Set(mappingFieldPaths(mapping))), null);
+  });
+});
+
+describe('índice de tradução das ações', () => {
+  it('é lookup e sem réplica (Elastic de um nó: réplica nunca alocada deixa o cluster amarelo)', () => {
+    assert.equal(LOOKUP_SETTINGS['index.mode'], 'lookup');
+    assert.equal(LOOKUP_SETTINGS['index.number_of_replicas'], 0);
   });
 });
