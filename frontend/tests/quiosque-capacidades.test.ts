@@ -48,15 +48,17 @@ test('navigation exposes Comandas and the traditional product catalog by operati
   assert.deepEqual(getOperationalModeNavItems({ operationMode: 'EVENTO', cashRegisterEnabled: true }).map((item) => item.path), ['/operacao/catalogo']);
 });
 
-test('cash-register mode does not duplicate the brewery Comandas entry', () => {
-  const navItems = getCervejariaNavItems({ isDono: true, operationMode: 'CAIXA' });
-  assert.equal(navItems.some((item) => item.path === '/comandas'), false);
+test('TAP-219: brewery navigation no longer links the event-model screens', () => {
+  for (const operationMode of ['CAIXA', 'EVENTO', null] as const) {
+    const paths = getCervejariaNavItems({ isDono: true, operationMode }).map((item) => item.path);
+    assert.deepEqual(paths, ['/clientes', '/configuracoes'], String(operationMode));
+  }
   assert.deepEqual(getOperationalModeNavItems({ operationMode: 'CAIXA', cashRegisterEnabled: true }).map((item) => item.path), ['/operacao/comandas', '/operacao/catalogo']);
 });
 
-test('EVENTO navigation opens event commands and keeps CAIXA navigation unchanged', () => {
+test('TAP-219: operation navigation always opens the canonical comandas screen', () => {
   const capabilities = { temCozinha: true, controlaEstoque: true, isDono: true };
-  assert.equal(getOperacaoNavItems({ ...capabilities, operationMode: 'EVENTO' })[0].path, '/comandas');
+  assert.equal(getOperacaoNavItems({ ...capabilities, operationMode: 'EVENTO' })[0].path, '/operacao/comandas');
   assert.equal(getOperacaoNavItems({ ...capabilities, operationMode: 'CAIXA' })[0].path, '/operacao/comandas');
 });
 

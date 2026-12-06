@@ -239,10 +239,8 @@ export type NavItem = {
   somenteAgenda?: boolean;
 };
 
-/** Navegacao do modulo cervejaria. */
+/** Navegacao do modulo cervejaria. As telas de eventos e comandas por evento sairam no TAP-219. */
 export const NAV_ITEMS: NavItem[] = [
-  { path: '/eventos', label: 'Eventos', shortLabel: 'Eventos', Icon: IconCalendar, exact: true as const },
-  { path: '/comandas', label: 'Comandas', shortLabel: 'Comandas', Icon: IconClipboard, permissionOnly: 'command.read' as const },
   { path: '/clientes', label: 'Clientes', shortLabel: 'Clientes', Icon: IconUsers, permissionOnly: 'clients.manage' as const },
   { path: '/configuracoes', label: 'Configurações', shortLabel: 'Config.', Icon: IconSettings, donoOnly: true as const },
 ];
@@ -261,8 +259,7 @@ export function getCervejariaNavItems(contexto: {
   return NAV_ITEMS.filter(
     (item) =>
       (!('donoOnly' in item && item.donoOnly) || contexto.isDono) &&
-      (!('permissionOnly' in item && item.permissionOnly) || contexto.isDono || contexto.permissoesOperacao === undefined || contexto.permissoesOperacao.includes(item.permissionOnly)) &&
-      !(contexto.operationMode === 'CAIXA' && (item.path === '/eventos' || item.path === '/comandas')),
+      (!('permissionOnly' in item && item.permissionOnly) || contexto.isDono || contexto.permissoesOperacao === undefined || contexto.permissoesOperacao.includes(item.permissionOnly)),
   );
 }
 
@@ -363,7 +360,7 @@ export const CAIXA_NAV_ITEMS: NavItem[] = [
 type OperacaoNavFilterContext = OperacaoNavContext & { isDono: boolean; permissoesOperacao?: string[]; operationMode?: 'CAIXA' | 'EVENTO' | null };
 
 export function getOperacaoNavItems(contexto: OperacaoNavFilterContext) {
-  const items = CAIXA_NAV_ITEMS.filter(
+  return CAIXA_NAV_ITEMS.filter(
     (item) =>
       (!('donoOnly' in item && item.donoOnly) || contexto.isDono) &&
       (!('permissionOnly' in item && item.permissionOnly) || contexto.isDono || contexto.permissoesOperacao === undefined || contexto.permissoesOperacao.includes(item.permissionOnly)) &&
@@ -371,12 +368,6 @@ export function getOperacaoNavItems(contexto: OperacaoNavFilterContext) {
       (!('somenteBar' in item && item.somenteBar) || contexto.temBar === true) &&
       (!('somenteEstoque' in item && item.somenteEstoque) || contexto.controlaEstoque) &&
       (!('somenteAgenda' in item && item.somenteAgenda) || contexto.temAgenda !== false),
-  );
-  if (contexto.operationMode !== 'EVENTO') return items;
-
-  // O catálogo é compartilhado, mas a tela de comandas do modo EVENTO não usa caixa/turno.
-  return items.map((item) =>
-    item.path === '/operacao/comandas' ? { ...item, path: '/comandas' } : item,
   );
 }
 
