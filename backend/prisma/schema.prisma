@@ -1216,7 +1216,7 @@ model PedidoOperacao {
   paraViagem     Boolean              @default(false)
   observacao     String?
   criadoPorId    String
-  /// Inicio do status atual — o cronometro da cozinha reinicia a cada transicao.
+  /// Inicio do status atual — o cronometro da cozinha reinicia ao avancar; ao voltar uma etapa, retoma o inicio dela.
   statusDesde    DateTime             @default(now())
   /// Preenchido ao marcar ENTREGUE; congela o tempo total do pedido.
   entregueEm     DateTime?

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { criarPedidos } from './venda.js';
+import { criarPedidos, origemPedido } from './venda.js';
 
 type ItemCriado = Record<string, unknown>;
 
@@ -89,4 +89,10 @@ test('pedido do portal não marca o balcão como entregue (a equipe confirma Ser
     itens: [item('Latão', false)] as never,
   });
   assert.equal(itensCriados[0]?.balcaoAtendidoEm, undefined);
+});
+
+test('pedido feito no portal é identificado pela origem; o da equipe não', () => {
+  assert.equal(origemPedido('PORTAL:cliente-1'), 'PORTAL');
+  assert.equal(origemPedido('usuario-1'), 'EQUIPE');
+  assert.equal(origemPedido(null), 'EQUIPE');
 });

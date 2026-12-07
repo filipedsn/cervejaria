@@ -56,3 +56,7 @@ export function fraseVendaRepetida(numero: number | null | undefined): string {
 export function frasePagamentoRepetido(numero: number | null | undefined): string {
   return numero ? `Pagamento repetido ignorado — comanda nº ${numero} já estava fechada` : 'Pagamento repetido ignorado — a comanda já estava fechada';
 }
+
+export function fraseRecebimentoRepetido(): string {
+  return 'Recebimento repetido ignorado — a conta pendente já tinha este recebimento';
+}

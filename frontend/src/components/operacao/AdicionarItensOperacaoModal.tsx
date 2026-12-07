@@ -6,6 +6,8 @@ import { ResumoCarrinho } from './ResumoCarrinho';
 import { IconChefHat, IconClipboard, IconPackage, IconPlus } from '../NavIcons';
 import { api, formatCurrency } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
+import { avisoEmbalagem, estacaoQueEmbala } from '../../lib/estacao';
 import {
   escolhasComboFechado,
   escolhasCompletas,
@@ -84,6 +86,7 @@ export function AdicionarItensOperacaoModal({
   confirmLabel?: string;
 }) {
   const { canPermission } = useAuth();
+  const { contexto } = useOperacaoContexto();
   const [produto, setProduto] = useState<ProdutoOperacao | null>(null);
   const [aba, setAba] = useState<AbaItens>('comidas');
   const [quantidade, setQuantidadeState] = useState(1);
@@ -147,6 +150,9 @@ export function AdicionarItensOperacaoModal({
   }, [pontoVendaId, sessaoCaixaId]);
 
   const produtoEhChope = produto ? isChopeOperacao(produto) : false;
+  const estacaoEmbala = produto && !isChopeOperacao(produto)
+    ? estacaoQueEmbala(produto, { cozinha: contexto.ativo && contexto.temCozinha, bar: contexto.ativo && contexto.temBar })
+    : null;
   const fatorCombo = produto?.combo && composicao && !composicao.comboFechado
     ? fatorPrecoCombo(Number(produto.precoEfetivo ?? produto.precoUnit), composicao.precoCatalogo)
     : 1;
@@ -451,13 +457,7 @@ export function AdicionarItensOperacaoModal({
                   </button>)}
                 </div>}
               </section>
-              {volumeMl && precoVolumeSelecionado > 0 && <div className="rounded-xl border border-line bg-surface-lighter p-3">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0"><p className="break-words font-semibold">{produtoDoTap.nome} {volumeMl} ml</p><p className="break-words text-sm text-ink-muted">Tap {tapSelecionado.numero}</p><p className="text-sm text-ink-muted">{formatCurrency(precoVolumeSelecionado)} cada</p></div>
-                  <div className="text-right"><p className="text-xs text-ink-faint">Total</p><p className="font-bold text-brand-400">{formatCurrency(precoVolumeSelecionado * quantidade)}</p></div>
-                </div>
-                <p className="mt-2 border-t border-line pt-2 text-xs text-ink-faint">Novo total da comanda: {formatCurrency(totalComandaAtual + (onLaunchTapItem ? 0 : totalCarrinho(linhas)) + precoVolumeSelecionado * quantidade)}</p>
-              </div>}
+              {/* Quantidade antes do resumo: escolher o volume não empurra o controle para fora da tela. */}
               <section className="flex items-center justify-between gap-4">
                 <span className="font-semibold text-ink-muted">Quantidade</span>
                 <div className="flex items-center gap-4 rounded-2xl border border-line bg-surface px-3 py-2">
@@ -466,6 +466,13 @@ export function AdicionarItensOperacaoModal({
                   <button type="button" aria-label="Aumentar quantidade" className="min-h-10 min-w-10 rounded-xl bg-brand-600 text-xl font-bold text-white" onClick={() => setQuantidade((atual) => atual + 1)}>+</button>
                 </div>
               </section>
+              {volumeMl && precoVolumeSelecionado > 0 && <div className="rounded-xl border border-line bg-surface-lighter p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0"><p className="break-words font-semibold">{produtoDoTap.nome} {volumeMl} ml</p><p className="break-words text-sm text-ink-muted">Tap {tapSelecionado.numero}</p><p className="text-sm text-ink-muted">{formatCurrency(precoVolumeSelecionado)} cada</p></div>
+                  <div className="text-right"><p className="text-xs text-ink-faint">Total</p><p className="font-bold text-brand-400">{formatCurrency(precoVolumeSelecionado * quantidade)}</p></div>
+                </div>
+                <p className="mt-2 border-t border-line pt-2 text-xs text-ink-faint">Novo total da comanda: {formatCurrency(totalComandaAtual + (onLaunchTapItem ? 0 : totalCarrinho(linhas)) + precoVolumeSelecionado * quantidade)}</p>
+              </div>}
               {saldoChope && <p className="text-xs text-ink-faint">Disponível: {Math.max(0, saldoChope.quantidade - litrosNoCarrinhoChope).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} L</p>}
               {!onLaunchTapItem && <button type="button" className="touch-btn-secondary w-full" disabled={!podeAdicionarChope} onClick={adicionarChopeNaLista}>Adicionar chope à lista</button>}
             </>}
@@ -536,7 +543,7 @@ export function AdicionarItensOperacaoModal({
         </section>}
         {!produtoEhChope && !produto.combo && <section className="space-y-3 border-b border-line pb-5"><div className="mb-3 flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 text-brand-400"><IconChefHat className="h-6 w-6" /></span><div><h3 className="text-lg font-bold">Opcionais</h3><p className="text-sm text-ink-muted">Selecione os opcionais que desejar</p></div></div><div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{produto.gruposOpcionais?.flatMap((grupo) => grupo.opcoes).map((opcao) => <label key={opcao.id} className="flex min-h-16 cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-4 py-3 transition-colors has-[:checked]:border-brand-500 has-[:checked]:bg-brand-500/10"><span className="flex items-center gap-3"><input className="h-5 w-5 accent-brand-500" type="checkbox" checked={Boolean(opcionais[opcao.id])} onChange={() => setOpcionais((atual) => atual[opcao.id] ? Object.fromEntries(Object.entries(atual).filter(([id]) => id !== opcao.id)) : { ...atual, [opcao.id]: 1 })} /><span className="font-semibold">{opcao.nome}</span></span><span className="text-sm text-ink-muted">{Number(opcao.precoAdicional) > 0 ? `+${formatCurrency(Number(opcao.precoAdicional))}` : 'Grátis'}</span></label>)}</div></section>}
         <section className="flex items-center justify-between gap-4 border-b border-line pb-5"><div className="flex items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 text-brand-400"><IconHash className="h-6 w-6" /></span><div><h3 className="text-lg font-bold">Quantidade</h3><p className="text-sm text-ink-muted">Escolha a quantidade deste item</p></div></div><div className="flex items-center gap-4 rounded-2xl border border-line bg-surface px-3 py-2"><button type="button" className="min-h-10 min-w-10 rounded-xl bg-surface-lighter text-xl font-bold" onClick={() => setQuantidade((v) => Math.max(1, v - 1))}>−</button><span className="min-w-8 text-center text-2xl font-bold">{quantidade}</span><button type="button" className="min-h-10 min-w-10 rounded-xl bg-brand-600 text-xl font-bold text-white" onClick={() => setQuantidade((v) => v + 1)}><IconPlus className="mx-auto h-5 w-5" /></button></div></section>
-        {!produtoEhChope && <><section><div className="mb-3 flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 text-brand-400"><IconChefHat className="h-6 w-6" /></span><div><h3 className="text-lg font-bold">Para viagem</h3><p className="text-sm text-ink-muted">A cozinha deve embalar este item</p></div></div><label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line px-4 py-3"><input type="checkbox" className="h-5 w-5 accent-brand-500" checked={paraViagemItem} onChange={(e) => setParaViagemItem(e.target.checked)} /><span className="font-semibold">Marcar item para viagem</span></label></section>
+        {!produtoEhChope && <><section><div className="mb-3 flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 text-brand-400"><IconChefHat className="h-6 w-6" /></span><div><h3 className="text-lg font-bold">Para viagem</h3><p className="text-sm text-ink-muted">{avisoEmbalagem(estacaoEmbala)}</p></div></div><label className="flex cursor-pointer items-center gap-3 rounded-xl border border-line px-4 py-3"><input type="checkbox" className="h-5 w-5 accent-brand-500" checked={paraViagemItem} onChange={(e) => setParaViagemItem(e.target.checked)} /><span className="font-semibold">Marcar item para viagem</span></label></section>
         <section><div className="mb-3 flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl border border-brand-500/30 bg-brand-500/10 text-brand-400"><IconClipboard className="h-6 w-6" /></span><div><h3 className="text-lg font-bold">Observação do item</h3><p className="text-sm text-ink-muted">Adicione alguma observação, se necessário</p></div></div><textarea value={observacao} onChange={(e) => setObservacao(e.target.value)} maxLength={280} rows={2} placeholder="Ex.: sem cebola" className="w-full rounded-2xl border border-line bg-surface px-4 py-3" /></section></>}
       </div>}
     </Modal>
