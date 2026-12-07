@@ -621,6 +621,11 @@ export function subtotalComandaEmCentavos(
 /**
  * Monta a conta como o operador ve. Total vem persistido na comanda (padrão cervejaria).
  */
+/** Pedido feito pelo cliente no portal: o autor gravado é `PORTAL:<clienteId>`. */
+export function origemPedido(criadoPorId: string | null | undefined): 'PORTAL' | 'EQUIPE' {
+  return criadoPorId?.startsWith('PORTAL:') ? 'PORTAL' : 'EQUIPE';
+}
+
 export function resumoComanda(comanda: ComandaCompleta, effectiveCobrancaAoLancar: CobrancaAoLancar) {
   if (effectiveCobrancaAoLancar === undefined) {
     throw new CanonicalPdvConfigurationError(
@@ -637,6 +642,7 @@ export function resumoComanda(comanda: ComandaCompleta, effectiveCobrancaAoLanca
     paraViagem: pedido.paraViagem,
     observacao: pedido.observacao,
     createdAt: pedido.createdAt,
+    origem: origemPedido(pedido.criadoPorId),
     itens: pedido.itensComanda.map((item) => ({
       id: item.id,
       produtoId: item.produtoId ?? '',

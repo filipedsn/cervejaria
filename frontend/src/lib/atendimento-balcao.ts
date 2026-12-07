@@ -14,6 +14,8 @@ export type AtendimentoBalcaoEvento = {
     quantidade: number;
     volumeMl: number | null;
   }>;
+  /** Quando esta aba recebeu o aviso (ms); serve para não apagar um aviso mais novo que os dados. */
+  registradoEm?: number;
 };
 
 const listeners = new Set<() => void>();
@@ -89,6 +91,7 @@ export function registrarAtendimentoBalcao(evento: AtendimentoBalcaoEvento): voi
     ...evento,
     pedidoIds,
     itens,
+    registradoEm: Date.now(),
   };
   gravarPendentes(pendentes);
 
@@ -107,6 +110,23 @@ export function limparAtendimentoBalcao(comandaId: string): void {
   gravarPendentes(pendentes);
 }
 
+/**
+ * Apaga avisos de comandas que, pelos dados do servidor, já não têm nada a servir
+ * (servido em outro aparelho, cancelado ou comanda fechada). Só apaga aviso recebido
+ * antes desses dados, para não perder um pedido que chegou depois da consulta.
+ */
+export function limparAtendimentosJaServidos(comandaPendente: (comandaId: string) => boolean | undefined, dadosDe: number): void {
+  const pendentes = lerPendentes();
+  let mudou = false;
+  for (const [comandaId, evento] of Object.entries(pendentes)) {
+    if ((evento.registradoEm ?? 0) >= dadosDe) continue;
+    if (comandaPendente(comandaId) !== false) continue;
+    delete pendentes[comandaId];
+    mudou = true;
+  }
+  if (mudou) gravarPendentes(pendentes);
+}
+
 export function resumoItensBalcao(itens: AtendimentoBalcaoEvento['itens']): string {
   return itens
     .map((item) => {
@@ -114,4 +134,43 @@ export function resumoItensBalcao(itens: AtendimentoBalcaoEvento['itens']): stri
       return `${item.quantidade}× ${item.nome}${volume}`;
     })
     .join(', ');
+}
+
+const STATUS_PEDIDO_A_SERVIR = new Set(['RECEBIDO', 'EM_PREPARO', 'PRONTO']);
+
+type PedidoParaServir = {
+  id: string;
+  status: string;
+  origem?: 'PORTAL' | 'EQUIPE';
+  itens: Array<{
+    nome: string;
+    quantidade: number;
+    volumeMl?: number | null;
+    exigePreparo: boolean;
+    balcaoAtendidoEm?: string | null;
+    canceladoEm?: string | null;
+    cancelamentoPendenteEm?: string | null;
+  }>;
+};
+
+/**
+ * Pedidos do portal com item de balcão (sem preparo) ainda não servido, lidos dos
+ * dados da comanda. Não depende de a tela estar aberta quando o pedido chegou.
+ */
+export function atendimentoBalcaoDaComanda(
+  comanda: { id: string; status: string; pedidos: PedidoParaServir[] },
+): { pedidoIds: string[]; itens: AtendimentoBalcaoEvento['itens'] } | null {
+  if (comanda.status !== 'ABERTA') return null;
+  const pedidoIds: string[] = [];
+  const itens: AtendimentoBalcaoEvento['itens'] = [];
+  for (const pedido of comanda.pedidos) {
+    if (pedido.origem !== 'PORTAL' || !STATUS_PEDIDO_A_SERVIR.has(pedido.status)) continue;
+    const aServir = pedido.itens.filter(
+      (item) => !item.exigePreparo && !item.balcaoAtendidoEm && !item.canceladoEm && !item.cancelamentoPendenteEm,
+    );
+    if (aServir.length === 0) continue;
+    pedidoIds.push(pedido.id);
+    for (const item of aServir) itens.push({ nome: item.nome, quantidade: item.quantidade, volumeMl: item.volumeMl ?? null });
+  }
+  return pedidoIds.length > 0 ? { pedidoIds, itens } : null;
 }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, formatCurrency } from '../../lib/api';
 import { Loading } from '../../components/Loading';
@@ -122,13 +122,17 @@ export function OperacaoContasPendentesPage() {
   const grupoExpandido = gruposVisiveis.find((grupo) => grupo.clienteId === grupoExpandidoId)
     ?? (grupoExpandidoId === undefined ? gruposVisiveis[0] : undefined);
 
+  // Uma chave por recebimento: o clique duplo reenvia a mesma e o servidor devolve o já registrado.
+  const chaveRecebimento = useRef<string | null>(null);
   const receber = useMutation({
     mutationFn: () => {
       if (!contaSelecionada || !pontoAtivo) throw new Error('Selecione uma conta e um ponto de venda');
       const pagamentos = paymentForm.map((row) => ({ forma: toPaymentForma(row), valor: parseCurrencyInput(row.valor) }));
-      return api.post<ContaPendenteOperacao>('/api/operacao/contas-pendentes/' + contaSelecionada.id + '/pagamentos', { pontoVendaId: pontoAtivo, pagamentos });
+      const idempotencyKey = (chaveRecebimento.current ??= crypto.randomUUID());
+      return api.post<ContaPendenteOperacao>('/api/operacao/contas-pendentes/' + contaSelecionada.id + '/pagamentos', { pontoVendaId: pontoAtivo, pagamentos, idempotencyKey });
     },
     onSuccess: (conta) => {
+      chaveRecebimento.current = null;
       const valorRecebido = paymentForm.reduce((soma, row) => soma + parseCurrencyInput(row.valor), 0);
       setMensagem(conta.saldo === 0
         ? 'Conta de ' + conta.cliente.nome + ' quitada · ' + formatCurrency(valorRecebido) + ' recebido.'
@@ -144,6 +148,7 @@ export function OperacaoContasPendentesPage() {
   });
 
   const abrirRecebimento = (conta: ContaPendenteOperacao) => {
+    chaveRecebimento.current = null;
     setContaSelecionada(conta);
     setPaymentForm(createDefaultPaymentForm(conta.saldo));
     setErro('');

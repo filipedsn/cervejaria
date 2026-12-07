@@ -28,7 +28,8 @@ const permissoesOperacaoSchema = z.object({
 export async function usuariosRoutes(app: FastifyInstance) {
   app.addHook('preHandler', app.authenticate);
 
-  app.get('/', async (request) => {
+  // A lista traz e-mail e permissões de toda a equipe: só o dono vê (a tela Equipe já é só dele).
+  app.get('/', { preHandler: [requireDonoAtual(app)] }, async (request) => {
     const user = getAuthUser(request);
     if (!user.cervejariaId) {
       throw app.httpErrors.forbidden('Acesso restrito');

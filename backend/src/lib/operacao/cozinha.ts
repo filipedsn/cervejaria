@@ -130,7 +130,7 @@ export function resumoPedidoCozinha(pedido: PedidoCozinha | PedidoCozinhaComClie
   };
 }
 
-/** Registra a transicao e reinicia statusDesde; entregueEm congela o cronometro total. */
+/** Registra a transicao no historico; entregueEm congela o cronometro total. */
 export async function registrarHistoricoStatusPedido(
   tx: TxClient,
   pedidoId: string,
@@ -161,19 +161,58 @@ export class StatusPedidoCozinhaTransicaoInvalidaError extends Error {
   }
 }
 
+const ORDEM_ETAPA_PREPARO: Partial<Record<StatusPedidoOperacao, number>> = {
+  RECEBIDO: 0,
+  EM_PREPARO: 1,
+  PRONTO: 2,
+  ENTREGUE: 3,
+};
+
+/** Voltar uma etapa (ex.: Em preparo → Recebido) não é começar de novo. */
+export function voltaDeEtapa(atual: StatusPedidoOperacao, novo: StatusPedidoOperacao): boolean {
+  const de = ORDEM_ETAPA_PREPARO[atual];
+  const para = ORDEM_ETAPA_PREPARO[novo];
+  return de !== undefined && para !== undefined && para < de;
+}
+
+/**
+ * Quando o pedido entrou na etapa `status` pela última vez avançando (voltas não contam).
+ * Ao voltar para essa etapa, o cronômetro retoma desse momento em vez de zerar.
+ */
+export function inicioDaEtapaAoVoltar(
+  historico: Array<{ status: StatusPedidoOperacao; registradoEm: Date }>,
+  status: StatusPedidoOperacao,
+): Date | null {
+  const entrada = new Map<StatusPedidoOperacao, Date>();
+  let anterior: StatusPedidoOperacao | null = null;
+  for (const registro of [...historico].sort((a, b) => a.registradoEm.getTime() - b.registradoEm.getTime())) {
+    if (anterior === null || !voltaDeEtapa(anterior, registro.status)) entrada.set(registro.status, registro.registradoEm);
+    anterior = registro.status;
+  }
+  return entrada.get(status) ?? null;
+}
+
 export async function aplicarStatusPedidoCozinha(
   tx: TxClient,
   pedido: { id: string; status: StatusPedidoOperacao },
   novoStatus: StatusPedidoOperacao,
   agora = new Date(),
 ) {
+  let statusDesde = agora;
+  if (voltaDeEtapa(pedido.status, novoStatus)) {
+    const historico = await tx.pedidoOperacaoStatusHistorico.findMany({
+      where: { pedidoId: pedido.id },
+      select: { status: true, registradoEm: true },
+    });
+    statusDesde = inicioDaEtapaAoVoltar(historico, novoStatus) ?? agora;
+  }
   // A comparação no WHERE é o controle otimista: uma leitura anterior não
   // autoriza sobrescrever a transição que já venceu a corrida.
   const resultado = await tx.pedidoOperacao.updateMany({
     where: { id: pedido.id, status: pedido.status },
     data: {
       status: novoStatus,
-      statusDesde: agora,
+      statusDesde,
       clienteAvisadoEm:
         pedido.status !== novoStatus && (pedido.status === 'PRONTO' || novoStatus === 'PRONTO')
           ? null

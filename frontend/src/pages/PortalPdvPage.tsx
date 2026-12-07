@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, ApiError, assetUrl, formatCurrency } from '../lib/api';
 import { createCorrelationId } from '../lib/correlation-id';
+import { avisoEmbalagem, estacaoQueEmbala, type EstacaoPreparo } from '../lib/estacao';
 import { formatPhone } from '../lib/phone';
 import { formatPersonNameInput } from '../lib/person-name';
 import { Loading } from '../components/Loading';
@@ -33,6 +34,9 @@ type PdvProduct = {
   precoEfetivo?: number;
   volumeMl?: number;
   gruposOpcionais?: Array<{ id: string; nome: string; opcoes: Array<{ id: string; nome: string; precoAdicional: number }> }>;
+  exigePreparo?: boolean;
+  estacaoPreparo?: EstacaoPreparo | null;
+  combo?: unknown;
 };
 
 type PdvChope = {
@@ -45,6 +49,8 @@ type PdvChope = {
 type PdvCardapio = {
   produtos: PdvProduct[];
   chopes?: PdvChope[];
+  /** Estações ligadas na empresa: dizem quem embala o item para viagem. */
+  estacoesPreparo?: { cozinha: boolean; bar: boolean };
   ordemCategorias?: string[];
 };
 
@@ -437,6 +443,8 @@ export function PortalPdvPage() {
   }
 
   const cartDockVisible = Boolean(result && menuTab === 'pedidos' && cart.length > 0);
+  const estacoesPreparo = (cardapio.data && !Array.isArray(cardapio.data) ? cardapio.data.estacoesPreparo : undefined)
+    ?? { cozinha: true, bar: false };
   const opcoesProdutoSelecionado = produtoSelecionado?.gruposOpcionais?.flatMap((group) => group.opcoes) ?? [];
 
   return (
@@ -855,7 +863,7 @@ export function PortalPdvPage() {
                 </span>
                 <div>
                   <h3>Para viagem</h3>
-                  <p>A cozinha deve embalar este item</p>
+                  <p>{avisoEmbalagem(estacaoQueEmbala(produtoSelecionado, estacoesPreparo))}</p>
                 </div>
               </div>
               <label className="portal-product-modal-check">
