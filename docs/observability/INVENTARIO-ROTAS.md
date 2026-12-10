@@ -2,7 +2,7 @@
 
 > Gerado por `backend/scripts/obs/functional-route-coverage.ts`. Não edite à mão: rode o script.
 
-Rotas: **187** · na trilha: **183** (8 de atualização automática, registradas 1× a cada 10 min por pessoa) · fora de propósito: **4** (técnicas).
+Rotas: **188** · na trilha: **184** (8 de atualização automática, registradas 1× a cada 10 min por pessoa) · fora de propósito: **4** (técnicas).
 
 Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de onde sai o "O que aconteceu" (`app.summary`) quando a ação dá certo:
 `catálogo` (describe), `fato da regra` (addActionFact / transação), `handler`, `genérica (leitura)` = tradução · tela · status · SQL. Recusas sempre saem como "Recusado: <ação> · <motivo>".
@@ -109,6 +109,7 @@ Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de 
 | PATCH | `/api/operacao/comandas/:id/desconto` | `comanda.aplicar_desconto` | Aplicou desconto na comanda | Comanda | sempre | fato da regra |
 | GET | `/api/operacao/comandas/:id/espelho-turno` | `comanda.espelho_turno` | Consultou o espelho do turno da comanda | Comanda | sempre | genérica (leitura) |
 | POST | `/api/operacao/comandas/:id/pagamentos` | `comanda.fechar` | Fechou a comanda (pagamento) | Pagamento | sempre | fato da regra |
+| POST | `/api/operacao/comandas/:id/pagar-itens` | `comanda.pagar_itens` | Pagou parte da conta escolhendo itens (comanda segue aberta) | Comanda | sempre | fato da regra |
 | POST | `/api/operacao/comandas/:id/pedidos` | `comanda.lancar_itens` | Lançou itens na comanda | Adicionar itens | sempre | fato da regra |
 | PATCH | `/api/operacao/comandas/:id/pedidos/:pedidoId/cliente-avisado` | `comanda.avisar_cliente` | Marcou que o cliente foi avisado | Comanda | sempre | fato da regra |
 | DELETE | `/api/operacao/comandas/:id/solicitacao-pagamento` | `comanda.cancelar_solicitacao_pagamento` | Cancelou a solicitação de pagamento | Pagamento | sempre | fato da regra |

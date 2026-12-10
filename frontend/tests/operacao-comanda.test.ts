@@ -275,3 +275,22 @@ test('para viagem diz quem embala; sem estação que prepare o item, não fala e
   assert.equal(avisoEmbalagem(estacaoQueEmbala({ exigePreparo: false }, comCozinhaEBar)), 'O cliente vai levar este item');
   assert.equal(estacaoQueEmbala({ combo: {} }, { cozinha: false, bar: true }), 'bar');
 });
+
+test('TAP-232: só itens já na conta e ainda não pagos aparecem para pagar; falta vem do servidor', async () => {
+  const { itensPagaveisDaComanda, valorSelecaoPagamento, faltaPagarComanda } = await import('../src/lib/operacao');
+  const item = (id: string, extra: Record<string, unknown> = {}) => ({
+    id, produtoId: id, nome: id, precoUnit: 9.5, quantidade: 3, volumeMl: 0, subtotal: 28.5, exigePreparo: true, estacaoPreparo: 'COZINHA', ...extra,
+  });
+  const comanda = {
+    pedidos: [
+      { id: 'p1', numero: 1, status: 'ENTREGUE', itens: [item('boi', { quantidadePaga: 1 }), item('cancelado', { canceladoEm: '2026-12-10' }), item('pago', { quantidade: 1, quantidadePaga: 1 })] },
+      { id: 'p2', numero: 2, status: 'EM_PREPARO', itens: [item('na-chapa'), item('refri', { exigePreparo: false, precoUnit: 6 })] },
+    ],
+  } as never;
+  const pagaveis = itensPagaveisDaComanda(comanda, false);
+  assert.deepEqual(pagaveis.map((i) => [i.id, i.disponivel, i.quantidadePaga]), [['boi', 2, 1], ['refri', 3, 0]]);
+  assert.deepEqual(itensPagaveisDaComanda(comanda, true).map((i) => i.id), ['boi', 'na-chapa', 'refri']);
+  assert.equal(valorSelecaoPagamento({ boi: 2, refri: 1 }, pagaveis), 25);
+  assert.equal(faltaPagarComanda({ total: 50, falta: 22 }), 22);
+  assert.equal(faltaPagarComanda({ total: 50 }), 50);
+});

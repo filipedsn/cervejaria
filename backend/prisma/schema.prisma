@@ -792,6 +792,7 @@ model Comanda {
   ocorrencia OcorrenciaOperacional? @relation(fields: [pontoVendaId, ocorrenciaId], references: [pontoVendaId, id], onDelete: Restrict)
   itens      ItemComanda[]
   pagamentos Pagamento[]
+  pagamentosParciais PagamentoParcial[]
   contaReceber ContaReceber?
   pedidos    PedidoCliente[]
   pedidosOperacao PedidoOperacao[]
@@ -840,6 +841,8 @@ model ItemComanda {
   pedidoCozinha   PedidoOperacao?  @relation(fields: [pedidoCozinhaId], references: [id], onDelete: SetNull)
   opcionais       ItemComandaOpcional[]
   cancelamentosEntregue ItemComandaCancelamentoEntregue[]
+  /// TAP-232: quantidades deste item já pagas com a comanda aberta.
+  pagamentosParciais PagamentoParcialItem[]
 
   @@index([comandaId])
   @@index([tapId])
@@ -962,8 +965,11 @@ model Pagamento {
   troco           Decimal?      @db.Decimal(10, 2)
   registradoPorId String?
   pagoEm          DateTime      @default(now())
+  /// TAP-232: pagamento feito com a comanda aberta, quitando itens escolhidos.
+  pagamentoParcialId String?
 
   comanda Comanda @relation(fields: [comandaId], references: [id], onDelete: Restrict)
+  pagamentoParcial PagamentoParcial? @relation(fields: [pagamentoParcialId], references: [id], onDelete: Restrict)
   contaReceber ContaReceber? @relation(fields: [contaReceberId], references: [id], onDelete: Restrict)
   sessaoCaixaEvento SessaoCaixaEvento? @relation(fields: [sessaoCaixaEventoId], references: [id], onDelete: Restrict)
   sessaoCaixaOperacao SessaoCaixaOperacao? @relation(fields: [sessaoCaixaId], references: [id], onDelete: Restrict)
@@ -972,7 +978,43 @@ model Pagamento {
   @@index([contaReceberId, pagoEm])
   @@index([sessaoCaixaId, pagoEm])
   @@index([sessaoCaixaEventoId, pagoEm])
+  @@index([pagamentoParcialId])
 
+  @@schema("public")
+}
+
+/// TAP-232: pagamento de parte da conta, escolhendo itens, com a comanda aberta.
+/// Os itens quitados ficam em PagamentoParcialItem; o dinheiro, em Pagamento.
+/// O fechamento cobra só o que falta (total da comanda menos os pagamentos).
+model PagamentoParcial {
+  id              String   @id @default(cuid())
+  comandaId       String
+  cervejariaId    String
+  sessaoCaixaId   String
+  valor           Decimal  @db.Decimal(10, 2)
+  registradoPorId String?
+  createdAt       DateTime @default(now())
+
+  comanda    Comanda                @relation(fields: [comandaId], references: [id], onDelete: Restrict)
+  itens      PagamentoParcialItem[]
+  pagamentos Pagamento[]
+
+  @@index([comandaId])
+  @@schema("public")
+}
+
+model PagamentoParcialItem {
+  id                 String  @id @default(cuid())
+  pagamentoParcialId String
+  itemComandaId      String
+  quantidade         Int
+  valor              Decimal @db.Decimal(10, 2)
+
+  pagamentoParcial PagamentoParcial @relation(fields: [pagamentoParcialId], references: [id], onDelete: Restrict)
+  item             ItemComanda      @relation(fields: [itemComandaId], references: [id], onDelete: Restrict)
+
+  @@index([pagamentoParcialId])
+  @@index([itemComandaId])
   @@schema("public")
 }
 

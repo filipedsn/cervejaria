@@ -138,6 +138,8 @@ const CATALOG: Record<string, ActionSpec> = {
   'POST /api/operacao/comandas': { frase: 'fato', name: 'comanda.abrir', entities: [out('comanda', 'id'), inp('ponto_venda', 'pontoVendaId')] },
   'POST /api/operacao/comandas/:id/pedidos': { frase: 'fato', name: 'comanda.lancar_itens', entities: [out('pedido', 'pedidos[].id')] },
   'POST /api/operacao/comandas/:id/pagamentos': { frase: 'fato', name: 'comanda.fechar', entities: [out('pedido', 'pedidos[].id')] },
+  // TAP-232: a frase vem do handler (fraseItensPagos), com itens, valor e o que falta.
+  'POST /api/operacao/comandas/:id/pagar-itens': { frase: 'fato', name: 'comanda.pagar_itens' },
   'POST /api/operacao/comandas/:id/cancelar': { frase: 'fato', name: 'comanda.cancelar' },
   'PATCH /api/operacao/comandas/:id/desconto': { frase: 'fato', name: 'comanda.aplicar_desconto' },
   'PATCH /api/operacao/comandas/:id/cliente': { frase: 'fato', name: 'comanda.vincular_cliente' },

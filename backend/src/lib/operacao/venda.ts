@@ -538,7 +538,7 @@ type ComandaCompleta = Prisma.ComandaGetPayload<{
         };
       };
     };
-    pedidosOperacao: { include: { itensComanda: { include: { opcionais: true; cancelamentosEntregue: true } } } };
+    pedidosOperacao: { include: { itensComanda: { include: { opcionais: true; cancelamentosEntregue: true; pagamentosParciais: { select: { quantidade: true } } } } } };
     itens: true;
     pagamentos: true;
     contaReceber: { include: { pagamentos: true } };
@@ -547,6 +547,7 @@ type ComandaCompleta = Prisma.ComandaGetPayload<{
 }>;
 
 type LinhaFinanceiraComanda = {
+  id?: string;
   precoUnit: unknown;
   quantidade: number;
   exigePreparo?: boolean;
@@ -556,19 +557,48 @@ type LinhaFinanceiraComanda = {
   pedidoCozinhaId?: string | null;
 };
 
-/** Regra canônica dos valores da comanda operacional, sempre em centavos. */
-export function calcularFinanceiroComanda(params: {
+type ParametrosFinanceiroComanda<L extends LinhaFinanceiraComanda = LinhaFinanceiraComanda> = {
   status: string;
   totalPersistido?: unknown;
   desconto?: unknown;
   cobrancaAoLancar?: CobrancaAoLancar;
-  itensSemPedido: LinhaFinanceiraComanda[];
-  pedidos: Array<{ status: string; itens: LinhaFinanceiraComanda[] }>;
-}) {
+  itensSemPedido: L[];
+  pedidos: Array<{ status: string; itens: L[] }>;
+};
+
+/** Regra canônica dos valores da comanda operacional, sempre em centavos. */
+export function calcularFinanceiroComanda(params: ParametrosFinanceiroComanda) {
+  const itensConsumidos = itensNaContaDaComanda(params);
   const ativos = (item: LinhaFinanceiraComanda) => !item.cancelamentoPendenteEm && !item.canceladoEm;
   const cobradoAoLancar = (item: LinhaFinanceiraComanda) =>
     itemCobradoAoLancar({ exigePreparo: item.exigePreparo === true, estacaoPreparo: item.estacaoPreparo }, params.cobrancaAoLancar);
-  const itensConsumidos = [
+  const subtotal = totalEmCentavos(itensConsumidos);
+  const valorEmAberto = params.status === 'ABERTA'
+    ? params.pedidos
+      .filter((pedido) =>
+        !['ENTREGUE', 'CANCELADO', 'CANCELAMENTO_PENDENTE'].includes(pedido.status) &&
+        pedido.itens.some((item) => item.exigePreparo),
+      )
+      .reduce((soma, pedido) => soma + totalEmCentavos(pedido.itens.filter((item) => item.exigePreparo && ativos(item) && !cobradoAoLancar(item))), 0)
+    : 0;
+  const desconto = centavos(params.desconto ?? 0);
+  const total = params.status === 'ABERTA'
+    ? Math.max(0, subtotal - desconto)
+    : centavos(params.totalPersistido ?? 0);
+
+  return { subtotal, valorEmAberto, desconto, total };
+}
+
+/**
+ * Itens que já entram na conta (o subtotal): ativos e, quando passam pela
+ * cozinha/bar, entregues ou cobrados ao lançar. Só estes podem ser pagos com a
+ * comanda aberta (TAP-232).
+ */
+export function itensNaContaDaComanda<L extends LinhaFinanceiraComanda>(params: ParametrosFinanceiroComanda<L>): L[] {
+  const ativos = (item: LinhaFinanceiraComanda) => !item.cancelamentoPendenteEm && !item.canceladoEm;
+  const cobradoAoLancar = (item: LinhaFinanceiraComanda) =>
+    itemCobradoAoLancar({ exigePreparo: item.exigePreparo === true, estacaoPreparo: item.estacaoPreparo }, params.cobrancaAoLancar);
+  const itensConsumidos: L[] = [
     ...params.itensSemPedido.filter((item) => !item.pedidoCozinhaId && ativos(item)),
     ...params.pedidos
       .filter((pedido) => {
@@ -587,21 +617,7 @@ export function calcularFinanceiroComanda(params: {
         ativos(item) && (cobradoAoLancar(item) || pedido.status === 'ENTREGUE'),
       )),
   ];
-  const subtotal = totalEmCentavos(itensConsumidos);
-  const valorEmAberto = params.status === 'ABERTA'
-    ? params.pedidos
-      .filter((pedido) =>
-        !['ENTREGUE', 'CANCELADO', 'CANCELAMENTO_PENDENTE'].includes(pedido.status) &&
-        pedido.itens.some((item) => item.exigePreparo),
-      )
-      .reduce((soma, pedido) => soma + totalEmCentavos(pedido.itens.filter((item) => item.exigePreparo && ativos(item) && !cobradoAoLancar(item))), 0)
-    : 0;
-  const desconto = centavos(params.desconto ?? 0);
-  const total = params.status === 'ABERTA'
-    ? Math.max(0, subtotal - desconto)
-    : centavos(params.totalPersistido ?? 0);
-
-  return { subtotal, valorEmAberto, desconto, total };
+  return itensConsumidos;
 }
 
 export function subtotalComandaEmCentavos(
@@ -624,6 +640,16 @@ export function subtotalComandaEmCentavos(
 /** Pedido feito pelo cliente no portal: o autor gravado é `PORTAL:<clienteId>`. */
 export function origemPedido(criadoPorId: string | null | undefined): 'PORTAL' | 'EQUIPE' {
   return criadoPorId?.startsWith('PORTAL:') ? 'PORTAL' : 'EQUIPE';
+}
+
+/** Quantas unidades do item já foram pagas com a comanda aberta (TAP-232). */
+export function quantidadePagaDoItem(item: { pagamentosParciais?: Array<{ quantidade: number }> | null }): number {
+  return (item.pagamentosParciais ?? []).reduce((soma, parcial) => soma + parcial.quantidade, 0);
+}
+
+/** O que falta pagar: total da comanda menos o que já foi pago com ela aberta. Nunca negativo. */
+export function saldoDaComandaEmCentavos(totalCentavos: number, pagoCentavos: number): number {
+  return Math.max(0, totalCentavos - pagoCentavos);
 }
 
 export function resumoComanda(comanda: ComandaCompleta, effectiveCobrancaAoLancar: CobrancaAoLancar) {
@@ -670,6 +696,7 @@ export function resumoComanda(comanda: ComandaCompleta, effectiveCobrancaAoLanca
         quantidade: opcional.quantidade,
       })),
       subtotal: reais(centavos(item.precoUnit) * item.quantidade),
+      quantidadePaga: quantidadePagaDoItem(item),
       exigePreparo: item.exigePreparo,
       estacaoPreparo: estacaoDoItem(item),
       balcaoAtendidoEm: item.balcaoAtendidoEm ?? null,
@@ -687,6 +714,7 @@ export function resumoComanda(comanda: ComandaCompleta, effectiveCobrancaAoLanca
     itensSemPedido: comanda.itens.filter((item) => !item.pedidoCozinhaId),
     pedidos: comanda.pedidosOperacao.map((pedido) => ({ status: pedido.status, itens: pedido.itensComanda })),
   });
+  const pagoCentavos = comanda.pagamentos.reduce((soma, pagamento) => soma + centavos(pagamento.valor), 0);
 
   return {
     id: comanda.id,
@@ -703,6 +731,9 @@ export function resumoComanda(comanda: ComandaCompleta, effectiveCobrancaAoLanca
     desconto: reais(financeiro.desconto),
     total: reais(financeiro.total),
     valorEmAberto: reais(financeiro.valorEmAberto),
+    /** TAP-232: com a comanda aberta, o que já foi pago escolhendo itens; falta é o que o fechamento cobra. */
+    pago: reais(pagoCentavos),
+    falta: reais(comanda.status === 'ABERTA' ? saldoDaComandaEmCentavos(financeiro.total, pagoCentavos) : 0),
     solicitacaoPagamentoEm: comanda.solicitacaoPagamentoEm ?? null,
     pedidos,
     pagamentos: comanda.pagamentos.map((pagamento) => ({

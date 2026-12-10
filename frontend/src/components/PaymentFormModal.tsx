@@ -70,6 +70,7 @@ export function PaymentFormModal({
   deferDisabled = false,
   allowPartial = false,
   secondaryAction,
+  emptyHint,
 }: {
   open: boolean;
   onClose: () => void;
@@ -88,12 +89,17 @@ export function PaymentFormModal({
   deferDisabled?: boolean;
   allowPartial?: boolean;
   secondaryAction?: React.ReactNode;
+  /** Total zero não é cortesia: mostra esta dica e bloqueia a revisão (ex.: nenhum item escolhido). */
+  emptyHint?: string;
 }) {
   const [step, setStep] = useState<PaymentStep>('form');
-  const isCourtesy = toCents(total) <= 0;
+  const isEmpty = Boolean(emptyHint) && toCents(total) <= 0;
+  const isCourtesy = !isEmpty && toCents(total) <= 0;
   const { informed, remaining, isBalanced } = paymentSummary(paymentForm, total);
   const progress = total > 0 ? Math.min(100, (informed / total) * 100) : 100;
-  const canReview = isCourtesy
+  const canReview = isEmpty
+    ? false
+    : isCourtesy
     ? paymentForm.length === 0
     : paymentForm.length > 0 &&
       (isBalanced || (allowPartial && informed > 0 && informed < total && remaining > 0)) &&
@@ -235,7 +241,9 @@ export function PaymentFormModal({
             <p className="text-3xl font-bold text-brand-600 tabular-nums">{formatCurrency(total)}</p>
           </div>
 
-          {isCourtesy ? (
+          {isEmpty ? (
+            <p className="rounded-xl bg-surface-lighter border border-line p-4 text-center text-sm text-ink-muted">{emptyHint}</p>
+          ) : isCourtesy ? (
             <div className="rounded-xl bg-surface-lighter border border-line p-4 text-center space-y-1">
               <p className="font-semibold text-success">Cortesia — sem pagamento</p>
               <p className="text-sm text-ink-muted">O desconto cobre o valor integral da venda.</p>
