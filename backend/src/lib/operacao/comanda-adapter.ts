@@ -14,7 +14,7 @@ export const INCLUDE_COMANDA_OPERACAO = {
   pontoVenda: { select: { cervejaria: { select: { configuracaoOperacional: { select: { kitchenItemsChargeAtLaunch: true, barItemsChargeAtLaunch: true } } } } } },
   evento: { select: { cervejaria: { select: { configuracaoOperacional: { select: { kitchenItemsChargeAtLaunch: true, barItemsChargeAtLaunch: true } } } } } },
   pedidosOperacao: {
-    include: { itensComanda: { include: { opcionais: true, cancelamentosEntregue: { orderBy: { createdAt: 'asc' } } } } },
+    include: { itensComanda: { include: { opcionais: true, cancelamentosEntregue: { orderBy: { createdAt: 'asc' } }, pagamentosParciais: { select: { quantidade: true } } } } },
     orderBy: { numero: 'asc' as const },
   },
   itens: {

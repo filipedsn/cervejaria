@@ -10,6 +10,7 @@ import { MobileActionBar } from '../../components/MobileActionBar';
 import { IconTrash, IconWhatsApp } from '../../components/NavIcons';
 import { AdicionarItensOperacaoModal } from '../../components/operacao/AdicionarItensOperacaoModal';
 import { CancelarQuantidadeModal } from '../../components/operacao/CancelarQuantidadeModal';
+import { PagarItensModal, type PagamentoItensInput } from '../../components/operacao/PagarItensModal';
 import { PaymentDiscountFields } from '../../components/checkout/PaymentDiscountFields';
 import {
   PaymentFormModal,
@@ -38,6 +39,8 @@ import { auditMutationMeta } from '../../lib/query-client';
 import { atendimentoBalcaoDaComanda, resumoItensBalcao } from '../../lib/atendimento-balcao';
 import { linkWhatsAppNumeroComanda, linkWhatsAppPedidoPronto, linkWhatsAppResumoConta, navegarParaWhatsApp } from '../../lib/whatsapp';
 import {
+  faltaPagarComanda,
+  itensPagaveisDaComanda,
   isChopeOperacao,
   itemConfirmadoNaComanda,
   mapSaldosEstoque,
@@ -109,6 +112,9 @@ export function OperacaoComandaDetailPage() {
   const launchRequestKeys = useRef(new Map<string, string>());
   // TAP-213: a mesma cobrança reenviada usa a mesma chave; a API devolve a comanda já fechada em vez de 409.
   const chaveCobranca = useRef<string | null>(null);
+  /** TAP-232: chave do pagamento de itens; reenvio (clique duplo) não cobra de novo. */
+  const chavePagarItens = useRef<string | null>(null);
+  const [showPagarItens, setShowPagarItens] = useState(false);
   useEffect(() => { chaveCobranca.current = null; }, [id]);
   const poll30 = usePollInterval(30_000);
   const poll15 = usePollInterval(15_000);
@@ -297,9 +303,10 @@ export function OperacaoComandaDetailPage() {
 
   useEffect(() => {
     if (!showPayment || !comanda) return;
-    const total = Math.max(0, comanda.subtotal - parseCurrencyInput(descontoInput));
+    // TAP-232: o que já foi pago escolhendo itens sai do valor do fechamento.
+    const total = Math.max(0, comanda.subtotal - parseCurrencyInput(descontoInput) - (comanda.pago ?? 0));
     setPaymentForm((prev) => syncCoveringPaymentForm(prev, total));
-  }, [descontoInput, showPayment, comanda?.subtotal]);
+  }, [descontoInput, showPayment, comanda?.subtotal, comanda?.pago]);
 
   const adicionar = (produto: ProdutoOperacao, configuracao?: { quantidade?: number; tapId?: string; volumeMl?: number; precoUnit?: number; paraViagem?: boolean; observacao?: string; opcionais?: LinhaCarrinho['opcionais']; combo?: LinhaCarrinho['combo'] }) => {
     setCarrinho((atual) => {
@@ -530,6 +537,27 @@ export function OperacaoComandaDetailPage() {
     onError: (err) => setErro(err instanceof ApiError ? err.message : 'Não foi possível fechar a comanda'),
   });
 
+  const pagarItens = useMutation({
+    mutationFn: (input: PagamentoItensInput) => {
+      const idempotencyKey = (chavePagarItens.current ??= crypto.randomUUID());
+      return api.post<ComandaOperacao>(`/api/operacao/comandas/${id}/pagar-itens`, { ...input, idempotencyKey });
+    },
+    meta: auditMutationMeta<PagamentoItensInput>({
+      ...auditBase,
+      operation: 'comanda.pagar_itens',
+      intent: (input) => ({
+        summary: `Pagar ${input.itens.reduce((soma, item) => soma + item.quantidade, 0)} item(ns) · ${formatCurrency(input.pagamentos.reduce((soma, p) => soma + p.valor, 0))}`,
+      }),
+    }),
+    onSuccess: () => {
+      chavePagarItens.current = null;
+      setShowPagarItens(false);
+      setErro('');
+      invalidar();
+    },
+    onError: (err) => setErro(err instanceof ApiError ? err.message : 'Não foi possível registrar o pagamento dos itens'),
+  });
+
   const cancelar = useMutation({
     mutationFn: () => api.post<ComandaOperacao>(`/api/operacao/comandas/${id}/cancelar`),
     meta: auditMutationMeta({
@@ -581,7 +609,7 @@ export function OperacaoComandaDetailPage() {
   const openPayment = () => {
     if (!comanda) return;
     setDescontoInput(formatCurrencyInputFromNumber(comanda.desconto ?? 0));
-    const total = comanda.total;
+    const total = faltaPagarComanda(comanda);
     setPaymentForm(createDefaultPaymentForm(total));
     setShowPayment(true);
     setErro('');
@@ -593,6 +621,11 @@ export function OperacaoComandaDetailPage() {
     const podeAplicarDesconto = canPermission('discount.apply') && podeDarDescontoOperacao;
     if (podeAplicarDesconto && desconto > comanda.subtotal) {
       setErro('O desconto não pode ser maior que o subtotal da comanda');
+      return;
+    }
+    const pagoAntes = comanda.pago ?? 0;
+    if (podeAplicarDesconto && pagoAntes > 0 && desconto > comanda.subtotal - pagoAntes) {
+      setErro(`Parte da conta já foi paga: o desconto pode ser no máximo ${formatCurrency(Math.max(0, comanda.subtotal - pagoAntes))}`);
       return;
     }
     const pagamentos = paymentForm.map((p) => ({
@@ -628,8 +661,12 @@ export function OperacaoComandaDetailPage() {
   const podeAplicarDesconto = canPermission('discount.apply') && podeDarDescontoOperacao;
   const descontoValor = parseCurrencyInput(descontoInput);
   const totalComDesconto = Math.max(0, comanda.subtotal - descontoValor);
-  const totalAPagar = Math.max(0, totalComDesconto);
+  const pagoParcial = comanda.pago ?? 0;
+  // TAP-232: o fechamento cobra o que falta; o que foi pago escolhendo itens já está no caixa.
+  const totalAPagar = Math.max(0, totalComDesconto - pagoParcial);
   const totalParcialComanda = comanda.total;
+  const faltaPagar = faltaPagarComanda(comanda);
+  const itensPagaveis = aberta ? itensPagaveisDaComanda(comanda, cobrancaAoLancarDoContexto(contexto)) : [];
   const totalPendenteCozinha = totalPendenteComanda(comanda, cobrancaAoLancarDoContexto(contexto), 'COZINHA');
   const totalPendenteBar = totalPendenteComanda(comanda, cobrancaAoLancarDoContexto(contexto), 'BAR');
   const clienteElegivelParaPendente = Boolean(
@@ -649,6 +686,12 @@ export function OperacaoComandaDetailPage() {
           total={totalComDesconto}
           disabled={fechar.isPending}
         />
+      )}
+      {pagoParcial > 0 && (
+        <div className="flex justify-between rounded-xl border border-line bg-surface-lighter p-3 text-sm" data-testid="fechar-ja-pago">
+          <span className="text-ink-muted">Já pago em itens (fica no caixa)</span>
+          <strong className="tabular-nums">− {formatCurrency(pagoParcial)}</strong>
+        </div>
       )}
       {!clienteElegivelParaPendente && (
         <p className="rounded-xl border border-line bg-surface-lighter p-3 text-sm text-ink-muted">
@@ -679,7 +722,14 @@ export function OperacaoComandaDetailPage() {
               {comanda.cliente?.telefone && <p className="text-sm text-ink-faint mt-1">{formatPhone(comanda.cliente.telefone)}</p>}
             </div>
           </div>
-          <p className="ml-auto text-2xl sm:text-3xl font-bold text-brand-600 tabular-nums whitespace-nowrap">{formatCurrency(totalParcialComanda)}</p>
+          <div className="ml-auto text-right">
+            <p className="text-2xl sm:text-3xl font-bold text-brand-600 tabular-nums whitespace-nowrap">{formatCurrency(totalParcialComanda)}</p>
+            {pagoParcial > 0 && (
+              <p className="text-xs sm:text-sm text-ink-muted tabular-nums whitespace-nowrap" data-testid="comanda-pago-falta">
+                Pago {formatCurrency(pagoParcial)} · <strong className="text-ink">falta {formatCurrency(faltaPagar)}</strong>
+              </p>
+            )}
+          </div>
         </div>
         {aberta && atendimentoPendente && (
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300 bg-sky-50 p-3 text-sky-950">
@@ -725,7 +775,7 @@ export function OperacaoComandaDetailPage() {
         )}
       </div>
 
-      {erro && !showAddItem && !showPayment && <div className="alert-error">{erro}</div>}
+      {erro && !showAddItem && !showPayment && !showPagarItens && <div className="alert-error">{erro}</div>}
       <div className="space-y-2">
         <h3 className="section-label">Consumo da comanda</h3>
         {aberta && podeOperarComanda && (
@@ -869,6 +919,11 @@ export function OperacaoComandaDetailPage() {
                     <span className="break-words">{item.nome}</span>
                     {item.cancelamentoPendenteEm && <small className="ml-2 rounded-full border border-orange-500/50 bg-orange-500/10 px-2 py-0.5 text-[10px] font-bold text-orange-400">Cancelamento solicitado</small>}
                     {item.canceladoEm && <small className="ml-2 rounded-full bg-surface-lighter px-2 py-0.5 text-[10px] font-bold text-ink-faint">Cancelado</small>}
+                    {!item.canceladoEm && (item.quantidadePaga ?? 0) > 0 && (
+                      <small className="ml-2 rounded-full border border-emerald-500/50 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+                        {(item.quantidadePaga ?? 0) >= item.quantidade ? 'Pago' : `${item.quantidadePaga} de ${item.quantidade} pago`}
+                      </small>
+                    )}
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
                     {!item.canceladoEm && (
@@ -1067,10 +1122,27 @@ export function OperacaoComandaDetailPage() {
         </div>
       )}
 
+      {aberta && temItens && podeReceber && itensPagaveis.length > 0 && faltaPagar > 0 && (
+        <div className="card flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold">Alguém vai embora antes?</p>
+            <p className="text-ink-muted">Pague só os itens da pessoa; a comanda continua aberta.</p>
+          </div>
+          <button
+            type="button"
+            className="touch-btn-secondary"
+            onClick={() => { setErro(''); setShowPagarItens(true); }}
+            data-audit="operacao-comanda-pagar-itens"
+          >
+            Pagar itens
+          </button>
+        </div>
+      )}
+
       {podeFechar && (
         <MobileActionBar className="sm:grid sm:grid-cols-2 sm:items-stretch sm:gap-2 sm:space-y-0">
           <button type="button" className="touch-btn-orange w-full sm:h-12" onClick={openPayment} disabled={!podeFecharComanda || !podeReceber || (cozinhaPendente && !configuracaoFechamentoCarregada)} data-audit="operacao-comanda-fechar">
-            Fechar Comanda · {formatCurrency(totalParcialComanda)}
+            Fechar Comanda · {formatCurrency(faltaPagar)}
           </button>
           <button type="button" className="touch-btn-orange w-full sm:h-12" onClick={() => navigate('/operacao/comandas')}>
             Voltar às comandas
@@ -1158,6 +1230,16 @@ export function OperacaoComandaDetailPage() {
         saldos={saldos}
         controlaEstoque={controlaEstoque}
         confirmLabel="Lançar na comanda"
+      />
+
+      <PagarItensModal
+        open={showPagarItens && podeReceber}
+        onClose={() => { if (!pagarItens.isPending) { setShowPagarItens(false); setErro(''); } }}
+        itens={itensPagaveis}
+        falta={faltaPagar}
+        erro={showPagarItens ? erro : undefined}
+        isPending={pagarItens.isPending}
+        onConfirm={(input) => pagarItens.mutate(input)}
       />
 
       <PaymentFormModal

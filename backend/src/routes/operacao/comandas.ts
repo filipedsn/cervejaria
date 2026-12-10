@@ -3,8 +3,8 @@ import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
 import { addActionFact, setActionFilters, setActionInput, setActionName } from '../../lib/functional/action-scope.js';
-import { comandaDaChave, comandaDaChaveAposConflito, frasePagamentoRepetido, registrarChave } from '../../lib/operacao/idempotencia.js';
-import { fraseAvisoCliente, fraseClienteComanda, fraseQuantidadeItem, fraseSolicitacaoPagamentoAtendida } from '../../lib/functional/frases-operacao.js';
+import { comandaDaChave, comandaDaChaveAposConflito, frasePagamentoItensRepetido, frasePagamentoRepetido, registrarChave } from '../../lib/operacao/idempotencia.js';
+import { fraseAvisoCliente, fraseClienteComanda, fraseItensPagos, fraseQuantidadeItem, fraseSolicitacaoPagamentoAtendida } from '../../lib/functional/frases-operacao.js';
 import { getAuthUser } from '../../types/auth.js';
 import { allocatePagamentosToComandas, type PagamentoInput } from '../../lib/fechar-comanda.js';
 import {
@@ -12,6 +12,9 @@ import {
   criarPedidos,
   diaOperacional,
   CAIXA_VENDA_TX,
+  itensNaContaDaComanda,
+  quantidadePagaDoItem,
+  reais,
   resolverItens,
   resolverPagamentos,
   resumoComanda,
@@ -51,6 +54,7 @@ import { normalizePhone } from '../../lib/phone.js';
 import { assertCommandOccurrenceMatchesSession } from '../../lib/operacao/contexto-ocorrencia.js';
 import { requireFechamentoGrupo, requirePermissao, requirePermissaoOuDono, requirePermissaoQuantidadeItem } from '../../lib/operacao/permissoes.js';
 import { DomainError } from '../../lib/domain-error.js';
+import { assertCabeNoQueFalta, montarPagamentoParcial } from '../../lib/operacao/pagamento-parcial.js';
 
 const itemSchema = z.object({
   produtoId: z.string().min(1),
@@ -96,6 +100,16 @@ const pagarSchema = z.object({
   deixarPendente: z.boolean().default(false),
   /** TAP-213: UUID por cobrança; reenviar devolve a comanda já fechada em vez de recusar com 409. */
   idempotencyKey: z.string().uuid().optional(),
+});
+
+/** TAP-232: pagar parte da conta escolhendo itens, com a comanda aberta. */
+const pagarItensSchema = z.object({
+  itens: z.array(z.object({
+    itemId: z.string().min(1),
+    quantidade: z.number().int().min(1).max(999),
+  })).min(1, 'Escolha ao menos um item para pagar').max(200),
+  pagamentos: z.array(pagamentoSchema).min(1, 'Informe como o cliente pagou').max(10),
+  idempotencyKey: z.string().uuid(),
 });
 
 const descontoSchema = z.object({
@@ -382,7 +396,8 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       const comanda = comandas.find((item) => item.id === c.id)!;
       return c.total === 0 && !comanda.pedidosOperacao.some((pedido) => pedido.status !== 'CANCELADO');
     });
-    const totalGrupo = comandasComItens.reduce((sum, c) => sum + c.total, 0);
+    // TAP-232: cada comanda do grupo cobra o que falta (pagamentos parciais já recebidos ficam de fora).
+    const totalGrupo = comandasComItens.reduce((sum, c) => sum + c.falta, 0);
     const totalPagamentos = body.pagamentos.reduce((sum, p) => sum + p.valor, 0);
 
     if (totalGrupo > 0 && Math.abs(totalPagamentos - totalGrupo) > 0.01) {
@@ -398,7 +413,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
     let allocation: Map<string, PagamentoInput[]>;
     try {
       allocation = allocatePagamentosToComandas(
-        comandasComItens.map((c) => ({ id: c.id, total: c.total })),
+        comandasComItens.map((c) => ({ id: c.id, total: c.falta })),
         body.pagamentos,
       );
     } catch {
@@ -455,7 +470,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
         const pagamentosInput = allocation.get(resumo.id) ?? [];
         const pagamentos = resolverPagamentos(
           pagamentosInput as Parameters<typeof resolverPagamentos>[0],
-          centavos(resumo.total),
+          centavos(resumo.falta),
         );
         const comandaCompleta = comandas.find((c) => c.id === resumo.id)!;
         assertCommandOccurrenceMatchesSession(comandaCompleta, sessao);
@@ -1020,7 +1035,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       await lockComandaItemsInTx(tx, comanda.id);
       const comandaAtual = await tx.comanda.findFirst({
         where: whereComandaOperacao(cervejariaId, { id: comanda.id, status: 'ABERTA' }),
-        include: { itens: true, pedidosOperacao: { include: { itensComanda: { include: { opcionais: true } } } } },
+        include: { itens: true, pagamentos: true, pedidosOperacao: { include: { itensComanda: { include: { opcionais: true } } } } },
       });
       if (!comandaAtual) {
         throw Object.assign(new Error('Só é possível alterar desconto em comanda aberta'), { statusCode: 409 });
@@ -1031,6 +1046,13 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       const subtotalAtualEmCents = subtotalComandaEmCentavos(comandaAtual, cozinhaAoLancar);
       if (descontoEmCents > subtotalAtualEmCents) {
         throw new DescontoInvalidoError('O desconto não pode ser maior que o subtotal da comanda');
+      }
+      // TAP-232: o desconto vale sobre o que falta; o que já foi pago escolhendo itens não volta.
+      const pagoEmCents = comandaAtual.pagamentos.reduce((soma, pagamento) => soma + centavos(pagamento.valor), 0);
+      if (pagoEmCents > 0 && descontoEmCents > subtotalAtualEmCents - pagoEmCents) {
+        throw new DescontoInvalidoError(
+          `Parte da conta já foi paga: o desconto pode ser no máximo R$ ${reais(Math.max(0, subtotalAtualEmCents - pagoEmCents)).toFixed(2).replace('.', ',')}`,
+        );
       }
       await tx.comanda.update({
         where: { id: comanda.id },
@@ -1092,7 +1114,8 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
     }
 
     if (body.deixarPendente) {
-      if (resumo.total <= 0) {
+      // TAP-232: fica pendente só o que falta (o que já foi pago escolhendo itens não entra).
+      if (resumo.falta <= 0) {
         return reply.status(400).send({ error: 'Uma conta sem valor não pode ficar pendente' });
       }
       const cliente = comanda.clienteId
@@ -1113,8 +1136,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
 
     await assertCaixaAberto(cervejariaId, comanda.pontoVendaId!, comanda.diaOperacional!);
 
-    const totalEmCentavos = centavos(resumo.total);
-    const pagamentos = body.deixarPendente ? [] : resolverPagamentos(body.pagamentos, totalEmCentavos);
+    const pagamentos = body.deixarPendente ? [] : resolverPagamentos(body.pagamentos, centavos(resumo.falta));
 
     let fechada;
     try {
@@ -1164,6 +1186,129 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
     }
 
     return resumoFechada;
+  });
+
+  app.post('/:id/pagar-itens', { preHandler: [requirePermissao(app, 'payment.receive')] }, async (request, reply) => {
+    const { cervejariaId, cobrancaAoLancar } = request.operacao;
+    const user = getAuthUser(request);
+    const { id } = request.params as { id: string };
+    const body = pagarItensSchema.parse(request.body);
+    const chave = body.idempotencyKey;
+
+    const comanda = await prisma.comanda.findFirst({
+      where: whereComandaOperacao(cervejariaId, { id }),
+      include: INCLUDE_COMANDA_OPERACAO,
+    });
+    if (!comanda) return reply.status(404).send({ error: 'Comanda não encontrada' });
+    const responderRepeticao = async () => {
+      const atual = await prisma.comanda.findUniqueOrThrow({ where: { id: comanda.id }, include: INCLUDE_COMANDA_OPERACAO });
+      addActionFact(frasePagamentoItensRepetido(atual.numero));
+      return reply.status(200).send(resumoComanda(atual, cobrancaAoLancar));
+    };
+    if (await comandaDaChave(prisma, chave, cervejariaId, id)) return responderRepeticao();
+    if (comanda.status !== 'ABERTA') {
+      return reply.status(409).send({ error: 'Esta comanda já foi fechada' });
+    }
+    await assertCaixaAberto(cervejariaId, comanda.pontoVendaId!, comanda.diaOperacional!);
+
+    let resultado;
+    try {
+      resultado = await prisma.$transaction(async (tx) => {
+        await lockCaixaEmTx(tx, cervejariaId, comanda.pontoVendaId!, comanda.diaOperacional!);
+        // Reenvio que esperou o lock: o primeiro pagamento já foi gravado.
+        if (await comandaDaChave(tx, chave, cervejariaId, id)) return null;
+        const sessao = await assertCaixaAberto(cervejariaId, comanda.pontoVendaId!, comanda.diaOperacional!, tx);
+        await lockComandaItemsInTx(tx, id);
+        const atual = await tx.comanda.findUniqueOrThrow({ where: { id }, include: INCLUDE_COMANDA_OPERACAO });
+        if (atual.status !== 'ABERTA') throw new DomainError('COMANDA_FECHADA', 409, 'Esta comanda já foi fechada');
+        assertCommandOccurrenceMatchesSession(atual, sessao);
+
+        // A regra roda sobre a comanda relida dentro do lock: o que está na conta e o que já foi pago agora.
+        const naConta = new Set(itensNaContaDaComanda({
+          status: atual.status,
+          cobrancaAoLancar,
+          itensSemPedido: [],
+          pedidos: atual.pedidosOperacao.map((pedido) => ({ status: pedido.status, itens: pedido.itensComanda })),
+        }).map((item) => item.id));
+        const { linhas, totalCentavos } = montarPagamentoParcial(
+          body.itens,
+          atual.pedidosOperacao.flatMap((pedido) => pedido.itensComanda).map((item) => ({
+            id: item.id,
+            nome: item.nome ?? 'Item',
+            precoUnit: item.precoUnit,
+            quantidade: item.quantidade,
+            quantidadePaga: quantidadePagaDoItem(item),
+            naConta: naConta.has(item.id),
+          })),
+        );
+        assertCabeNoQueFalta(totalCentavos, centavos(resumoComanda(atual, cobrancaAoLancar).falta));
+        const pagamentos = resolverPagamentos(body.pagamentos, totalCentavos);
+
+        await registrarChave(tx, chave, cervejariaId, id);
+        const parcial = await tx.pagamentoParcial.create({
+          data: {
+            comandaId: id,
+            cervejariaId,
+            sessaoCaixaId: sessao.id,
+            valor: reais(totalCentavos),
+            registradoPorId: user.sub,
+            itens: {
+              create: linhas.map((linha) => ({
+                itemComandaId: linha.itemId,
+                quantidade: linha.quantidade,
+                valor: reais(linha.valorCentavos),
+              })),
+            },
+          },
+        });
+        await tx.pagamento.createMany({
+          data: pagamentos.map((pagamento) => ({
+            comandaId: id,
+            forma: pagamento.forma,
+            valor: pagamento.valor,
+            valorRecebido: pagamento.valorRecebido ?? null,
+            troco: pagamento.troco,
+            registradoPorId: user.sub,
+            sessaoCaixaId: sessao.id,
+            pagamentoParcialId: parcial.id,
+          })),
+        });
+        const depois = await tx.comanda.findUniqueOrThrow({ where: { id }, include: INCLUDE_COMANDA_OPERACAO });
+        return { comanda: depois, linhas, totalCentavos, pagamentos, pagamentoParcialId: parcial.id };
+      }, CAIXA_VENDA_TX);
+    } catch (err) {
+      if (await comandaDaChaveAposConflito(prisma, err, chave, cervejariaId, id)) return responderRepeticao();
+      throw err;
+    }
+    if (!resultado) return responderRepeticao();
+
+    const resumo = resumoComanda(resultado.comanda, cobrancaAoLancar);
+    addActionFact(fraseItensPagos({
+      comandaNumero: resultado.comanda.numero,
+      linhas: resultado.linhas,
+      valor: reais(resultado.totalCentavos),
+      falta: resumo.falta,
+    }));
+    notificarComandaOperacaoAtualizada(app, cervejariaId, id);
+    void registrarTransacao({
+      cervejariaId,
+      tipo: 'SALE_PAYMENT_RECORDED',
+      usuarioId: user.sub,
+      comandaId: id,
+      entidadeTipo: 'comanda',
+      entidadeId: id,
+      metadata: {
+        operation: 'comanda.pagar_itens',
+        pagamentoParcialId: resultado.pagamentoParcialId,
+        pagamentos: resultado.pagamentos,
+        itens: resultado.linhas.map((linha) => ({ nome: linha.nome, quantidade: linha.quantidade, valor: reais(linha.valorCentavos) })),
+        valor: reais(resultado.totalCentavos),
+        falta: resumo.falta,
+      },
+      payload: resumo,
+    });
+
+    return resumo;
   });
 
   app.post('/:id/cancelar', { preHandler: [requirePermissaoOuDono(app, 'command.cancel')] }, async (request, reply) => {

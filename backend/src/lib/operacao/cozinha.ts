@@ -7,6 +7,7 @@ import { categoriasElegiveisAlertaBalcao } from '../portal-categorias-policy.js'
 import { categoriaParaAlertaBalcao } from '../produto-utils.js';
 import { normalizeCategoriaProduto } from './categorias.js';
 import { toNumber } from '../utils.js';
+import { DomainError } from '../domain-error.js';
 import {
   estacaoDoPedido,
   itemDaEstacao,
@@ -192,12 +193,30 @@ export function inicioDaEtapaAoVoltar(
   return entrada.get(status) ?? null;
 }
 
+/** Cancelar o pedido ou desfazer a entrega tira itens da conta da comanda. */
+export function mudancaTiraItensDaConta(atual: StatusPedidoOperacao, novo: StatusPedidoOperacao): boolean {
+  return novo === 'CANCELAMENTO_PENDENTE' || (atual === 'ENTREGUE' && novo !== 'ENTREGUE');
+}
+
 export async function aplicarStatusPedidoCozinha(
   tx: TxClient,
   pedido: { id: string; status: StatusPedidoOperacao },
   novoStatus: StatusPedidoOperacao,
   agora = new Date(),
 ) {
+  if (mudancaTiraItensDaConta(pedido.status, novoStatus)) {
+    // TAP-232: item pago com a comanda aberta já saiu do bolso do cliente; não pode sair da conta.
+    const pagos = await tx.pagamentoParcialItem.count({ where: { item: { pedidoCozinhaId: pedido.id } } });
+    if (pagos > 0) {
+      throw new DomainError(
+        'PEDIDO_COM_ITEM_PAGO',
+        409,
+        novoStatus === 'CANCELAMENTO_PENDENTE'
+          ? 'Este pedido tem item já pago e não pode ser cancelado'
+          : 'Este pedido tem item já pago; a entrega não pode ser desfeita',
+      );
+    }
+  }
   let statusDesde = agora;
   if (voltaDeEtapa(pedido.status, novoStatus)) {
     const historico = await tx.pedidoOperacaoStatusHistorico.findMany({

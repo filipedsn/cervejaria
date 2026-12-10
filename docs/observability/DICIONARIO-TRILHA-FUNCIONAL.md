@@ -196,7 +196,9 @@ Aparecem como **Resultado** `rejected` e na frase "Recusado: <ação> · <mensag
 | Este pedido já foi cancelado | O pedido do item já foi cancelado (ou está com cancelamento pendente). |
 | Este item não possui cancelamento pendente | A estação tentou confirmar um item que ninguém pediu para cancelar (ou já confirmado). |
 | Comanda não encontrada ou fechada | A comanda já foi fechada ou cancelada. |
-| Esta comanda possui pagamentos. Use o fluxo próprio de correção ou estorno. | Item entregue não pode ser cancelado depois de pagamento registrado. |
+| <item> já foi pago e não pode ser cancelado nem alterado | O item foi pago com a comanda aberta (pagamento parcial, TAP-232); o que foi pago não sai da comanda. |
+| Já foram pagas N unidade(s) de <item>; só o que não foi pago pode sair da comanda | Parte do item foi paga; dá para cancelar só as unidades não pagas. |
+| Este pedido tem item já pago e não pode ser cancelado | A cozinha ou o bar tentou cancelar um pedido com item pago com a comanda aberta. |
 | Comanda com pagamento registrado não pode ser cancelada | A comanda inteira não pode ser cancelada com pagamento registrado. |
 | A quantidade disponível mudou em outra sessão. Atualize a comanda e tente novamente. | Outra pessoa alterou o item ao mesmo tempo. |
 | Quantidade inválida para cancelamento | Quantidade maior que a lançada ou menor que 1. |
@@ -287,6 +289,7 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `comanda.fechar_grupo` | Fechou comandas em grupo |
 | `comanda.filtrar` | Listou comandas |
 | `comanda.lancar_itens` | Lançou itens na comanda |
+| `comanda.pagar_itens` | Pagou parte da conta escolhendo itens (comanda segue aberta) |
 | `comanda.vincular_cliente` | Associou cliente à comanda |
 | `configuracao.alterar_alerta_balcao` | Alterou o alerta de balcão do portal |
 | `configuracao.alterar_capacidades` | Alterou capacidades da operação (cozinha, bar, estoque…) |

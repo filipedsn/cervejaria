@@ -172,3 +172,14 @@ export function fraseConfiguracaoOperacional(body: Record<string, unknown>): str
   const lista = partes.length > 6 ? `${partes.slice(0, 6).join(' · ')} · e mais ${partes.length - 6}` : partes.join(' · ');
   return `Configuração da operação alterada: ${lista}`;
 }
+
+/** TAP-232: parte da conta paga com a comanda aberta, escolhendo itens. */
+export function fraseItensPagos(p: {
+  comandaNumero?: number | null;
+  linhas: Array<{ nome: string; quantidade: number }>;
+  valor: number;
+  falta: number;
+}): string {
+  const itens = p.linhas.map((linha) => `${linha.quantidade}x ${linha.nome}`).join(', ');
+  return `Pagos ${itens}${daComanda(p.comandaNumero)} · ${reais(p.valor)} · falta ${reais(p.falta)}`;
+}
