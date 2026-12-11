@@ -108,6 +108,16 @@ jobs:
           (cd frontend && npx --no-install tsc --noEmit -p tsconfig.json)
           (cd frontend && npx --no-install tsc --noEmit -p tsconfig.node.json)
 
+      # TAP-228: ESLint mínimo (lint tipado). Não barra o merge: continue-on-error e regras como aviso.
+      # Baseline em docs/qa/eslint-baseline.md. Plano de volta: remover este passo.
+      - name: Lint (ESLint, não barra o merge)
+        continue-on-error: true
+        run: |
+          status=0
+          npm run lint --prefix backend || status=1
+          npm run lint --prefix frontend || status=1
+          exit $status
+
       - name: Backend typecheck/build
         run: npm run build:deploy --prefix backend
 
