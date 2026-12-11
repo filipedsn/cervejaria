@@ -9,9 +9,10 @@ export const SCHEDULE_IDS = Object.freeze([
   'docker-image-prune',
   'docker-builder-prune',
   'quiver-tap-docker-state',
+  'quiver-tap-backup-elastic',
 ]);
 
-export const SCHEDULE_ID_RE = /^(quiver-tap-backup|quiver-tap-backup-uploads|docker-image-prune|docker-builder-prune|quiver-tap-docker-state)$/;
+export const SCHEDULE_ID_RE = /^(quiver-tap-backup|quiver-tap-backup-uploads|docker-image-prune|docker-builder-prune|quiver-tap-docker-state|quiver-tap-backup-elastic)$/;
 export const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 /** BRT = UTC−3 (sem DST). */
@@ -55,6 +56,12 @@ export const SCHEDULE_CATALOG = Object.freeze({
     description: 'Arquivo do volume de logos e uploads, com cópia opcional para o OneDrive.',
     canSetTime: true,
     warnDisable: 'Sem este backup, um restore do banco devolve o catálogo sem logos e arquivos enviados.',
+  },
+  'quiver-tap-backup-elastic': {
+    label: 'Cópia dos snapshots do Elastic',
+    description: 'Copia os snapshots diários do Elastic para o OneDrive (depois do snapshot das 03:30).',
+    canSetTime: true,
+    warnDisable: 'Sem esta cópia, os snapshots do Elastic ficam só no disco do VPS.',
   },
   'docker-image-prune': {
     label: 'Limpeza de imagens Docker',

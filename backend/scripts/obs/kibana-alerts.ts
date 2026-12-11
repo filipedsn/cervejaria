@@ -259,6 +259,8 @@ export function generatedRules(ns: Ns): AlertRule[] {
         | KEEP entrada_mbps, saida_mbps`,
     }), { needsIndex: 'logs-host_net.otel-infra*' });
     rules.push(...backupJob(ns, 'uploads_backup', 'uploads'));
+    // deploy/tap-quiver/backup-elastic-snapshots.sh: cópia dos snapshots do Elastic para fora do VPS.
+    rules.push(...backupJob(ns, 'elastic_snapshot_offsite', 'elastic'));
   }
 
   // --- Erros técnicos e funcionais (trilha) ---
