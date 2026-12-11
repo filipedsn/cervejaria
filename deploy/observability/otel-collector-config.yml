@@ -139,6 +139,17 @@ processors:
     num_traces: 100
     expected_new_traces_per_sec: 10
     policies:
+      # Checagens de saúde (healthcheck do Docker a cada 10 s, monitor HTTP): sem trace. A
+      # disponibilidade já vem do httpcheck e dos alertas de ready; `drop` vence erro e lentidão.
+      - name: sem-checagem-de-saude
+        type: drop
+        drop:
+          drop_sub_policy:
+            - name: rotas-de-saude
+              type: string_attribute
+              string_attribute:
+                key: http.route
+                values: [/api/ready, /api/health]
       - name: errors
         type: status_code
         status_code:

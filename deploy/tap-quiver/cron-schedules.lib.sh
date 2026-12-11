@@ -15,6 +15,7 @@ SCHEDULE_IDS=(
   docker-builder-prune
   quiver-tap-docker-state
   quiver-tap-host-net
+  quiver-tap-backup-elastic
 )
 
 schedule_allowed() {
