@@ -301,6 +301,8 @@ export interface ComandaOperacao {
   pedidos: PedidoOperacao[];
   pagamentos: PagamentoOperacao[];
   contaPendente?: { id: string; valorOriginal: number; recebido: number; saldo: number } | null;
+  /** TAP-233: contas que o cliente desta comanda deixou pendentes em outros dias. */
+  pendenciasCliente?: PendenciasCliente;
 }
 
 export interface ContaPendenteOperacao {
@@ -1306,4 +1308,18 @@ export function valorSelecaoPagamento(
 ): number {
   const centavos = itens.reduce((soma, item) => soma + Math.round(item.precoUnit * 100) * (selecao[item.id] ?? 0), 0);
   return centavos / 100;
+}
+
+/** TAP-233: o que o cliente da comanda ainda deve de outras comandas. */
+export interface PendenciasCliente {
+  quantidade: number;
+  saldo: number;
+  contas: Array<{ id: string; comandaNumero: number | null; diaOperacional: string | null; saldo: number }>;
+}
+
+/** Texto do aviso da comanda: "Este cliente deve R$ 45,00 de 2 contas anteriores". */
+export function avisoPendenciasCliente(pendencias: PendenciasCliente | undefined, formatar: (valor: number) => string): string | null {
+  if (!pendencias || pendencias.quantidade <= 0 || pendencias.saldo <= 0) return null;
+  const contas = pendencias.quantidade === 1 ? '1 conta anterior' : `${pendencias.quantidade} contas anteriores`;
+  return `Este cliente deve ${formatar(pendencias.saldo)} de ${contas}`;
 }
