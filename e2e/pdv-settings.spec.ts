@@ -117,12 +117,13 @@ test('erro do contexto falha fechado', async ({ page }) => {
   expect(requests.some(r => r.path.startsWith('/api/trailers') || r.method !== 'GET')).toBe(false);
 });
 
-test('LEGACY preserva gestão de Trailer', async ({ page }) => {
+test('TAP-219: LEGACY não monta mais a gestão de Trailer', async ({ page }) => {
   const requests = await mock(page, { source: 'LEGACY' });
   await page.goto('/operacao/configuracoes/trailers');
-  await expect(page.getByRole('button', { name: '+ Novo trailer' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Trailers', exact: true })).toBeVisible();
-  expect(requests.some(r => r.path.startsWith('/api/trailers'))).toBe(true);
+  await expect(page).toHaveURL(/\/operacao\/configuracoes\/equipe$/);
+  await expect(page.getByRole('button', { name: '+ Novo trailer' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Trailers', exact: true })).toHaveCount(0);
+  expect(requests.some(r => r.path.startsWith('/api/trailers'))).toBe(false);
 });
 
 test('funcionário continua sem acesso às configurações', async ({ page }) => {
