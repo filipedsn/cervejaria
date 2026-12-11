@@ -149,19 +149,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         updateCervejaria,
         isDono: usuario?.papel === 'DONO',
         isAdmin: usuario?.papel === 'ADMIN',
-        podeDarDescontoOperacao:
-          usuario?.papel === 'DONO' ||
-          (Array.isArray(usuario?.permissoesOperacao)
-            ? usuario.permissoesOperacao.includes('discount.apply')
-            : usuario?.papel === 'ADMIN' || Boolean(usuario?.podeDarDescontoOperacao)),
+        // TAP-216: nega por padrão. Sem a lista vinda da API, só o DONO passa.
+        podeDarDescontoOperacao: usuario?.papel === 'DONO'
+          || usuario?.permissoesOperacao?.includes('discount.apply') === true,
         hasPermission: (permission: string) => usuario?.papel === 'DONO'
           || usuario?.permissoesOperacao?.includes(permission) === true,
         canPermission: (permission: string) => usuario?.papel === 'DONO'
-          || (permission === 'command.item.cancel.delivered'
-            ? usuario?.permissoesOperacao?.includes(permission) === true
-            : (Array.isArray(usuario?.permissoesOperacao)
-              ? usuario.permissoesOperacao.includes(permission)
-              : true)),
+          || usuario?.permissoesOperacao?.includes(permission) === true,
       }}
     >
       {children}
