@@ -43,12 +43,14 @@ test('schedulesView: catálogo completo, BRT e travas de manage', () => {
       { id: 'docker-image-prune', enabled: true, present: true, minute: '23', hour: '5', dow: '*' },
       { id: 'docker-builder-prune', enabled: false, present: true, minute: '0', hour: '7', dow: '3' },
       { id: 'quiver-tap-docker-state', enabled: true, present: true, minute: '*', hour: '*', dow: '*' },
+      { id: 'quiver-tap-backup-elastic', enabled: true, present: true, minute: '15', hour: '7', dow: '*' },
     ],
   };
   const view = schedulesView(report, { manage: true });
   assert.equal(view.items.length, SCHEDULE_IDS.length);
-  assert.equal(view.summary, '4 de 5 ligados');
+  assert.equal(view.summary, '5 de 6 ligados');
   assert.ok(SCHEDULE_IDS.includes('quiver-tap-backup-uploads'));
+  assert.equal(view.items.find((s) => s.id === 'quiver-tap-backup-elastic').brtTime, '04:15');
   const backup = view.items.find((s) => s.id === 'quiver-tap-backup');
   assert.equal(backup.brtTime, '01:00');
   assert.equal(backup.timeText, 'diário às 01:00');
