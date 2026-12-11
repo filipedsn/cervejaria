@@ -1,9 +1,11 @@
+import { Suspense } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { ConnectionStatus } from './ConnectionStatus';
 import { AppLogo } from './AppLogo';
 import { ThemeSegmentedControl } from './SettingsRow';
+import { Loading } from './Loading';
 
 const navItems = [
   { path: '/admin/cervejarias', label: 'Empresas', icon: '🏭' },
@@ -66,7 +68,10 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <button onClick={logout} className="text-sm text-ink-muted px-2">Sair</button>
         </header>
 
-        <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 py-6 lg:py-8">{children}</main>
+        <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 py-6 lg:py-8">
+          {/* TAP-224: as telas do admin são lazy. */}
+          <Suspense fallback={<Loading />}>{children}</Suspense>
+        </main>
       </div>
 
       <nav className="md:hidden app-bottom-nav px-2 py-2 safe-area-pb">
