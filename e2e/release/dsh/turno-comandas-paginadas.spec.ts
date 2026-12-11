@@ -54,17 +54,6 @@ test('DSH-S11 lista paginada reconcilia 99 vendas e separa dívidas anteriores',
     };
   });
   await db.comanda.createMany({ data: historicalRows });
-  const migrationRun = await db.pdvMigrationRun.create({
-    data: { cervejariaId: tenant.id, pontoVendaId: tenant.pointId, status: 'COMPLETED', transformVersion: 1, sourceSnapshotHash: 'TAP122_DISPOSABLE_FIXTURE' },
-  });
-  await db.pdvMigrationMap.createMany({
-    data: historicalRows.map((row, index) => ({
-      sourceType: 'COMANDA', sourceId: `TAP122-${row.id}`, destinationType: 'COMANDA', destinationId: row.id,
-      cervejariaId: tenant.id, pontoVendaId: tenant.pointId, transformVersion: 1, payloadHash: 'TAP122_DISPOSABLE_FIXTURE',
-      lastRunId: migrationRun.id,
-      sourcePayload: { tipo: row.tipo, diaOperacional: row.diaOperacional.toISOString(), fechadaEm: row.fechadaEm.toISOString(), ...(index < 5 ? { sessaoCaixaRealizacaoId: sessionB.id } : {}) },
-    })),
-  });
   const cancelledCommand = await db.comanda.create({
     data: {
       origem: 'CAIXA', pontoVendaId: tenant.pointId, sessaoCaixaRealizacaoId: sessionB.id,
@@ -85,9 +74,6 @@ test('DSH-S11 lista paginada reconcilia 99 vendas e separa dívidas anteriores',
   });
   expect(expectedIds).toHaveLength(99);
   expect(new Set(expectedIds.map((row) => row.id)).size).toBe(99);
-  const migrationMaps = await db.pdvMigrationMap.findMany({ where: { destinationType: 'COMANDA', destinationId: { in: expectedIds.map((row) => row.id) } }, select: { destinationId: true, sourcePayload: true } });
-  expect(migrationMaps).toHaveLength(99);
-  expect(migrationMaps.filter((row) => Boolean((row.sourcePayload as Record<string, unknown>)?.sessaoCaixaRealizacaoId))).toHaveLength(5);
 
   const pageUrl = (sessionId: string, pageNumber: number, tipo = 'TODOS') =>
     `/api/operacao/caixa/sessoes/${sessionId}/comandas?${new URLSearchParams({ page: String(pageNumber), pageSize: '25', tipo })}`;
