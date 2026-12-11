@@ -60,7 +60,7 @@ async function mock(page: Page, image: Buffer, initialBackground: string | null 
       pontoVenda: { id: 'synthetic', nome: 'Caixa sintético' }, evento: available ? { id: 'synthetic-event', nome: 'Evento sintético', local: 'QA', data: null } : null,
       disponivel: available,
     } });
-    if (p.endsWith('/cliente-por-telefone')) return route.fulfill({ json: { encontrado: known, nome: known ? 'Cliente sintético' : undefined } });
+    if (p.endsWith('/cliente-por-telefone')) return route.fulfill({ json: { encontrado: known } });
     if (p.endsWith('/sessao')) return route.fulfill({ json: { cliente: { id: 'synthetic-client', nome: 'Cliente sintético' }, comanda } });
     if (p.endsWith('/comanda')) return p.includes('/pontos-venda/') && !pdvSession
       ? route.fulfill({ status: 401, json: { error: 'Sem sessão sintética' } })
