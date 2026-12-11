@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useRef, useState, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, formatCurrency } from '../../lib/api';
@@ -52,6 +52,9 @@ export function OperacaoVendaAvulsaPage() {
 
   const [pontoVendaId, setPontoVendaId] = useState('');
   const [carrinho, setCarrinho] = useState<LinhaCarrinho[]>([]);
+  // TAP-213: a mesma venda reenviada (rede caiu, toque duplo) usa a mesma chave e não cobra duas vezes.
+  const chaveVenda = useRef<string | null>(null);
+  useEffect(() => { chaveVenda.current = null; }, [carrinho]);
   const [nomeCliente, setNomeCliente] = useState('');
   const [itensModal, setItensModal] = useState<LinhaCarrinho[]>([]);
   const [showAddItem, setShowAddItem] = useState(false);
@@ -178,6 +181,7 @@ export function OperacaoVendaAvulsaPage() {
       desconto: number;
     }) =>
       api.post<ComandaOperacao>('/api/operacao/vendas', {
+        idempotencyKey: (chaveVenda.current ??= crypto.randomUUID()),
         pontoVendaId: pontoAtivo,
         nomeCliente: nomeCliente.trim(),
         itens: carrinho.map((linha) => ({ produtoId: linha.produto.id, quantidade: linha.quantidade, tapId: linha.tapId, volumeMl: linha.volumeMl, paraViagem: linha.paraViagem ?? false, observacao: linha.observacao, opcionais: linha.opcionais?.map(({ opcionalId, quantidade }) => ({ opcionalId, quantidade })), escolhasCombo: linha.combo?.escolhas })),
@@ -185,6 +189,7 @@ export function OperacaoVendaAvulsaPage() {
         desconto,
       }),
     onSuccess: (venda) => {
+      chaveVenda.current = null;
       queryClient.invalidateQueries({ queryKey: ['operacao-comandas'] });
       queryClient.invalidateQueries({ queryKey: ['operacao-caixa', pontoAtivo] });
       queryClient.invalidateQueries({ queryKey: ['operacao-estoque', pontoAtivo] });
