@@ -294,3 +294,13 @@ test('TAP-232: só itens já na conta e ainda não pagos aparecem para pagar; fa
   assert.equal(faltaPagarComanda({ total: 50, falta: 22 }), 22);
   assert.equal(faltaPagarComanda({ total: 50 }), 50);
 });
+
+test('TAP-233: aviso de conta pendente do cliente só aparece com saldo', async () => {
+  const { avisoPendenciasCliente } = await import('../src/lib/operacao');
+  const brl = (v: number) => `R$ ${v.toFixed(2).replace('.', ',')}`;
+  const conta = { id: 'a', comandaNumero: 3, diaOperacional: '2026-12-03', saldo: 25.5 };
+  assert.equal(avisoPendenciasCliente({ quantidade: 2, saldo: 45, contas: [conta, { ...conta, id: 'b', saldo: 19.5 }] }, brl), 'Este cliente deve R$ 45,00 de 2 contas anteriores');
+  assert.equal(avisoPendenciasCliente({ quantidade: 1, saldo: 25.5, contas: [conta] }, brl), 'Este cliente deve R$ 25,50 de 1 conta anterior');
+  assert.equal(avisoPendenciasCliente(undefined, brl), null);
+  assert.equal(avisoPendenciasCliente({ quantidade: 0, saldo: 0, contas: [] }, brl), null);
+});
