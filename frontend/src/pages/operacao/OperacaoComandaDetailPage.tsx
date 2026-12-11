@@ -105,6 +105,9 @@ export function OperacaoComandaDetailPage() {
   );
   const removalRequests = useRef(new Set<string>());
   const launchRequestKeys = useRef(new Map<string, string>());
+  // TAP-213: a mesma cobrança reenviada usa a mesma chave; a API devolve a comanda já fechada em vez de 409.
+  const chaveCobranca = useRef<string | null>(null);
+  useEffect(() => { chaveCobranca.current = null; }, [id]);
   const poll30 = usePollInterval(30_000);
   const poll15 = usePollInterval(15_000);
 
@@ -499,7 +502,8 @@ export function OperacaoComandaDetailPage() {
       if (aplicarDesconto && desconto !== descontoAnterior) {
         await api.patch<ComandaOperacao>(`/api/operacao/comandas/${id}/desconto`, { desconto });
       }
-      return api.post<ComandaOperacao>(`/api/operacao/comandas/${id}/pagamentos`, { pagamentos, deixarPendente });
+      const idempotencyKey = (chaveCobranca.current ??= crypto.randomUUID());
+      return api.post<ComandaOperacao>(`/api/operacao/comandas/${id}/pagamentos`, { pagamentos, deixarPendente, idempotencyKey });
     },
     meta: auditMutationMeta<Parameters<typeof intentFecharComanda>[0]>({
       ...auditBase,
@@ -507,6 +511,7 @@ export function OperacaoComandaDetailPage() {
       intent: (params) => intentFecharComanda(params),
     }),
     onSuccess: (data) => {
+      chaveCobranca.current = null;
       setShowPayment(false);
       setClosedComanda(data);
       setShowReceipt(true);
