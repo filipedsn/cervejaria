@@ -84,6 +84,3 @@ ALTER TABLE "ContaReceber" ADD CONSTRAINT "ContaReceber_comandaId_fkey" FOREIGN 
 -- AddForeignKey
 ALTER TABLE "ContaReceber" ADD CONSTRAINT "ContaReceber_clienteId_fkey" FOREIGN KEY ("clienteId") REFERENCES "Cliente"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- RenameIndex
-ALTER INDEX "PdvCategoriaTransformacaoProduto_categoria_idx" RENAME TO "PdvCategoriaTransformacaoProduto_transformacao_cervejariaId_idx";
-
