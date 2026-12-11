@@ -20,3 +20,15 @@ test('.gitignore cobre dumps e envs sensíveis de PRD', () => {
     assert.ok(gitignore.split(/\r?\n/).includes(pattern), `faltou ${pattern} no .gitignore`);
   }
 });
+
+test('cópia dos snapshots do Elastic: job vigiado pelas regras, espelho com trava e restore documentado', () => {
+  const script = readFileSync(path.join(repoRoot, 'deploy/tap-quiver/backup-elastic-snapshots.sh'), 'utf8');
+  const alerts = readFileSync(path.join(repoRoot, 'backend/scripts/obs/kibana-alerts.ts'), 'utf8');
+  assert.match(script, /"job":"elastic_snapshot_offsite"/);
+  assert.match(alerts, /backupJob\(ns, 'elastic_snapshot_offsite', 'elastic'\)/, 'o job do script precisa ser o mesmo das regras');
+  assert.match(script, /rclone sync/);
+  assert.match(script, /LOCAL_FILES \* 2 < REMOTE_FILES/, 'trava contra espelhar um repositório perdido');
+  assert.match(script, /index\.latest/);
+  assert.match(script, /_restore/);
+  assert.doesNotMatch(script, /\r/, 'CRLF quebra o bash no VPS');
+});

@@ -259,7 +259,7 @@ export function getCervejariaNavItems(contexto: {
   return NAV_ITEMS.filter(
     (item) =>
       (!('donoOnly' in item && item.donoOnly) || contexto.isDono) &&
-      (!('permissionOnly' in item && item.permissionOnly) || contexto.isDono || contexto.permissoesOperacao === undefined || contexto.permissoesOperacao.includes(item.permissionOnly)),
+      (!('permissionOnly' in item && item.permissionOnly) || contexto.isDono || contexto.permissoesOperacao?.includes(item.permissionOnly) === true),
   );
 }
 
@@ -292,7 +292,7 @@ export function getOperationalModeNavItems(contexto: {
   const items = contexto.operationMode === 'CAIXA'
     ? NAV_ITEMS_OPERACAO
     : contexto.operationMode === 'EVENTO' ? [NAV_ITEMS_OPERACAO[1]] : [];
-  return items.filter((item) => !item.permissionOnly || contexto.isDono || contexto.permissoesOperacao === undefined || contexto.permissoesOperacao.includes(item.permissionOnly));
+  return items.filter((item) => !item.permissionOnly || contexto.isDono || contexto.permissoesOperacao?.includes(item.permissionOnly) === true);
 }
 
 type OperacaoNavContext = {
@@ -363,7 +363,7 @@ export function getOperacaoNavItems(contexto: OperacaoNavFilterContext) {
   return CAIXA_NAV_ITEMS.filter(
     (item) =>
       (!('donoOnly' in item && item.donoOnly) || contexto.isDono) &&
-      (!('permissionOnly' in item && item.permissionOnly) || contexto.isDono || contexto.permissoesOperacao === undefined || contexto.permissoesOperacao.includes(item.permissionOnly)) &&
+      (!('permissionOnly' in item && item.permissionOnly) || contexto.isDono || contexto.permissoesOperacao?.includes(item.permissionOnly) === true) &&
       (!('somenteCozinha' in item && item.somenteCozinha) || contexto.temCozinha) &&
       (!('somenteBar' in item && item.somenteBar) || contexto.temBar === true) &&
       (!('somenteEstoque' in item && item.somenteEstoque) || contexto.controlaEstoque) &&
@@ -373,7 +373,7 @@ export function getOperacaoNavItems(contexto: OperacaoNavFilterContext) {
 
 export function getComplementaryNavItems(contexto: OperacaoNavContext & { isDono: boolean; permissoesOperacao?: string[] }) {
   return CAIXA_NAV_ITEMS.filter((item) =>
-    ((!item.permissionOnly || contexto.isDono || contexto.permissoesOperacao === undefined || contexto.permissoesOperacao.includes(item.permissionOnly)) &&
+    ((!item.permissionOnly || contexto.isDono || contexto.permissoesOperacao?.includes(item.permissionOnly) === true) &&
       ((item.somenteCozinha && contexto.temCozinha) || (item.somenteBar && contexto.temBar === true) || (item.somenteEstoque && contexto.controlaEstoque))),
   );
 }
