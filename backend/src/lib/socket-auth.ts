@@ -15,35 +15,29 @@ import {
   validateClienteSession,
 } from './cliente-session.js';
 import { validCorrelationId } from './correlation-context.js';
-import { permissoesIndividuaisAtivas, usuarioPode } from './operacao/permissoes.js';
+import { usuarioPode } from './operacao/permissoes.js';
 import {
-  realtimeRoomEvent, realtimeRoomEventFinance, realtimeRoomEventOperations, realtimeRoomEventCommands, realtimeRoomEventKitchen, realtimeRoomEventBar,
-  realtimeRoomTenant, realtimeRoomTenantFinance, realtimeRoomTenantOperations, realtimeRoomTenantCommands, realtimeRoomTenantKitchen, realtimeRoomTenantBar,
+  realtimeRoomEventFinance, realtimeRoomEventOperations, realtimeRoomEventCommands, realtimeRoomEventKitchen, realtimeRoomEventBar,
+  realtimeRoomTenantFinance, realtimeRoomTenantOperations, realtimeRoomTenantCommands, realtimeRoomTenantKitchen, realtimeRoomTenantBar,
 } from './realtime.js';
 
 type StaffRealtimeSocket = Socket & { data: { user?: JwtPayload; authType?: string; eventoSubscriptions?: Set<string>; tenantSubscriptions?: Set<string> } };
 
 async function joinScopedStaffRoom(socket: StaffRealtimeSocket, kind: 'evento' | 'cervejaria', id: string, user: JwtPayload) {
-  const permissionsEnabled = permissoesIndividuaisAtivas();
   const rooms = kind === 'evento'
-    ? { legacy: realtimeRoomEvent(id), finance: realtimeRoomEventFinance(id), invalidations: realtimeRoomEventOperations(id), commands: realtimeRoomEventCommands(id), kitchen: realtimeRoomEventKitchen(id), bar: realtimeRoomEventBar(id) }
-    : { legacy: realtimeRoomTenant(id), finance: realtimeRoomTenantFinance(id), invalidations: realtimeRoomTenantOperations(id), commands: realtimeRoomTenantCommands(id), kitchen: realtimeRoomTenantKitchen(id), bar: realtimeRoomTenantBar(id) };
-  if (!permissionsEnabled) {
-    await socket.join(rooms.legacy);
-  } else {
-    await socket.join(rooms.invalidations);
-    if (await usuarioPode(user, 'cash.values.read')) await socket.join(rooms.finance);
-    if (await usuarioPode(user, 'command.read')) await socket.join(rooms.commands);
-    if (await usuarioPode(user, 'kitchen.read')) await socket.join(rooms.kitchen);
-    if (await usuarioPode(user, 'bar.read')) await socket.join(rooms.bar);
-  }
+    ? { finance: realtimeRoomEventFinance(id), invalidations: realtimeRoomEventOperations(id), commands: realtimeRoomEventCommands(id), kitchen: realtimeRoomEventKitchen(id), bar: realtimeRoomEventBar(id) }
+    : { finance: realtimeRoomTenantFinance(id), invalidations: realtimeRoomTenantOperations(id), commands: realtimeRoomTenantCommands(id), kitchen: realtimeRoomTenantKitchen(id), bar: realtimeRoomTenantBar(id) };
+  await socket.join(rooms.invalidations);
+  if (await usuarioPode(user, 'cash.values.read')) await socket.join(rooms.finance);
+  if (await usuarioPode(user, 'command.read')) await socket.join(rooms.commands);
+  if (await usuarioPode(user, 'kitchen.read')) await socket.join(rooms.kitchen);
+  if (await usuarioPode(user, 'bar.read')) await socket.join(rooms.bar);
   const subscriptions = kind === 'evento' ? socket.data.eventoSubscriptions : socket.data.tenantSubscriptions;
   if (subscriptions) subscriptions.add(id);
 }
 
 /** Move already connected staff sockets when the owner's permission list changes. */
 export async function reconcileRealtimePermissionsForUser(app: FastifyInstance, userId: string, cervejariaId: string) {
-  if (!permissoesIndividuaisAtivas()) return;
   if (!app.io?.sockets) return;
   const sockets = [...app.io.sockets.sockets.values()] as StaffRealtimeSocket[];
   for (const socket of sockets) {
@@ -56,8 +50,8 @@ export async function reconcileRealtimePermissionsForUser(app: FastifyInstance, 
       bar: await usuarioPode(user, 'bar.read'),
     };
     const roomsFor = (kind: 'evento' | 'cervejaria', id: string) => kind === 'evento'
-      ? { legacy: realtimeRoomEvent(id), finance: realtimeRoomEventFinance(id), invalidations: realtimeRoomEventOperations(id), commands: realtimeRoomEventCommands(id), kitchen: realtimeRoomEventKitchen(id), bar: realtimeRoomEventBar(id) }
-      : { legacy: realtimeRoomTenant(id), finance: realtimeRoomTenantFinance(id), invalidations: realtimeRoomTenantOperations(id), commands: realtimeRoomTenantCommands(id), kitchen: realtimeRoomTenantKitchen(id), bar: realtimeRoomTenantBar(id) };
+      ? { finance: realtimeRoomEventFinance(id), invalidations: realtimeRoomEventOperations(id), commands: realtimeRoomEventCommands(id), kitchen: realtimeRoomEventKitchen(id), bar: realtimeRoomEventBar(id) }
+      : { finance: realtimeRoomTenantFinance(id), invalidations: realtimeRoomTenantOperations(id), commands: realtimeRoomTenantCommands(id), kitchen: realtimeRoomTenantKitchen(id), bar: realtimeRoomTenantBar(id) };
     for (const eventId of socket.data.eventoSubscriptions ?? []) {
       const rooms = roomsFor('evento', eventId);
       for (const room of [rooms.finance, rooms.invalidations, rooms.commands, rooms.kitchen, rooms.bar]) await socket.leave(room);
@@ -223,8 +217,7 @@ export function setupSocketAuth(io: SocketIOServer, app: FastifyInstance) {
         return;
       }
       if (user.papel === 'ADMIN') {
-        if (!permissoesIndividuaisAtivas()) await socket.join(realtimeRoomTenant(cervejariaId));
-        else await Promise.all([
+        await Promise.all([
           socket.join(realtimeRoomTenantFinance(cervejariaId)),
           socket.join(realtimeRoomTenantOperations(cervejariaId)),
           socket.join(realtimeRoomTenantCommands(cervejariaId)),
@@ -265,15 +258,11 @@ export function setupSocketAuth(io: SocketIOServer, app: FastifyInstance) {
 
     socket.on('leave:evento', (eventoId: string) => {
       if (eventoId) {
-        if (permissoesIndividuaisAtivas()) {
-          socket.leave(realtimeRoomEventFinance(eventoId));
-          socket.leave(realtimeRoomEventOperations(eventoId));
-          socket.leave(realtimeRoomEventCommands(eventoId));
-          socket.leave(realtimeRoomEventKitchen(eventoId));
-          socket.leave(realtimeRoomEventBar(eventoId));
-        } else {
-          socket.leave(realtimeRoomEvent(eventoId));
-        }
+        socket.leave(realtimeRoomEventFinance(eventoId));
+        socket.leave(realtimeRoomEventOperations(eventoId));
+        socket.leave(realtimeRoomEventCommands(eventoId));
+        socket.leave(realtimeRoomEventKitchen(eventoId));
+        socket.leave(realtimeRoomEventBar(eventoId));
         staffSocket.data.eventoSubscriptions?.delete(eventoId);
       }
     });
