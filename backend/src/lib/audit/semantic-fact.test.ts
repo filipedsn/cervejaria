@@ -54,7 +54,9 @@ test('status de pedido vira frase com número do pedido, comanda e estação', (
   assert.equal(formatSemanticFact('KITCHEN_ORDER_STATUS_CHANGED', { estacao: 'BAR', status: 'PRONTO', payload }), 'Pedido nº 17 da comanda nº 1 pronto no bar');
 });
 
-test('comanda aberta sem cliente aparece como Avulsa', () => {
-  assert.equal(formatSemanticFact('COMANDA_CRIADA', { identificador: 'Mesa 4' }), 'Comanda aberta — Avulsa');
+test('comanda aberta sem cliente mostra como a equipe a identificou, ou avulsa', () => {
+  // Desde #223 a frase usa o identificador visível (transacao-log.ts, abertura pelo balcão).
+  assert.equal(formatSemanticFact('COMANDA_CRIADA', { identificador: 'Mesa 4' }), 'Comanda aberta — Mesa 4');
+  assert.equal(formatSemanticFact('COMANDA_CRIADA', {}), 'Comanda aberta — avulsa');
   assert.equal(formatSemanticFact('COMANDA_CRIADA', { clienteNome: 'Ana', clienteTelefone: '27999990000' }), 'Abriu a comanda de Ana / 27999990000');
 });

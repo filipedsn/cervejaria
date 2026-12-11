@@ -21,7 +21,7 @@ Caminho: regra `.es-query` → conector `.index` `quiver-tap-alert-index` → í
 | Erro funcional | `recusa-em-serie`, `transacao-failure`, `ui-error-surge` | ≥5 recusas da mesma ação em 15 min, por ≥2 pessoas; erros de tela de ≥3 pessoas |
 | Operação | `caixa-movimento`, `caixa-esquecido`, `caixa-divergencia`, `cozinha-atrasada`, `bar-parado` | Abertura/fechamento de caixa sem problema (aviso informativo); caixa aberto > 16 h; caixa fechado com diferença > R$ 50 **ou sem contagem** (nada contado); ≥3 pedidos > 25 min; bar sem movimento há 45 min entre 18h45 e 22h. Um fechamento gera uma mensagem só: ou o aviso informativo, ou o de diferença |
 | Segurança | `login-recusado`, `ssh-bruteforce`, `ssh-login` | ≥10 logins recusados em 10 min (fora do portal público); SSH |
-| Backup | `backup-failed/missing`, `backup-uploads-failed/missing` | Falha ou ausência em 26 h, por job |
+| Backup | `backup-failed/missing`, `backup-uploads-failed/missing`, `backup-elastic-failed/missing` | Falha ou ausência em 26 h, por job (Postgres, uploads, cópia dos snapshots do Elastic) |
 | Monitoramento | `telemetry-gap`, `trilha-parou`, `analyst-heartbeat-missing`, `monitoramento-ativo` | Telemetria parada; ≥5 escritas na API em 30 min sem documento na trilha (leituras e `/api/audit` não contam); batimento de hora em hora |
 
 Recusas isoladas não viram alerta: entram no resumo diário.
@@ -80,8 +80,28 @@ um alerta como processado depois que o Elastic confirma a gravação, para que u
 ## Monitor externo (GitHub Actions)
 
 O `[MONITOR EXTERNO]` roda no cron do GitHub Actions, que não garante horário: pode atrasar vários minutos ou pular execuções em horário de pico.
-Ele é o único aviso quando o VPS inteiro cai (Kibana e poller caem junto), então fica ligado, mas não serve para medir disponibilidade.
-Um serviço de uptime externo de verdade é decisão pendente (custo e conta nova).
+Ele avisa quando o site cai visto de fora. Fica ligado, mas não serve para medir disponibilidade.
+
+## Batimento externo (dead-man switch)
+
+Existe um único ambiente: Elastic, Kibana, poller e API rodam no mesmo VPS. Se o VPS cai inteiro, nada lá dentro consegue avisar.
+Por isso o poller bate numa URL de um serviço de fora (ex.: healthchecks.io, plano gratuito) a cada 5 min (`OBS_DEADMAN_PING_URL`
+no `.env.alert-poller` do VPS). Quem avisa quando o batimento para é o serviço externo, pelo canal dele (e-mail ou Telegram).
+
+O batimento só sai quando a cadeia de alertas está inteira:
+- o Elasticsearch respondeu no ciclo;
+- não há alerta com entrega pendente;
+- o Kibana segue avaliando regras (batimento de hora em hora);
+- o Telegram não está em modo de teste em PRD.
+
+Ou seja, também cobre "o Telegram parou de entregar", que de dentro ninguém consegue avisar.
+O health do poller (`/health`, campo `deadman`) mostra se está configurado, o último batimento, o último erro e o que o suspende.
+A URL é segredo e não aparece em log nem no health.
+
+Configurar (uma vez):
+1. No serviço externo, crie um check com período de 5 min e tolerância de 10 min, e ligue o aviso no canal desejado.
+2. No VPS, acrescente `OBS_DEADMAN_PING_URL=<url do check>` ao `.env.alert-poller`.
+3. O próximo deploy recria o poller. Confira no serviço externo que os batimentos chegam.
 
 ## Crons do VPS
 
@@ -94,6 +114,16 @@ O script chamado pelo cron precisa estar executável no git (`git update-index -
 `deploy/tap-quiver/backup-uploads.sh` (cron `quiver-tap-backup-uploads`, 01:15 BRT) compacta o volume `vps_uploads_data`.
 Ele usa o mesmo `backup-postgres.env`: mesma pasta local, mesma pasta off-site e rotação separada pelo prefixo `uploads-prod-`, sem tocar nos dumps do Postgres.
 O status vai para `/var/log/quiver-backup-status.log` com `job=uploads_backup` e é vigiado por `backup-uploads-failed/missing`.
+
+## Cópia dos snapshots do Elastic
+
+O SLM `quiver-daily-prd` (03:30 BRT, 14 dias) grava os snapshots no repositório `quiver-fs`, que fica no disco do próprio VPS
+(`/docker/elasticsearch-kibana/snapshots`). O cron `quiver-tap-backup-elastic` (04:15 BRT) roda `deploy/tap-quiver/backup-elastic-snapshots.sh`,
+que espelha esse diretório no OneDrive com o mesmo rclone e o mesmo `backup-postgres.env` do backup do Postgres (subpasta `elastic-snapshots`).
+- Espera o repositório ficar 2 min sem gravação, para não copiar um snapshot pela metade.
+- Recusa espelhar se o diretório local tiver menos da metade dos arquivos do remoto (repositório perdido ou recriado): a cópia externa fica intacta.
+- Status em `/var/log/quiver-backup-status.log` com `job=elastic_snapshot_offsite`, vigiado por `backup-elastic-failed/missing`.
+O restore está no cabeçalho do script.
 
 ## Rede do VPS (entrada e saída)
 
