@@ -89,7 +89,7 @@ describe('catálogo de alertas do Kibana', () => {
 
   it('cobre o que a operação pediu (saúde, VPS, erros, caixa)', () => {
     const prd = new Set(alertRules('prd', root, 'c').map((r) => r.body.name));
-    for (const base of ['api-ready-down', 'public-ready-down', 'cpu-alta', 'memoria-alta', 'rede-alta', 'disk-high', 'acao-5xx', 'recusa-em-serie', 'ui-error-surge', 'caixa-movimento', 'caixa-esquecido', 'caixa-divergencia', 'backup-uploads-missing']) {
+    for (const base of ['api-ready-down', 'public-ready-down', 'cpu-alta', 'memoria-alta', 'rede-alta', 'disk-high', 'acao-5xx', 'recusa-em-serie', 'ui-error-surge', 'caixa-movimento', 'caixa-esquecido', 'caixa-divergencia', 'backup-uploads-missing', 'backup-elastic-missing', 'backup-elastic-failed']) {
       assert.ok(prd.has(`quiver-tap-${base}-prd`), base);
     }
   });

@@ -12,7 +12,7 @@ Atrás do Cloudflare, o `source.address` do nginx é o IP da borda do Cloudflare
 
 O collector monta `/var/log` do host como somente leitura em `/var/log/host` e entra no grupo `adm` (gid 4), dono dos logs do nginx e do `auth.log` no Ubuntu.
 
-Os traces PRD são amostrados a 100% (`tail_sampling`), para que toda transação fique registrada.
+Os traces PRD são guardados a 100%, para que toda transação fique registrada. A API gera trace de toda requisição (`OTEL_TRACES_SAMPLER=parentbased_always_on` no `environment` do `docker-compose.yml`, que vence os 15% do `.env.staging`), e o `tail_sampling` do collector só descarta `/api/ready` e `/api/health`. A disponibilidade dessas rotas vem do httpcheck e dos alertas de ready.
 
 ## Estado dos contêineres
 

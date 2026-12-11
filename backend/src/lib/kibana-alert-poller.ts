@@ -22,6 +22,7 @@ import {
   isHeartbeatRule,
   type AlertCount,
 } from './alert-digest.js';
+import { deadmanIntervalMs, deadmanPingUrl, deadmanTick, type DeadmanPing } from './deadman-ping.js';
 
 const DEFAULT_ES_URL = 'http://127.0.0.1:9200';
 const DEFAULT_INDEX = 'quiver-tap-alert-events';
@@ -141,6 +142,8 @@ export type AlertPollerHealth = {
   lastAbandonedAlertId?: string;
   lastAbandonedAt?: string;
   stale: boolean;
+  /** Batimento externo (dead-man switch). A URL nunca aparece aqui. */
+  deadman: { configured: boolean; lastPingAt?: string; lastError?: string; lastErrorAt?: string; blockedBy?: string };
 };
 
 /** Three polling intervals tolerate a single delayed request without inventing an SLA. */
@@ -187,6 +190,13 @@ export function getAlertPollerHealth(now = Date.now()): AlertPollerHealth {
     lastAbandonedAlertId: state.lastAbandonedAlertId,
     lastAbandonedAt: state.lastAbandonedAt,
     stale,
+    deadman: {
+      configured: Boolean(deadmanPingUrl()),
+      lastPingAt: state.lastDeadmanPingAt,
+      lastError: state.lastDeadmanPingError,
+      lastErrorAt: state.lastDeadmanPingErrorAt,
+      blockedBy: state.deadmanBlockedBy,
+    },
   };
 }
 
@@ -196,7 +206,26 @@ export type PollOnceDependencies = {
   /** Texto pronto para o Telegram (resumo diário, batimento parado). */
   sendText?: (text: string) => Promise<void>;
   fetchAlertCounts?: (since: Date) => Promise<AlertCount[] | undefined>;
+  /** Batimento externo; nos testes, substitui o GET na URL configurada. */
+  pingDeadman?: DeadmanPing;
+  deadmanUrl?: string;
 };
+
+/** Depois de um ciclo que leu o Elasticsearch: bate no serviço externo se a cadeia de alertas está inteira. */
+async function externalHeartbeat(
+  log: { warn: (obj: unknown, msg?: string) => void },
+  now: Date,
+  deps: PollOnceDependencies,
+): Promise<void> {
+  state = await deadmanTick(state, now, {
+    url: deps.deadmanUrl ?? deadmanPingUrl(),
+    intervalMs: deadmanIntervalMs(),
+    telegramMode: telegramAlertMode(),
+    production: process.env.NODE_ENV === 'production',
+    ping: deps.pingDeadman,
+    log,
+  });
+}
 
 /** Quantos alertas cada regra disparou desde `since` (lê o próprio índice de eventos). */
 async function fetchAlertCountsFromEs(since: Date): Promise<AlertCount[] | undefined> {
@@ -310,6 +339,7 @@ export async function pollOnce(log: {
     state = { ...state, lastSuccessfulPollAt: now().toISOString(), lastPollErrorAt: undefined, lastPollError: undefined };
     if (!hits.length) {
       await housekeeping(log, now(), dependencies);
+      await externalHeartbeat(log, now(), dependencies);
       saveAlertPollerState(state);
       return;
     }
@@ -397,6 +427,7 @@ export async function pollOnce(log: {
 
     state = { ...state, lastPollIso: safeCursor };
     await housekeeping(log, now(), dependencies);
+    await externalHeartbeat(log, now(), dependencies);
     saveAlertPollerState(state);
   } catch (err) {
     const msg = summarizeAlertPollerError(err);
@@ -420,7 +451,7 @@ export function startKibanaAlertPoller(
   const channels = activeNotifyChannels();
   const telegramMode = telegramAlertMode();
   log.info(
-    { index: esIndex(), intervalMs: interval, esUrl: esUrl(), mode, channels, telegramMode },
+    { index: esIndex(), intervalMs: interval, esUrl: esUrl(), mode, channels, telegramMode, deadman: Boolean(deadmanPingUrl()) },
     'Kibana alert poller iniciado (connector .index → ES → notificação)',
   );
   if (telegramMode === 'dry-run' && process.env.NODE_ENV === 'production') {

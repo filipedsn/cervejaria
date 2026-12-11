@@ -72,6 +72,29 @@ const days = {
   prd: { logs: 14, metrics: 30, traces: 7 },
   infra: { logs: 7, metrics: 14, traces: 3 },
 };
+/**
+ * Prazo para abrir o próximo índice, proporcional à retenção. Antes era 1 dia para tudo: em PRD
+ * (um nó, ~1 GB de dados) isso dava 186 índices de poucos MB e iria a ~400 shards com a retenção
+ * cheia. Cada shard custa memória do Elastic. Com prazos maiores ficam ~3 a 7 índices por tipo, e o
+ * dado mais antigo fica no máximo retenção + prazo (o índice só é apagado inteiro).
+ */
+export function rolloverMaxAge(retentionDays) {
+  if (retentionDays >= 90) return '30d';
+  if (retentionDays >= 14) return '7d';
+  if (retentionDays >= 7) return '3d';
+  return '1d';
+}
+
+/** Teto de tamanho do índice antes do prazo; com o volume atual, quem dispara é o prazo. */
+export const ROLLOVER_MAX_PRIMARY_SHARD_SIZE = '5gb';
+
+export function ilmPolicy(spec) {
+  return { policy: { phases: {
+    hot: { actions: { rollover: { max_age: rolloverMaxAge(spec.retention), max_primary_shard_size: ROLLOVER_MAX_PRIMARY_SHARD_SIZE } } },
+    delete: { min_age: spec.retention + 'd', actions: { delete: {} } },
+  } } };
+}
+
 export function retentionSpecifications() {
   const result = [];
   for (const [namespace, types] of Object.entries(days)) for (const [type, retention] of Object.entries(types)) {
@@ -154,7 +177,7 @@ export async function withComponentPassthrough(request, composedOf, mappings) {
 export async function applyRetentionTemplates(request, bases, specifications) {
   const applied = [];
   for (const spec of specifications) {
-    const policy = { policy: { phases: { hot: { actions: { rollover: { max_age: '1d', max_primary_shard_size: '1gb' } } }, delete: { min_age: spec.retention + 'd', actions: { delete: {} } } } } };
+    const policy = ilmPolicy(spec);
     const policyResult = await request('/_ilm/policy/' + spec.name, policy, false, 'PUT');
     if (!policyResult.acknowledged) throw new Error('Policy failed: ' + spec.name);
     const base = bases[spec.type];
