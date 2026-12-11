@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createSinglePdv, type SinglePdvProvisioningMode } from './single-pdv-provisioning.js';
+import { createSinglePdv } from './single-pdv-provisioning.js';
 
 export const establishmentEnablementsSchema = z.object({
   plannedOperations: z.boolean(),
@@ -21,32 +21,22 @@ export type ProvisionEstablishmentInput = {
 };
 
 export type ProvisioningResources = {
-  mode: SinglePdvProvisioningMode;
-  createTrailer?: boolean;
-  createPointOfSale?: boolean;
   legacyProjection?: boolean;
   legacyExclusivo?: boolean;
 };
 
 /**
- * Compatibility bridge for the rollout period. CANONICAL creates the unique
- * PDV and its additive configuration atomically. LEGACY preserves the prior
- * JSON/multipart resource and response contract without touching that model.
- * Remove LEGACY only after the separately approved operational cutover.
+ * Cria a empresa com o PDV único e a sua configuração, na mesma transação
+ * (TAP-220: o caminho antigo, com Trailer e PDV sem configuração, saiu).
  */
 export async function provisionEstablishment(
   tx: any,
   input: ProvisionEstablishmentInput & { slug: string },
-  resources: ProvisioningResources,
+  resources: ProvisioningResources = {},
 ) {
   const { enablements } = input;
-  const canonical = resources.mode === 'CANONICAL';
   const cervejaria = await tx.cervejaria.create({
-    data: {
-      nome: input.nome,
-      slug: input.slug,
-      ...(!canonical && resources.createTrailer ? { trailers: { create: { nome: 'Principal' } } } : {}),
-    },
+    data: { nome: input.nome, slug: input.slug },
   });
   const dono = await tx.usuario.create({
     data: { nome: input.dono.nome, email: input.dono.email, senhaHash: input.dono.senhaHash, papel: 'DONO', cervejariaId: cervejaria.id },
@@ -68,14 +58,10 @@ export async function provisionEstablishment(
       setupCompletedAt: enablements ? new Date() : null,
     },
   });
-  let pontoVenda = null;
-  let configuracaoPdv = null;
-  if (canonical) {
-    ({ pontoVenda, configuracaoPdv } = await createSinglePdv(tx, {
-      mode: 'CANONICAL',
-      cervejariaId: cervejaria.id,
-      nome: 'Principal',
-      operationalSettings: {
+  const { pontoVenda, configuracaoPdv } = await createSinglePdv(tx, {
+    cervejariaId: cervejaria.id,
+    nome: 'Principal',
+    operationalSettings: {
       tapsEnabled: enablements?.taps ?? false,
       inventoryEnabled: enablements?.inventory ?? false,
       kitchenEnabled: enablements?.kitchen ?? false,
@@ -84,13 +70,8 @@ export async function provisionEstablishment(
       whatsappPedidoProntoEnabled: false,
       whatsappPedidoProntoNaCozinha: false,
       quantidadeMesas: null,
-      },
-    }));
-  } else if (resources.createPointOfSale) {
-    ({ pontoVenda } = await createSinglePdv(tx, {
-      mode: 'LEGACY', cervejariaId: cervejaria.id, nome: 'Principal',
-    }));
-  }
+    },
+  });
   // This row is a temporary route-context projection, never the new source of truth.
   if (resources.legacyProjection) {
     if (!enablements) throw new Error('Legacy provisioning requires explicit enablements');
@@ -123,8 +104,6 @@ export function adaptLegacyProvisioning(input: {
       },
     },
     resources: {
-      createTrailer: input.moduloCervejaria,
-      createPointOfSale: input.moduloOperacao,
       legacyProjection: input.moduloOperacao,
       legacyExclusivo: !input.moduloCervejaria,
     },

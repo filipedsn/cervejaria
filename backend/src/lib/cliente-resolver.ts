@@ -170,38 +170,3 @@ export type RegisterClientePublicParams = {
   email?: string | null;
   optInMarketing: boolean;
 };
-
-/** Cadastro público ou staff — telefone obrigatório. */
-export async function registerOrUpdateCliente(params: RegisterClientePublicParams & { cadastradoVia: CadastroOrigem }) {
-  const nome = formatPersonName(params.nome);
-  const telefone = normalizePhone(params.telefone);
-  if (!telefone) {
-    throw new Error('Telefone inválido');
-  }
-
-  const now = new Date();
-  return prisma.cliente.upsert({
-    where: {
-      cervejariaId_telefone: {
-        cervejariaId: params.cervejariaId,
-        telefone,
-      },
-    },
-    create: {
-      nome,
-      telefone,
-      email: params.email?.trim() || null,
-      optInMarketing: params.optInMarketing,
-      optInEm: params.optInMarketing ? now : null,
-      cadastradoVia: params.cadastradoVia,
-      cervejariaId: params.cervejariaId,
-    },
-    update: {
-      nome,
-      ...(params.email !== undefined ? { email: params.email?.trim() || null } : {}),
-      optInMarketing: params.optInMarketing,
-      optInEm: params.optInMarketing ? now : undefined,
-      ativo: true,
-    },
-  });
-}
