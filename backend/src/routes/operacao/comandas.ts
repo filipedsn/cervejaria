@@ -50,6 +50,7 @@ import { resolveClienteParaComanda, TelefoneConflitoError } from '../../lib/clie
 import { normalizePhone } from '../../lib/phone.js';
 import { assertCommandOccurrenceMatchesSession } from '../../lib/operacao/contexto-ocorrencia.js';
 import { requireFechamentoGrupo, requirePermissao, requirePermissaoOuDono, requirePermissaoQuantidadeItem } from '../../lib/operacao/permissoes.js';
+import { DomainError } from '../../lib/domain-error.js';
 
 const itemSchema = z.object({
   produtoId: z.string().min(1),
@@ -420,7 +421,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
         });
         assertCommandOccurrenceMatchesSession(comanda, sessao);
         if (comanda.status !== 'ABERTA' || comanda.itens.length > 0) {
-          throw Object.assign(new Error('Uma ou mais comandas foram alteradas antes do fechamento'), { statusCode: 409 });
+          throw new DomainError('COMANDAS_ALTERADAS', 409, 'Uma ou mais comandas foram alteradas antes do fechamento');
         }
         await inventoryService.reverseComanda(tx, {
           context: 'CAIXA',
@@ -844,7 +845,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
         where: whereComandaOperacao(cervejariaId, { id, status: 'ABERTA' }),
       });
       if (!comandaAtual) {
-        throw Object.assign(new Error('Esta comanda já foi fechada'), { statusCode: 409 });
+        throw new DomainError('COMANDA_FECHADA', 409, 'Esta comanda já foi fechada');
       }
       assertCommandOccurrenceMatchesSession(comandaAtual, sessaoAtual);
 
@@ -854,7 +855,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       });
       if (repeticao) {
         if (repeticao.cervejariaId !== cervejariaId || repeticao.comandaId !== id) {
-          throw Object.assign(new Error('Esta chave de envio já foi utilizada em outra operação.'), { statusCode: 409 });
+          throw new DomainError('CHAVE_ENVIO_REUTILIZADA', 409, 'Esta chave de envio já foi utilizada em outra operação.');
         }
         return {
           atualizada: await tx.comanda.findUniqueOrThrow({ where: { id: comandaAtual.id }, include: INCLUDE_COMANDA_OPERACAO }),

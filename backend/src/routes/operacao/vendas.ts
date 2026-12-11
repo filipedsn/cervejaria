@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
 import { getAuthUser } from '../../types/auth.js';
+import { DomainError } from '../../lib/domain-error.js';
 import {
   criarPedidos,
   diaOperacional,
@@ -104,7 +105,7 @@ export async function vendasOperacaoRoutes(app: FastifyInstance) {
           where: { id: body.pontoVendaId, cervejariaId, ativo: true },
         });
         if (!pontoVenda) {
-          throw Object.assign(new Error('Ponto de venda não encontrado'), { statusCode: 404 });
+          throw new DomainError('PONTO_VENDA_NAO_ENCONTRADO', 404, 'Ponto de venda não encontrado');
         }
 
         await lockCaixaEmTx(tx, cervejariaId, body.pontoVendaId, dia);
@@ -120,7 +121,7 @@ export async function vendasOperacaoRoutes(app: FastifyInstance) {
             })
           : null;
         if (body.clienteId && !cliente) {
-          throw Object.assign(new Error('Cliente não encontrado'), { statusCode: 404 });
+          throw new DomainError('CLIENTE_NAO_ENCONTRADO', 404, 'Cliente não encontrado');
         }
         const itens = await resolverItens(tx, cervejariaId, body.itens, { sessaoCaixaId: sessao.id, tapsEnabled });
         const subtotalEmCents = totalEmCentavos(itens);

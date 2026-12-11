@@ -24,6 +24,7 @@ import { emitFunctionalRecord } from './functional/emit-functional.js';
 import { buildFunctionalDocument, type FunctionalDocument } from './functional/functional-document.js';
 import { snapshotObject } from './functional/object-snapshot.js';
 import { sqlCaptureMode } from './db/sql-capture-mode.js';
+import { DomainError } from './domain-error.js';
 
 /** Skip total — sem contexto de telemetria nem audit HTTP. Exportado para o portão de cobertura. */
 export const SKIP_ALWAYS_PREFIXES = [
@@ -204,6 +205,8 @@ export function addRouteEntities(scope: ActionScope, route: string, params: unkn
 /** Tipo do erro sem dado do usuário: validacao, código do Prisma/Fastify ou classe do erro. */
 export function errorKind(error: unknown): string {
   if (!error || typeof error !== 'object') return 'desconhecido';
+  // Regra de negócio (TAP-230): mesmo tipo da recusa devolvida pela rota (http_<status>), não o código interno.
+  if (error instanceof DomainError && error.statusCode < 500) return `http_${error.statusCode}`;
   const e = error as { name?: unknown; code?: unknown; validation?: unknown; statusCode?: unknown };
   if (e.name === 'ZodError' || e.validation) return 'validacao';
   if (typeof e.code === 'string' && /^(P\d{4}|FST_[A-Z_]+|FAST_JWT_[A-Z_]+|[A-Z][A-Z0-9_]{2,})$/.test(e.code)) return e.code;
