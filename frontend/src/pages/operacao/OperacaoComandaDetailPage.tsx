@@ -39,6 +39,7 @@ import { auditMutationMeta } from '../../lib/query-client';
 import { atendimentoBalcaoDaComanda, resumoItensBalcao } from '../../lib/atendimento-balcao';
 import { linkWhatsAppNumeroComanda, linkWhatsAppPedidoPronto, linkWhatsAppResumoConta, navegarParaWhatsApp } from '../../lib/whatsapp';
 import {
+  avisoPendenciasCliente,
   faltaPagarComanda,
   itensPagaveisDaComanda,
   isChopeOperacao,
@@ -95,6 +96,9 @@ export function OperacaoComandaDetailPage() {
   const [showAddItem, setShowAddItem] = useState(false);
   const [showPayment, setShowPayment] = useState(false);
   const [showReceipt, setShowReceipt] = useState(false);
+  /** TAP-233: cobrar junto a conta pendente do cliente no fechamento (opcional). */
+  const [cobrarPendencias, setCobrarPendencias] = useState(false);
+  const [pendenciaRecebida, setPendenciaRecebida] = useState(0);
   const [visaoItens, setVisaoItens] = useState<'RESUMO' | 'PEDIDOS'>('PEDIDOS');
   const [closedComanda, setClosedComanda] = useState<ComandaOperacao | null>(null);
   const [paymentForm, setPaymentForm] = useState<PaymentFormRow[]>([{ forma: 'PIX', valor: '' }]);
@@ -304,9 +308,10 @@ export function OperacaoComandaDetailPage() {
   useEffect(() => {
     if (!showPayment || !comanda) return;
     // TAP-232: o que já foi pago escolhendo itens sai do valor do fechamento.
-    const total = Math.max(0, comanda.subtotal - parseCurrencyInput(descontoInput) - (comanda.pago ?? 0));
+    const pendencia = cobrarPendencias ? comanda.pendenciasCliente?.saldo ?? 0 : 0;
+    const total = Math.max(0, comanda.subtotal - parseCurrencyInput(descontoInput) - (comanda.pago ?? 0)) + pendencia;
     setPaymentForm((prev) => syncCoveringPaymentForm(prev, total));
-  }, [descontoInput, showPayment, comanda?.subtotal, comanda?.pago]);
+  }, [descontoInput, showPayment, comanda?.subtotal, comanda?.pago, cobrarPendencias, comanda?.pendenciasCliente?.saldo]);
 
   const adicionar = (produto: ProdutoOperacao, configuracao?: { quantidade?: number; tapId?: string; volumeMl?: number; precoUnit?: number; paraViagem?: boolean; observacao?: string; opcionais?: LinhaCarrinho['opcionais']; combo?: LinhaCarrinho['combo'] }) => {
     setCarrinho((atual) => {
@@ -509,27 +514,36 @@ export function OperacaoComandaDetailPage() {
       descontoAnterior,
       aplicarDesconto,
       deixarPendente,
+      pendenciaContaIds,
     }: {
       pagamentos: { forma: 'DINHEIRO' | 'PIX' | 'CARTAO_DEBITO' | 'CARTAO_CREDITO'; valor: number }[];
       desconto: number;
       descontoAnterior: number;
       aplicarDesconto: boolean;
       deixarPendente: boolean;
+      pendenciaContaIds?: string[];
+      pendenciaCobrada?: number;
     }) => {
       if (aplicarDesconto && desconto !== descontoAnterior) {
         await api.patch<ComandaOperacao>(`/api/operacao/comandas/${id}/desconto`, { desconto });
       }
       const idempotencyKey = (chaveCobranca.current ??= crypto.randomUUID());
-      return api.post<ComandaOperacao>(`/api/operacao/comandas/${id}/pagamentos`, { pagamentos, deixarPendente, idempotencyKey });
+      return api.post<ComandaOperacao>(`/api/operacao/comandas/${id}/pagamentos`, {
+        pagamentos,
+        deixarPendente,
+        idempotencyKey,
+        ...(pendenciaContaIds?.length ? { cobrarPendencias: { contaIds: pendenciaContaIds } } : {}),
+      });
     },
     meta: auditMutationMeta<Parameters<typeof intentFecharComanda>[0]>({
       ...auditBase,
       operation: 'comanda.fechar',
       intent: (params) => intentFecharComanda(params),
     }),
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
       chaveCobranca.current = null;
       setShowPayment(false);
+      setPendenciaRecebida(variables.pendenciaCobrada ?? 0);
       setClosedComanda(data);
       setShowReceipt(true);
       invalidar();
@@ -609,6 +623,7 @@ export function OperacaoComandaDetailPage() {
   const openPayment = () => {
     if (!comanda) return;
     setDescontoInput(formatCurrencyInputFromNumber(comanda.desconto ?? 0));
+    setCobrarPendencias(false);
     const total = faltaPagarComanda(comanda);
     setPaymentForm(createDefaultPaymentForm(total));
     setShowPayment(true);
@@ -632,12 +647,15 @@ export function OperacaoComandaDetailPage() {
       forma: toPaymentForma(p),
       valor: parseCurrencyInput(p.valor),
     }));
+    const pendencias = !deixarPendente && cobrarPendencias ? comanda.pendenciasCliente : undefined;
     fechar.mutate({
       pagamentos: deixarPendente ? [] : pagamentos,
       desconto,
       descontoAnterior: comanda.desconto ?? 0,
       aplicarDesconto: podeAplicarDesconto,
       deixarPendente,
+      pendenciaContaIds: pendencias?.contas.map((conta) => conta.id),
+      pendenciaCobrada: pendencias?.saldo,
     });
   };
 
@@ -663,7 +681,10 @@ export function OperacaoComandaDetailPage() {
   const totalComDesconto = Math.max(0, comanda.subtotal - descontoValor);
   const pagoParcial = comanda.pago ?? 0;
   // TAP-232: o fechamento cobra o que falta; o que foi pago escolhendo itens já está no caixa.
-  const totalAPagar = Math.max(0, totalComDesconto - pagoParcial);
+  const avisoPendencia = aberta ? avisoPendenciasCliente(comanda.pendenciasCliente, formatCurrency) : null;
+  const podeCobrarPendencia = Boolean(avisoPendencia) && canPermission('debt.receive');
+  const pendenciaNoFechamento = podeCobrarPendencia && cobrarPendencias ? comanda.pendenciasCliente?.saldo ?? 0 : 0;
+  const totalAPagar = Math.max(0, totalComDesconto - pagoParcial) + pendenciaNoFechamento;
   const totalParcialComanda = comanda.total;
   const faltaPagar = faltaPagarComanda(comanda);
   const itensPagaveis = aberta ? itensPagaveisDaComanda(comanda, cobrancaAoLancarDoContexto(contexto)) : [];
@@ -686,6 +707,21 @@ export function OperacaoComandaDetailPage() {
           total={totalComDesconto}
           disabled={fechar.isPending}
         />
+      )}
+      {podeCobrarPendencia && comanda.pendenciasCliente && (
+        <label className="flex items-start gap-3 rounded-xl border border-orange/40 bg-orange/10 p-3 text-sm" data-testid="fechar-cobrar-pendencia">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-5 w-5 shrink-0"
+            checked={cobrarPendencias}
+            disabled={fechar.isPending}
+            onChange={(e) => setCobrarPendencias(e.target.checked)}
+          />
+          <span>
+            <strong>Cobrar também a conta pendente: {formatCurrency(comanda.pendenciasCliente.saldo)}</strong>
+            <span className="block text-ink-muted">{avisoPendencia}. Marcando, essas contas ficam quitadas junto com esta comanda.</span>
+          </span>
+        </label>
       )}
       {pagoParcial > 0 && (
         <div className="flex justify-between rounded-xl border border-line bg-surface-lighter p-3 text-sm" data-testid="fechar-ja-pago">
@@ -774,6 +810,18 @@ export function OperacaoComandaDetailPage() {
           </div>
         )}
       </div>
+
+      {avisoPendencia && (
+        <div role="alert" className="card flex items-start gap-3 border-orange/50 bg-orange/10" data-testid="aviso-pendencia-cliente">
+          <span aria-hidden className="text-2xl leading-none">⚠️</span>
+          <div className="min-w-0 text-sm">
+            <p className="font-semibold text-orange-dark">{avisoPendencia}</p>
+            <p className="text-ink-muted">
+              {podeCobrarPendencia ? 'Dá para cobrar junto ao fechar a comanda.' : 'Avise quem pode receber conta pendente antes de fechar.'}
+            </p>
+          </div>
+        </div>
+      )}
 
       {erro && !showAddItem && !showPayment && !showPagarItens && <div className="alert-error">{erro}</div>}
       <div className="space-y-2">
@@ -1267,7 +1315,7 @@ export function OperacaoComandaDetailPage() {
             Selecionar comandas
           </button>
         ) : undefined}
-        deferDisabled={!clienteElegivelParaPendente || totalAPagar <= 0}
+        deferDisabled={!clienteElegivelParaPendente || totalAPagar <= 0 || cobrarPendencias}
         deferConfirmation={(
           <div className="space-y-3 rounded-xl border border-orange/30 bg-surface-lighter p-4">
             <p className="font-semibold">A comanda será encerrada sem receber agora.</p>
@@ -1304,6 +1352,11 @@ export function OperacaoComandaDetailPage() {
                     {PAYMENT_LABELS[pagamento.forma]}: {formatCurrency(pagamento.valor)}
                   </p>
                 ))
+              )}
+              {pendenciaRecebida > 0 && (
+                <p className="font-semibold text-success" data-testid="recibo-pendencia">
+                  + Conta pendente anterior quitada: {formatCurrency(pendenciaRecebida)}
+                </p>
               )}
             </div>
             <button

@@ -52,7 +52,9 @@ import { lockComandaItemsInTx, lockComandasInTx } from '../../lib/comanda-servic
 import { resolveClienteParaComanda, TelefoneConflitoError } from '../../lib/cliente-resolver.js';
 import { normalizePhone } from '../../lib/phone.js';
 import { assertCommandOccurrenceMatchesSession } from '../../lib/operacao/contexto-ocorrencia.js';
-import { requireFechamentoGrupo, requirePermissao, requirePermissaoOuDono, requirePermissaoQuantidadeItem } from '../../lib/operacao/permissoes.js';
+import { requireFechamentoGrupo, requirePermissao, requirePermissaoOuDono, requirePermissaoQuantidadeItem, usuarioPode } from '../../lib/operacao/permissoes.js';
+import { assertMesmasPendencias, dividirPagamentos, fraseCobrouPendencias, listarPendenciasCliente, resumoPendencias } from '../../lib/operacao/pendencias-cliente.js';
+import { recalculateClienteStats } from '../../lib/cliente-stats.js';
 import { DomainError } from '../../lib/domain-error.js';
 import { assertCabeNoQueFalta, montarPagamentoParcial } from '../../lib/operacao/pagamento-parcial.js';
 
@@ -100,6 +102,8 @@ const pagarSchema = z.object({
   deixarPendente: z.boolean().default(false),
   /** TAP-213: UUID por cobrança; reenviar devolve a comanda já fechada em vez de recusar com 409. */
   idempotencyKey: z.string().uuid().optional(),
+  /** TAP-233: cobrar junto as contas pendentes do cliente que o atendente viu na tela. */
+  cobrarPendencias: z.object({ contaIds: z.array(z.string().min(1)).min(1).max(50) }).strict().optional(),
 });
 
 /** TAP-232: pagar parte da conta escolhendo itens, com a comanda aberta. */
@@ -553,7 +557,11 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
     });
     if (!comanda) return reply.status(404).send({ error: 'Comanda não encontrada' });
 
-    return resumoComanda(comanda, request.operacao.cobrancaAoLancar);
+    const resumo = resumoComanda(comanda, request.operacao.cobrancaAoLancar);
+    // TAP-233: quem atende precisa saber, ao abrir a comanda, que o cliente deixou conta para trás.
+    if (comanda.status !== 'ABERTA' || !comanda.clienteId) return resumo;
+    const pendencias = await listarPendenciasCliente(prisma, { cervejariaId, clienteId: comanda.clienteId, excluirComandaId: comanda.id });
+    return pendencias.length > 0 ? { ...resumo, pendenciasCliente: resumoPendencias(pendencias) } : resumo;
   });
 
   /** Confirma Servir do portal: pedidos sem preparo passam RECEBIDO → ENTREGUE (rótulo Entregue no cliente). */
@@ -1113,6 +1121,18 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       });
     }
 
+    if (body.cobrarPendencias) {
+      if (body.deixarPendente) {
+        return reply.status(400).send({ error: 'Não dá para cobrar a pendência e deixar a conta pendente ao mesmo tempo' });
+      }
+      if (!(await usuarioPode(user, 'debt.receive'))) {
+        throw new DomainError('PERMISSAO_NEGADA', 403, 'Você não tem permissão para receber contas pendentes');
+      }
+      if (!comanda.clienteId) {
+        return reply.status(400).send({ error: 'Associe o cliente à comanda para cobrar a conta pendente dele' });
+      }
+    }
+
     if (body.deixarPendente) {
       // TAP-232: fica pendente só o que falta (o que já foi pago escolhendo itens não entra).
       if (resumo.falta <= 0) {
@@ -1136,7 +1156,15 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
 
     await assertCaixaAberto(cervejariaId, comanda.pontoVendaId!, comanda.diaOperacional!);
 
-    const pagamentos = body.deixarPendente ? [] : resolverPagamentos(body.pagamentos, centavos(resumo.falta));
+    // TAP-233: com a pendência junto, o pagamento cobre o que falta da comanda + o saldo das contas.
+    const pendenciasVistas = body.cobrarPendencias && comanda.clienteId
+      ? await listarPendenciasCliente(prisma, { cervejariaId, clienteId: comanda.clienteId, excluirComandaId: comanda.id })
+      : [];
+    if (body.cobrarPendencias) assertMesmasPendencias(body.cobrarPendencias.contaIds, pendenciasVistas);
+    const partes = [centavos(resumo.falta), ...pendenciasVistas.map((conta) => conta.saldoCentavos)];
+    const todosPagamentos = body.deixarPendente ? [] : resolverPagamentos(body.pagamentos, partes.reduce((soma, parte) => soma + parte, 0));
+    const [pagamentos, ...pagamentosPendencias] = body.cobrarPendencias ? dividirPagamentos(todosPagamentos, partes) : [todosPagamentos];
+    const valorPendencias = pendenciasVistas.reduce((soma, conta) => soma + conta.saldoCentavos, 0);
 
     let fechada;
     try {
@@ -1158,6 +1186,31 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
           cobrancaAoLancar: request.operacao.cobrancaAoLancar,
         });
 
+        if (body.cobrarPendencias && comanda.clienteId) {
+          // Mesma trava do recebimento avulso de conta pendente; o saldo é relido dentro dela.
+          for (const conta of pendenciasVistas) await lockComandaItemsInTx(tx, conta.comandaId);
+          const atuais = await listarPendenciasCliente(tx, { cervejariaId, clienteId: comanda.clienteId, excluirComandaId: comanda.id });
+          assertMesmasPendencias(body.cobrarPendencias.contaIds, atuais);
+          for (const vista of pendenciasVistas) {
+            const atual = atuais.find((conta) => conta.id === vista.id);
+            if (!atual || atual.saldoCentavos !== vista.saldoCentavos) {
+              throw new DomainError('PENDENCIA_MUDOU', 409, 'As contas pendentes do cliente mudaram. Atualize a comanda antes de cobrar.');
+            }
+          }
+          const data = pendenciasVistas.flatMap((conta, i) => (pagamentosPendencias[i] ?? []).map((pagamento) => ({
+            comandaId: conta.comandaId,
+            contaReceberId: conta.id,
+            sessaoCaixaId: sessao.id,
+            forma: pagamento.forma,
+            valor: pagamento.valor,
+            valorRecebido: pagamento.valorRecebido ?? null,
+            troco: pagamento.troco,
+            registradoPorId: user.sub,
+          })));
+          await tx.pagamento.createMany({ data });
+          await recalculateClienteStats(tx, comanda.clienteId);
+        }
+
         return tx.comanda.findUniqueOrThrow({
           where: { id: comanda.id },
           include: INCLUDE_COMANDA_OPERACAO,
@@ -1168,6 +1221,30 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       throw err;
     }
     if (!fechada) return responderRepeticao();
+
+    if (pendenciasVistas.length > 0) {
+      addActionFact(fraseCobrouPendencias({ comandaNumero: comanda.numero, quantidade: pendenciasVistas.length, valor: reais(valorPendencias) }));
+      for (const [i, conta] of pendenciasVistas.entries()) {
+        void registrarTransacao({
+          cervejariaId,
+          tipo: 'SALE_PAYMENT_RECORDED',
+          usuarioId: user.sub,
+          comandaId: conta.comandaId,
+          entidadeTipo: 'ContaReceber',
+          entidadeId: conta.id,
+          metadata: {
+            recebimentoContaPendente: true,
+            cobradaJuntoComComandaId: comanda.id,
+            contaReceberId: conta.id,
+            pagamentos: pagamentosPendencias[i] ?? [],
+            valorRecebido: reais(conta.saldoCentavos),
+            saldoRestante: 0,
+            pontoVendaId: comanda.pontoVendaId,
+            classificacao: 'CAIXA',
+          },
+        });
+      }
+    }
 
     const resumoFechada = resumoComanda(fechada, request.operacao.cobrancaAoLancar);
     notificarComandaOperacaoAtualizada(app, cervejariaId, comanda.id);

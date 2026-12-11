@@ -125,11 +125,17 @@ export function intentFecharComanda(params: {
   descontoAnterior?: number;
   aplicarDesconto?: boolean;
   deixarPendente?: boolean;
+  /** TAP-233: quanto da conta pendente do cliente foi cobrado junto. */
+  pendenciaCobrada?: number;
 }): AuditIntent {
   const pagamentos = params.pagamentos.map((p) => `${PAYMENT_LABELS[p.forma] ?? p.forma} ${formatAuditMoney(p.valor) ?? p.valor}`);
   const totalPago = params.pagamentos.reduce((total, p) => total + p.valor, 0);
   const desconto = params.aplicarDesconto && params.desconto ? ` com desconto de ${formatAuditMoney(params.desconto)}` : '';
-  const pendente = params.deixarPendente ? ' deixando saldo pendente para o cliente' : '';
+  const pendente = params.deixarPendente
+    ? ' deixando saldo pendente para o cliente'
+    : params.pendenciaCobrada
+      ? ` e cobrando junto ${formatAuditMoney(params.pendenciaCobrada)} de conta pendente do cliente`
+      : '';
   const corpo = pagamentos.length > 0 ? ` recebendo ${pagamentos.join(' + ')}` : ' sem pagamento';
   return {
     summary: `Fechar a conta${corpo}${desconto}${pendente}`,
