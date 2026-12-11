@@ -1,69 +1,53 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Prisma } from '@prisma/client';
-import type { RegistrarTransacaoInput } from '../transacao-log.js';
 import {
   atualizarCapacidadesOperacao,
   CozinhaComPedidosAtivosError,
   ConfirmacaoEstoqueObrigatoriaError,
-  OperacaoInativoError,
   updateCapacidadesOperacaoSchema,
 } from './capacidades.js';
 
-type Configuracao = {
-  cervejariaId: string;
-  ativo: boolean;
-  exclusivo: boolean;
-  controlaEstoque: boolean;
-  temCozinha: boolean;
-  usaCardapio: boolean;
-  quantidadeMesas: number;
-};
-
+// TAP-220: as capacidades vivem só na configuração do PDV único.
 function criarCenario(
-  overrides: Partial<Configuracao> = {},
+  overrides: { kitchenEnabled?: boolean; inventoryEnabled?: boolean } = {},
   options: { pedidoAtivo?: boolean } = {},
 ) {
-  let configuracao: Configuracao = {
-    cervejariaId: 'tenant-a',
-    ativo: true,
-    exclusivo: false,
-    controlaEstoque: false,
-    temCozinha: false,
-    usaCardapio: false,
+  let settings = {
+    tapsEnabled: false,
+    inventoryEnabled: false,
+    kitchenEnabled: false,
+    kitchenItemsChargeAtLaunch: false,
+    allowCloseComandaWithPendingKitchenOrders: false,
+    barEnabled: false,
+    barItemsChargeAtLaunch: false,
+    allowCloseComandaWithPendingBarOrders: false,
+    agendaEnabled: false,
+    whatsappPedidoProntoEnabled: false,
+    whatsappPedidoProntoNaCozinha: false,
+    whatsappPedidoProntoNoBar: false,
     quantidadeMesas: 0,
     ...overrides,
   };
-  let configuracaoOperacional = configuracao.ativo
-    ? {
-        cervejariaId: configuracao.cervejariaId,
-        inventoryEnabled: configuracao.controlaEstoque,
-        kitchenEnabled: configuracao.temCozinha,
-      }
-    : null;
-  const auditorias: RegistrarTransacaoInput[] = [];
+  const auditorias: unknown[] = [];
+  const escritas: Record<string, unknown>[] = [];
   let consultaPedido: unknown;
-  let movimentosRetroativos = 0;
-
   const tx = {
-    configuracaoOperacao: {
-      findUnique: async ({ where }: { where: { cervejariaId: string } }) =>
-        where.cervejariaId === configuracao.cervejariaId ? configuracao : null,
-      update: async ({ data }: { data: Partial<Configuracao> }) => {
-        configuracao = { ...configuracao, ...data };
-        return configuracao;
+    pontoVenda: {
+      findMany: async () => [{
+        id: 'ponto-a', cervejariaId: 'tenant-a', ativo: true,
+        configuracaoPdv: { ...settings, cervejariaId: 'tenant-a', pontoVendaId: 'ponto-a' },
+      }],
+    },
+    configuracaoPontoVenda: {
+      update: async ({ data }: { data: Record<string, unknown> }) => {
+        escritas.push(data);
+        settings = { ...settings, ...data };
+        return { ...settings, cervejariaId: 'tenant-a', pontoVendaId: 'ponto-a' };
       },
     },
     configuracaoOperacional: {
-      findUnique: async ({ where }: { where: { cervejariaId: string } }) =>
-        where.cervejariaId === configuracao.cervejariaId ? configuracaoOperacional : null,
-      upsert: async ({ create, update }: { create: Record<string, unknown>; update: Record<string, unknown> }) => {
-        configuracaoOperacional = {
-          ...(configuracaoOperacional ?? create),
-          ...update,
-        } as typeof configuracaoOperacional;
-        return configuracaoOperacional;
-      },
+      findUnique: async () => ({ setupCompletedAt: null }),
     },
     pedidoOperacao: {
       findFirst: async (args: unknown) => {
@@ -71,27 +55,11 @@ function criarCenario(
         return options.pedidoAtivo ? { id: 'pedido-ativo' } : null;
       },
     },
-    movimentoEstoqueOperacao: {
-      create: async () => {
-        movimentosRetroativos += 1;
-      },
-    },
+    comanda: { findMany: async () => [] },
+    transacaoLog: { create: async (args: unknown) => { auditorias.push(args); return args; } },
   } as unknown as Prisma.TransactionClient;
 
-  const audit = async (input: RegistrarTransacaoInput) => {
-    auditorias.push(input);
-    return null;
-  };
-
-  return {
-    tx,
-    audit,
-    auditorias,
-    configuracao: () => configuracao,
-    configuracaoOperacional: () => configuracaoOperacional,
-    consultaPedido: () => consultaPedido,
-    movimentosRetroativos: () => movimentosRetroativos,
-  };
+  return { tx, auditorias, escritas, consultaPedido: () => consultaPedido, settings: () => settings };
 }
 
 const ator = {
@@ -111,137 +79,39 @@ describe('atualizarCapacidadesOperacao', () => {
     );
   });
 
-  it('ativa cozinha sem criar dados artificiais', async () => {
+  it('ativa a cozinha na configuração do PDV e registra a auditoria', async () => {
     const cenario = criarCenario();
-    const result = await atualizarCapacidadesOperacao(
-      cenario.tx,
-      { ...ator, temCozinha: true },
-      cenario.audit,
-    );
+    const result = await atualizarCapacidadesOperacao(cenario.tx, { ...ator, temCozinha: true });
 
     assert.equal(result.temCozinha, true);
+    assert.equal(result.configurationSource, 'CANONICAL_PDV');
+    assert.equal(result.pontoVendaId, 'ponto-a');
+    assert.deepEqual(cenario.escritas, [{ kitchenEnabled: true }]);
     assert.equal(cenario.consultaPedido(), undefined);
     assert.equal(cenario.auditorias.length, 1);
   });
 
-  it('desativa cozinha sem pedidos ativos', async () => {
-    const cenario = criarCenario({ temCozinha: true });
-    const result = await atualizarCapacidadesOperacao(
-      cenario.tx,
-      { ...ator, temCozinha: false },
-      cenario.audit,
+  it('bloqueia desativar a cozinha com pedido em andamento', async () => {
+    const cenario = criarCenario({ kitchenEnabled: true }, { pedidoAtivo: true });
+    await assert.rejects(
+      atualizarCapacidadesOperacao(cenario.tx, { ...ator, temCozinha: false }),
+      CozinhaComPedidosAtivosError,
     );
-    assert.equal(result.temCozinha, false);
+    assert.equal(cenario.settings().kitchenEnabled, true);
+    assert.equal(cenario.escritas.length, 0);
   });
 
-  for (const status of ['RECEBIDO', 'EM_PREPARO', 'PRONTO'] as const) {
-    it(`bloqueia desativação da cozinha com pedido ${status}`, async () => {
-      const cenario = criarCenario({ temCozinha: true }, { pedidoAtivo: true });
-
-      await assert.rejects(
-        atualizarCapacidadesOperacao(
-          cenario.tx,
-          { ...ator, temCozinha: false },
-          cenario.audit,
-        ),
-        CozinhaComPedidosAtivosError,
-      );
-      const consulta = cenario.consultaPedido() as {
-        where: { status: { in: string[] }; cervejariaId: string };
-      };
-      assert.ok(consulta.where.status.in.includes(status));
-      assert.equal(consulta.where.cervejariaId, 'tenant-a');
-      assert.equal(cenario.configuracao().temCozinha, true);
+  it('exige confirmação explícita para mudar o estoque', async () => {
+    const cenario = criarCenario({ inventoryEnabled: true });
+    await assert.rejects(
+      atualizarCapacidadesOperacao(cenario.tx, { ...ator, controlaEstoque: false }),
+      ConfirmacaoEstoqueObrigatoriaError,
+    );
+    const result = await atualizarCapacidadesOperacao(cenario.tx, {
+      ...ator,
+      controlaEstoque: false,
+      confirmacaoEstoque: true,
     });
-  }
-
-  it('exige confirmação explícita para desligar estoque', async () => {
-    const cenario = criarCenario({ controlaEstoque: true });
-    await assert.rejects(
-      atualizarCapacidadesOperacao(
-        cenario.tx,
-        { ...ator, controlaEstoque: false },
-        cenario.audit,
-      ),
-      ConfirmacaoEstoqueObrigatoriaError,
-    );
-    assert.equal(cenario.configuracao().controlaEstoque, true);
-  });
-
-  it('desativa estoque com confirmação e audita before/after', async () => {
-    const cenario = criarCenario({ controlaEstoque: true });
-    await atualizarCapacidadesOperacao(
-      cenario.tx,
-      { ...ator, controlaEstoque: false, confirmacaoEstoque: true },
-      cenario.audit,
-    );
-
-    assert.equal(cenario.configuracao().controlaEstoque, false);
-    assert.equal(cenario.auditorias[0]?.metadata?.valorAnterior, true);
-    assert.equal(cenario.auditorias[0]?.metadata?.valorNovo, false);
-    assert.equal(cenario.auditorias[0]?.metadata?.origem, 'DONO');
-  });
-
-  it('reativa estoque somente com confirmação e sem reconstruir movimentos', async () => {
-    const cenario = criarCenario({ controlaEstoque: false });
-    await assert.rejects(
-      atualizarCapacidadesOperacao(
-        cenario.tx,
-        { ...ator, controlaEstoque: true },
-        cenario.audit,
-      ),
-      ConfirmacaoEstoqueObrigatoriaError,
-    );
-
-    await atualizarCapacidadesOperacao(
-      cenario.tx,
-      { ...ator, controlaEstoque: true, confirmacaoEstoque: true },
-      cenario.audit,
-    );
-    assert.equal(cenario.configuracao().controlaEstoque, true);
-    assert.equal(cenario.movimentosRetroativos(), 0);
-    assert.equal(cenario.auditorias[0]?.metadata?.avisoDivergenciaSaldoConfirmado, true);
-  });
-
-  it('bloqueia empresa sem Operacao ativo', async () => {
-    const cenario = criarCenario({ ativo: false });
-    await assert.rejects(
-      atualizarCapacidadesOperacao(
-        cenario.tx,
-        { ...ator, temCozinha: true },
-        cenario.audit,
-      ),
-      OperacaoInativoError,
-    );
-  });
-
-  it('mantém a operação limitada ao tenant informado', async () => {
-    const cenario = criarCenario();
-    await assert.rejects(
-      atualizarCapacidadesOperacao(
-        cenario.tx,
-        { ...ator, cervejariaId: 'tenant-b', temCozinha: true },
-        cenario.audit,
-      ),
-      OperacaoInativoError,
-    );
-    assert.equal(cenario.configuracao().temCozinha, false);
-  });
-
-  it('registra origem ADMIN sem permitir alteração do modo principal', async () => {
-    const cenario = criarCenario({ exclusivo: true });
-    await atualizarCapacidadesOperacao(
-      cenario.tx,
-      {
-        cervejariaId: 'tenant-a',
-        usuarioId: 'admin-a',
-        papel: 'ADMIN',
-        origem: 'ADMIN',
-        temCozinha: true,
-      },
-      cenario.audit,
-    );
-    assert.equal(cenario.configuracao().exclusivo, true);
-    assert.equal(cenario.auditorias[0]?.metadata?.papel, 'ADMIN');
+    assert.equal(result.controlaEstoque, false);
   });
 });

@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
-import { canonicalPdvQaActivationEnabled, readCanonicalPdvOperationalSettingsIfEnabled } from '../../lib/canonical-pdv-operational-config.js';
+import { readCanonicalPdvOperationalSettings } from '../../lib/canonical-pdv-operational-config.js';
 import { requirePermissaoOuDono } from '../../lib/operacao/permissoes.js';
 import { getAuthUser } from '../../types/auth.js';
 import { archiveAgenda, assertNoAgendaConflict, cancelOccurrence, generateAgendaDates, lockAgendaPdv, lockAgendaResource, occurrenceBlock, occurrenceRestoreBlock, occurrencesOutsideRange, restoreOccurrence, resumeAgenda, saveAgendamento, saveAndActivateAgenda, stopAgenda, validateAgendaInterval } from '../../lib/operacao/agenda.js';
@@ -52,16 +52,11 @@ function parseDateOnly(value: string): Date {
 }
 
 async function canonicalPointId(cervejariaId: string): Promise<string | null> {
-  const settings = await readCanonicalPdvOperationalSettingsIfEnabled(cervejariaId);
-  return settings?.pointId ?? null;
+  const settings = await readCanonicalPdvOperationalSettings(cervejariaId);
+  return settings.pointId;
 }
 
 function agendaUnavailable(request: { operacao: { temAgenda: boolean } }, reply: { status: (code: number) => { send: (body: object) => unknown } }, withCode = false) {
-  if (!canonicalPdvQaActivationEnabled()) {
-    return reply.status(404).send(withCode
-      ? { code: 'OPERATIONAL_SCHEDULE_DISABLED', error: 'Agenda operacional indisponível nesta instalação' }
-      : { error: 'Agenda operacional indisponível nesta instalação' });
-  }
   if (!request.operacao.temAgenda) {
     return reply.status(404).send(withCode
       ? { code: 'AGENDA_RESOURCE_DISABLED', error: 'A Agenda está desativada nos recursos do PDV' }

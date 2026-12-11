@@ -1,5 +1,7 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import type { Server as SocketIOServer } from 'socket.io';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+// Sessão do portal de evento (cookie `cliente_token`). O portal saiu no TAP-220:
+// nenhuma rota emite mais o cookie. Fica só a validação usada pela auditoria para
+// atribuir eventos de páginas antigas; ela recusa qualquer sessão sem evento aberto.
 import { prisma } from './prisma.js';
 import { findOpenEventoForTrailer } from './portal-cliente.js';
 import {
@@ -7,8 +9,6 @@ import {
   isClienteSessionPayload,
   type ClienteSessionPayload,
 } from '../types/cliente-session.js';
-
-const CLIENTE_SESSION_MAX_AGE = 12 * 60 * 60; // 12h
 
 export type ClienteSessionFailureReason =
   | 'evento_invalido'
@@ -27,24 +27,6 @@ export class ClienteSessionValidationError extends Error {
     super(message);
     this.name = 'ClienteSessionValidationError';
   }
-}
-
-export function signClienteSession(app: FastifyInstance, payload: Omit<ClienteSessionPayload, 'type'>) {
-  return app.jwt.sign({ type: 'cliente', ...payload }, { expiresIn: '12h' });
-}
-
-export function setClienteSessionCookie(reply: FastifyReply, token: string) {
-  reply.setCookie(CLIENTE_COOKIE_NAME, token, {
-    path: '/',
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: CLIENTE_SESSION_MAX_AGE,
-  });
-}
-
-export function clearClienteSessionCookie(reply: FastifyReply) {
-  reply.clearCookie(CLIENTE_COOKIE_NAME, { path: '/' });
 }
 
 export async function verifyClienteSession(
@@ -154,34 +136,4 @@ export async function validateClienteSession(
   }
 
   return session;
-}
-
-export function emitPortalSessionExpired(
-  io: SocketIOServer | undefined,
-  eventoId: string,
-  reason: 'evento_fechado' | 'evento_reaberto' | 'evento_revertido',
-) {
-  io?.to(`portal:evento:${eventoId}`).emit('portal:session-expired', { eventoId, reason });
-}
-
-export function registerClienteSessionAuth(app: FastifyInstance) {
-  app.decorate('authenticateCliente', async (request: FastifyRequest) => {
-    request.clienteSession = await verifyClienteSession(app, request);
-  });
-}
-
-declare module 'fastify' {
-  interface FastifyRequest {
-    clienteSession?: ClienteSessionPayload;
-  }
-  interface FastifyInstance {
-    authenticateCliente: (request: FastifyRequest) => Promise<void>;
-  }
-}
-
-export function getClienteSession(request: FastifyRequest): ClienteSessionPayload {
-  if (!request.clienteSession) {
-    throw new Error('Cliente session not authenticated');
-  }
-  return request.clienteSession;
 }

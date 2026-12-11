@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import type { CanonicalPdvOperationalSettings } from './canonical-pdv-operational-config.js';
 import {
   deriveOperationalProfile,
   getOperationalProfile,
@@ -15,14 +16,23 @@ test('explicit cash mode exposes setup without a POS; legacy data alone does not
   assert.equal(shouldExposeEstablishmentSurface({ cashMode: false, cashRegister: false, inventory: false, kitchen: true }), true);
 });
 
+function settings(overrides: Partial<CanonicalPdvOperationalSettings> = {}): CanonicalPdvOperationalSettings {
+  return {
+    source: 'CANONICAL_PDV', pointId: 'point-a', tapsEnabled: false, inventoryEnabled: false,
+    kitchenEnabled: false, kitchenItemsChargeAtLaunch: false,
+    allowCloseComandaWithPendingKitchenOrders: false, barEnabled: false, barItemsChargeAtLaunch: false,
+    allowCloseComandaWithPendingBarOrders: false, agendaEnabled: true, whatsappPedidoProntoEnabled: false,
+    whatsappPedidoProntoNaCozinha: false, whatsappPedidoProntoNoBar: false, quantidadeMesas: 6,
+    ...overrides,
+  };
+}
+
 function facts(overrides: Partial<OperationalProfileFacts> = {}): OperationalProfileFacts {
   return {
     tenantId: 'tenant-a',
-    legacyOperacao: null,
+    canonicalPdvSettings: settings(),
     activeTrailers: 0,
-    activePointsOfSale: 0,
-    activePointOfSaleCashRegisterSettings: [],
-    operationalEnablement: null,
+    activePointsOfSale: 1,
     activeTaps: 0,
     plannedOperationCount: 0,
     openPlannedOperationCount: 0,
@@ -31,127 +41,12 @@ function facts(overrides: Partial<OperationalProfileFacts> = {}): OperationalPro
   };
 }
 
-test('mode derives only from plannedOperationsEnabled and taps remain independent', () => {
+test('the PDV configuration is the only source of the profile (TAP-220)', () => {
   const profile = deriveOperationalProfile(facts({
     activeTrailers: 1,
-    activeTaps: 3,
-    plannedOperationCount: 5,
-    openPlannedOperationCount: 1,
-  }));
-
-  assert.deepEqual(profile.capabilities, {
-    cashRegister: false,
-    inventory: false,
-    kitchen: false,
-    bar: false, agenda: true,
-    taps: true,
-    cashMode: true,
-    plannedOperations: false,
-  });
-  assert.equal('mode' in profile, false);
-  assert.equal(profile.legacy.operacaoEnabled, false);
-  assert.equal(profile.legacy.exclusivo, null);
-});
-
-test('legacy QUIOSQUE derives direct sales, cash, inventory and kitchen from actual POS configuration', () => {
-  const profile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: true, controlaEstoque: true, temCozinha: true },
-    activePointsOfSale: 1,
-  }));
-
-  assert.deepEqual(profile.capabilities, {
-    cashRegister: true,
-    inventory: true,
-    kitchen: true,
-    bar: false, agenda: true,
-    taps: false,
-    cashMode: true,
-    plannedOperations: false,
-  });
-  assert.equal(profile.legacy.exclusivo, true);
-});
-
-test('mixed physical resources do not override the persisted operational mode', () => {
-  const profile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: false, temCozinha: true },
-    activeTrailers: 1,
-    activePointsOfSale: 1,
-    activeTaps: 1,
-    plannedOperationCount: 2,
-  }));
-
-  assert.deepEqual(profile.capabilities, {
-    cashRegister: true,
-    inventory: false,
-    kitchen: true,
-    bar: false, agenda: true,
-    taps: true,
-    cashMode: true,
-    plannedOperations: false,
-  });
-  assert.equal(profile.operationMode, 'CAIXA');
-  assert.equal(profile.legacy.exclusivo, false);
-});
-
-test('each capability has an independent derivation rule', () => {
-  const scenarios: Array<[string, Partial<OperationalProfileFacts>, keyof ReturnType<typeof deriveOperationalProfile>['capabilities']]> = [
-    ['cash register', { legacyOperacao: { enabled: true, exclusivo: true, controlaEstoque: false, temCozinha: false }, activePointsOfSale: 1 }, 'cashRegister'],
-    ['inventory', { legacyOperacao: { enabled: true, exclusivo: true, controlaEstoque: true, temCozinha: false } }, 'inventory'],
-    ['kitchen', { legacyOperacao: { enabled: true, exclusivo: true, controlaEstoque: false, temCozinha: true } }, 'kitchen'],
-    ['taps', { activeTaps: 1 }, 'taps'],
-    ['cash mode', { activePointsOfSale: 1, operationalEnablement: { plannedOperationsEnabled: false, tapsEnabled: false, inventoryEnabled: false, kitchenEnabled: false } }, 'cashMode'],
-    ['planned operations', { operationalEnablement: { plannedOperationsEnabled: true, tapsEnabled: false, inventoryEnabled: false, kitchenEnabled: false } }, 'plannedOperations'],
-  ];
-
-  for (const [name, overrides, capability] of scenarios) {
-    const profile = deriveOperationalProfile(facts(overrides));
-    assert.equal(profile.capabilities[capability], true, name);
-  }
-});
-
-test('explicit operational enablement wins over legacy resource fallback', () => {
-  const legacy = facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: false, temCozinha: false },
-    activePointsOfSale: 1,
-    activeTrailers: 1,
-    activeTaps: 1,
-    operationalEnablement: {
-      plannedOperationsEnabled: false,
-      tapsEnabled: false,
-      inventoryEnabled: false,
-      kitchenEnabled: false,
-    },
-  });
-  const profile = deriveOperationalProfile(legacy);
-  assert.equal(profile.capabilities.cashMode, true);
-  assert.equal(profile.capabilities.plannedOperations, false);
-  assert.equal(profile.capabilities.taps, false);
-});
-
-test('canonical PDV parameters win while legacy EVENTO and conflicting capabilities remain stored', () => {
-  const profile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: true, controlaEstoque: true, temCozinha: true },
-    activePointsOfSale: 1,
-    activeTrailers: 1,
+    activeTaps: 4,
     plannedOperationCount: 4,
     openPlannedOperationCount: 1,
-    operationalEnablement: {
-      plannedOperationsEnabled: true,
-      tapsEnabled: true,
-      inventoryEnabled: true,
-      kitchenEnabled: true,
-      kitchenItemsChargeAtLaunch: true,
-      allowCloseComandaWithPendingKitchenOrders: true,
-      whatsappPedidoProntoEnabled: true,
-      whatsappPedidoProntoNaCozinha: true,
-    },
-    canonicalPdvSettings: {
-      source: 'CANONICAL_PDV', pointId: 'point-a', tapsEnabled: false, inventoryEnabled: false,
-      kitchenEnabled: false, kitchenItemsChargeAtLaunch: false,
-      allowCloseComandaWithPendingKitchenOrders: false, barEnabled: false, barItemsChargeAtLaunch: false,
-      allowCloseComandaWithPendingBarOrders: false, agendaEnabled: true, whatsappPedidoProntoEnabled: false,
-      whatsappPedidoProntoNaCozinha: false, whatsappPedidoProntoNoBar: false, quantidadeMesas: 6,
-    },
   }));
 
   assert.equal(profile.operationMode, 'CAIXA');
@@ -165,176 +60,36 @@ test('canonical PDV parameters win while legacy EVENTO and conflicting capabilit
     allowCloseComandaWithPendingBarOrders: false, agendaEnabled: true, whatsappPedidoProntoEnabled: false,
     whatsappPedidoProntoNaCozinha: false, whatsappPedidoProntoNoBar: false, quantidadeMesas: 6,
   });
+  assert.deepEqual(profile.legacy, { compatibilityOnly: true, operacaoEnabled: false, exclusivo: null });
   assert.equal(profile.operations.planned, 4, 'agenda remains visible as context but does not switch engines');
+  assert.equal(profile.operationalUnits.trailers, 1);
 });
 
-test('canonical null table count does not fall back to legacy configuration', () => {
+test('each capability follows its own PDV setting', () => {
   const profile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: true, temCozinha: true, quantidadeMesas: 12 },
-    activePointsOfSale: 1,
-    canonicalPdvSettings: {
-      source: 'CANONICAL_PDV', pointId: 'point-a', tapsEnabled: false, inventoryEnabled: false,
-      kitchenEnabled: false, kitchenItemsChargeAtLaunch: false,
-      allowCloseComandaWithPendingKitchenOrders: false, barEnabled: false, barItemsChargeAtLaunch: false,
-      allowCloseComandaWithPendingBarOrders: false, agendaEnabled: true, whatsappPedidoProntoEnabled: false,
-      whatsappPedidoProntoNaCozinha: false, whatsappPedidoProntoNoBar: false, quantidadeMesas: null,
-    },
+    canonicalPdvSettings: settings({ tapsEnabled: true, inventoryEnabled: true, kitchenEnabled: true, barEnabled: true }),
   }));
+  assert.deepEqual(
+    [profile.capabilities.taps, profile.capabilities.inventory, profile.capabilities.kitchen, profile.capabilities.bar],
+    [true, true, true, true],
+  );
+});
+
+test('canonical null table count becomes zero', () => {
+  const profile = deriveOperationalProfile(facts({ canonicalPdvSettings: settings({ quantidadeMesas: null }) }));
   assert.equal(profile.effectiveSettings.quantidadeMesas, 0);
 });
 
 test('TAP-182: canonical agendaEnabled false turns off the Agenda capability', () => {
-  const profile = deriveOperationalProfile(facts({
-    activePointsOfSale: 1,
-    canonicalPdvSettings: {
-      source: 'CANONICAL_PDV', pointId: 'point-a', tapsEnabled: false, inventoryEnabled: false,
-      kitchenEnabled: false, kitchenItemsChargeAtLaunch: false,
-      allowCloseComandaWithPendingKitchenOrders: false, barEnabled: false, barItemsChargeAtLaunch: false,
-      allowCloseComandaWithPendingBarOrders: false, agendaEnabled: false, whatsappPedidoProntoEnabled: false,
-      whatsappPedidoProntoNaCozinha: false, whatsappPedidoProntoNoBar: false, quantidadeMesas: 0,
-    },
-  }));
+  const profile = deriveOperationalProfile(facts({ canonicalPdvSettings: settings({ agendaEnabled: false }) }));
   assert.equal(profile.capabilities.agenda, false);
   assert.equal(profile.effectiveSettings.agendaEnabled, false);
 });
 
-test('legacy inactive operation keeps the current zero table-count behavior', () => {
-  const profile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: false, exclusivo: false, controlaEstoque: false, temCozinha: false, quantidadeMesas: 12 },
-  }));
-  assert.equal(profile.effectiveSettings.quantidadeMesas, 0);
-});
-
-test('NULL operational enablement preserves legacy fallback independently', () => {
-  const profile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: false, temCozinha: false },
-    activePointsOfSale: 1,
-    activeTrailers: 1,
-    activeTaps: 1,
-    operationalEnablement: {
-      plannedOperationsEnabled: null,
-      tapsEnabled: null,
-      inventoryEnabled: null,
-      kitchenEnabled: null,
-    },
-  }));
-  assert.equal(profile.capabilities.cashMode, true);
-  assert.equal(profile.capabilities.plannedOperations, false);
-  assert.equal(profile.capabilities.taps, true);
-});
-
-test('a new tenant can enable operations before physical resources exist', () => {
-  const profile = deriveOperationalProfile(facts({
-    operationalEnablement: {
-      plannedOperationsEnabled: true,
-      tapsEnabled: true,
-      inventoryEnabled: null,
-      kitchenEnabled: null,
-    },
-  }));
-  assert.equal(profile.capabilities.cashMode, false);
-  assert.equal(profile.capabilities.plannedOperations, true);
-  assert.equal(profile.capabilities.taps, true);
-  assert.equal(profile.operationalUnits.pointsOfSale, 0);
-  assert.equal(profile.operationalUnits.trailers, 0);
-});
-
-test('inventory and kitchen explicit enablement works without ConfiguracaoOperacao', () => {
-  const profile = deriveOperationalProfile(facts({
-    operationalEnablement: {
-      plannedOperationsEnabled: true,
-      tapsEnabled: false,
-      inventoryEnabled: true,
-      kitchenEnabled: true,
-    },
-  }));
-
-  assert.equal(profile.capabilities.cashMode, false);
-  assert.equal(profile.capabilities.plannedOperations, true);
-  assert.equal(profile.capabilities.inventory, true);
-  assert.equal(profile.capabilities.kitchen, true);
-  assert.equal(profile.legacy.operacaoEnabled, false);
-});
-
-test('explicit inventory and kitchen false win over enabled legacy configuration', () => {
-  const profile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: true, temCozinha: true },
-    operationalEnablement: {
-      plannedOperationsEnabled: null,
-      tapsEnabled: null,
-      inventoryEnabled: false,
-      kitchenEnabled: false,
-    },
-  }));
-
-  assert.equal(profile.capabilities.inventory, false);
-  assert.equal(profile.capabilities.kitchen, false);
-});
-
-test('NULL inventory and kitchen preserve each legacy fallback independently', () => {
-  const inventoryProfile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: true, temCozinha: false },
-    operationalEnablement: {
-      plannedOperationsEnabled: null,
-      tapsEnabled: null,
-      inventoryEnabled: null,
-      kitchenEnabled: null,
-    },
-  }));
-  const kitchenProfile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: false, temCozinha: true },
-    operationalEnablement: {
-      plannedOperationsEnabled: null,
-      tapsEnabled: null,
-      inventoryEnabled: null,
-      kitchenEnabled: null,
-    },
-  }));
-
-  assert.equal(inventoryProfile.capabilities.inventory, true);
-  assert.equal(inventoryProfile.capabilities.kitchen, false);
-  assert.equal(kitchenProfile.capabilities.inventory, false);
-  assert.equal(kitchenProfile.capabilities.kitchen, true);
-});
-
-test('cash mode does not imply a usable POS without a cash-register unit', () => {
-  const profile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: false, exclusivo: false, controlaEstoque: true, temCozinha: true },
-    activePointsOfSale: 1,
-  }));
-
-  assert.equal(profile.capabilities.cashRegister, true);
-  assert.equal(profile.capabilities.cashMode, true);
-  assert.equal(profile.capabilities.inventory, false);
-  assert.equal(profile.capabilities.kitchen, false);
-});
-
-test('explicit cash-register settings override legacy fallback per active unit', () => {
-  const legacy = { enabled: true, exclusivo: false, controlaEstoque: false, temCozinha: false };
-  assert.equal(deriveOperationalProfile(facts({ legacyOperacao: legacy, activePointsOfSale: 1, activePointOfSaleCashRegisterSettings: [false] })).capabilities.cashRegister, true);
-  assert.equal(deriveOperationalProfile(facts({ legacyOperacao: legacy, activePointsOfSale: 1, activePointOfSaleCashRegisterSettings: [null] })).capabilities.cashRegister, true);
-});
-
-test('cash-register aggregates explicit mixed unit settings without changing direct sales', () => {
-  const profile = deriveOperationalProfile(facts({
-    legacyOperacao: { enabled: true, exclusivo: false, controlaEstoque: false, temCozinha: false },
-    activePointsOfSale: 2,
-    activePointOfSaleCashRegisterSettings: [true, false],
-  }));
-  assert.equal(profile.capabilities.cashRegister, true);
-  assert.equal(profile.capabilities.cashMode, true);
-});
-
-test('all explicit false units and no active unit keep cash-register disabled', () => {
-  const legacy = { enabled: true, exclusivo: false, controlaEstoque: false, temCozinha: false };
-  assert.equal(deriveOperationalProfile(facts({ legacyOperacao: legacy, activePointsOfSale: 2, activePointOfSaleCashRegisterSettings: [false, false] })).capabilities.cashRegister, true);
-  assert.equal(deriveOperationalProfile(facts({ legacyOperacao: legacy, activePointsOfSale: 0, activePointOfSaleCashRegisterSettings: [] })).capabilities.cashRegister, false);
-});
-
 test('reader is tenant-scoped and read-only', async () => {
   const records = new Map<string, OperationalProfileFacts>([
-    ['tenant-a', facts({ tenantId: 'tenant-a', activeTrailers: 1, operationalEnablement: { plannedOperationsEnabled: false, tapsEnabled: false, inventoryEnabled: false, kitchenEnabled: false } })],
-    ['tenant-b', facts({ tenantId: 'tenant-b', activePointsOfSale: 1, legacyOperacao: { enabled: true, exclusivo: true, controlaEstoque: false, temCozinha: false }, operationalEnablement: { plannedOperationsEnabled: true, tapsEnabled: true, inventoryEnabled: true, kitchenEnabled: true } })],
+    ['tenant-a', facts({ tenantId: 'tenant-a', activeTrailers: 1, activePointsOfSale: 0 })],
+    ['tenant-b', facts({ tenantId: 'tenant-b', canonicalPdvSettings: settings({ pointId: 'point-b', tapsEnabled: true }) })],
   ]);
   const reads: string[] = [];
   const profile = await getOperationalProfile('tenant-a', async (tenantId) => {
@@ -348,6 +103,7 @@ test('reader is tenant-scoped and read-only', async () => {
   assert.equal(profile?.capabilities.cashMode, true);
   assert.equal(profile?.capabilities.plannedOperations, false);
   assert.equal(profile?.capabilities.taps, false);
+  assert.equal(profile?.effectiveSettings.pointId, 'point-a');
 });
 
 test('missing tenant returns null without a fallback profile', async () => {
