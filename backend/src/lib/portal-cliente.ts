@@ -5,9 +5,11 @@ import { formatPersonName } from './person-name.js';
 import { normalizePhone } from './phone.js';
 import { proximoNumeroComandaEvento } from './comanda-numero.js';
 
-export type PortalClienteLookupResult =
-  | { encontrado: true; nome: string }
-  | { encontrado: false };
+/**
+ * TAP-212: a consulta pública por telefone só diz se o telefone já tem cadastro. Ela não devolve o nome:
+ * quem sabe o telefone de alguém não pode descobrir quem é a pessoa.
+ */
+export type PortalClienteLookupResult = { encontrado: boolean };
 
 export const CLIENTE_PORTAL_INATIVO_MESSAGE = 'Não foi possível abrir ou enviar pedidos por este portal. Procure a equipe do ponto de venda.';
 
@@ -18,10 +20,23 @@ export class ClientePortalInativoError extends Error {
   }
 }
 
-/** Canonical PDV registration runs inside the opening transaction and never reactivates an existing client. */
+export const CLIENTE_PORTAL_NOME_OBRIGATORIO_MESSAGE = 'Informe seu nome para abrir a comanda.';
+
+export class ClientePortalNomeObrigatorioError extends Error {
+  constructor() {
+    super(CLIENTE_PORTAL_NOME_OBRIGATORIO_MESSAGE);
+    this.name = 'ClientePortalNomeObrigatorioError';
+  }
+}
+
+/**
+ * Canonical PDV registration runs inside the opening transaction and never reactivates an existing client.
+ * TAP-212: o portal é público, então ele nunca altera um cadastro que já existe (nome e consentimento de
+ * marketing ficam como a equipe ou o próprio cliente deixaram). O nome digitado só vale para cadastro novo.
+ */
 export async function registerClientePortalPdv(
   tx: Prisma.TransactionClient,
-  params: { cervejariaId: string; nome: string; telefone: string },
+  params: { cervejariaId: string; nome?: string | null; telefone: string },
 ) {
   const lockKey = `${params.cervejariaId}:${params.telefone}`;
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
@@ -34,14 +49,12 @@ export async function registerClientePortalPdv(
   const existing = locked[0];
   if (existing && !existing.ativo) throw new ClientePortalInativoError();
 
-  const nome = formatPersonName(params.nome);
-
   if (existing) {
-    return tx.cliente.update({
-      where: { id: existing.id },
-      data: { nome, optInMarketing: false },
-    });
+    return tx.cliente.findUniqueOrThrow({ where: { id: existing.id } });
   }
+
+  const nome = params.nome ? formatPersonName(params.nome) : '';
+  if (nome.trim().length < 2) throw new ClientePortalNomeObrigatorioError();
 
   return tx.cliente.create({
     data: {
@@ -57,22 +70,22 @@ export async function registerClientePortalPdv(
 export async function lookupClientePortalPorTelefone(
   cervejariaId: string,
   telefone: string,
+  db: Pick<typeof prisma, 'cliente'> = prisma,
 ): Promise<PortalClienteLookupResult> {
   const normalized = normalizePhone(telefone);
   if (!normalized) return { encontrado: false };
 
-  const cliente = await prisma.cliente.findFirst({
+  const cliente = await db.cliente.findFirst({
     where: {
       cervejariaId,
       telefone: normalized,
       ativo: true,
       isSistema: false,
     },
-    select: { nome: true },
+    select: { id: true },
   });
 
-  if (!cliente) return { encontrado: false };
-  return { encontrado: true, nome: cliente.nome };
+  return { encontrado: Boolean(cliente) };
 }
 
 function comandaLockKey(eventoId: string, clienteId: string) {
