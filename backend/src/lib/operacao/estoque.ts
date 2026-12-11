@@ -306,7 +306,7 @@ export async function estornarEstoqueDaComanda(
     },
     include: {
       produto: true,
-      opcionais: { include: { opcional: true, opcionalCatalogo: { select: { produtoEstoqueId: true } } } },
+      opcionais: { include: { opcionalCatalogo: { select: { produtoEstoqueId: true } } } },
       pedidoCozinha: { select: { id: true, pontoVendaId: true } },
     },
   });
@@ -327,7 +327,7 @@ export async function estornarEstoqueDaComanda(
       });
     }
     for (const opcional of item.opcionais ?? []) {
-      const produtoEstoqueId = opcional.opcional?.produtoEstoqueId ?? opcional.opcionalCatalogo?.produtoEstoqueId ?? null;
+      const produtoEstoqueId = opcional.opcionalCatalogo?.produtoEstoqueId ?? null;
       if (!produtoEstoqueId) continue;
       const produtoOpcional = await tx.produto.findFirst({ where: { id: produtoEstoqueId, cervejariaId: params.cervejariaId, ativo: true }, select: { controlaEstoque: true } });
       if (!produtoOpcional?.controlaEstoque) continue;

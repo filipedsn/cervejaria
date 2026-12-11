@@ -268,12 +268,7 @@ async function fetchClosedSaleItems(
           { produtoId },
           {
             opcionais: {
-              some: {
-                OR: [
-                  { opcional: { produtoEstoqueId: produtoId } },
-                  { opcionalCatalogo: { produtoEstoqueId: produtoId } },
-                ],
-              },
+              some: { opcionalCatalogo: { produtoEstoqueId: produtoId } },
             },
           },
         ],
@@ -304,12 +299,6 @@ async function fetchClosedSaleItems(
             select: {
               quantidade: true,
               precoAdicional: true,
-              opcional: {
-                select: {
-                  produtoEstoqueId: true,
-                  produtoEstoque: { select: { nome: true } },
-                },
-              },
               opcionalCatalogo: {
                 select: {
                   produtoEstoqueId: true,
@@ -335,10 +324,8 @@ async function fetchClosedSaleItems(
         quantidade: item.quantidade,
         precoUnit: toNumber(item.precoUnit),
         opcionais: item.opcionais.map((op) => {
-          const produtoEstoqueId =
-            op.opcional?.produtoEstoqueId ?? op.opcionalCatalogo?.produtoEstoqueId ?? null;
-          const produtoEstoqueNome =
-            op.opcional?.produtoEstoque?.nome ?? op.opcionalCatalogo?.produtoEstoque?.nome ?? null;
+          const produtoEstoqueId = op.opcionalCatalogo?.produtoEstoqueId ?? null;
+          const produtoEstoqueNome = op.opcionalCatalogo?.produtoEstoque?.nome ?? null;
           return {
             quantidade: op.quantidade,
             precoAdicional: toNumber(op.precoAdicional),

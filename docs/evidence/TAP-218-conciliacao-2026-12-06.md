@@ -39,7 +39,7 @@ Jul, ago e set/2026 batem exatamente nas três visões. Nos rankings mensais des
 
 ## Comandas antigas sem mapeamento
 
-Das 533 comandas do modelo por evento, 531 estão no modelo PDV. A migração manteve o mesmo id e preencheu o `pontoVendaId`, com mapa em `PdvMigrationMap`. As 2 restantes valem R$ 10,00 cada e pertencem à empresa de teste inativa `cmr9yfsdd0001hvtku98n4cjd`. Os eventos são de julho e setembro, e as duas fecharam em setembro. Elas ficam fora da tela canônica por serem de uma empresa inativa sem configuração de PDV. A limpeza dessa empresa é do TAP-221.
+Das 533 comandas do modelo por evento, 531 estão no modelo PDV. A migração manteve o mesmo id e preencheu o `pontoVendaId`, com mapa em `PdvMigrationMap`. O `PdvMigrationMap` saiu do banco no TAP-221; desde então o script reconhece a comanda migrada pelo `pontoVendaId` e a agenda/ocorrência pelo mesmo id do evento. As 2 restantes valem R$ 10,00 cada e pertencem à empresa de teste inativa `cmr9yfsdd0001hvtku98n4cjd`. Os eventos são de julho e setembro, e as duas fecharam em setembro. Elas ficam fora da tela canônica por serem de uma empresa inativa sem configuração de PDV. A limpeza dessa empresa é do TAP-221.
 
 ## Redirecionamento: antiga → canônica
 
