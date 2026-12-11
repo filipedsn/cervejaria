@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import type { RankingSerieResponse } from '../types';
 import { buildDemoRankingResponse } from '../lib/ranking-demo';
-import { useEvento } from '../contexts/EventoContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useRankingLiveUpdates, useRankingSocketReconnect } from '../hooks/useRankingLiveUpdates';
 import { usePollInterval } from '../hooks/usePollInterval';
@@ -33,14 +32,14 @@ export function RankingSerieFullscreenPage() {
   const { serieId } = useParams<{ serieId: string }>();
   const [searchParams] = useSearchParams();
   const { isLoading: authLoading } = useAuth();
-  const { evento: eventoAtivo } = useEvento();
 
   const demoCount = Number.parseInt(searchParams.get('demo') ?? '', 10);
   const isDemo = Number.isFinite(demoCount) && demoCount > 0;
   const escopo: Escopo = searchParams.get('escopo') === 'geral' ? 'geral' : 'mensal';
   const mes = searchParams.get('mes') ?? currentMesKey();
   const eventoId = searchParams.get('eventoId');
-  const liveEventoId = eventoAtivo?.id;
+  // TAP-219: sem o evento aberto do modelo antigo não há sala ao vivo; a TV atualiza pelo polling.
+  const liveEventoId: string | undefined = undefined;
   const alsoRefetch = useMemo(
     () => (serieId ? [{ prefix: ['ranking-serie', serieId] as const }] : []),
     [serieId],
@@ -91,7 +90,7 @@ export function RankingSerieFullscreenPage() {
       badge={isDemo ? `Simulação · ${demoCount} participantes` : undefined}
       exitTo={eventoId
         ? `/ranking/${eventoId}?escopo=${escopo}${escopo === 'mensal' ? `&mes=${encodeURIComponent(mes)}` : ''}`
-        : serieId ? rankingSeriePageUrl(serieId, escopo) : '/eventos'}
+        : serieId ? rankingSeriePageUrl(serieId, escopo) : '/'}
       entries={entries}
       lastUpdatedAt={isDemo ? Date.now() : dataUpdatedAt}
       isDemo={isDemo}

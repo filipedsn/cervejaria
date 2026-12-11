@@ -1,7 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { logoAssetUrl } from '../lib/api';
-import type { Cervejaria, Trailer, Usuario } from '../types';
-import { formatTrailerLabel } from '../types';
+import type { Cervejaria, Usuario } from '../types';
 import { useTheme } from '../contexts/ThemeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { IconBell } from './NavIcons';
@@ -29,12 +28,9 @@ interface AccountMenuProps {
   usuario: Usuario;
   cervejaria: Cervejaria | null;
   onLogout: () => void;
-  trailer?: Trailer | null;
-  onTrocarTrailer?: () => void;
   alertEnabled?: boolean;
   alertNeedsUnlock?: boolean;
   pushStatus?: PedidoPushStatus;
-  wakeLockActive?: boolean;
   onTogglePedidoAlert?: () => void;
 }
 
@@ -42,7 +38,6 @@ function alertStatusText(
   alertEnabled: boolean,
   alertNeedsUnlock: boolean,
   pushStatus: PedidoPushStatus,
-  wakeLockActive: boolean,
 ): string {
   if (!alertEnabled) {
     return 'Toque na campainha para ativar som, vibração e notificações push';
@@ -51,16 +46,12 @@ function alertStatusText(
     return 'Toque na campainha ou em qualquer lugar da tela para reativar o som';
   }
   if (pushStatus === 'denied') {
-    return 'Som e tela ligada ativos; permita notificações nas configurações do celular';
+    return 'Som e vibração ativos; permita notificações nas configurações do celular';
   }
   if (pushStatus === 'unsupported' || pushStatus === 'disabled') {
-    return wakeLockActive
-      ? 'Som, vibração e tela ligada ativos durante o evento'
-      : 'Som e vibração ativos para novos pedidos';
+    return 'Som e vibração ativos para novos pedidos';
   }
-  return wakeLockActive
-    ? 'Som, push, vibração e tela ligada ativos durante o evento'
-    : 'Som, push e vibração ativos para novos pedidos';
+  return 'Som, push e vibração ativos para novos pedidos';
 }
 
 export function AccountMenu({
@@ -69,12 +60,9 @@ export function AccountMenu({
   usuario,
   cervejaria,
   onLogout,
-  trailer,
-  onTrocarTrailer,
   alertEnabled = false,
   alertNeedsUnlock = false,
   pushStatus = 'unknown',
-  wakeLockActive = false,
   onTogglePedidoAlert,
 }: AccountMenuProps) {
   const { theme, setTheme } = useTheme();
@@ -137,13 +125,6 @@ export function AccountMenu({
                 <p className="text-sm text-ink-muted">{PAPEL_LABELS[usuario.papel]}</p>
               </div>
             </div>
-
-            {trailer && (
-              <div className="border-t border-line pt-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-ink-faint">Trailer de trabalho</p>
-                <p className="text-sm font-semibold text-ink mt-1">{formatTrailerLabel(trailer)}</p>
-              </div>
-            )}
           </div>
 
           <div className="mb-4">
@@ -152,7 +133,7 @@ export function AccountMenu({
               {onTogglePedidoAlert && (
                 <SettingsRow
                   title="Alertas de pedidos"
-                  description={alertStatusText(alertEnabled, alertNeedsUnlock, pushStatus, wakeLockActive)}
+                  description={alertStatusText(alertEnabled, alertNeedsUnlock, pushStatus)}
                   control={
                     <button
                       type="button"
@@ -198,12 +179,6 @@ export function AccountMenu({
             >
               Configurações
             </Link>
-          )}
-
-          {onTrocarTrailer && (
-            <button type="button" onClick={onTrocarTrailer} className="touch-btn-secondary w-full">
-              Trocar trailer
-            </button>
           )}
 
           <button

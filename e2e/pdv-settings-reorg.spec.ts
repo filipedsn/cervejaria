@@ -224,14 +224,14 @@ test('TAPs não são consultados nem montados quando desativados; agenda continu
   await expect.poll(() => requests.some(request => request.path.startsWith('/api/operacao/agenda/ocorrencias'))).toBe(true);
 });
 
-test('compatibilidade LEGACY preserva as abas Trailers e Operação', async ({ page }) => {
+test('TAP-219: LEGACY não tem mais as abas Trailers e Operação', async ({ page }) => {
   await mockApi(page, { source: 'LEGACY' });
   await page.goto('/operacao/configuracoes/operacao');
-  await expect(page.getByRole('link', { name: 'Trailers', exact: true })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Operação', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/operacao\/configuracoes\/equipe$/);
+  await expect(page.getByRole('link', { name: 'Trailers', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Operação', exact: true })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'PDV', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Como você trabalha?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Como você trabalha?' })).toHaveCount(0);
   await page.goto('/configuracoes/operacao');
-  await expect(page).toHaveURL(/\/configuracoes\/operacao$/);
-  await expect(page.getByRole('link', { name: 'Operação', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/operacao\/configuracoes\/(pdv|equipe)$/);
 });
