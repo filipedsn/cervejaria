@@ -7,45 +7,12 @@ import { AcessosDialog, PermissoesAgrupadas } from '../components/PermissoesAgru
 import { Loading } from '../components/Loading';
 import { PageHeader } from '../components/PageHeader';
 import { validatePasswordPair } from '../components/PasswordWithConfirmFields';
-import { ToggleAtivo } from '../components/ToggleAtivo';
-
-const TOGGLE_DESCONTO_ATIVO = 'Desativar desconto nas comandas';
-const TOGGLE_DESCONTO_INATIVO = 'Ativar desconto nas comandas';
-
-function PermissaoDescontoRow({
-  ativo,
-  loading,
-  onToggle,
-}: {
-  ativo: boolean;
-  loading?: boolean;
-  onToggle: (ativo: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-lighter px-3 py-3">
-      <div className="min-w-0 flex-1">
-        <p className="text-base font-semibold text-ink">Pode dar desconto nas comandas</p>
-        <p className="text-sm text-ink-muted mt-0.5">Permite aplicar desconto ao fechar comandas no operacao e em eventos.</p>
-      </div>
-      <div className="[&_button]:min-h-11">
-      <ToggleAtivo
-        ativo={ativo}
-        loading={loading}
-        labelAtivo={TOGGLE_DESCONTO_ATIVO}
-        labelInativo={TOGGLE_DESCONTO_INATIVO}
-        onToggle={() => onToggle(!ativo)}
-      />
-      </div>
-    </div>
-  );
-}
 
 export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
   const queryClient = useQueryClient();
   const location = useLocation();
   const inOperacao = location.pathname.startsWith('/operacao');
   const [showModal, setShowModal] = useState(false);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
   const saving = useRef(false);
   const [editor, setEditor] = useState<{ usuario: Usuario; original: string[]; draft: string[] } | null>(null);
   const [editorError, setEditorError] = useState('');
@@ -62,7 +29,6 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
     queryKey: ['funcionarios'],
     queryFn: () => api.get<Usuario[]>('/api/usuarios'),
   });
-  const permissionMode = funcionarios?.some((f) => Array.isArray(f.permissoesOperacao)) ?? false;
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -70,9 +36,7 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
         nome: form.nome,
         email: form.email,
         senha: form.senha,
-        ...(permissionMode
-          ? { permissoesOperacao: form.permissoesOperacao }
-          : { podeDarDescontoOperacao: form.permissoesOperacao.includes('discount.apply') }),
+        permissoesOperacao: form.permissoesOperacao,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['funcionarios'] });
@@ -86,11 +50,8 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
 
   const permissoesMutation = useMutation({
     mutationFn: ({ id, permissoesOperacao }: { id: string; permissoesOperacao: string[] }) =>
-      api.patch<Partial<Usuario>>(`/api/usuarios/${id}/permissoes-operacao`, permissionMode
-        ? { permissoesOperacao }
-        : { podeDarDescontoOperacao: permissoesOperacao.includes('discount.apply') }),
-    onMutate: ({ id }) => setTogglingId(id),
-    onSettled: () => { setTogglingId(null); saving.current = false; },
+      api.patch<Partial<Usuario>>(`/api/usuarios/${id}/permissoes-operacao`, { permissoesOperacao }),
+    onSettled: () => { saving.current = false; },
     onSuccess: (confirmed, { id }) => {
       queryClient.setQueryData<Usuario[]>(['funcionarios'], current => current?.map(user => user.id === id ? { ...user, ...confirmed } : user));
       queryClient.invalidateQueries({ queryKey: ['funcionarios'] });
@@ -98,8 +59,7 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
       setEditorError('');
     },
     onError: (err) => {
-      const message = err instanceof ApiError ? err.message : 'Erro ao atualizar permissão';
-      if (permissionMode) setEditorError(message); else setError(message);
+      setEditorError(err instanceof ApiError ? err.message : 'Erro ao atualizar permissão');
     },
   });
 
@@ -176,25 +136,12 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
             </div>
             {f.papel === 'DONO' ? (
               <span className="shrink-0 rounded-full bg-brand-50 px-2 py-1 text-xs text-brand-600">{'Propriet\u00e1rio'}</span>
-            ) : permissionMode ? (
+            ) : (
               <button type="button" className="touch-btn-secondary flex min-h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap px-3"
                 aria-label={`Gerenciar acessos de ${f.nome}`}
                 onClick={() => { const permissions = [...(f.permissoesOperacao ?? [])]; setEditorError(''); setEditor({ usuario: f, original: permissions, draft: [...permissions] }); }}>
                 Acessos
               </button>
-            ) : (
-              <div className="shrink-0 [&_button]:min-h-11">
-                <ToggleAtivo
-                  ativo={Boolean(f.podeDarDescontoOperacao)}
-                  loading={togglingId === f.id}
-                  labelAtivo={TOGGLE_DESCONTO_ATIVO}
-                  labelInativo={TOGGLE_DESCONTO_INATIVO}
-                  onToggle={() => permissoesMutation.mutate({
-                    id: f.id,
-                    permissoesOperacao: f.podeDarDescontoOperacao ? [] : ['discount.apply'],
-                  })}
-                />
-              </div>
             )}
           </div>
         ))}
@@ -240,12 +187,7 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
               value={form.senhaConfirm} onChange={e => setForm({ ...form, senhaConfirm: e.target.value })} />
           </div>
 
-          {permissionMode ? <PermissoesAgrupadas permissions={form.permissoesOperacao} disabled={createMutation.isPending} onChange={permissoesOperacao => setForm({ ...form, permissoesOperacao })} /> : (
-            <PermissaoDescontoRow
-              ativo={form.permissoesOperacao.includes('discount.apply')}
-              onToggle={(ativo) => setForm({ ...form, permissoesOperacao: ativo ? ['discount.apply'] : [] })}
-            />
-          )}
+          <PermissoesAgrupadas permissions={form.permissoesOperacao} disabled={createMutation.isPending} onChange={permissoesOperacao => setForm({ ...form, permissoesOperacao })} />
         </form>
       </AcessosDialog>}
     </div>
