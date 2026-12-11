@@ -630,12 +630,14 @@ const noInventoryFixture = await createDeliveredFixture({ controlsStock: false }
 const noInventoryCancel = await app.inject({ method: 'DELETE', url: `/api/operacao/comandas/${noInventoryFixture.command.id}/itens/${noInventoryFixture.item.id}`, headers: authHeaders(staffCookie), payload: deliveredBody({ fixture: noInventoryFixture }) });
 assert.equal(noInventoryCancel.statusCode, 200, noInventoryCancel.body);
 assert.equal(await prisma.inventoryMovement.count({ where: { pedidoId: noInventoryFixture.order.id } }), 0, 'uncontrolled product creates no inventory movement');
+// TAP-216: the old flag no longer switches authorization. With it set to '0',
+// staff without the explicit grant stays denied and the owner keeps access.
 process.env.PDV_INDIVIDUAL_PERMISSIONS_ENABLED = '0';
 const legacyFixture = await createDeliveredFixture();
-const legacyStaffDenied = await app.inject({ method: 'DELETE', url: `/api/operacao/comandas/${legacyFixture.command.id}/itens/${legacyFixture.item.id}`, headers: authHeaders(staffCookie), payload: deliveredBody({ fixture: legacyFixture }) });
-assert.equal(legacyStaffDenied.statusCode, 403, legacyStaffDenied.body, 'legacy permission fallback never grants delivered cancellation to staff');
+const legacyStaffDenied = await app.inject({ method: 'DELETE', url: `/api/operacao/comandas/${legacyFixture.command.id}/itens/${legacyFixture.item.id}`, headers: authHeaders(staffTwoCookie), payload: deliveredBody({ fixture: legacyFixture }) });
+assert.equal(legacyStaffDenied.statusCode, 403, legacyStaffDenied.body, 'flag off never grants delivered cancellation to staff without the grant');
 const legacyOwnerAllowed = await app.inject({ method: 'DELETE', url: `/api/operacao/comandas/${legacyFixture.command.id}/itens/${legacyFixture.item.id}`, headers: authHeaders(ownerCookie), payload: deliveredBody({ fixture: legacyFixture, quantity: 2 }) });
-assert.equal(legacyOwnerAllowed.statusCode, 200, legacyOwnerAllowed.body, 'owner authorization is preserved in legacy mode');
+assert.equal(legacyOwnerAllowed.statusCode, 200, legacyOwnerAllowed.body, 'owner authorization does not depend on the old flag');
 process.env.PDV_INDIVIDUAL_PERMISSIONS_ENABLED = '1';
 await prisma.comanda.updateMany({
   where: { id: { in: deliveredTestFixtures.map((fixture) => fixture.command.id) }, status: 'ABERTA' },
@@ -1116,8 +1118,8 @@ emitToCervejaria(app.io, company.id, { type: 'operacao:comanda-atualizada', data
 await new Promise((resolve) => setTimeout(resolve, 120));
 assert.equal(foreignTenantEvents, 0, 'company room remains isolated across tenants');
 
-// With activation disabled, staff and ADMIN join the legacy rooms used by
-// emitScoped; leave:evento removes that exact legacy event subscription.
+// TAP-216: with the old flag set to '0', realtime still follows permissions.
+// Nobody joins the old broad rooms (`evento:<id>`, `cervejaria:<id>`).
 process.env.PDV_INDIVIDUAL_PERMISSIONS_ENABLED = '0';
 const legacySocket = connectSocket(localAddress, { extraHeaders: { cookie: staffCookie }, transports: ['websocket'], reconnection: false });
 await connect(legacySocket);
@@ -1125,45 +1127,30 @@ legacySocket.emit('join:evento', event.id);
 legacySocket.emit('join:cervejaria', company.id);
 await waitFor(() => {
   const serverSocket = app.io.sockets.sockets.get(legacySocket.id);
-  return serverSocket?.rooms.has(`evento:${event.id}`) && serverSocket?.rooms.has(`cervejaria:${company.id}`)
-    && serverSocket?.data.eventoSubscriptions?.has(event.id) && serverSocket?.data.tenantSubscriptions?.has(company.id);
-}, 'flag-off legacy event and company room joins');
-await waitFor(() => !app.io.sockets.sockets.get(foreignSocket.id)?.rooms.has(`cervejaria:${company.id}`), 'foreign tenant is not in the legacy company room');
-let foreignLegacyEvents = 0;
-foreignSocket.on('comanda:updated', () => foreignLegacyEvents++);
-emitToCervejaria(app.io, company.id, { type: 'comanda:updated', data: { id: 'flag-off-company-isolation' } });
-await new Promise((resolve) => setTimeout(resolve, 80));
-assert.equal(foreignLegacyEvents, 0, 'legacy company room remains isolated across tenants when activation is disabled');
-let legacyDeliveryCount = 0;
-legacySocket.on('evento:updated', () => legacyDeliveryCount++);
-const legacyEventDelivery = socketEventFor(legacySocket, 'evento:updated');
-emitToEvento(app.io, event.id, { type: 'evento:updated', data: { id: event.id } });
-await legacyEventDelivery;
+  return serverSocket?.data.eventoSubscriptions?.has(event.id) && serverSocket?.data.tenantSubscriptions?.has(company.id)
+    && serverSocket?.rooms.has(`evento:${event.id}:operacao`) && serverSocket?.rooms.has(`cervejaria:${company.id}:operacao`);
+}, 'flag-off joins still use the permission-scoped rooms');
+const flagOffRooms = app.io.sockets.sockets.get(legacySocket.id).rooms;
+assert.equal(flagOffRooms.has(`evento:${event.id}`), false, 'flag off does not join the broad event room');
+assert.equal(flagOffRooms.has(`cervejaria:${company.id}`), false, 'flag off does not join the broad company room');
 legacySocket.emit('leave:evento', event.id);
-await waitFor(() => !app.io.sockets.sockets.get(legacySocket.id)?.rooms.has(`evento:${event.id}`)
+await waitFor(() => !app.io.sockets.sockets.get(legacySocket.id)?.rooms.has(`evento:${event.id}:operacao`)
   && !app.io.sockets.sockets.get(legacySocket.id)?.data.eventoSubscriptions?.has(event.id), 'flag-off leave:evento');
-emitToEvento(app.io, event.id, { type: 'evento:updated', data: { id: event.id } });
-const legacyCompanyDelivery = socketEventFor(legacySocket, 'comanda:updated');
-let legacyCompanyDeliveryCount = 0;
-legacySocket.on('comanda:updated', () => legacyCompanyDeliveryCount++);
-emitToCervejaria(app.io, company.id, { type: 'comanda:updated', data: { id: 'legacy-company-event' } });
-await legacyCompanyDelivery;
-await new Promise((resolve) => setTimeout(resolve, 80));
-assert.equal(legacyDeliveryCount, 1, 'leave:evento stops only the event subscription while company subscription remains');
-assert.equal(legacyCompanyDeliveryCount, 1, 'flag-off company emitter delivers exactly once to its legacy room');
+assert.equal(app.io.sockets.sockets.get(legacySocket.id)?.rooms.has(`cervejaria:${company.id}:operacao`), true, 'leave:evento keeps the company subscription');
 const admin = await prisma.usuario.create({ data: { nome: 'QA Admin', email: `admin-${suffix}@example.invalid`, senhaHash: ownerHash, papel: 'ADMIN' } });
 const adminCookie = await login(admin.email, ownerPassword);
 const adminSocket = connectSocket(localAddress, { extraHeaders: { cookie: adminCookie }, transports: ['websocket'], reconnection: false });
 await connect(adminSocket);
 adminSocket.emit('join:cervejaria', company.id);
-await waitFor(() => app.io.sockets.sockets.get(adminSocket.id)?.rooms.has(`cervejaria:${company.id}`), 'flag-off ADMIN legacy company room');
+await waitFor(() => app.io.sockets.sockets.get(adminSocket.id)?.rooms.has(`cervejaria:${company.id}:operacao`), 'ADMIN joins the scoped company rooms');
+assert.equal(app.io.sockets.sockets.get(adminSocket.id)?.rooms.has(`cervejaria:${company.id}`), false, 'ADMIN does not join the broad company room');
 adminSocket.emit('join:evento', event.id);
 await new Promise((resolve) => setImmediate(resolve));
-assert.equal(app.io.sockets.sockets.get(adminSocket.id)?.rooms.has(`evento:${event.id}`), false, 'ADMIN keeps legacy no-op join:evento behavior');
+assert.equal(app.io.sockets.sockets.get(adminSocket.id)?.rooms.has(`evento:${event.id}:operacao`), false, 'ADMIN keeps the no-op join:evento behavior');
 let adminCompanyEvents = 0;
-adminSocket.on('comanda:updated', () => adminCompanyEvents++);
-emitToCervejaria(app.io, company.id, { type: 'comanda:updated', data: { id: 'admin-legacy-company' } });
-await socketEventFor(adminSocket, 'comanda:updated');
+adminSocket.on('operacao:comanda-atualizada', () => adminCompanyEvents++);
+emitToCervejaria(app.io, company.id, { type: 'operacao:comanda-atualizada', data: { comandaId: 'admin-company' } });
+await socketEventFor(adminSocket, 'operacao:comanda-atualizada');
 await new Promise((resolve) => setImmediate(resolve));
 assert.equal(adminCompanyEvents, 1);
 socket.disconnect();
@@ -1511,33 +1498,29 @@ for (const permission of ['catalog.manage', 'agenda.manage']) {
 }
 assert.equal(await usuarioPode({ sub: legacyGrantedId, cervejariaId: company.id, papel: 'ATENDENTE' }, 'discount.apply'), true, 'legacy discount=true preserves effective route authorization');
 assert.equal(await usuarioPode({ sub: legacyDeniedId, cervejariaId: company.id, papel: 'ATENDENTE' }, 'discount.apply'), false, 'legacy discount=false remains denied');
-assert.equal(await usuarioPode({ sub: legacyDeniedId, cervejariaId: company.id, papel: 'ATENDENTE' }, 'command.item.cancel'), true, 'attendant can still remove items through old authority');
+assert.equal(await usuarioPode({ sub: legacyDeniedId, cervejariaId: company.id, papel: 'ATENDENTE' }, 'command.item.cancel'), true, 'migrated attendant keeps item removal through the backfilled list');
 assert.equal(await usuarioPode({ sub: legacyDeniedId, cervejariaId: company.id, papel: 'ATENDENTE' }, 'command.cancel'), false, 'attendant is not promoted to integral cancellation');
 const newEmployee = await dbAfterMigration.usuario.create({ data: { nome: 'New QA attendant', email: `new-${suffix}@example.invalid`, senhaHash: 'not-used-in-qa', papel: 'ATENDENTE', cervejariaId: company.id }, select: { permissoesOperacao: true } });
 assert.deepEqual(newEmployee.permissoesOperacao, [], 'new employees receive no permission by default');
-await dbAfterMigration.$executeRawUnsafe('ALTER TABLE public."Usuario" DROP COLUMN IF EXISTS "permissoesOperacao"');
+const flagOffAttendant = await dbAfterMigration.usuario.create({ data: { nome: 'QA flag-off attendant', email: `flag-off-${suffix}@example.invalid`, senhaHash: attendantHash, papel: 'ATENDENTE', cervejariaId: company.id }, select: { email: true } });
 await dbAfterMigration.$disconnect();
 
-// Compatibility probe against a pre-column schema: normal auth, identity and
-// legacy user listing must not select the additive column when activation is off.
+// TAP-216: the permission column is mandatory and authorization fails closed.
+// A fresh app with the old flag set to '0' must not reopen the legacy access.
 process.env.PDV_INDIVIDUAL_PERMISSIONS_ENABLED = '0';
 const [{ buildApp: buildLegacyApp }, { PrismaClient: Client }] = await Promise.all([import('../src/app.ts'), import('@prisma/client')]);
 const legacyApp = await buildLegacyApp();
-const legacyLogin = await legacyApp.inject({ method: 'POST', url: '/api/auth/login', payload: { email: owner.email, senha: ownerPassword } });
-assert.equal(legacyLogin.statusCode, 200, legacyLogin.body);
-const legacyCookie = cookieFor(legacyLogin);
-assert.equal((await legacyApp.inject({ method: 'GET', url: '/api/auth/me', headers: authHeaders(legacyCookie) })).statusCode, 200);
-assert.equal((await legacyApp.inject({ method: 'GET', url: '/api/usuarios', headers: authHeaders(legacyCookie) })).statusCode, 200);
-const legacyEventCash = await legacyApp.inject({ method: 'GET', url: `/api/eventos/${event.id}/caixa`, headers: authHeaders(staffCookie) });
-assert.equal(legacyEventCash.statusCode, 200, legacyEventCash.body);
-assert.equal(legacyEventCash.body.includes('734.21'), true, 'disabled permission mode retains the full event cash response');
-assert.equal(JSON.parse(legacyEventCash.body).caixa.valoresRestritos, undefined);
-const legacyEventMovement = await legacyApp.inject({ method: 'POST', url: `/api/eventos/${event.id}/caixa/movimentos`, headers: authHeaders(staffCookie), payload: { tipo: 'SUPRIMENTO', valor: 3.21 } });
-assert.equal(legacyEventMovement.statusCode, 200, legacyEventMovement.body);
-assert.equal(legacyEventMovement.body.includes('3.21'), true, 'disabled permission mode preserves legacy event cash writes and response');
+const flagOffLogin = await legacyApp.inject({ method: 'POST', url: '/api/auth/login', payload: { email: flagOffAttendant.email, senha: attendantPassword } });
+assert.equal(flagOffLogin.statusCode, 200, flagOffLogin.body);
+assert.deepEqual(JSON.parse(flagOffLogin.body).usuario.permissoesOperacao, [], 'login always returns the persisted list');
+const flagOffCookie = cookieFor(flagOffLogin);
+const flagOffEventCash = await legacyApp.inject({ method: 'GET', url: `/api/eventos/${event.id}/caixa`, headers: authHeaders(flagOffCookie) });
+assert.equal(flagOffEventCash.body.includes('734.21'), false, 'flag off does not reveal event cash values to an attendant without cash.values.read');
+const flagOffEventMovement = await legacyApp.inject({ method: 'POST', url: `/api/eventos/${event.id}/caixa/movimentos`, headers: authHeaders(flagOffCookie), payload: { tipo: 'SUPRIMENTO', valor: 3.21 } });
+assert.equal(flagOffEventMovement.statusCode, 403, flagOffEventMovement.body);
 await legacyApp.close();
 await new Client({ datasources: { db: { url: databaseUrl } } }).$disconnect();
 await sharedPrisma.$disconnect();
 await rm(process.env.UPLOADS_DIR, { recursive: true, force: true });
-console.log('PDV_INDIVIDUAL_PERMISSIONS_QA=PASS; auth/revoke/tenant/self-edit/unknown/no-write/pre-column checks completed on disposable PostgreSQL');
+console.log('PDV_INDIVIDUAL_PERMISSIONS_QA=PASS; auth/revoke/tenant/self-edit/unknown/no-write/flag-off checks completed on disposable PostgreSQL');
 process.exit(0);
