@@ -475,5 +475,4 @@ export const CANCEL_REJECTIONS: Array<{ mensagem: string; significado: string }>
   { mensagem: 'Comanda com pagamento registrado não pode ser cancelada', significado: 'A comanda inteira não pode ser cancelada com pagamento registrado.' },
   { mensagem: 'A quantidade disponível mudou em outra sessão. Atualize a comanda e tente novamente.', significado: 'Outra pessoa alterou o item ao mesmo tempo.' },
   { mensagem: 'Quantidade inválida para cancelamento', significado: 'Quantidade maior que a lançada ou menor que 1.' },
-  { mensagem: 'Só o dono pode cancelar um pedido', significado: 'Pedido inteiro só pode ser marcado para cancelar pelo dono.' },
 ];
