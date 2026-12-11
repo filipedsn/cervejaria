@@ -1,13 +1,21 @@
 import { io, Socket } from 'socket.io-client';
+import { criarDetectorDeReconexao } from './socket-resync';
 
 let socket: Socket | null = null;
 const joinedEventoIds = new Set<string>();
 let joinedCervejariaId: string | null = null;
 let onServerDisconnect: (() => void) | null = null;
+let onReconnect: (() => void) | null = null;
+const detectorDeReconexao = criarDetectorDeReconexao();
 
 /** Socket.IO does not reconnect after a server-side disconnect, so the session must be revalidated. */
 export function setServerDisconnectHandler(handler: (() => void) | null): void {
   onServerDisconnect = handler;
+}
+
+/** TAP-226: chamado a cada reconexão (não na 1ª conexão) para refazer as consultas da operação. */
+export function setReconnectHandler(handler: (() => void) | null): void {
+  onReconnect = handler;
 }
 
 function rejoinRooms(s: Socket): void {
@@ -30,7 +38,12 @@ export function getSocket(): Socket {
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
     });
-    socket.on('connect', () => rejoinRooms(socket!));
+    socket.on('connect', () => {
+      rejoinRooms(socket!);
+      const reconexao = detectorDeReconexao.aoConectar();
+      // Se um dia o servidor ligar connection state recovery, os eventos perdidos já chegam sozinhos.
+      if (reconexao && !socket!.recovered) onReconnect?.();
+    });
     socket.on('disconnect', (reason) => {
       if (reason === 'io server disconnect') onServerDisconnect?.();
     });
@@ -38,18 +51,28 @@ export function getSocket(): Socket {
   return socket;
 }
 
+/**
+ * `connect()` de novo enquanto a 1ª conexão espera o aceite do servidor manda um
+ * 2º pacote CONNECT, o servidor derruba o socket e ele reconecta ~1 s depois
+ * (acontecia em todo login). Com o socket já ativo (conectando ou reconectando
+ * sozinho), basta esperar: o 'connect' entra nas salas.
+ */
+function ensureConnecting(s: Socket): void {
+  if (!s.active) s.connect();
+}
+
 export function connectSocket(cervejariaId: string): Socket {
   const s = getSocket();
   joinedCervejariaId = cervejariaId;
-  if (!s.connected) s.connect();
-  else rejoinRooms(s);
+  if (s.connected) rejoinRooms(s);
+  else ensureConnecting(s);
   return s;
 }
 
 /** Portal público do cliente — cookie cliente_token autentica no socket. */
 export function connectClientePortalSocket(): Socket {
   const s = getSocket();
-  if (!s.connected) s.connect();
+  if (!s.connected) ensureConnecting(s);
   return s;
 }
 
@@ -67,5 +90,7 @@ export function leaveEvento(eventoId: string): void {
 export function disconnectSocket(): void {
   joinedEventoIds.clear();
   joinedCervejariaId = null;
-  if (socket?.connected) socket.disconnect();
+  detectorDeReconexao.reiniciar();
+  // Também encerra um socket que ainda estava conectando (logout no meio do login).
+  if (socket?.active || socket?.connected) socket.disconnect();
 }

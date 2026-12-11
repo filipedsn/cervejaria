@@ -398,6 +398,12 @@ export async function criarPedidos(
     temCozinha: boolean;
     /** Ausente = Bar desligado (chamadas anteriores ao TAP-181). */
     temBar?: boolean;
+    /**
+     * Item sem preparo lançado pelo atendente é servido na hora, no balcão:
+     * já nasce entregue. O portal deixa falso, porque lá a equipe ainda precisa
+     * confirmar Servir.
+     */
+    balcaoEntregueNoLancamento?: boolean;
   },
 ) {
   const estacoes = { temCozinha: params.temCozinha, temBar: params.temBar === true };
@@ -451,6 +457,7 @@ async function criarPedidoUnico(
     observacao?: string;
     itens: ItemResolvido[];
     estacoes: EstacoesAtivas;
+    balcaoEntregueNoLancamento?: boolean;
   },
 ) {
   const numero = await proximoNumeroPedidoOperacao(tx, params.cervejariaId, params.dia);
@@ -470,6 +477,7 @@ async function criarPedidoUnico(
 
   const itensCriados = [] as Array<{ id: string }>;
   for (const item of params.itens) {
+      const vaiParaPreparo = itemVaiParaPreparo(item, params.estacoes);
       const criado = await tx.itemComanda.create({ data: {
       comandaId: params.comandaId,
       produtoId: item.produtoId,
@@ -480,9 +488,10 @@ async function criarPedidoUnico(
       nome: item.nome,
       observacao: item.observacao,
       paraViagem: item.paraViagem,
-      exigePreparo: itemVaiParaPreparo(item, params.estacoes),
+      exigePreparo: vaiParaPreparo,
       estacaoPreparo: estacaoDoItem(item),
       pedidoCozinhaId: pedido.id,
+      ...(params.balcaoEntregueNoLancamento && !vaiParaPreparo ? { balcaoAtendidoEm: pedido.createdAt } : {}),
       ...(item.combo ? {
         comboInstanciaId: item.combo.instanciaId,
         comboProdutoId: item.combo.produtoId,

@@ -6,6 +6,7 @@ import {
   jwtExpiresInSeconds,
 } from './security-config.js';
 import type { JwtPayload } from '../types/auth.js';
+import { AUTORIDADE_OPERACIONAL_SELECT, guardarAutoridadeDaRequisicao } from './operacao/autoridade-operacional.js';
 
 type UsuarioForToken = {
   id: string;
@@ -45,9 +46,11 @@ export async function verifySession(app: FastifyInstance, request: import('fasti
   await request.jwtVerify();
   const user = request.user as JwtPayload;
 
+  // Lê também papel, empresa e permissões: as guardas da operação usam esta
+  // mesma linha durante a requisição, sem nova consulta por permissão (TAP-222).
   const usuario = await prisma.usuario.findUnique({
     where: { id: user.sub },
-    select: { id: true, passwordChangedAt: true },
+    select: { id: true, passwordChangedAt: true, ...AUTORIDADE_OPERACIONAL_SELECT },
   });
   if (!usuario) {
     throw app.httpErrors.unauthorized('Sessão inválida');
@@ -58,6 +61,7 @@ export async function verifySession(app: FastifyInstance, request: import('fasti
   }
 
   await assertCervejariaAtiva(app, user.cervejariaId, user.papel);
+  guardarAutoridadeDaRequisicao(user, usuario);
 }
 
 export async function verifyJwtPayload(app: FastifyInstance, payload: JwtPayload): Promise<JwtPayload> {

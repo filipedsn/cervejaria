@@ -369,20 +369,18 @@ try {
     assert.equal(response.statusCode, 200, response.body); assert.ok(response.json().agendas.every((rule: any) => typeof rule._count.ocorrencias === 'number'));
     assert.ok(response.json().ocorrencias.some((row: any) => row.bloqueio && !row.podeCancelar)); assert.equal(await prisma.transacaoLog.count(), before);
   });
-  await check('archive active/inactive rules persists without changing dates, cash, migration maps or past audit', async () => {
+  await check('archive active/inactive rules persists without changing dates, cash or past audit', async () => {
     const archiveInput = input({ nome: 'Regra para arquivar' }); archiveInput.fim = plusDays(archiveInput.data, 35);
     const created = await inject({ method: 'POST', url: '/api/operacao/agenda/agendamentos', payload: archiveInput }); assert.equal(created.statusCode, 200, created.body);
     const id = created.json().agendaId;
     const dates = await prisma.ocorrenciaOperacional.findMany({ where: { agendaId: id }, orderBy: { data: 'asc' } }); assert.equal(dates.length, 6);
     const cash = await prisma.sessaoCaixaOperacao.create({ data: { cervejariaId: tenant.id, pontoVendaId: point.id, ocorrenciaId: dates[0].id, diaOperacional: dates[0].data, trocoInicial: 0, abertoPorId: owner.id, status: 'FECHADO' } });
-    const run = await prisma.pdvMigrationRun.create({ data: { cervejariaId: tenant.id, pontoVendaId: point.id, transformVersion: 1, sourceSnapshotHash: 'QA_FIXTURE', status: 'COMPLETED' } });
-    const map = await prisma.pdvMigrationMap.create({ data: { cervejariaId: tenant.id, pontoVendaId: point.id, sourceType: 'QA_FIXTURE', sourceId: randomUUID(), destinationType: 'AgendaOperacional', destinationId: id, transformVersion: 1, payloadHash: 'QA_FIXTURE', lastRunId: run.id } });
     const logsBefore = await prisma.transacaoLog.findMany({ where: { entidadeId: id }, orderBy: { id: 'asc' } });
     const ruleBefore = await prisma.agendaOperacional.findUniqueOrThrow({ where: { id } });
     for (let attempt = 0; attempt < 2; attempt++) { const response = await inject({ method: 'POST', url: `/api/operacao/agenda/agendas/${id}/arquivar`, payload: {} }); assert.equal(response.statusCode, 200, response.body); }
     const archived = await prisma.agendaOperacional.findUniqueOrThrow({ where: { id } }); assert.ok(archived.archivedAt); assert.equal(archived.ativa, ruleBefore.ativa); assert.equal(archived.nome, ruleBefore.nome);
     assert.deepEqual(await prisma.ocorrenciaOperacional.findMany({ where: { agendaId: id }, orderBy: { data: 'asc' } }), dates);
-    assert.deepEqual(await prisma.sessaoCaixaOperacao.findUnique({ where: { id: cash.id } }), cash); assert.deepEqual(await prisma.pdvMigrationMap.findUnique({ where: { id: map.id } }), map);
+    assert.deepEqual(await prisma.sessaoCaixaOperacao.findUnique({ where: { id: cash.id } }), cash);
     assert.deepEqual(await prisma.transacaoLog.findMany({ where: { id: { in: logsBefore.map((row) => row.id) } }, orderBy: { id: 'asc' } }), logsBefore);
     assert.equal(await prisma.transacaoLog.count({ where: { entidadeId: id } }), logsBefore.length + 1);
     const listed = await inject({ method: 'GET', url: `/api/operacao/agenda/ocorrencias?inicio=${archiveInput.data}&fim=${archiveInput.fim}` }); assert.equal(listed.statusCode, 200, listed.body); assert.ok(!listed.json().agendas.some((rule: any) => rule.id === id)); assert.equal(listed.json().ocorrencias.filter((row: any) => row.agendaId === id).length, 6);

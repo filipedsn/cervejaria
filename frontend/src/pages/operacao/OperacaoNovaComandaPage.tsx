@@ -7,6 +7,7 @@ import { formatPersonName, formatPersonNameInput } from '../../lib/person-name';
 import { PageHeader } from '../../components/PageHeader';
 import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
 import { usePollInterval } from '../../hooks/usePollInterval';
+import { useTrabalhoEmAndamento } from '../../hooks/useTrabalhoEmAndamento';
 import type { CaixaResposta, ComandaOperacao } from '../../lib/operacao';
 import type { Cliente, ClienteListResponse } from '../../types';
 
@@ -29,6 +30,8 @@ export function OperacaoNovaComandaPage() {
   const [nomeEditado, setNomeEditado] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [erro, setErro] = useState('');
+  // TAP-225: nome ou telefone digitados seguram a atualização do app.
+  useTrabalhoEmAndamento(Boolean(nome.trim()) || /\d/.test(telefone));
   const phoneRef = useRef<HTMLInputElement>(null);
   const lastAutoPhone = useRef<string | null>(null);
   const phoneDigits = telefone.replace(/\D/g, '');

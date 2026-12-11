@@ -1,5 +1,7 @@
 # Avaliação de cutover para a versão de Dev — 28/09/2026
 
+> **Removido em TAP-221 (2026-12-06):** os scripts da migração PDV (`backend/scripts/pdv-unico-*`, `run-pdv-unico-*`, `run-pdv-gamified-category-qa.mjs`, `run-isolated-qa*.mjs` e afins), os comandos npm `qa:pdv-*` que dependiam deles, `plan:pdv-dev-cutover`, `inventory:pdv-dev:readonly`, `test:pdv-inventory-summary` e as tabelas `PdvMigrationRun`/`PdvMigrationBatch`/`PdvMigrationMap`, `PdvCategoriaTransformacao*` e `ProdutoMigracaoMapa` citados aqui não existem mais. O texto abaixo é registro histórico. Exportação e volta: [runbook do TAP-221](../ops/tap-221-limpeza-banco-modelo-antigo.md).
+
 > **Registro histórico de 28/09/2026 — supersedido.** O cutover da produção pública para o VPS foi concluído em 24/10/2026. As decisões NO GO e instruções sobre o tunnel abaixo não descrevem o estado atual; consulte o [handoff interno](../handoff-vps-hostinger-arquiteto.md). Os registros da época sobre sincronização off-site também foram supersedidos: a cópia OneDrive atual está configurada; a pendência de backup é somente ensaiar a restauração.
 
 ## Atualização operacional — 29/09/2026
