@@ -57,25 +57,17 @@ test('bar staff enters the bar queue only when the bar is enabled', () => {
 });
 
 test('TAP-217: contexto com erro mostra a tela de erro e nunca aponta para o modelo antigo', () => {
-  const decision = getTenantEntryDecision({ contextoIndisponivel: true, cashEntryPath: null, needsTrailerSelection: false, eventoStatus: null });
-  assert.deepEqual(decision, { kind: 'contexto-indisponivel' });
-  // Mesmo com um eventoAtivo velho (ABERTO) ou seleção de trailer pendente, o erro vence.
-  for (const eventoStatus of ['ABERTO', 'FECHADO', null, undefined]) {
-    for (const needsTrailerSelection of [true, false]) {
-      const d = getTenantEntryDecision({ contextoIndisponivel: true, cashEntryPath: null, needsTrailerSelection, eventoStatus });
-      assert.equal(d.kind, 'contexto-indisponivel');
-    }
-  }
+  assert.deepEqual(getTenantEntryDecision({ contextoIndisponivel: true, cashEntryPath: null }), { kind: 'contexto-indisponivel' });
+  assert.deepEqual(getTenantEntryDecision({ contextoIndisponivel: true, cashEntryPath: '/operacao/comandas' }), { kind: 'contexto-indisponivel' });
 });
 
-test('TAP-217: com contexto carregado a entrada segue o modo da empresa', () => {
+test('TAP-219: com contexto carregado a entrada segue o modo caixa e nunca abre o modelo por evento', () => {
   assert.deepEqual(
-    getTenantEntryDecision({ contextoIndisponivel: false, cashEntryPath: '/operacao/comandas', needsTrailerSelection: true, eventoStatus: 'ABERTO' }),
+    getTenantEntryDecision({ contextoIndisponivel: false, cashEntryPath: '/operacao/comandas' }),
     { kind: 'redirect', to: '/operacao/comandas' },
   );
-  assert.deepEqual(getTenantEntryDecision({ contextoIndisponivel: false, cashEntryPath: null, needsTrailerSelection: true }), { kind: 'redirect', to: '/trailer' });
-  assert.deepEqual(getTenantEntryDecision({ contextoIndisponivel: false, cashEntryPath: null, needsTrailerSelection: false, eventoStatus: 'ABERTO' }), { kind: 'redirect', to: '/comandas' });
-  assert.deepEqual(getTenantEntryDecision({ contextoIndisponivel: false, cashEntryPath: null, needsTrailerSelection: false }), { kind: 'redirect', to: '/eventos' });
+  // Sem modo caixa não há tela de destino: as telas /eventos, /comandas e /trailer saíram.
+  assert.deepEqual(getTenantEntryDecision({ contextoIndisponivel: false, cashEntryPath: null }), { kind: 'sem-operacao' });
 });
 
 test('TAP-217: título da tela de erro distingue aparelho sem rede de erro da API', () => {

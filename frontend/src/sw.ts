@@ -20,7 +20,7 @@ self.addEventListener('push', (event) => {
   const fallback: Required<PushPayload> = {
     title: 'Novo pedido do cliente',
     body: 'Confira a fila de pedidos',
-    url: '/comandas',
+    url: '/',
     tag: 'pedido-pendente',
   };
 
@@ -50,7 +50,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl = (event.notification.data?.url as string | undefined) ?? '/comandas';
+  const targetUrl = (event.notification.data?.url as string | undefined) ?? '/';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
