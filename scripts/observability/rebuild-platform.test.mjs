@@ -1,6 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isResettableStream, retentionSpecifications, rebuildPlatform, ensureMetricsFingerprint, withComponentPassthrough, FUNCTIONAL_MAPPINGS } from './rebuild-platform.mjs';
+import { isResettableStream, retentionSpecifications, rebuildPlatform, ensureMetricsFingerprint, withComponentPassthrough, FUNCTIONAL_MAPPINGS, ilmPolicy, rolloverMaxAge } from './rebuild-platform.mjs';
+test('rollover proporcional à retenção: poucos índices por tipo, nunca mais que 1 por dia', () => {
+  assert.equal(rolloverMaxAge(180), '30d');
+  assert.equal(rolloverMaxAge(90), '30d');
+  assert.equal(rolloverMaxAge(30), '7d');
+  assert.equal(rolloverMaxAge(14), '7d');
+  assert.equal(rolloverMaxAge(7), '3d');
+  assert.equal(rolloverMaxAge(3), '1d');
+  const dias = (s) => Number.parseInt(s, 10);
+  for (const spec of retentionSpecifications()) {
+    const p = ilmPolicy(spec).policy.phases;
+    assert.equal(p.delete.min_age, `${spec.retention}d`, spec.name);
+    const prazo = dias(p.hot.actions.rollover.max_age);
+    // Índices com a retenção cheia: retenção/prazo + o de escrita. Antes (1d) iam de 4 a 181.
+    assert.ok(Math.ceil(spec.retention / prazo) + 1 <= 8, `${spec.name}: índices demais`);
+    // O dado mais antigo fica no máximo metade da retenção além dela (o índice é apagado inteiro).
+    assert.ok(prazo <= Math.max(1, spec.retention / 2), `${spec.name}: prazo longo demais para a retenção`);
+    assert.equal(p.hot.actions.rollover.max_primary_shard_size, '5gb');
+  }
+});
 test('reset excludes system, malformed, wildcard and unrelated streams', () => {
   assert(isResettableStream('logs-audit_customer.otel-dev'));
   for (const name of ['.kibana_8', '.security-7', '*', 'logs-*', 'logs-audit.otel-dev,.security', 'metrics-system-default', 'logs-audit.otel-production']) assert(!isResettableStream(name));

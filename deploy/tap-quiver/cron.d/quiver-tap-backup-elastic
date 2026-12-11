@@ -1,0 +1,7 @@
+# Cópia do repositório de snapshots do Elastic para o OneDrive: diária 04:15 America/Sao_Paulo (07:15 UTC),
+# depois do snapshot do SLM (06:30 UTC). Instalado pelo deploy em /etc/cron.d/quiver-tap-backup-elastic.
+# O servidor está em UTC e o cron do Ubuntu ignora CRON_TZ: horários abaixo são UTC.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
+# min hora dom mes dow user comando
+15 7 * * * root BACKUP_ENV_FILE=/opt/quiver-tap/deploy/tap-quiver/backup-postgres.env /opt/quiver-tap/deploy/tap-quiver/backup-elastic-snapshots.sh >/dev/null 2>&1

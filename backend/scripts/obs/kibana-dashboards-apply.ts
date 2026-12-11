@@ -39,6 +39,9 @@ export function readEnv(path: string): Record<string, string> {
   return env;
 }
 
+/** Índice de tradução das ações: modo lookup e sem réplica (Elastic de um nó só; a réplica nunca seria alocada). */
+export const LOOKUP_SETTINGS = { 'index.mode': 'lookup', 'index.number_of_replicas': 0 } as const;
+
 /** Mapeamento por bloco (attributes, metrics…): cada bloco tem `properties` com os campos, que podem ter ponto no nome. */
 export type PassthroughMapping = { properties: Record<string, { properties?: Record<string, unknown> } & Record<string, unknown>> };
 
@@ -94,8 +97,11 @@ async function main(): Promise<void> {
 
   if (!check) {
     if ((await call(es, 'GET', `/${LOOKUP_INDEX}`)).status === 404) {
-      ok(await call(es, 'PUT', `/${LOOKUP_INDEX}`, { settings: { 'index.mode': 'lookup' }, mappings: { properties: { acao: { type: 'keyword' }, descricao: { type: 'keyword' } } } }), 'criar lookup');
+      ok(await call(es, 'PUT', `/${LOOKUP_INDEX}`, { settings: LOOKUP_SETTINGS, mappings: { properties: { acao: { type: 'keyword' }, descricao: { type: 'keyword' } } } }), 'criar lookup');
       console.log(`criado ${LOOKUP_INDEX}`);
+    } else {
+      // Índice criado antes com a réplica padrão: num nó só ela nunca é alocada e deixa o cluster amarelo.
+      ok(await call(es, 'PUT', `/${LOOKUP_INDEX}/_settings`, { 'index.number_of_replicas': LOOKUP_SETTINGS['index.number_of_replicas'] }), 'lookup sem réplica');
     }
     const docs = lookupDocs();
     const bulk = docs.map((d) => `${JSON.stringify({ index: { _id: d.acao } })}\n${JSON.stringify(d)}`).join('\n') + '\n';

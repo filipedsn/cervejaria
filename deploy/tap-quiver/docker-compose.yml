@@ -28,6 +28,10 @@ services:
       # Um só poller de alertas (quiver-tap-alert-poller, docker-compose.alerts.yml). Se a API
       # também lesse o índice, cada alerta podia sair duas vezes no Telegram; vence o .env.staging.
       KIBANA_ALERT_POLL_IN_API: "false"
+      # APM: trace de toda requisição. A amostragem de 15% do .env.staging fazia a maior parte das
+      # requisições sumir do APM; quem decide o que guardar é o collector (tail_sampling, que
+      # descarta só /api/ready e /api/health). `environment` vence o .env.staging.
+      OTEL_TRACES_SAMPLER: parentbased_always_on
     volumes:
       - uploads_data:/app/uploads
     healthcheck:
