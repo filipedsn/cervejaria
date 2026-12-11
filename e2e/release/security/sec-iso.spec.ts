@@ -32,7 +32,12 @@ test('SEC-X03 rotas de front legadas redirecionam no canônico', async ({ ops, p
   await evidence.checkpoint();
   for (const route of ['/eventos', '/comandas', '/trailer']) {
     await page.goto(route, { waitUntil: 'networkidle' });
-    await expect(page).not.toHaveURL(new RegExp(`^${route}$`));
+    // TAP-217: page.url() é absoluta (http://host/eventos); a regex antiga `^/eventos$`
+    // nunca casava e o teste passava sempre. Compara só o caminho e exige a operação canônica.
+    await expect
+      .poll(() => new URL(page.url()).pathname, { message: `${route} deve sair do modelo antigo para /operacao/*` })
+      .toMatch(/^\/operacao\//);
+    await expect(page.getByTestId('contexto-indisponivel')).toHaveCount(0);
   }
   await evidence.screenshot('rotas-legadas');
   await evidence.assertNoDbChange();

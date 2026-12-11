@@ -7,11 +7,12 @@ import { formatTrailerLabel } from '../types';
 import { useEvento } from '../contexts/EventoContext';
 import { Loading } from '../components/Loading';
 import { useOperacaoContexto } from '../hooks/useOperacaoContexto';
+import { ContextoOperacaoIndisponivel } from '../components/ContextoOperacaoIndisponivel';
 
 export function SelecionarTrailerPage() {
-  const { contexto, isLoading, isResolved } = useOperacaoContexto();
+  const { contexto, isLoading, isResolved, retry } = useOperacaoContexto();
   if (isLoading) return <Loading fullScreen />;
-  if (!isResolved) return <div className="alert-error" role="alert">Não foi possível validar o contexto do PDV.</div>;
+  if (!isResolved) return <ContextoOperacaoIndisponivel onRetry={retry} />;
   if (contexto.operationalSettingsSource === 'CANONICAL_PDV') return <Navigate to="/operacao/comandas" replace />;
   if (contexto.operationalSettingsSource !== 'LEGACY') return <div className="alert-error" role="alert">Contexto operacional inválido.</div>;
   return <LegacySelecionarTrailerPage />;
