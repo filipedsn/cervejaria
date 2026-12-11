@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   CanonicalPdvConfigurationError,
-  canonicalPdvQaActivationEnabled,
-  readCanonicalPdvOperationalSettingsIfEnabled,
+  readCanonicalPdvOperationalSettings,
   resolveCanonicalPdvOperationalSettings,
 } from './canonical-pdv-operational-config.js';
 
@@ -28,21 +27,13 @@ const point = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-test('canonical QA activation is off by default and reads no additive table', async () => {
-  assert.equal(canonicalPdvQaActivationEnabled({}), false);
-  const noAdditiveRead = { pontoVenda: { findMany: async () => { throw new Error('ADDITIVE_TABLE_READ'); } } } as any;
-  assert.equal(await readCanonicalPdvOperationalSettingsIfEnabled('tenant-a', noAdditiveRead), null);
-});
-
-test('canonical QA activation accepts only the isolated runner target', () => {
-  const url = 'postgresql://qa-user:qa-pass@127.0.0.1:55439/cervejaria_qa_pdv_unico';
-  assert.equal(canonicalPdvQaActivationEnabled({
-    PDV_CANONICAL_CONFIG_QA: '1', NODE_ENV: 'test', PDV_ISOLATED_QA: '1', DATABASE_URL: url, QA_DATABASE_URL: url,
-  }), true);
-  assert.throws(() => canonicalPdvQaActivationEnabled({ PDV_CANONICAL_CONFIG_QA: '1', NODE_ENV: 'test', DATABASE_URL: url, QA_DATABASE_URL: url }), (error) => error instanceof CanonicalPdvConfigurationError && error.code === 'CANONICAL_PDV_QA_GUARD_FAILED');
-  assert.throws(() => canonicalPdvQaActivationEnabled({
-    PDV_CANONICAL_CONFIG_QA: '1', NODE_ENV: 'test', PDV_ISOLATED_QA: '1', DATABASE_URL: url.replace('55439', '5432'), QA_DATABASE_URL: url.replace('55439', '5432'),
-  }), (error) => error instanceof CanonicalPdvConfigurationError && error.code === 'CANONICAL_PDV_QA_GUARD_FAILED');
+test('a configuração do PDV é sempre lida, sem flag de ativação (TAP-220)', async () => {
+  const db = { pontoVenda: { findMany: async () => [point()] } } as any;
+  assert.deepEqual(await readCanonicalPdvOperationalSettings('tenant-a', db), {
+    ...settings, source: 'CANONICAL_PDV', pointId: 'point-a',
+  });
+  const semPdv = { pontoVenda: { findMany: async () => [] } } as any;
+  await assert.rejects(readCanonicalPdvOperationalSettings('tenant-a', semPdv), (error) => error instanceof CanonicalPdvConfigurationError && error.code === 'CANONICAL_PDV_MISSING');
 });
 
 test('canonical configuration resolves exactly one active tenant-owned point and rejects missing or ambiguous authority', () => {

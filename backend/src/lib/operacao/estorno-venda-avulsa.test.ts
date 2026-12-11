@@ -3,22 +3,13 @@ import { test } from 'node:test';
 import type { Prisma } from '@prisma/client';
 import { distribuirEstorno, estornarVendaAvulsaFechada } from './estorno-venda-avulsa.js';
 import { totaisPorForma } from './caixa.js';
-import { resumoCaixaEvento } from '../evento-caixa.js';
 
-test('lançamento negativo reduz o esperado do caixa em CAIXA e EVENTO', () => {
+test('lançamento negativo reduz o esperado do caixa', () => {
   const pagamentos = [
     { forma: 'PIX' as const, valor: 14 },
     { forma: 'PIX' as const, valor: -14 },
   ];
   assert.deepEqual(totaisPorForma(pagamentos).pix, 0);
-  const sessao = {
-    id: 'caixa', eventoId: 'evento', status: 'ABERTO', trocoInicial: 0,
-    abertoEm: new Date(), fechadoEm: null,
-    contadoDinheiro: null, contadoPix: null, contadoDebito: null,
-    contadoCredito: null, contadoCartao: null, observacaoFechamento: null,
-    movimentos: [], pagamentos,
-  } as unknown as Parameters<typeof resumoCaixaEvento>[0];
-  assert.equal(resumoCaixaEvento(sessao)?.esperado.PIX, 0);
 });
 
 test('distribui estorno entre formas sem exceder saldo e preserva centavos', () => {
@@ -57,7 +48,7 @@ test('cancela item pago: ajusta total e desconto e lança estorno no caixa atual
   assert.deepEqual(resultado, { valorEstornado: 15, totalNovo: 8 });
   assert.deepEqual(pagamentosCriados, [{ data: [{
     comandaId: 'venda', forma: 'PIX', valor: -15, registradoPorId: 'dono',
-    sessaoCaixaId: 'caixa-atual', sessaoCaixaEventoId: null,
+    sessaoCaixaId: 'caixa-atual',
   }] }]);
   assert.deepEqual(atualizacoes, [{ where: { id: 'venda' }, data: { total: 8, desconto: 2 } }]);
 });
@@ -77,7 +68,7 @@ test('estorno integral zera o caixa e cancela a venda; divergência financeira b
     },
     pagamento: { createMany: async () => { criado += 1; } },
   } as unknown as Prisma.TransactionClient;
-  await estornarVendaAvulsaFechada(tx, { comandaId: 'venda', registradoPorId: 'dono', sessaoCaixaEventoId: 'evento' });
+  await estornarVendaAvulsaFechada(tx, { comandaId: 'venda', registradoPorId: 'dono', sessaoCaixaId: 'caixa-atual' });
   assert.equal(criado, 1);
   assert.deepEqual(atualizado, { where: { id: 'venda' }, data: { total: 0, desconto: 0, status: 'CANCELADA' } });
 
