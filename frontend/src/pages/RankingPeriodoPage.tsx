@@ -4,7 +4,6 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import type { RankingPeriodoResponse } from '../types';
 import { formatTrailerLabel } from '../types';
-import { useEvento } from '../contexts/EventoContext';
 import { useRankingLiveUpdates } from '../hooks/useRankingLiveUpdates';
 import { usePollInterval } from '../hooks/usePollInterval';
 import { Loading } from '../components/Loading';
@@ -19,7 +18,6 @@ type Escopo = 'mensal' | 'geral';
 export function RankingPeriodoPage() {
   const { eventoId } = useParams<{ eventoId: string }>();
   const [searchParams] = useSearchParams();
-  const { evento: eventoAtivo } = useEvento();
   const initialEscopo: Escopo = searchParams.get('escopo') === 'geral' ? 'geral' : 'mensal';
   const [escopo, setEscopo] = useState<Escopo>(initialEscopo);
   const [mes, setMes] = useState(currentMesKey);
@@ -32,7 +30,7 @@ export function RankingPeriodoPage() {
     setEscopo(searchParams.get('escopo') === 'geral' ? 'geral' : 'mensal');
   }, [searchParams]);
 
-  useRankingLiveUpdates(eventoAtivo?.id ?? eventoId, !!(eventoAtivo?.id ?? eventoId), alsoRefetch);
+  useRankingLiveUpdates(eventoId, !!eventoId, alsoRefetch);
   const pollMs = usePollInterval(60_000);
 
   const { data, isLoading, error } = useQuery({
@@ -57,8 +55,8 @@ export function RankingPeriodoPage() {
     return (
       <div className="card">
         <p className="text-ink-soft">Evento não informado.</p>
-        <Link to="/eventos" className="touch-btn-primary touch-btn-sm inline-block mt-4">
-          Ir para Eventos
+        <Link to="/" className="touch-btn-primary touch-btn-sm inline-block mt-4">
+          Ir para o início
         </Link>
       </div>
     );
