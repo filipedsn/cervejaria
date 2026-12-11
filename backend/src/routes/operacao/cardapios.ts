@@ -10,7 +10,7 @@ import {
   updateCardapioOperacao,
 } from '../../lib/operacao/cardapio.js';
 import { operacaoUsaCardapio } from '../../lib/cardapio-toggle.js';
-import { requireDonoComPermissoesDesligadas, requirePermissaoOuDono } from '../../lib/operacao/permissoes.js';
+import { requirePermissaoOuDono } from '../../lib/operacao/permissoes.js';
 
 const itemCardapioSchema = z.object({
   produtoId: z.string().min(1),
@@ -25,7 +25,6 @@ const saveCardapioSchema = z.object({
 });
 
 export async function cardapiosOperacaoRoutes(app: FastifyInstance) {
-  app.addHook('preHandler', requireDonoComPermissoesDesligadas(app));
 
   app.addHook('preHandler', async (request, reply) => {
     const usa = await operacaoUsaCardapio(request.operacao.cervejariaId);

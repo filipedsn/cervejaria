@@ -200,7 +200,6 @@ Aparecem como **Resultado** `rejected` e na frase "Recusado: <ação> · <mensag
 | Comanda com pagamento registrado não pode ser cancelada | A comanda inteira não pode ser cancelada com pagamento registrado. |
 | A quantidade disponível mudou em outra sessão. Atualize a comanda e tente novamente. | Outra pessoa alterou o item ao mesmo tempo. |
 | Quantidade inválida para cancelamento | Quantidade maior que a lançada ou menor que 1. |
-| Só o dono pode cancelar um pedido | Pedido inteiro só pode ser marcado para cancelar pelo dono. |
 
 ## Ações
 

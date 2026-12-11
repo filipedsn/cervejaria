@@ -579,10 +579,10 @@ export async function updateItemQuantidadeComandaOperacao(params: {
       }
 
       const deltaAtual = params.quantidade - itemAtual.quantidade;
-      if (deltaAtual < 0 && !(await usuarioPode(params.user, 'command.item.cancel', {}, tx))) {
+      if (deltaAtual < 0 && !(await usuarioPode(params.user, 'command.item.cancel', tx))) {
         throw Object.assign(new Error('Você não tem permissão para cancelar itens'), { statusCode: 403 });
       }
-      if (deltaAtual > 0 && !(await usuarioPode(params.user, 'command.operate', {}, tx))) {
+      if (deltaAtual > 0 && !(await usuarioPode(params.user, 'command.operate', tx))) {
         throw Object.assign(new Error('Você não tem permissão para aumentar itens'), { statusCode: 403 });
       }
       if (deltaAtual > 0) {

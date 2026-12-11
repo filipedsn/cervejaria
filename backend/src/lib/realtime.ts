@@ -1,5 +1,4 @@
 import type { Server as SocketIOServer } from 'socket.io';
-import { permissoesIndividuaisAtivas } from './operacao/permissoes.js';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -30,13 +29,11 @@ export type RealtimeEvent =
   | { type: 'operacao:atendimento-pedido'; data: unknown }
   | { type: 'portal:session-expired'; data: { eventoId: string; reason: string } };
 
-export const realtimeRoomTenant = (id: string) => `cervejaria:${id}`;
 export const realtimeRoomTenantFinance = (id: string) => `cervejaria:${id}:financeiro`;
 export const realtimeRoomTenantOperations = (id: string) => `cervejaria:${id}:operacao`;
 export const realtimeRoomTenantCommands = (id: string) => `cervejaria:${id}:comandas`;
 export const realtimeRoomTenantKitchen = (id: string) => `cervejaria:${id}:cozinha`;
 export const realtimeRoomTenantBar = (id: string) => `cervejaria:${id}:bar`;
-export const realtimeRoomEvent = (id: string) => `evento:${id}`;
 export const realtimeRoomEventFinance = (id: string) => `evento:${id}:financeiro`;
 export const realtimeRoomEventOperations = (id: string) => `evento:${id}:operacao`;
 export const realtimeRoomEventCommands = (id: string) => `evento:${id}:comandas`;
@@ -98,7 +95,6 @@ function invalidationPayload(event: RealtimeEvent): unknown {
 
 function emitScoped(
   io: SocketIOServer | undefined,
-  legacyRoom: string,
   financeRoom: string,
   operationsRoom: string,
   commandsRoom: string,
@@ -107,10 +103,6 @@ function emitScoped(
   event: RealtimeEvent,
 ) {
   if (!io) return;
-  if (!permissoesIndividuaisAtivas()) {
-    io.to(legacyRoom).emit(event.type, event.data);
-    return;
-  }
   if (event.type === 'evento-caixa:financial-updated' || event.type === 'evento-caixa:updated') {
     io.to(financeRoom).emit(event.type, event.type === 'evento-caixa:updated' ? invalidationPayload(event) : event.data);
     return;
@@ -139,7 +131,7 @@ export function emitToCervejaria(
   cervejariaId: string,
   event: RealtimeEvent
 ): void {
-  emitScoped(io, realtimeRoomTenant(cervejariaId), realtimeRoomTenantFinance(cervejariaId), realtimeRoomTenantOperations(cervejariaId), realtimeRoomTenantCommands(cervejariaId), realtimeRoomTenantKitchen(cervejariaId), realtimeRoomTenantBar(cervejariaId), event);
+  emitScoped(io, realtimeRoomTenantFinance(cervejariaId), realtimeRoomTenantOperations(cervejariaId), realtimeRoomTenantCommands(cervejariaId), realtimeRoomTenantKitchen(cervejariaId), realtimeRoomTenantBar(cervejariaId), event);
 }
 
 type SocketSessionData = {

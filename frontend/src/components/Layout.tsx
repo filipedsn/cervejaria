@@ -61,7 +61,7 @@ export function Layout() {
   }
 
   const navItemsComandasOperacao = CAIXA_NAV_ITEMS.filter((item) => item.path === '/operacao/comandas'
-    && (isDono || usuario?.permissoesOperacao === undefined || usuario.permissoesOperacao.includes('command.read')));
+    && (isDono || usuario?.permissoesOperacao?.includes('command.read') === true));
   const navItemsCervejaria = getCervejariaNavItems({ isDono, permissoesOperacao: usuario?.permissoesOperacao, operationMode: operacao.operationMode });
   const navItemsComplementares = operacao.ativo
     ? getComplementaryNavItems({ temCozinha: operacao.temCozinha, temBar: operacao.temBar, controlaEstoque: operacao.controlaEstoque, isDono, permissoesOperacao: usuario?.permissoesOperacao })
