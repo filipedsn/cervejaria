@@ -1,5 +1,4 @@
 import { prisma } from './prisma.js';
-import { bindResolvedPdvTenant, tenantPdvActivation } from './pdv-tenant-activation.js';
 
 export type CanonicalPdvOperationalSettings = {
   source: 'CANONICAL_PDV';
@@ -37,37 +36,6 @@ export class CanonicalPdvConfigurationError extends Error {
   }
 }
 
-/**
- * Temporary opt-in used only by the owned disposable QA runner. Invalid QA
- * activation fails closed; with the flag absent, no additive table is read.
- */
-export function canonicalPdvQaActivationEnabled(env: NodeJS.ProcessEnv = process.env, tenantId?: string): boolean {
-  const selected = tenantPdvActivation(tenantId, env);
-  if (selected !== undefined) return selected;
-  if (env.PDV_CANONICAL_CONFIG_QA !== '1') return false;
-
-  let target: URL;
-  try {
-    target = new URL(env.DATABASE_URL ?? '');
-  } catch {
-    throw new CanonicalPdvConfigurationError('CANONICAL_PDV_QA_GUARD_FAILED', 'Ativação canônica permitida somente no PostgreSQL QA descartável.');
-  }
-  const port = Number(target.port);
-  if (
-    env.NODE_ENV !== 'test' ||
-    env.PDV_ISOLATED_QA !== '1' ||
-    !env.DATABASE_URL ||
-    env.QA_DATABASE_URL !== env.DATABASE_URL ||
-    !['postgres:', 'postgresql:'].includes(target.protocol) ||
-    target.hostname !== '127.0.0.1' ||
-    !Number.isInteger(port) || port < 55439 || port > 55449 ||
-    target.pathname !== '/cervejaria_qa_pdv_unico'
-  ) {
-    throw new CanonicalPdvConfigurationError('CANONICAL_PDV_QA_GUARD_FAILED', 'Ativação canônica permitida somente no PostgreSQL QA descartável.');
-  }
-  return true;
-}
-
 export function resolveCanonicalPdvOperationalSettings(
   tenantId: string,
   points: readonly PdvConfigCandidate[],
@@ -96,13 +64,15 @@ export function resolveCanonicalPdvOperationalSettings(
   return { ...settings, source: 'CANONICAL_PDV', pointId: point.id };
 }
 
-/** Returns null without touching quiosque.ConfiguracaoPontoVenda when disabled. */
-export async function readCanonicalPdvOperationalSettingsIfEnabled(
+/**
+ * Configuração operacional do PDV único da empresa. Desde o TAP-220 é o único
+ * modelo: não há flag de ativação nem caminho antigo. Falha fechado (409) se a
+ * empresa não tiver exatamente um PDV ativo e configurado.
+ */
+export async function readCanonicalPdvOperationalSettings(
   tenantId: string,
   db: CanonicalPdvClient = prisma,
-): Promise<CanonicalPdvOperationalSettings | null> {
-  bindResolvedPdvTenant(tenantId);
-  if (!canonicalPdvQaActivationEnabled(process.env, tenantId)) return null;
+): Promise<CanonicalPdvOperationalSettings> {
   const points = await db.pontoVenda.findMany({
     where: { cervejariaId: tenantId },
     orderBy: { createdAt: 'asc' },

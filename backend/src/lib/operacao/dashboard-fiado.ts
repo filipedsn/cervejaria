@@ -19,15 +19,14 @@ export function sumDebtSettledAfterTurn(
 export function contasPendentesWhere(
   cervejariaId: string,
   pontoVendaId: string | undefined,
-  canonicalPdvEnabled: boolean,
   periodo?: { inicio: Date; fim: Date },
 ): Prisma.ContaReceberWhereInput {
   return {
     cliente: { cervejariaId },
     comanda: {
-      ...(canonicalPdvEnabled
-        ? { origem: { in: ['CAIXA', 'EVENTO'] }, pontoVendaId: { not: null }, pontoVenda: { cervejariaId } }
-        : { origem: 'CAIXA' }),
+      origem: { in: ['CAIXA', 'EVENTO'] },
+      pontoVendaId: { not: null },
+      pontoVenda: { cervejariaId },
       status: 'FECHADA',
       ...(pontoVendaId ? { pontoVendaId } : {}),
       ...(periodo ? { fechadaEm: { gte: periodo.inicio, lte: periodo.fim } } : {}),

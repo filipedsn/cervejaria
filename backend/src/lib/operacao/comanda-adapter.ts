@@ -4,8 +4,7 @@ import {
   type PagamentoInput,
 } from '../fechar-comanda.js';
 import { calcularFinanceiroComanda } from './venda.js';
-import { toNumber } from '../utils.js';
-import { readCanonicalPdvOperationalSettingsIfEnabled } from '../canonical-pdv-operational-config.js';
+import { readCanonicalPdvOperationalSettings } from '../canonical-pdv-operational-config.js';
 import { cobrancaAoLancarDasConfiguracoes, type CobrancaAoLancar } from './estacao-preparo.js';
 
 export const INCLUDE_COMANDA_OPERACAO = {
@@ -59,9 +58,9 @@ export async function recalcComandaTotalOperacao(
   });
   const cervejariaId = comanda?.evento?.cervejariaId ?? comanda?.pontoVenda?.cervejariaId;
   const canonicalSettings = cervejariaId
-    ? await readCanonicalPdvOperationalSettingsIfEnabled(cervejariaId, tx)
+    ? await readCanonicalPdvOperationalSettings(cervejariaId, tx)
     : null;
-  const [pedidos, itensSemPedido, configuration] = await Promise.all([
+  const [pedidos, itensSemPedido] = await Promise.all([
     tx.pedidoOperacao.findMany({
       where: { comandaId },
       select: {
@@ -75,17 +74,12 @@ export async function recalcComandaTotalOperacao(
       where: { comandaId, pedidoCozinhaId: null },
       select: { precoUnit: true, quantidade: true, exigePreparo: true, estacaoPreparo: true, cancelamentoPendenteEm: true, canceladoEm: true },
     }),
-    canonicalSettings
-      ? Promise.resolve(null)
-      : cervejariaId
-      ? tx.configuracaoOperacional.findUnique({ where: { cervejariaId }, select: { kitchenItemsChargeAtLaunch: true, barItemsChargeAtLaunch: true } })
-      : Promise.resolve(null),
   ]);
   const financeiro = calcularFinanceiroComanda({
     status: comanda?.status ?? 'ABERTA',
     totalPersistido: comanda?.total,
     desconto: comanda?.desconto,
-    cobrancaAoLancar: options.cobrancaAoLancar ?? cobrancaAoLancarDasConfiguracoes(canonicalSettings ?? configuration),
+    cobrancaAoLancar: options.cobrancaAoLancar ?? cobrancaAoLancarDasConfiguracoes(canonicalSettings),
     itensSemPedido,
     pedidos: pedidos.map((pedido) => ({ status: pedido.status, itens: pedido.itensComanda })),
   });

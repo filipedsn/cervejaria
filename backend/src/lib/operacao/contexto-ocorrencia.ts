@@ -1,5 +1,4 @@
 import type { Prisma } from '@prisma/client';
-import { canonicalPdvQaActivationEnabled } from '../canonical-pdv-operational-config.js';
 
 export class CashOccurrenceContextError extends Error {
   readonly statusCode = 409;
@@ -8,11 +7,6 @@ export class CashOccurrenceContextError extends Error {
     super(message);
     this.name = 'CashOccurrenceContextError';
   }
-}
-
-/** Only the guarded canonical QA path reads the additive occurrence table. */
-export function cashOccurrenceContextEnabled(): boolean {
-  return canonicalPdvQaActivationEnabled();
 }
 
 export async function validateCashOccurrenceSelection(
@@ -26,18 +20,7 @@ export async function validateCashOccurrenceSelection(
     /** When false, opening cash must not bind an occurrence (Agenda resource off). */
     agendaEnabled?: boolean;
   },
-): Promise<string | null | undefined> {
-  const enabled = cashOccurrenceContextEnabled();
-  if (!enabled) {
-    if (params.ocorrenciaId) {
-      throw new CashOccurrenceContextError(
-        'CASH_OCCURRENCE_CONTEXT_DISABLED',
-        'Seleção de ocorrência exige a ativação da configuração canônica do PDV.',
-      );
-    }
-    return undefined;
-  }
-
+): Promise<string | null> {
   if (params.agendaEnabled === false) {
     if (params.ocorrenciaId) {
       throw new CashOccurrenceContextError(
@@ -84,7 +67,6 @@ export function assertCommandOccurrenceMatchesSession(
   command: { ocorrenciaId?: string | null },
   session: { ocorrenciaId?: string | null },
 ): void {
-  if (!cashOccurrenceContextEnabled()) return;
   if ((command.ocorrenciaId ?? null) !== (session.ocorrenciaId ?? null)) {
     throw new CashOccurrenceContextError(
       'CASH_OCCURRENCE_COMMAND_CONTEXT_MISMATCH',
