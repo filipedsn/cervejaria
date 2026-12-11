@@ -28,6 +28,7 @@ import { ConfiguracoesLegadoRedirect } from './pages/ConfiguracoesLegadoRedirect
 import { Layout } from './components/Layout';
 import { AdminLayout } from './components/AdminLayout';
 import { InstallAppBanner } from './components/InstallAppBanner';
+import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { Loading } from './components/Loading';
 import { EmptyState } from './components/EmptyState';
 import { ensureAppShellBranding } from './lib/app-branding';
@@ -54,6 +55,7 @@ function RootLayout() {
   return (
     <AuditErrorBoundary>
       {!hideInstallBanner && <InstallAppBanner />}
+      <PwaUpdateBanner />
       <AuditTracker />
       {/* TAP-224: telas lazy sem casca própria (TV, portal, admin) mostram o Loading enquanto o chunk chega. */}
       <Suspense fallback={<Loading fullScreen />}>
