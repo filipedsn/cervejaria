@@ -46,7 +46,15 @@ test('TAP-218: telas com lacuna na conciliação não redirecionam', () => {
 });
 
 test('TAP-218: telas canônicas e de operação não entram no mapa', () => {
-  for (const path of ['/operacao/dashboard', '/operacao/ranking/tv', '/eventos', '/ranking/ev1', '/comandas', '/']) {
+  for (const path of ['/operacao/dashboard', '/operacao/ranking/tv', '/eventos', '/comandas', '/ranking', '/']) {
     assert.equal(historicoRedirectTarget(path, ''), null, path);
   }
+});
+
+test('TAP-219: a página antiga do ranking de um evento abre o ranking da ocorrência de mesmo id', () => {
+  assert.equal(historicoRedirectTarget('/ranking/ev1', ''), '/operacao/ranking/tv?ocorrenciaId=ev1&escopo=dia');
+  assert.equal(historicoRedirectTarget('/ranking/ev1', '?escopo=mensal&mes=2026-08'), '/operacao/ranking/tv?ocorrenciaId=ev1&escopo=dia');
+  // Os caminhos irmãos seguem as próprias regras.
+  assert.equal(historicoRedirectTarget('/ranking/periodo', ''), null);
+  assert.equal(historicoRedirectTarget('/ranking/tv', ''), null);
 });

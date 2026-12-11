@@ -1,9 +1,7 @@
 import type { ReactNode } from 'react';
 import { Navigate, NavLink, useParams } from 'react-router-dom';
 import { FuncionariosPage } from '../FuncionariosPage';
-import { TrailersPage } from '../TrailersPage';
 import { AparenciaPage } from '../AparenciaPage';
-import { OperacaoPage } from '../OperacaoPage';
 import { PageHeader } from '../../components/PageHeader';
 import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
 import { PdvTapsSection } from '../../components/operacao/PdvTapsSection';
@@ -24,9 +22,7 @@ import { ManualWikiPanel } from '../../components/ManualWikiPanel';
 
 const TABS = [
   { id: 'equipe', label: 'Equipe' },
-  { id: 'trailers', label: 'Trailers' },
   { id: 'pdv', label: 'PDV' },
-  { id: 'operacao', label: 'Operação' },
   { id: 'aparencia', label: 'Aparência' },
   { id: 'ajuda', label: 'Ajuda' },
 ] as const;
@@ -57,18 +53,19 @@ export function OperacaoConfiguracoesPage() {
     return <div className="alert-error" role="alert">Não foi possível validar o contexto do PDV. Recarregue a página ou procure o suporte.</div>;
   }
   const canonical = contexto.operationalSettingsSource === 'CANONICAL_PDV';
-  const tabs = TABS.filter(({ id }) => canonical ? id !== 'trailers' && id !== 'operacao' : id !== 'pdv');
+  // TAP-219: as abas da configuração LEGACY (Trailers, Operação) saíram; sem o PDV único só sobram as gerais.
+  const tabs = TABS.filter(({ id }) => canonical || id !== 'pdv');
   const candidate = contexto.pontosVenda.length === 1 ? contexto.pontosVenda[0] : null;
   const pdv = candidate?.ativo && candidate.id?.trim() ? candidate : null;
-  if (canonical && (tab === 'trailers' || tab === 'operacao')) return <Navigate to="/operacao/configuracoes/pdv" replace />;
-  if (!canonical && tab === 'pdv') return <Navigate to="/operacao/configuracoes/trailers" replace />;
+  if (tab === 'trailers' || tab === 'operacao') return <Navigate to={canonical ? '/operacao/configuracoes/pdv' : '/operacao/configuracoes/equipe'} replace />;
+  if (!canonical && tab === 'pdv') return <Navigate to="/operacao/configuracoes/equipe" replace />;
 
   if (!tab) return <Navigate to="/operacao/configuracoes/equipe" replace />;
   if (!isValidTab(tab)) return <Navigate to="/operacao/configuracoes/equipe" replace />;
 
   return (
     <div className="space-y-5 pb-2">
-      <PageHeader title="Configurações" subtitle={canonical ? 'Equipe, PDV, aparência e ajuda' : 'Equipe, trailers, operação, aparência e ajuda'} />
+      <PageHeader title="Configurações" subtitle={canonical ? 'Equipe, PDV, aparência e ajuda' : 'Equipe, aparência e ajuda'} />
 
       <div className="segmented-control">
         {tabs.map(({ id, label }) => (
@@ -85,7 +82,6 @@ export function OperacaoConfiguracoesPage() {
       </div>
 
       {tab === 'equipe' && <FuncionariosPage embedded />}
-      {tab === 'trailers' && !canonical && <TrailersPage embedded />}
       {tab === 'pdv' && canonical && (pdv ? <div className="space-y-4" data-testid="canonical-pdv-settings">
         <ConfigurationGroup title="Recursos do PDV">
           <OperationalCapabilitiesPanel section="resources" />
@@ -121,7 +117,6 @@ export function OperacaoConfiguracoesPage() {
         </ConfigurationGroup>}
         <OnboardingManualEntry />
       </div> : <div className="alert-error" role="alert">O contexto deve conter exatamente um PDV ativo. Procure o suporte para validar a unidade.</div>)}
-      {tab === 'operacao' && <OperacaoPage embedded modo="operacao" />}
       {tab === 'aparencia' && <AparenciaPage embedded />}
       {tab === 'ajuda' && <ManualWikiPanel />}
     </div>
