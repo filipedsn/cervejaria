@@ -60,7 +60,8 @@ import { OnboardingProvider } from './contexts/OnboardingContext';
 import { OnboardingSurface } from './components/OnboardingSurface';
 import { OnboardingChecklist } from './components/OnboardingChecklist';
 import { OperationalSetupWizard } from './components/OperationalSetupWizard';
-import { getOperacaoEntryPath, getTenantCashEntryPath, type OperacaoEntryAccess } from './lib/tenant-entry';
+import { getOperacaoEntryPath, getTenantCashEntryPath, getTenantEntryDecision, type OperacaoEntryAccess } from './lib/tenant-entry';
+import { ContextoOperacaoIndisponivel } from './components/ContextoOperacaoIndisponivel';
 import { OperacaoSemAcessoPage } from './pages/operacao/OperacaoSemAcessoPage';
 
 function RootLayout() {
@@ -100,7 +101,7 @@ function PublicAuthShell() {
 
 function useOperacaoEntry() {
   const { canPermission, isLoading: authLoading } = useAuth();
-  const { contexto, isLoading: operacaoLoading } = useOperacaoContexto();
+  const { contexto, isLoading: operacaoLoading, isUnavailable, retry } = useOperacaoContexto();
   const access: OperacaoEntryAccess = {
     can: canPermission,
     kitchenEnabled: contexto.ativo && contexto.temCozinha,
@@ -109,6 +110,8 @@ function useOperacaoEntry() {
   };
   return {
     isLoading: authLoading || operacaoLoading,
+    contextoIndisponivel: isUnavailable,
+    retryContexto: retry,
     entryPath: getOperacaoEntryPath(access),
     cashEntryPath: getTenantCashEntryPath(contexto.operationMode, contexto.pontosVenda.length, access),
   };
@@ -116,12 +119,11 @@ function useOperacaoEntry() {
 
 function TenantEntryRedirect() {
   const { needsTrailerSelection, evento, isLoading } = useEvento();
-  const { cashEntryPath, isLoading: entryLoading } = useOperacaoEntry();
+  const { cashEntryPath, contextoIndisponivel, retryContexto, isLoading: entryLoading } = useOperacaoEntry();
   if (isLoading || entryLoading) return <Loading fullScreen />;
-  if (cashEntryPath) return <Navigate to={cashEntryPath} replace />;
-  if (needsTrailerSelection) return <Navigate to="/trailer" replace />;
-  if (evento?.status === 'ABERTO') return <Navigate to="/comandas" replace />;
-  return <Navigate to="/eventos" replace />;
+  const decision = getTenantEntryDecision({ contextoIndisponivel, cashEntryPath, needsTrailerSelection, eventoStatus: evento?.status });
+  if (decision.kind === 'contexto-indisponivel') return <ContextoOperacaoIndisponivel onRetry={retryContexto} />;
+  return <Navigate to={decision.to} replace />;
 }
 
 function OperacaoEntryRedirect() {
@@ -132,8 +134,10 @@ function OperacaoEntryRedirect() {
 
 /** Evita que um PWA restaurado em /eventos ignore o modo CAIXA da empresa. */
 function RequireEventoMode() {
-  const { cashEntryPath, isLoading } = useOperacaoEntry();
+  const { cashEntryPath, contextoIndisponivel, retryContexto, isLoading } = useOperacaoEntry();
   if (isLoading) return <Loading fullScreen />;
+  // Sem contexto não dá para saber o modo: não abrir a tela antiga.
+  if (contextoIndisponivel) return <ContextoOperacaoIndisponivel onRetry={retryContexto} />;
   if (cashEntryPath) return <Navigate to={cashEntryPath} replace />;
   return <Outlet />;
 }
@@ -155,7 +159,7 @@ function RequireAuth() {
 function RequireAdmin() {
   const { isAdmin, isLoading } = useAuth();
   if (isLoading) return <Loading fullScreen />;
-  if (!isAdmin) return <Navigate to="/eventos" replace />;
+  if (!isAdmin) return <Navigate to="/" replace />;
   return <Outlet />;
 }
 
@@ -167,10 +171,10 @@ function RequireTenant() {
 }
 
 function RequireModuloOperacao() {
-  const { contexto, isLoading, isResolved } = useOperacaoContexto();
+  const { contexto, isLoading, isResolved, retry } = useOperacaoContexto();
   const { pathname } = useLocation();
   if (isLoading) return <Loading fullScreen />;
-  if (!isResolved) return <div className="alert-error" role="alert">Não foi possível validar o contexto do PDV.</div>;
+  if (!isResolved) return <ContextoOperacaoIndisponivel onRetry={retry} />;
   // O catálogo também atende eventos sem ponto de venda operacional ativo.
   const catalogoEvento = contexto.operationMode === 'EVENTO' && pathname === '/operacao/catalogo';
   if (!contexto.ativo && !catalogoEvento) return <Navigate to="/" replace />;
