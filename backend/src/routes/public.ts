@@ -15,6 +15,7 @@ import { resolveLogoVersion } from '../lib/cervejaria-branding.js';
 import {
   lookupClientePortalPorTelefone,
   ClientePortalInativoError,
+  ClientePortalNomeObrigatorioError,
   registerClientePortalPdv,
 } from '../lib/portal-cliente.js';
 import { normalizePhone } from '../lib/phone.js';
@@ -76,7 +77,8 @@ const telefoneQuerySchema = z.object({
 });
 
 const abrirComandaPdvSchema = z.object({
-  nome: z.string().trim().min(2).max(120),
+  // TAP-212: opcional porque cliente já cadastrado não informa nome (o portal não altera cadastro existente).
+  nome: z.string().trim().max(120).optional(),
   telefone: z.string().min(10),
   ocorrenciaId: z.never().optional(),
 });
@@ -648,6 +650,9 @@ export async function publicRoutes(app: FastifyInstance) {
         cervejaria,
       });
     } catch (error) {
+      if (error instanceof ClientePortalNomeObrigatorioError) {
+        return reply.status(400).send({ error: error.message, code: 'PORTAL_NOME_OBRIGATORIO' });
+      }
       const message = error instanceof Error ? error.message : 'Não foi possível abrir a comanda';
       // Mensagens de caixa são jargão da equipe — no portal do cliente usamos copy amigável.
       // TAP-230: decide pelo código do erro de domínio, não pelo texto da mensagem.

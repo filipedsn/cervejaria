@@ -29,6 +29,13 @@ import {
 import { assertPodeDarDescontoOperacao, DescontoInvalidoError } from '../../lib/operacao/desconto.js';
 import { cashOccurrenceContextEnabled } from '../../lib/operacao/contexto-ocorrencia.js';
 import { requirePermissao } from '../../lib/operacao/permissoes.js';
+import { addActionFact } from '../../lib/functional/action-scope.js';
+import {
+  comandaDaChave,
+  comandaDaChaveAposConflito,
+  fraseVendaRepetida,
+  registrarChave,
+} from '../../lib/operacao/idempotencia.js';
 
 const vendaAvulsaSchema = z.object({
   pontoVendaId: z.string().min(1),
@@ -59,6 +66,8 @@ const vendaAvulsaSchema = z.object({
   paraViagem: z.boolean().default(false),
   desconto: z.number().min(0).optional(),
   ocorrenciaId: z.never().optional(),
+  /** TAP-213: UUID por venda; reenviar a mesma venda devolve a já registrada em vez de cobrar de novo. */
+  idempotencyKey: z.string().uuid().optional(),
 });
 
 export async function vendasOperacaoRoutes(app: FastifyInstance) {
@@ -68,19 +77,32 @@ export async function vendasOperacaoRoutes(app: FastifyInstance) {
       ? ['command.operate', 'payment.receive', 'discount.apply']
       : ['command.operate', 'payment.receive'];
   })] }, async (request, reply) => {
+    const { cervejariaId } = request.operacao;
+    const responderRepeticao = async (comandaId: string) => {
+      const registrada = await prisma.comanda.findUniqueOrThrow({ where: { id: comandaId }, include: INCLUDE_COMANDA_OPERACAO });
+      addActionFact(fraseVendaRepetida(registrada.numero));
+      return reply.status(200).send(resumoComanda(registrada, true));
+    };
+    let chave: string | undefined;
     try {
-      const { cervejariaId, temCozinha, temBar, controlaEstoque, tapsEnabled } = request.operacao;
+      const { temCozinha, temBar, controlaEstoque, tapsEnabled } = request.operacao;
       const canonicalPdv = request.operacao.effectiveSettings.source === 'CANONICAL_PDV';
       const user = getAuthUser(request);
       const body = vendaAvulsaSchema.parse(request.body);
+      chave = body.idempotencyKey;
       const desconto = body.desconto ?? 0;
       const dia = diaOperacional();
+
+      if (chave) {
+        const anterior = await comandaDaChave(prisma, chave, cervejariaId);
+        if (anterior) return responderRepeticao(anterior);
+      }
 
       if (desconto > 0) {
         await assertPodeDarDescontoOperacao(user);
       }
 
-      const { comanda, pedidos } = await prisma.$transaction(async (tx) => {
+      const venda = await prisma.$transaction(async (tx) => {
         const pontoVenda = await tx.pontoVenda.findFirst({
           where: { id: body.pontoVendaId, cervejariaId, ativo: true },
         });
@@ -89,6 +111,9 @@ export async function vendasOperacaoRoutes(app: FastifyInstance) {
         }
 
         await lockCaixaEmTx(tx, cervejariaId, body.pontoVendaId, dia);
+        // Reenvio que esperou o lock do caixa: a primeira venda já foi gravada.
+        const repetida = chave ? await comandaDaChave(tx, chave, cervejariaId) : null;
+        if (repetida) return { kind: 'repetida' as const, comandaId: repetida };
         const sessao = await assertCaixaAberto(cervejariaId, body.pontoVendaId, dia, tx);
         const diaTurno = sessao.diaOperacional;
         const cliente = body.clienteId
@@ -128,6 +153,7 @@ export async function vendasOperacaoRoutes(app: FastifyInstance) {
             ...(desconto > 0 ? { desconto } : {}),
           },
         });
+        if (chave) await registrarChave(tx, chave, cervejariaId, criada.id);
 
         const pedidosCriados = await criarPedidos(tx, {
           cervejariaId,
@@ -173,8 +199,12 @@ export async function vendasOperacaoRoutes(app: FastifyInstance) {
             include: INCLUDE_COMANDA_OPERACAO,
           }),
           pedidos: pedidosCriados.map((item) => item.pedido),
+          kind: 'nova' as const,
         };
       }, CAIXA_VENDA_TX);
+
+      if (venda.kind === 'repetida') return responderRepeticao(venda.comandaId);
+      const { comanda, pedidos } = venda;
 
       if (temCozinha || temBar) for (const pedido of pedidos) await notificarPedidoNovo(app, cervejariaId, pedido);
 
@@ -195,6 +225,8 @@ export async function vendasOperacaoRoutes(app: FastifyInstance) {
 
       return reply.status(201).send(res);
     } catch (err) {
+      const repetida = await comandaDaChaveAposConflito(prisma, err, chave, cervejariaId);
+      if (repetida) return responderRepeticao(repetida);
       if (
         err instanceof VendaInvalidaError ||
         err instanceof EstoqueInvalidoError ||

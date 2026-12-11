@@ -171,6 +171,8 @@ export function PortalPdvPage() {
   const { slug, pontoVendaId } = useParams<{ slug: string; pontoVendaId: string }>();
   const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
+  // TAP-212: a consulta só diz se o telefone já tem cadastro. Cliente conhecido não digita nome.
+  const [clienteConhecido, setClienteConhecido] = useState(false);
   const [result, setResult] = useState<{ numero: number | null; reused: boolean; comanda: PdvComanda } | null>(null);
   const [menuTab, setMenuTab] = useState<'pedidos' | 'resumo'>('pedidos');
   const [catalogTab, setCatalogTab] = useState<string>('');
@@ -219,9 +221,10 @@ export function PortalPdvPage() {
         comanda: PdvComanda;
         reused: boolean;
         pontoVenda: { nome: string };
-      }>(`/api/public/cervejarias/${slug}/pontos-venda/${pontoVendaId}/comandas`, { nome, telefone }),
+      }>(`/api/public/cervejarias/${slug}/pontos-venda/${pontoVendaId}/comandas`, clienteConhecido ? { telefone } : { nome, telefone }),
     onSuccess: (data) => setResult({ numero: data.comanda.numero, reused: data.reused, comanda: data.comanda }),
     onError: (error) => {
+      if (error instanceof ApiError && error.body?.code === 'PORTAL_NOME_OBRIGATORIO') setClienteConhecido(false);
       if (isPortalCaixaFechadoError(error)) {
         setForceClosed(true);
         void info.refetch();
@@ -413,11 +416,11 @@ export function PortalPdvPage() {
 
   const buscarCliente = useMutation({
     mutationFn: (phone: string) =>
-      api.get<{ encontrado: boolean; nome?: string }>(
+      api.get<{ encontrado: boolean }>(
         `/api/public/cervejarias/${slug}/pontos-venda/${pontoVendaId}/cliente-por-telefone?telefone=${encodeURIComponent(phone)}`,
       ),
-    onSuccess: (data) => {
-      setNome(data.encontrado && data.nome ? data.nome : '');
+    onSuccess: (data, phone) => {
+      if (phone === lastLookupPhone.current) setClienteConhecido(data.encontrado);
     },
   });
 
@@ -720,9 +723,9 @@ export function PortalPdvPage() {
                   const formatted = formatPhone(e.target.value);
                   const digits = formatted.replace(/\D/g, '');
                   setTelefone(formatted);
+                  if (digits !== lastLookupPhone.current) setClienteConhecido(false);
                   if (digits.length < 10) {
                     lastLookupPhone.current = '';
-                    setNome('');
                   } else if ((digits.length === 10 || digits.length === 11) && digits !== lastLookupPhone.current) {
                     lastLookupPhone.current = digits;
                     buscarCliente.mutate(digits);
@@ -732,18 +735,23 @@ export function PortalPdvPage() {
                 autoComplete="tel"
               />
             </label>
-            <label htmlFor="portal-pdv-nome" className="portal-login-field">
-              <span><UserIcon />Nome</span>
-              <input
-                id="portal-pdv-nome"
-                className="portal-login-input"
-                placeholder={buscarCliente.isPending ? 'Buscando cliente...' : 'Digite seu nome'}
-                value={nome}
-                onChange={(e) => setNome(formatPersonNameInput(e.target.value))}
-                required
-                autoComplete="name"
-              />
-            </label>
+            {clienteConhecido ? (
+              <p className="portal-login-hint" role="status">Telefone já cadastrado. É só abrir a comanda.</p>
+            ) : (
+              <label htmlFor="portal-pdv-nome" className="portal-login-field">
+                <span><UserIcon />Nome</span>
+                <input
+                  id="portal-pdv-nome"
+                  className="portal-login-input"
+                  placeholder={buscarCliente.isPending ? 'Buscando cliente...' : 'Digite seu nome'}
+                  value={nome}
+                  onChange={(e) => setNome(formatPersonNameInput(e.target.value))}
+                  required
+                  minLength={2}
+                  autoComplete="name"
+                />
+              </label>
+            )}
             <button className="portal-login-submit" disabled={abrir.isPending}>
               {abrir.isPending ? 'Abrindo...' : 'Abrir comanda'}
               {!abrir.isPending && <span aria-hidden="true" className="portal-login-arrow">›</span>}
