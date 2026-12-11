@@ -70,15 +70,25 @@ export function useOperacaoContexto() {
   const { cervejaria, isAdmin, isAuthenticated } = useAuth();
   const cervejariaId = cervejaria?.id ?? null;
 
-  const { data, isLoading, isFetching, isError } = useQuery({
+  const enabled = isAuthenticated && !isAdmin && Boolean(cervejariaId);
+  const { data, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ['operacao-contexto', cervejariaId],
     queryFn: () => api.get<OperacaoContexto>('/api/operacao/contexto'),
-    enabled: isAuthenticated && !isAdmin && Boolean(cervejariaId),
+    enabled,
     staleTime: 5 * 60 * 1000,
   });
 
-  const aguardando =
-    isAuthenticated && !isAdmin && Boolean(cervejariaId) && (isLoading || (isFetching && !data));
+  const aguardando = enabled && (isLoading || (isFetching && !data));
 
-  return { contexto: data ?? CONTEXTO_INATIVO, isLoading: aguardando, isResolved: Boolean(data) && !isError, isError };
+  return {
+    contexto: data ?? CONTEXTO_INATIVO,
+    isLoading: aguardando,
+    isResolved: Boolean(data) && !isError,
+    isError,
+    /** Há contexto carregado, mesmo que a última atualização tenha falhado. */
+    hasContexto: Boolean(data),
+    /** A consulta falhou e não há contexto nenhum: mostrar a tela de erro, nunca o modelo antigo. */
+    isUnavailable: enabled && !aguardando && isError && !data,
+    retry: () => { void refetch(); },
+  };
 }
