@@ -6,6 +6,7 @@ import {
   comandaDaChave,
   comandaDaChaveAposConflito,
   frasePagamentoRepetido,
+  fraseRecebimentoRepetido,
   fraseVendaRepetida,
   registrarChave,
 } from './idempotencia.js';
@@ -55,4 +56,5 @@ test('frases da repetição só usam o número da comanda', () => {
   assert.equal(fraseVendaRepetida(12), 'Venda repetida ignorada — comanda nº 12 já estava registrada');
   assert.equal(fraseVendaRepetida(null), 'Venda repetida ignorada — a venda já estava registrada');
   assert.equal(frasePagamentoRepetido(7), 'Pagamento repetido ignorado — comanda nº 7 já estava fechada');
+  assert.equal(fraseRecebimentoRepetido(), 'Recebimento repetido ignorado — a conta pendente já tinha este recebimento');
 });

@@ -35,7 +35,7 @@ import {
   intentRemoverItem,
 } from '../../lib/audit-intents-comanda';
 import { auditMutationMeta } from '../../lib/query-client';
-import { resumoItensBalcao } from '../../lib/atendimento-balcao';
+import { atendimentoBalcaoDaComanda, resumoItensBalcao } from '../../lib/atendimento-balcao';
 import { linkWhatsAppNumeroComanda, linkWhatsAppPedidoPronto, linkWhatsAppResumoConta, navegarParaWhatsApp } from '../../lib/whatsapp';
 import {
   isChopeOperacao,
@@ -87,7 +87,6 @@ export function OperacaoComandaDetailPage() {
   const { cervejaria, podeDarDescontoOperacao, canPermission } = useAuth();
   const { contexto, isResolved: contextoResolvido, isError: contextoErro } = useOperacaoContexto();
   const { getPendente, marcarAtendido } = useAtendimentoBalcao();
-  const atendimentoPendente = id ? getPendente(id) : null;
   const avisoWhatsAppStorageKey = `quiver:aviso-whatsapp:comanda:${id}`;
   const controlaEstoque = contexto.ativo && contexto.controlaEstoque;
   const [showAddItem, setShowAddItem] = useState(false);
@@ -120,10 +119,18 @@ export function OperacaoComandaDetailPage() {
     return () => window.clearTimeout(timeoutId);
   }, [itensAdicionadosMessage]);
 
-  const { data: comanda, isLoading } = useQuery({
+  const { data: comanda, isLoading, dataUpdatedAt: comandaAtualizadaEm } = useQuery({
     queryKey: ['operacao-comanda', id],
     queryFn: () => api.get<ComandaOperacao>(`/api/operacao/comandas/${id}`),
   });
+  // O que falta servir no balcão vem dos dados da comanda, não só do aviso em tempo
+  // real: um pedido do portal que chegou com esta tela fechada também aparece aqui.
+  const atendimentoPendente = comanda ? atendimentoBalcaoDaComanda(comanda) : null;
+  const avisoLocal = id ? getPendente(id) : null;
+  useEffect(() => {
+    if (!id || !comanda || atendimentoPendente || !avisoLocal) return;
+    if ((avisoLocal.registradoEm ?? 0) < comandaAtualizadaEm) marcarAtendido(id);
+  }, [id, comanda, atendimentoPendente, avisoLocal, comandaAtualizadaEm, marcarAtendido]);
 
   useAuditContext({
     tela: 'operacao.comanda.detail',

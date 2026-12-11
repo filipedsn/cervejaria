@@ -240,13 +240,18 @@ export async function publicRoutes(app: FastifyInstance) {
     const allowed = Array.isArray(settings?.portalCategoriasPermitidas)
       ? settings.portalCategoriasPermitidas.filter((value): value is string => typeof value === 'string')
       : null;
-    return buildPublicPdvCardapio({
+    const cardapio = await buildPublicPdvCardapio({
       cervejariaId: session.cervejariaId,
       pontoVendaId: session.pontoVendaId,
       dia: comanda.diaOperacional ?? diaOperacional(),
       tapsEnabled: profile?.capabilities.taps ?? false,
       allowedCategories: allowed,
     });
+    // O portal diz ao cliente quem embala o item para viagem (cozinha, bar ou ninguém).
+    return {
+      ...cardapio,
+      estacoesPreparo: { cozinha: profile?.capabilities.kitchen ?? false, bar: profile?.capabilities.bar ?? false },
+    };
   });
 
   app.get('/cervejarias/:slug/pontos-venda/:pontoVendaId/cardapio/categorias', async (request, reply) => {

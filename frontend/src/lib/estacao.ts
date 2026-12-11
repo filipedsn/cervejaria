@@ -74,3 +74,24 @@ export function itemCobradoAoLancar(
   if (typeof cobranca === 'boolean') return cobranca;
   return item.estacaoPreparo === 'BAR' ? cobranca.bar : cobranca.cozinha;
 }
+
+/**
+ * Estação que embala o item "para viagem", ou null quando nenhuma estação ligada
+ * prepara o item (ex.: empresa sem cozinha, bebida do balcão).
+ */
+export function estacaoQueEmbala(
+  produto: { exigePreparo?: boolean; estacaoPreparo?: EstacaoPreparo | null; combo?: unknown },
+  estacoes: { cozinha: boolean; bar: boolean },
+): EstacaoUi | null {
+  if (produto.combo) return estacoes.cozinha ? 'cozinha' : estacoes.bar ? 'bar' : null;
+  if (!produto.exigePreparo) return null;
+  const estacao = estacaoUiDoValor(produto.estacaoPreparo);
+  return (estacao === 'bar' ? estacoes.bar : estacoes.cozinha) ? estacao : null;
+}
+
+/** Texto da opção "Para viagem": quem embala, ou só que o cliente vai levar o item. */
+export function avisoEmbalagem(estacao: EstacaoUi | null): string {
+  if (estacao === 'bar') return 'O bar deve embalar este item';
+  if (estacao === 'cozinha') return 'A cozinha deve embalar este item';
+  return 'O cliente vai levar este item';
+}

@@ -7,6 +7,7 @@ import {
   estacaoBloqueiaFechamento,
   filtrarItensAtendimentoBalcao,
   filtroListaPedidosCozinha,
+  inicioDaEtapaAoVoltar,
   mensagemFechamentoBloqueado,
   pedidoTemPreparo,
   pedidoVaiParaCozinha,
@@ -88,6 +89,65 @@ describe('aplicarStatusPedidoCozinha', () => {
 
   it('mantém bloqueado o salto RECEBIDO para ENTREGUE pela regra da rota', () => {
     assert.equal(TRANSICOES.RECEBIDO.includes('ENTREGUE'), false);
+  });
+});
+
+describe('cronômetro ao voltar uma etapa', () => {
+  const t = (minuto: number) => new Date(Date.UTC(2026, 11, 6, 20, minuto));
+
+  it('voltar de Em preparo para Recebido retoma a hora em que o pedido chegou', async () => {
+    const db = txComPedido('EM_PREPARO');
+    let gravado: Date | undefined;
+    const tx = {
+      ...db.tx,
+      pedidoOperacao: {
+        ...db.tx.pedidoOperacao,
+        updateMany: async (args: { where: { status: Status }; data: { status: Status; statusDesde: Date } }) => {
+          gravado = args.data.statusDesde;
+          return db.tx.pedidoOperacao.updateMany(args);
+        },
+      },
+      pedidoOperacaoStatusHistorico: {
+        ...db.tx.pedidoOperacaoStatusHistorico,
+        findMany: async () => [
+          { status: 'RECEBIDO' as const, registradoEm: t(0) },
+          { status: 'EM_PREPARO' as const, registradoEm: t(5) },
+        ],
+      },
+    };
+    await aplicarStatusPedidoCozinha(tx as never, { id: 'pedido-1', status: 'EM_PREPARO' }, 'RECEBIDO', t(7));
+    assert.deepEqual(gravado, t(0));
+    assert.deepEqual(db.historico, ['RECEBIDO']);
+  });
+
+  it('avançar continua zerando o cronômetro da etapa', async () => {
+    const db = txComPedido('RECEBIDO');
+    let gravado: Date | undefined;
+    const tx = {
+      ...db.tx,
+      pedidoOperacao: {
+        ...db.tx.pedidoOperacao,
+        updateMany: async (args: { where: { status: Status }; data: { status: Status; statusDesde: Date } }) => {
+          gravado = args.data.statusDesde;
+          return db.tx.pedidoOperacao.updateMany(args);
+        },
+      },
+    };
+    await aplicarStatusPedidoCozinha(tx as never, { id: 'pedido-1', status: 'RECEBIDO' }, 'EM_PREPARO', t(9));
+    assert.deepEqual(gravado, t(9));
+  });
+
+  it('voltas anteriores não contam como nova entrada na etapa', () => {
+    const historico = [
+      { status: 'RECEBIDO' as const, registradoEm: t(0) },
+      { status: 'EM_PREPARO' as const, registradoEm: t(2) },
+      { status: 'RECEBIDO' as const, registradoEm: t(3) },
+      { status: 'EM_PREPARO' as const, registradoEm: t(4) },
+      { status: 'PRONTO' as const, registradoEm: t(8) },
+    ];
+    assert.deepEqual(inicioDaEtapaAoVoltar(historico, 'RECEBIDO'), t(0));
+    assert.deepEqual(inicioDaEtapaAoVoltar(historico, 'EM_PREPARO'), t(4));
+    assert.equal(inicioDaEtapaAoVoltar([], 'PRONTO'), null);
   });
 });
 

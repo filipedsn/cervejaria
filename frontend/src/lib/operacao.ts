@@ -218,6 +218,8 @@ export interface PedidoOperacao {
   observacao: string | null;
   createdAt: string;
   clienteAvisadoEm?: string | null;
+  /** PORTAL: feito pelo cliente no autoatendimento; EQUIPE: lançado pela equipe. */
+  origem?: 'PORTAL' | 'EQUIPE';
   itens: ItemPedido[];
 }
 

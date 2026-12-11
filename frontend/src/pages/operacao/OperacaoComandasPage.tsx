@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, formatCurrency } from '../../lib/api';
@@ -22,6 +22,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { linkWhatsAppPedidoPronto, navegarParaWhatsApp } from '../../lib/whatsapp';
 import { connectSocket, getSocket } from '../../lib/socket';
 import { useAtendimentoBalcao } from '../../hooks/useAtendimentoBalcao';
+import { atendimentoBalcaoDaComanda, limparAtendimentosJaServidos } from '../../lib/atendimento-balcao';
 import { useComandasAtendimentoAlarme } from '../../hooks/useComandasAtendimentoAlarme';
 import {
   estacaoDoPedido,
@@ -127,6 +128,27 @@ export function OperacaoComandasPage() {
   const fechadasTurno = sessaoCaixaId && !fechadasQuery.isError ? (fechadasQuery.data ?? []) : [];
   const erroConsultaComandas = abertasQuery.isError || fechadasQuery.isError;
 
+  // Pedido do portal a servir vem dos dados da comanda: aparece mesmo que esta tela
+  // não estivesse aberta quando ele chegou. O aviso em tempo real só adianta o destaque.
+  const servirNoBalcao = useMemo(
+    () => new Set(abertasTurno.filter((comanda) => atendimentoBalcaoDaComanda(comanda)).map((comanda) => comanda.id)),
+    [abertasTurno],
+  );
+  const precisaServir = useCallback(
+    (comandaId: string) => servirNoBalcao.has(comandaId) || temPendente(comandaId),
+    [servirNoBalcao, temPendente, pendentes],
+  );
+  useEffect(() => {
+    if (!abertasQuery.isSuccess || !fechadasQuery.isSuccess) return;
+    const abertas = new Set(abertasTurno.map((comanda) => comanda.id));
+    const fechadas = new Set(fechadasTurno.map((comanda) => comanda.id));
+    const dadosDe = Math.min(abertasQuery.dataUpdatedAt, fechadasQuery.dataUpdatedAt);
+    limparAtendimentosJaServidos((comandaId) => {
+      if (abertas.has(comandaId)) return servirNoBalcao.has(comandaId);
+      return fechadas.has(comandaId) ? false : undefined;
+    }, dadosDe);
+  }, [abertasQuery.isSuccess, abertasQuery.dataUpdatedAt, fechadasQuery.isSuccess, fechadasQuery.dataUpdatedAt, abertasTurno, fechadasTurno, servirNoBalcao]);
+
   const precisaAlarmeAtendimento = useMemo(
     () =>
       pendentes.length > 0 ||
@@ -149,10 +171,10 @@ export function OperacaoComandasPage() {
     if (comandaTab === 'ABERTA') {
       // Grade física 1..N mantém posição de salão; priorização só na lista livre.
       if (quantidadeMesas > 0) return ordenarComandasParaOperacao(abertasTurno);
-      return ordenarComandasAbertasOperacao(abertasTurno, temPendente);
+      return ordenarComandasAbertasOperacao(abertasTurno, precisaServir);
     }
     return ordenarComandasParaOperacao(fechadasTurno.filter((c) => c.tipo !== 'AVULSA'));
-  }, [abertasTurno, comandaTab, fechadasTurno, pendentes, quantidadeMesas, temPendente]);
+  }, [abertasTurno, comandaTab, fechadasTurno, quantidadeMesas, precisaServir]);
 
   const itensLista = useMemo(
     () =>
@@ -528,7 +550,7 @@ export function OperacaoComandasPage() {
                   abrirComanda();
                 }}
                 className={`card-touch @container w-full !min-h-16 !p-2.5 ${livre ? 'border-dashed border-green-300 bg-green-50/30' : ''} ${mesaOcupada ? 'operacao-mesa-ocupada' : ''} ${
-                  !livre && comanda && temPendente(comanda.id) ? 'comanda-servir-alerta' : ''
+                  !livre && comanda && precisaServir(comanda.id) ? 'comanda-servir-alerta' : ''
                 } ${
                   selectMode
                     ? isSelected
@@ -557,7 +579,7 @@ export function OperacaoComandasPage() {
                     <h3 className={`flex min-w-0 flex-1 items-center whitespace-nowrap font-bold leading-tight ${colunaUnica ? 'text-[clamp(0.75rem,5cqi,1rem)]' : 'text-[clamp(0.875rem,5.5cqi,1.05rem)]'}`}>
                       {comanda?.numero != null && <span className="mr-1 shrink-0 text-orange-dark">{comanda.numero} —</span>}
                       <span className="min-w-0 truncate">{titulo}</span>
-                      {comanda && temPendente(comanda.id) && (
+                      {comanda && precisaServir(comanda.id) && (
                         <span
                           className="ml-2 shrink-0 rounded-full bg-sky-100 px-2 py-1 text-xs font-bold text-sky-950"
                           title="Cliente pediu pelo portal — servir no balcão"

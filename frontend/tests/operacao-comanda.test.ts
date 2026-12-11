@@ -239,3 +239,39 @@ test('resumo da cozinha TV agrupa só status e produtos consolidados', () => {
   assert.deepEqual(secoes[2]!.produtos, [{ nome: 'Fritas', quantidade: 1 }]);
   assert.equal(agruparPedidosCozinhaPorStatus([]).length, 0);
 });
+
+test('pedido do portal sem preparo e ainda não servido aparece para servir, mesmo sem aviso em tempo real', async () => {
+  const { atendimentoBalcaoDaComanda } = await import('../src/lib/atendimento-balcao');
+  const item = (extra: Record<string, unknown> = {}) => ({
+    nome: 'Chope Pilsen', quantidade: 2, volumeMl: 400, exigePreparo: false,
+    balcaoAtendidoEm: null, canceladoEm: null, cancelamentoPendenteEm: null, ...extra,
+  });
+  const comanda = {
+    id: 'c1',
+    status: 'ABERTA',
+    pedidos: [
+      { id: 'p-portal', status: 'RECEBIDO', origem: 'PORTAL' as const, itens: [item(), item({ nome: 'Porção', exigePreparo: true })] },
+      { id: 'p-servido', status: 'RECEBIDO', origem: 'PORTAL' as const, itens: [item({ balcaoAtendidoEm: '2026-12-06T22:00:00.000Z' })] },
+      { id: 'p-cancelado', status: 'RECEBIDO', origem: 'PORTAL' as const, itens: [item({ canceladoEm: '2026-12-06T22:00:00.000Z' })] },
+      { id: 'p-equipe', status: 'RECEBIDO', origem: 'EQUIPE' as const, itens: [item()] },
+      { id: 'p-entregue', status: 'ENTREGUE', origem: 'PORTAL' as const, itens: [item()] },
+    ],
+  };
+  assert.deepEqual(atendimentoBalcaoDaComanda(comanda), {
+    pedidoIds: ['p-portal'],
+    itens: [{ nome: 'Chope Pilsen', quantidade: 2, volumeMl: 400 }],
+  });
+  assert.equal(atendimentoBalcaoDaComanda({ ...comanda, status: 'FECHADA' }), null);
+  assert.equal(atendimentoBalcaoDaComanda({ ...comanda, pedidos: comanda.pedidos.slice(1) }), null);
+});
+
+test('para viagem diz quem embala; sem estação que prepare o item, não fala em cozinha', async () => {
+  const { avisoEmbalagem, estacaoQueEmbala } = await import('../src/lib/estacao');
+  const semCozinha = { cozinha: false, bar: false };
+  const comCozinhaEBar = { cozinha: true, bar: true };
+  assert.equal(avisoEmbalagem(estacaoQueEmbala({ exigePreparo: true, estacaoPreparo: 'COZINHA' }, comCozinhaEBar)), 'A cozinha deve embalar este item');
+  assert.equal(avisoEmbalagem(estacaoQueEmbala({ exigePreparo: true, estacaoPreparo: 'BAR' }, comCozinhaEBar)), 'O bar deve embalar este item');
+  assert.equal(avisoEmbalagem(estacaoQueEmbala({ exigePreparo: true, estacaoPreparo: 'COZINHA' }, semCozinha)), 'O cliente vai levar este item');
+  assert.equal(avisoEmbalagem(estacaoQueEmbala({ exigePreparo: false }, comCozinhaEBar)), 'O cliente vai levar este item');
+  assert.equal(estacaoQueEmbala({ combo: {} }, { cozinha: false, bar: true }), 'bar');
+});
