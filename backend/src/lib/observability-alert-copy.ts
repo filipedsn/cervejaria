@@ -419,6 +419,29 @@ const RULE_COPY: Record<string, AlertCopy> = {
       'Se está ligado, veja o log backup-uploads.log no VPS.',
     ],
   },
+  'quiver-tap-backup-elastic-failed-prd': {
+    title: 'Cópia dos snapshots do Elastic falhou',
+    severity: 'high',
+    category: 'infra',
+    summary: 'A cópia diária dos snapshots do Elastic para o OneDrive terminou com erro nas últimas 26 horas.',
+    impact: 'Os snapshots ficam só no disco do VPS: se ele se perder, a telemetria e o histórico de alertas vão junto.',
+    actions: [
+      'No VPS: tail -50 do log backup-elastic-snapshots.log na pasta de logs do backup.',
+      'Se diz "encolheu demais", o repositório local perdeu arquivos: não force a cópia, investigue o Elastic antes.',
+      'Rode de novo pelo painel Ops (schedules) depois de corrigir.',
+    ],
+  },
+  'quiver-tap-backup-elastic-missing-prd': {
+    title: 'Cópia dos snapshots do Elastic não rodou',
+    severity: 'high',
+    category: 'infra',
+    summary: 'Nenhuma cópia dos snapshots do Elastic para o OneDrive terminou com sucesso nas últimas 26 horas.',
+    impact: 'Os snapshots ficam só no disco do VPS: se ele se perder, a telemetria e o histórico de alertas vão junto.',
+    actions: [
+      'No painel Ops, confira se o agendamento quiver-tap-backup-elastic está ligado.',
+      'Se está ligado, veja o log backup-elastic-snapshots.log no VPS.',
+    ],
+  },
   'quiver-tap-acao-5xx-prd': {
     title: 'Ação falhou no servidor',
     severity: 'critical',

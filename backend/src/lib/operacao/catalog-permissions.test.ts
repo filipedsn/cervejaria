@@ -7,8 +7,8 @@ import { usuarioPode } from './permissoes.js';
 
 test('catalog.manage authorizes category create/edit and is required by both routes', async () => {
   const db = { usuario: { findUnique: async () => ({ papel: 'ATENDENTE', cervejariaId: 'tenant-a', permissoesOperacao: ['catalog.manage'] }) } } as never;
-  assert.equal(await usuarioPode({ sub: 'staff', cervejariaId: 'tenant-a', papel: 'ATENDENTE' } as never, 'catalog.manage', {}, db), true);
-  assert.equal(await usuarioPode({ sub: 'staff', cervejariaId: 'tenant-a', papel: 'ATENDENTE' } as never, 'command.operate', {}, db), false);
+  assert.equal(await usuarioPode({ sub: 'staff', cervejariaId: 'tenant-a', papel: 'ATENDENTE' } as never, 'catalog.manage', db), true);
+  assert.equal(await usuarioPode({ sub: 'staff', cervejariaId: 'tenant-a', papel: 'ATENDENTE' } as never, 'command.operate', db), false);
   const route = readFileSync(resolve(fileURLToPath(new URL('.', import.meta.url)), '../../routes/operacao/produtos.ts'), 'utf8');
   assert.match(route, /app\.post\('\/categorias',[\s\S]*?requirePermissaoOuDono\(app, 'catalog\.manage'\)/);
   assert.match(route, /app\.put\('\/categorias\/:id',[\s\S]*?requirePermissaoOuDono\(app, 'catalog\.manage'\)/);

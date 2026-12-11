@@ -42,39 +42,21 @@ export type PermissaoOperacao = (typeof PERMISSOES_OPERACAO)[number];
 
 export const permissoesOperacaoSchema = z.array(z.enum(PERMISSOES_OPERACAO)).max(PERMISSOES_OPERACAO.length);
 
-/**
- * Permissões individuais estão sempre ligadas desde o TAP-220 (sem flag de
- * ativação do PDV). O TAP-216 remove esta função e os ramos que ainda a consultam.
- */
-export function permissoesIndividuaisAtivas(_tenantId?: string): boolean {
-  return true;
-}
-
 function negar(app: FastifyInstance, message = 'Você não tem permissão para esta ação'): never {
   throw app.httpErrors.forbidden(message);
 }
 
+/**
+ * Autoridade operacional. Sempre consulta o papel e a lista persistidos e nega
+ * por padrão (TAP-216): não depende de flag de ambiente nem do formato da
+ * DATABASE_URL. DONO da própria empresa recebe tudo; ATENDENTE só o que estiver
+ * na sua lista; quem não tem empresa (ADMIN da plataforma) não recebe nada.
+ */
 export async function usuarioPode(
   user: JwtPayload,
   permissao: PermissaoOperacao,
-  options: { allowLegacyDiscount?: boolean } = {},
   db: Pick<Prisma.TransactionClient, 'usuario'> | typeof prisma = prisma,
 ): Promise<boolean> {
-  if (!permissoesIndividuaisAtivas(user.cervejariaId ?? undefined)) {
-    // Delivered-item cancellation is an explicit exception even for legacy
-    // tenants, where ordinary operational permissions intentionally default open.
-    if (permissao === 'command.item.cancel.delivered') return user.papel === 'DONO';
-    if (options.allowLegacyDiscount && (user.papel === 'DONO' || user.papel === 'ADMIN')) return true;
-    if (options.allowLegacyDiscount) {
-      const legacy = await db.usuario.findFirst({
-        where: { id: user.sub, cervejariaId: user.cervejariaId },
-        select: { podeDarDescontoOperacao: true },
-      });
-      return legacy?.podeDarDescontoOperacao === true;
-    }
-    return true;
-  }
-
   if (!user.cervejariaId) return false;
   const persisted = await db.usuario.findUnique({
     where: { id: user.sub },
@@ -87,38 +69,32 @@ export async function usuarioPode(
 
 /** Delivered-item removal requires both the ordinary cancellation permission and its explicit grant. */
 export async function usuarioPodeCancelarItemEntregue(user: JwtPayload, db: Pick<Prisma.TransactionClient, 'usuario'> | typeof prisma = prisma) {
-  return (await usuarioPode(user, 'command.item.cancel', {}, db))
-    && (await usuarioPode(user, 'command.item.cancel.delivered', {}, db));
+  return (await usuarioPode(user, 'command.item.cancel', db))
+    && (await usuarioPode(user, 'command.item.cancel.delivered', db));
 }
 
 export function requirePermissao(
   app: FastifyInstance,
   permissao: PermissaoOperacao | PermissaoOperacao[] | ((request: FastifyRequest) => PermissaoOperacao | PermissaoOperacao[]),
+  db: Pick<Prisma.TransactionClient, 'usuario'> | typeof prisma = prisma,
 ) {
   return async (request: FastifyRequest) => {
-    if (!permissoesIndividuaisAtivas()) return;
     const user = getAuthUser(request);
     const required = typeof permissao === 'function' ? permissao(request) : permissao;
     const permissions = Array.isArray(required) ? required : [required];
     for (const permission of permissions) {
-      if (!(await usuarioPode(user, permission))) negar(app);
+      if (!(await usuarioPode(user, permission, db))) negar(app);
     }
   };
 }
 
+/**
+ * Nome histórico: antes caía em "só o dono" quando as permissões individuais
+ * estavam desligadas. Desde o TAP-216 elas estão sempre ligadas, e o DONO já
+ * recebe todas as chaves em `usuarioPode`.
+ */
 export function requirePermissaoOuDono(app: FastifyInstance, permissao: PermissaoOperacao) {
-  const requireLegacyDono = app.requireDono;
-  return async (request: FastifyRequest) => {
-    if (!permissoesIndividuaisAtivas()) return requireLegacyDono(request);
-    return requirePermissao(app, permissao)(request);
-  };
-}
-
-/** Keep legacy owner-only catalogue reads while allowing operational menu selection in permission mode. */
-export function requireDonoComPermissoesDesligadas(app: FastifyInstance) {
-  return async (request: FastifyRequest) => {
-    if (!permissoesIndividuaisAtivas()) return app.requireDono(request);
-  };
+  return requirePermissao(app, permissao);
 }
 
 export function requireDonoAtual(app: FastifyInstance) {
@@ -147,7 +123,6 @@ export function requireFechamentoComanda(app: FastifyInstance) {
 /** Reductions use the cancellation authority; increases and no-op edits use the launch authority. */
 export function requirePermissaoQuantidadeItem(app: FastifyInstance) {
   return async (request: FastifyRequest) => {
-    if (!permissoesIndividuaisAtivas()) return;
     const user = getAuthUser(request);
     if (!user.cervejariaId) negar(app);
     const { comandaId, itemId } = request.params as { comandaId: string; itemId: string };
