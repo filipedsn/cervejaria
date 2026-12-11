@@ -39,6 +39,13 @@ enum StatusCaixaEvento {
   @@schema("public")
 }
 
+enum TipoMovimentoCaixaEvento {
+  SUPRIMENTO
+  SANGRIA
+
+  @@schema("public")
+}
+
 enum ComandaStatus {
   ABERTA
   FECHADA
@@ -203,12 +210,15 @@ model Cervejaria {
   clientes Cliente[]
   cardapios Cardapio[]
   transacoes TransacaoLog[]
+  eventoSerieExclusoes EventoSerieExclusao[]
 
   configuracaoOperacao ConfiguracaoOperacao?
   configuracaoOperacional ConfiguracaoOperacional?
   pontosVenda          PontoVenda[]
   agendasOperacionais AgendaOperacional[]
   ocorrenciasOperacionais OcorrenciaOperacional[]
+  pdvMigrationMaps PdvMigrationMap[]
+  pdvMigrationRuns PdvMigrationRun[]
   pedidosOperacao      PedidoOperacao[]
   sessoesCaixaOperacao SessaoCaixaOperacao[]
    saldosEstoqueOperacao InventoryBalance[]
@@ -334,6 +344,7 @@ model Usuario {
   pushSubscriptions     PushSubscription[]
   caixasEventoAbertos   SessaoCaixaEvento[] @relation("CaixaEventoAbertoPor")
   caixasEventoFechados  SessaoCaixaEvento[] @relation("CaixaEventoFechadoPor")
+  movimentosCaixaEvento MovimentoCaixaEvento[]
 
   @@index([cervejariaId])
 
@@ -414,9 +425,11 @@ model Produto {
   pedidoItens PedidoClienteItem[]
   eventos    EventoProduto[]
   cardapios  CardapioProduto[]
+  gruposOpcionais ProdutoOpcionalGrupo[]
   opcionaisVinculados ProdutoOpcionalVinculo[]
   opcionalVinculosPdv ProdutoOpcionalVinculo[] @relation("VinculoOpcionalProdutoPdv")
   cardapioProdutosPdv CardapioProduto[] @relation("CardapioProdutoPdvProduto")
+  opcionaisEstoque ProdutoOpcional[] @relation("ProdutoOpcionalEstoque")
   opcionaisCatalogoEstoque Opcional[] @relation("OpcionalCatalogoEstoque")
   gruposCombo ComboGrupo[] @relation("ComboGrupoProduto")
   opcoesCombo ComboGrupoOpcao[] @relation("ComboGrupoOpcaoProduto")
@@ -452,6 +465,32 @@ model CategoriaProdutoPdv {
   @@schema("public")
 }
 
+/// Per-product before/after evidence owned by the historical category transformation.
+model PdvCategoriaTransformacaoProduto {
+  transformacao        String  @db.VarChar(80)
+  cervejariaId         String
+  produtoId            String
+  categoriaAntes       String?
+  categoriaPdvIdAntes  String?
+  categoriaDepois      String?
+  categoriaPdvIdDepois String
+  @@id([transformacao, cervejariaId, produtoId])
+  @@index([transformacao, cervejariaId, categoriaPdvIdDepois])
+  @@schema("public")
+}
+/// Snapshot of category provenance and fields used to prove replay and rollback safety.
+model PdvCategoriaTransformacaoCategoria {
+  transformacao   String  @db.VarChar(80)
+  cervejariaId    String
+  categoriaPdvId  String
+  acao            String  @db.VarChar(16)
+  nome            String  @db.VarChar(80)
+  nomeNormalizado String  @db.VarChar(100)
+  gamificada      Boolean
+  origemMigracao  String? @db.VarChar(80)
+  @@id([transformacao, cervejariaId, categoriaPdvId])
+  @@schema("public")
+}
 model Preco {
   id        String  @id @default(cuid())
   produtoId String
@@ -462,6 +501,44 @@ model Preco {
 
   @@unique([produtoId, volumeMl])
 
+  @@schema("public")
+}
+
+model ProdutoOpcionalGrupo {
+  id          String   @id @default(cuid())
+  produtoId   String
+  nome        String
+  obrigatorio Boolean  @default(false)
+  maximo      Int      @default(1)
+  ordem       Int      @default(0)
+  ativo       Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  produto  Produto           @relation(fields: [produtoId], references: [id], onDelete: Cascade)
+  opcoes   ProdutoOpcional[]
+
+  @@index([produtoId, ativo, ordem])
+  @@schema("public")
+}
+
+model ProdutoOpcional {
+  id               String   @id @default(cuid())
+  grupoId          String
+  nome             String
+  precoAdicional   Decimal  @default(0) @db.Decimal(10, 2)
+  produtoEstoqueId String?
+  ordem            Int      @default(0)
+  ativo            Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  grupo          ProdutoOpcionalGrupo @relation(fields: [grupoId], references: [id], onDelete: Cascade)
+  produtoEstoque Produto?              @relation("ProdutoOpcionalEstoque", fields: [produtoEstoqueId], references: [id], onDelete: SetNull)
+  itens          ItemComandaOpcional[]
+
+  @@index([grupoId, ativo, ordem])
+  @@index([produtoEstoqueId])
   @@schema("public")
 }
 
@@ -569,6 +646,18 @@ model ComboGrupoOpcao {
   @@schema("public")
 }
 
+/// Evidência histórica do backfill do catálogo legado para Produto.
+model ProdutoMigracaoMapa {
+  legacyProdutoId    String   @id
+  canonicalProdutoId String   @unique
+  source             String
+  reason             String
+  migrationRun       String
+  createdAt          DateTime @default(now())
+
+  @@schema("public")
+}
+
 model Tap {
   id           String  @id @default(cuid())
   numero       Int
@@ -650,6 +739,7 @@ model Evento {
   cardapio    Cardapio?  @relation(fields: [cardapioId], references: [id], onDelete: SetNull)
   serie       Evento?    @relation("SerieOcorrencias", fields: [serieId], references: [id], onDelete: SetNull)
   ocorrencias Evento[] @relation("SerieOcorrencias")
+  agendamentoExclusoes EventoSerieExclusao[] @relation("SerieAgendamentoExclusoes")
   comandas    Comanda[]
   pedidos     PedidoCliente[]
   montagens   TapMontagem[]
@@ -662,6 +752,23 @@ model Evento {
   @@index([cervejariaId, recorrencia])
   @@index([trailerId])
   @@index([cardapioId])
+
+  @@schema("public")
+}
+
+/// Ocorrência cancelada de uma agenda fixa semanal (pula um dia específico).
+model EventoSerieExclusao {
+  id           String   @id @default(cuid())
+  serieId      String
+  data         DateTime @db.Date
+  cervejariaId String
+  createdAt    DateTime @default(now())
+
+  serie      Evento     @relation("SerieAgendamentoExclusoes", fields: [serieId], references: [id], onDelete: Cascade)
+  cervejaria Cervejaria @relation(fields: [cervejariaId], references: [id], onDelete: Cascade)
+
+  @@unique([serieId, data])
+  @@index([cervejariaId])
 
   @@schema("public")
 }
@@ -851,7 +958,6 @@ model ItemComanda {
 model ItemComandaOpcional {
   id             String  @id @default(cuid())
   itemComandaId  String
-  /// Referência ao antigo ProdutoOpcional (tabela removida no TAP-221); sempre nula, mantida só como histórico de coluna.
   opcionalId     String?
   opcionalCatalogoId String?
   nome           String
@@ -859,6 +965,7 @@ model ItemComandaOpcional {
   quantidade     Int     @default(1)
 
   itemComanda ItemComanda      @relation(fields: [itemComandaId], references: [id], onDelete: Cascade)
+  opcional    ProdutoOpcional? @relation(fields: [opcionalId], references: [id], onDelete: SetNull)
   opcionalCatalogo Opcional? @relation(fields: [opcionalCatalogoId], references: [id], onDelete: SetNull)
 
   @@index([itemComandaId])
@@ -995,10 +1102,27 @@ model SessaoCaixaEvento {
   evento     Evento        @relation(fields: [eventoId], references: [id], onDelete: Restrict)
   abertoPor  Usuario       @relation("CaixaEventoAbertoPor", fields: [abertoPorId], references: [id], onDelete: Restrict)
   fechadoPor Usuario?      @relation("CaixaEventoFechadoPor", fields: [fechadoPorId], references: [id], onDelete: SetNull)
+  movimentos MovimentoCaixaEvento[]
   pagamentos Pagamento[]
 
   @@index([eventoId, abertoEm])
   @@index([eventoId, status])
+  @@schema("public")
+}
+
+model MovimentoCaixaEvento {
+  id              String                   @id @default(cuid())
+  sessaoId        String
+  tipo            TipoMovimentoCaixaEvento
+  valor           Decimal                  @db.Decimal(10, 2)
+  observacao      String?
+  registradoPorId String
+  createdAt       DateTime                 @default(now())
+
+  sessao        SessaoCaixaEvento @relation(fields: [sessaoId], references: [id], onDelete: Restrict)
+  registradoPor Usuario           @relation(fields: [registradoPorId], references: [id], onDelete: Restrict)
+
+  @@index([sessaoId, createdAt])
   @@schema("public")
 }
 
@@ -1096,6 +1220,7 @@ model PontoVenda {
   sessoesCaixa SessaoCaixaOperacao[]
   agendasOperacionais AgendaOperacional[]
   ocorrenciasOperacionais OcorrenciaOperacional[]
+  pdvMigrationMaps PdvMigrationMap[]
    saldosEstoque InventoryBalance[]
   configuracaoPdv ConfiguracaoPontoVenda?
   taps Tap[]
@@ -1190,6 +1315,91 @@ model OcorrenciaOperacional {
   @@schema("quiosque")
 }
 
+enum PdvMigrationRunStatus {
+  RUNNING
+  COMPLETED
+  BLOCKED
+  FAILED
+
+  @@schema("quiosque")
+}
+
+enum PdvMigrationBatchStatus {
+  PROCESSING
+  CONFIRMED
+  BLOCKED
+
+  @@schema("quiosque")
+}
+
+model PdvMigrationRun {
+  id String @id @default(cuid())
+  status PdvMigrationRunStatus @default(RUNNING)
+  /// Durable scope identity protects invalidation from runId reuse across tenants/PDVs.
+  scope String?
+  cervejariaId String?
+  pontoVendaId String?
+  transformVersion Int
+  sourceSnapshotHash String
+  checkpoint Json?
+  startedAt DateTime @default(now())
+  finishedAt DateTime?
+
+  cervejaria Cervejaria? @relation(fields: [cervejariaId], references: [id], onDelete: Restrict)
+  batches PdvMigrationBatch[]
+  mappings PdvMigrationMap[] @relation("PdvMigrationMapLastRun")
+
+  @@index([scope, cervejariaId, pontoVendaId])
+  @@index([status, startedAt])
+  @@schema("quiosque")
+}
+
+model PdvMigrationBatch {
+  id String @id @default(cuid())
+  runId String
+  sequence Int
+  status PdvMigrationBatchStatus @default(PROCESSING)
+  payloadHash String
+  checkpoint Json
+  createdAt DateTime @default(now())
+  confirmedAt DateTime?
+
+  run PdvMigrationRun @relation(fields: [runId], references: [id], onDelete: Restrict)
+  mappings PdvMigrationMap[] @relation("PdvMigrationMapLastBatch")
+
+  @@unique([runId, sequence])
+  @@unique([id, runId])
+  @@index([runId, status])
+  @@schema("quiosque")
+}
+
+/// Stable source identity is unique across runs; hashes detect changed payloads.
+model PdvMigrationMap {
+  id String @id @default(cuid())
+  sourceType String
+  sourceId String
+  destinationType String
+  destinationId String
+  cervejariaId String
+  pontoVendaId String?
+  transformVersion Int
+  payloadHash String
+  lastRunId String
+  sourcePayload Json?
+  lastBatchId String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  cervejaria Cervejaria @relation(fields: [cervejariaId], references: [id], onDelete: Restrict)
+  pontoVenda PontoVenda? @relation(fields: [pontoVendaId, cervejariaId], references: [id, cervejariaId], onDelete: Restrict)
+  lastRun PdvMigrationRun @relation("PdvMigrationMapLastRun", fields: [lastRunId], references: [id], onDelete: Restrict)
+  lastBatch PdvMigrationBatch? @relation("PdvMigrationMapLastBatch", fields: [lastBatchId, lastRunId], references: [id, runId], onDelete: Restrict)
+
+  @@unique([sourceType, sourceId])
+  @@index([cervejariaId, pontoVendaId])
+  @@index([lastRunId])
+  @@schema("quiosque")
+}
 enum StatusPedidoOperacao {
   RECEBIDO
   EM_PREPARO
