@@ -45,6 +45,7 @@ import { OnboardingSurface } from './components/OnboardingSurface';
 import { OnboardingChecklist } from './components/OnboardingChecklist';
 import { OperationalSetupWizard } from './components/OperationalSetupWizard';
 import { getOperacaoEntryPath, getTenantCashEntryPath, getTenantEntryDecision, type OperacaoEntryAccess } from './lib/tenant-entry';
+import { historicoRedirectTarget } from './lib/historico-redirects';
 import { ContextoOperacaoIndisponivel } from './components/ContextoOperacaoIndisponivel';
 import { OperacaoSemAcessoPage } from './pages/operacao/OperacaoSemAcessoPage';
 
@@ -315,6 +316,17 @@ function RankingPeriodoTvEntry() {
   );
 }
 
+/**
+ * TAP-218: tela histórica do modelo por evento abre a tela canônica. A página
+ * antiga continua no código e só aparece no `fallback` (modo demonstração da TV).
+ */
+function HistoricoRedirect({ fallback = null }: { fallback?: ReactNode }) {
+  const { pathname, search } = useLocation();
+  const target = historicoRedirectTarget(pathname, search);
+  if (!target) return <>{fallback}</>;
+  return <Navigate to={target} replace />;
+}
+
 function RankingPdvRedirectToTv() {
   const location = useLocation();
   return <Navigate to={{ pathname: '/operacao/ranking/tv', search: location.search }} replace />;
@@ -380,9 +392,9 @@ const router = createBrowserRouter([
   {
     element: <RootLayout />,
     children: [
-      { path: '/ranking/tv/serie/:serieId', element: <RankingSerieTvEntry /> },
+      { path: '/ranking/tv/serie/:serieId', element: <HistoricoRedirect fallback={<RankingSerieTvEntry />} /> },
       { path: '/ranking/tv/periodo/:eventoId', element: <RankingPeriodoTvEntry /> },
-      { path: '/ranking/tv/:eventoId', element: <RankingTvEntry /> },
+      { path: '/ranking/tv/:eventoId', element: <HistoricoRedirect fallback={<RankingTvEntry />} /> },
       { path: '/operacao/cozinha/tv', element: <CozinhaTvEntry /> },
       { path: '/operacao/bar/tv', element: <CozinhaTvEntry estacao="bar" /> },
       { path: '/c/:slug/cadastro', element: <CadastroLinkDescontinuadoPage /> },
@@ -505,7 +517,7 @@ const router = createBrowserRouter([
                           { path: 'eventos/:eventoId/contas-pendentes', element: <EventoContasPendentesPage /> },
                         ],
                       },
-                      { path: 'ranking/serie/:serieId', element: <RankingSeriePage /> },
+                      { path: 'ranking/serie/:serieId', element: <HistoricoRedirect fallback={<RankingSeriePage />} /> },
                       { path: 'ranking/periodo/:eventoId', element: <RankingPeriodoPage /> },
                       { path: 'clientes', element: <RequirePermissionRoute permission="clients.manage" fallback="/eventos" />, children: [{ index: true, element: <ClientesPage /> }] },
                       { path: 'clientes/novo', element: <RequirePermissionRoute permission="clients.manage" fallback="/eventos" />, children: [{ index: true, element: <NovoClientePage /> }] },
@@ -528,14 +540,14 @@ const router = createBrowserRouter([
                       {
                         element: <RequireDono />,
                         children: [
-                          { path: 'dashboard', element: <DashboardPage /> },
+                          { path: 'dashboard', element: <HistoricoRedirect fallback={<DashboardPage />} /> },
                           { path: 'eventos/:eventoId/resumo', element: <ResumoExecutivoPage /> },
                           { path: 'configuracoes', element: <Navigate to="/configuracoes/equipe" replace /> },
                           { path: 'configuracoes/:tab', element: <ConfiguracoesPage /> },
                           { path: 'catalogo', element: <Navigate to="/operacao/catalogo" replace /> },
                           { path: 'funcionarios', element: <Navigate to="/configuracoes/equipe" replace /> },
                           { path: 'aparencia', element: <Navigate to="/configuracoes/aparencia" replace /> },
-                          { path: 'relatorios', element: <Navigate to="/dashboard" replace /> },
+                          { path: 'relatorios', element: <Navigate to="/operacao/dashboard" replace /> },
                         ],
                       },
                     ],
