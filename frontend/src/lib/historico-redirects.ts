@@ -3,8 +3,9 @@
  * canônica do PDV único.
  *
  * Só entram aqui as telas cuja conciliação bateu (ver
- * docs/evidence/TAP-218-conciliacao-2026-12-06.md). As páginas antigas
- * continuam no código: para voltar, basta o Route deixar de usar o redirecionamento.
+ * docs/evidence/TAP-218-conciliacao-2026-12-06.md). O TAP-219 apagou as páginas
+ * antigas que ficaram atrás destes redirecionamentos; só a TV em modo
+ * demonstração continua na tela antiga.
  *
  * A migração PDV manteve os ids: a série (Evento recorrente) virou a agenda com
  * o mesmo id e cada evento virou a ocorrência com o mesmo id.
@@ -81,6 +82,13 @@ export function historicoRedirectTarget(pathname: string, search = ''): string |
   const tvEvento = /^\/ranking\/tv\/([^/]+)$/.exec(path);
   if (tvEvento && tvEvento[1] !== 'periodo' && tvEvento[1] !== 'serie') {
     const id = segmento(tvEvento[1]);
+    return id ? rankingEventoTvHistoricoTarget(id, search) : null;
+  }
+
+  // TAP-219: a página antiga do ranking de um evento saiu; ela mostrava o mesmo ranking da TV.
+  const paginaEvento = /^\/ranking\/([^/]+)$/.exec(path);
+  if (paginaEvento && paginaEvento[1] !== 'tv' && paginaEvento[1] !== 'periodo' && paginaEvento[1] !== 'serie') {
+    const id = segmento(paginaEvento[1]);
     return id ? rankingEventoTvHistoricoTarget(id, search) : null;
   }
 
