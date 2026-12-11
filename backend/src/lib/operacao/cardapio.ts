@@ -1,10 +1,12 @@
 import { prisma } from '../prisma.js';
 import { toNumber } from '../utils.js';
 import type { CardapioItemInput } from '../cardapio-preco.js';
-import type { ProdutoIdsCardapioResult } from '../cardapio.js';
-import { syncOpenEventsWithCardapio } from '../cardapio-event-sync.js';
 import { isBebidaChopeOperacao } from '../produto-utils.js';
 import { diffPriceChanges, emitPriceChangeAudit } from '../audit/price-changes.js';
+
+export type ProdutoIdsCardapioResult =
+  | { ok: true; produtoIds: string[] }
+  | { error: string };
 
 export type OperacaoCardapioItemInput = { produtoId: string; volumeMl?: number; precoUnit: number };
 
@@ -218,11 +220,6 @@ async function replaceCardapioOperacaoProdutos(
         })),
       });
     }
-    await syncOpenEventsWithCardapio(tx, {
-      cardapioId,
-      cervejariaId,
-      produtoIds: [...new Set(itens.filter((item) => (item.volumeMl ?? 0) === 0).map((item) => item.produtoId))],
-    });
     await tx.cardapio.update({ where: { id: cardapioId }, data: { chopeVolumesConfigurados: true } });
 
     // Atualiza a lista materializada de produtos dos turnos vinculados ao

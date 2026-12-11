@@ -1,15 +1,13 @@
-import type { PaymentMethod, Prisma, SessaoCaixaOperacao } from '@prisma/client';
+import type { PaymentMethod, Prisma } from '@prisma/client';
 import { addActionEntity } from '../functional/action-scope.js';
 import { prisma } from '../prisma.js';
 import { toNumber } from '../utils.js';
 import { centavos, diaOperacional, reais } from './venda.js';
-import { pedidoContaNaComanda, STATUS_CANCELAMENTO_PENDENTE, STATUS_NA_FILA } from './cozinha.js';
+import { STATUS_CANCELAMENTO_PENDENTE, STATUS_NA_FILA } from './cozinha.js';
 import { aplicarCardapioInicialTurno } from './sessao-cardapio.js';
 import { verifyPassword } from '../utils.js';
 import { getOperationalProfile } from '../operational-profile.js';
-import { readCanonicalPdvOperationalSettingsIfEnabled } from '../canonical-pdv-operational-config.js';
-import { hasUnmappedCanonicalTaps, inicializarMontagemSessaoCaixa, inicializarMontagemPdv } from '../tap-montagem.js';
-import { canonicalPdvQaActivationEnabled } from '../canonical-pdv-operational-config.js';
+import { hasUnmappedCanonicalTaps, inicializarMontagemPdv } from '../tap-montagem.js';
 import { validateCashOccurrenceSelection } from './contexto-ocorrencia.js';
 import { lockAgendaResource } from './agenda.js';
 import { paymentFilterForOperationalSession } from './payment-session-filter.js';
@@ -180,10 +178,8 @@ export function planoCorrecaoMovimento(params: {
 }
 
 async function pagamentosDaSessao(sessao: SessaoCompleta, cervejariaId: string) {
-  const canonical = await readCanonicalPdvOperationalSettingsIfEnabled(cervejariaId);
-
   return prisma.pagamento.findMany({
-    where: paymentFilterForOperationalSession(sessao, cervejariaId, canonical !== null),
+    where: paymentFilterForOperationalSession(sessao, cervejariaId),
     select: { forma: true, valor: true },
   });
 }
@@ -418,37 +414,13 @@ export async function abrirCaixa(params: {
   }
 
   await assertCashRegisterUnitEnabled(params.cervejariaId, params.pontoVendaId);
-  const canonicalPdv = canonicalPdvQaActivationEnabled();
-  if (canonicalPdv && params.tapsEnabled && await hasUnmappedCanonicalTaps(params.cervejariaId)) {
+  if (params.tapsEnabled && await hasUnmappedCanonicalTaps(params.cervejariaId)) {
     throw new CaixaInvalidoError('Existem Taps sem mapeamento confirmado para um PDV');
   }
 
   if (params.trailerId && !params.tapsEnabled) {
     throw new CaixaInvalidoError('O submódulo de Tap/Chope está desativado nas configurações');
   }
-  const trailersAtivos = params.tapsEnabled && !canonicalPdv
-    ? await prisma.trailer.findMany({
-        where: { cervejariaId: params.cervejariaId, ativo: true },
-        select: { id: true },
-        take: 2,
-      })
-    : [];
-  const trailerId = params.tapsEnabled && !canonicalPdv
-    ? params.trailerId ?? (trailersAtivos.length === 1 ? trailersAtivos[0]?.id : undefined)
-    : undefined;
-
-  if (!canonicalPdv && params.tapsEnabled && trailersAtivos.length > 1 && !trailerId) {
-    throw new CaixaInvalidoError('Selecione o trailer que será usado neste turno');
-  }
-
-  if (!canonicalPdv && trailerId) {
-    const trailer = await prisma.trailer.findFirst({
-      where: { id: trailerId, cervejariaId: params.cervejariaId, ativo: true },
-      select: { id: true },
-    });
-    if (!trailer) throw new CaixaInvalidoError('Trailer não encontrado ou inativo');
-  }
-
   const dia = diaOperacional();
   const aberta = await buscarSessaoAtual(params.cervejariaId, params.pontoVendaId);
   if (aberta) {
@@ -461,7 +433,7 @@ export async function abrirCaixa(params: {
   const sessao = await prisma.$transaction(async (tx) => {
     await lockCaixaEmTx(tx, params.cervejariaId, params.pontoVendaId, dia);
     await assertCervejariaAtivaEmTx(tx, params.cervejariaId);
-    if (canonicalPdv && params.agendaEnabled !== false && params.ocorrenciaId) {
+    if (params.agendaEnabled !== false && params.ocorrenciaId) {
       await lockAgendaResource(tx, params, 'ocorrencia', params.ocorrenciaId);
     }
     const ocorrenciaId = await validateCashOccurrenceSelection(tx, {
@@ -488,12 +460,12 @@ export async function abrirCaixa(params: {
       data: {
         cervejariaId: params.cervejariaId,
         pontoVendaId: params.pontoVendaId,
-        trailerId: trailerId ?? null,
+        trailerId: null,
         diaOperacional: dia,
         trocoInicial: params.trocoInicial,
         abertoPorId: params.abertoPorId,
         cardapioId: cardapioId ?? null,
-        ...(ocorrenciaId !== undefined ? { ocorrenciaId } : {}),
+        ocorrenciaId,
       },
       include: { movimentos: true },
     });
@@ -510,10 +482,8 @@ export async function abrirCaixa(params: {
     cardapioId,
     produtoIds,
   });
-  if (canonicalPdv && params.tapsEnabled) {
+  if (params.tapsEnabled) {
     await inicializarMontagemPdv(sessao.id, params.pontoVendaId, params.cervejariaId);
-  } else if (trailerId) {
-    await inicializarMontagemSessaoCaixa(sessao.id, trailerId);
   }
 
   return montarResumoCaixa(sessao, params.cervejariaId);
