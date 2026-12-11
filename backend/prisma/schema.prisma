@@ -890,8 +890,9 @@ model Comanda {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  evento     Evento?     @relation(fields: [eventoId], references: [id], onDelete: Cascade)
-  cliente    Cliente?    @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  /// TAP-223: Restrict — excluir evento ou cliente não apaga venda; os fluxos tratam as canceladas.
+  evento     Evento?     @relation(fields: [eventoId], references: [id], onDelete: Restrict)
+  cliente    Cliente?    @relation(fields: [clienteId], references: [id], onDelete: Restrict)
   pontoVenda PontoVenda? @relation(fields: [pontoVendaId], references: [id], onDelete: Restrict)
   sessaoCaixaRealizacao SessaoCaixaOperacao? @relation(fields: [pontoVendaId, sessaoCaixaRealizacaoId], references: [pontoVendaId, id], onDelete: Restrict)
   fechadoPor Usuario?   @relation("ComandaFechadaPor", fields: [fechadoPorId], references: [id], onDelete: SetNull)
@@ -940,7 +941,7 @@ model ItemComanda {
   comboGrupoNome    String?
   createdAt         DateTime @default(now())
 
-  comanda         Comanda          @relation(fields: [comandaId], references: [id], onDelete: Cascade)
+  comanda         Comanda          @relation(fields: [comandaId], references: [id], onDelete: Restrict)
   produto         Produto?         @relation(fields: [produtoId], references: [id], onDelete: Restrict)
   tap             Tap?             @relation(fields: [tapId], references: [id], onDelete: SetNull)
   pedidoCozinha   PedidoOperacao?  @relation(fields: [pedidoCozinhaId], references: [id], onDelete: SetNull)
@@ -1008,9 +1009,9 @@ model PedidoCliente {
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
 
-  evento        Evento              @relation(fields: [eventoId], references: [id], onDelete: Cascade)
-  comanda       Comanda             @relation(fields: [comandaId], references: [id], onDelete: Cascade)
-  cliente       Cliente             @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  evento        Evento              @relation(fields: [eventoId], references: [id], onDelete: Restrict)
+  comanda       Comanda             @relation(fields: [comandaId], references: [id], onDelete: Restrict)
+  cliente       Cliente             @relation(fields: [clienteId], references: [id], onDelete: Restrict)
   confirmadoPor Usuario?            @relation("PedidoConfirmadoPor", fields: [confirmadoPorId], references: [id], onDelete: SetNull)
   itens         PedidoClienteItem[]
 
@@ -1069,9 +1070,9 @@ model Pagamento {
   registradoPorId String?
   pagoEm          DateTime      @default(now())
 
-  comanda Comanda @relation(fields: [comandaId], references: [id], onDelete: Cascade)
-  contaReceber ContaReceber? @relation(fields: [contaReceberId], references: [id], onDelete: SetNull)
-  sessaoCaixaEvento SessaoCaixaEvento? @relation(fields: [sessaoCaixaEventoId], references: [id], onDelete: SetNull)
+  comanda Comanda @relation(fields: [comandaId], references: [id], onDelete: Restrict)
+  contaReceber ContaReceber? @relation(fields: [contaReceberId], references: [id], onDelete: Restrict)
+  sessaoCaixaEvento SessaoCaixaEvento? @relation(fields: [sessaoCaixaEventoId], references: [id], onDelete: Restrict)
   sessaoCaixaOperacao SessaoCaixaOperacao? @relation(fields: [sessaoCaixaId], references: [id], onDelete: Restrict)
 
   @@index([comandaId])
@@ -1434,7 +1435,7 @@ model PedidoOperacao {
   updatedAt      DateTime             @updatedAt
 
   cervejaria Cervejaria           @relation(fields: [cervejariaId], references: [id], onDelete: Cascade)
-  comanda    Comanda              @relation(fields: [comandaId], references: [id], onDelete: Cascade)
+  comanda    Comanda              @relation(fields: [comandaId], references: [id], onDelete: Restrict)
   pontoVenda PontoVenda?          @relation(fields: [pontoVendaId], references: [id], onDelete: Restrict)
   itensComanda ItemComanda[]
    movimentosEstoque InventoryMovement[]
@@ -1505,6 +1506,9 @@ enum NaturezaCorrecaoMovimentoCaixaOperacao {
 }
 
 /// Sessao de caixa por turno: o mesmo ponto pode abrir/fechar varias vezes no dia.
+/// TAP-223: um caixa ABERTO por ponto e garantido no banco pelo indice unico parcial
+/// "SessaoCaixaQuiosque_pontoVendaId_aberto_key" (WHERE status = 'ABERTO'), criado em SQL
+/// na migration 20261206130000 porque o Prisma 6 nao expressa indice parcial; ver known-drift.sql.
 model SessaoCaixaOperacao {
   id             String              @id @default(cuid())
   cervejariaId   String

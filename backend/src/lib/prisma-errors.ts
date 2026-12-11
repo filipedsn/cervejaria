@@ -22,3 +22,8 @@ export function isPrismaError(err: unknown, name: PrismaErrorName): boolean {
 export function isUniqueViolation(err: unknown): boolean {
   return isPrismaError(err, 'PrismaClientKnownRequestError') && (err as { code?: unknown }).code === 'P2002';
 }
+
+/** FK violada: o banco recusou apagar um registro que ainda tem histórico ligado (onDelete: Restrict). */
+export function isForeignKeyViolation(err: unknown): boolean {
+  return isPrismaError(err, 'PrismaClientKnownRequestError') && (err as { code?: unknown }).code === 'P2003';
+}
