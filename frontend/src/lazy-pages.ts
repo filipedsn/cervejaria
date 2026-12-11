@@ -25,18 +25,14 @@ export const OperacaoCozinhaTvPage = lazyPage(() => import('./pages/operacao/Ope
 export const OperacaoCozinhaTvDemoPage = lazyPage(() => import('./pages/operacao/OperacaoCozinhaTvDemoPage').then((m) => m.OperacaoCozinhaTvDemoPage));
 
 // Ranking
-export const RankingPage = lazyPage(() => import('./pages/RankingPage').then((m) => m.RankingPage));
 export const RankingPdvPage = lazyPage(() => import('./pages/RankingPdvPage').then((m) => m.RankingPdvPage));
 export const RankingPeriodoPage = lazyPage(() => import('./pages/RankingPeriodoPage').then((m) => m.RankingPeriodoPage));
-export const RankingSeriePage = lazyPage(() => import('./pages/RankingSeriePage').then((m) => m.RankingSeriePage));
 export const RankingFullscreenPage = lazyPage(() => import('./pages/RankingFullscreenPage').then((m) => m.RankingFullscreenPage));
 export const RankingSerieFullscreenPage = lazyPage(() => import('./pages/RankingSerieFullscreenPage').then((m) => m.RankingSerieFullscreenPage));
 export const RankingPeriodoFullscreenPage = lazyPage(() => import('./pages/RankingPeriodoFullscreenPage').then((m) => m.RankingPeriodoFullscreenPage));
 
 // Dashboards, relatórios e configurações (gráficos e manual em markdown)
-export const DashboardPage = lazyPage(() => import('./pages/DashboardPage').then((m) => m.DashboardPage));
 export const ResumoExecutivoPage = lazyPage(() => import('./pages/ResumoExecutivoPage').then((m) => m.ResumoExecutivoPage));
-export const ConfiguracoesPage = lazyPage(() => import('./pages/ConfiguracoesPage').then((m) => m.ConfiguracoesPage));
 
 // Clientes
 export const ClientesPage = lazyPage(() => import('./pages/ClientesPage').then((m) => m.ClientesPage));

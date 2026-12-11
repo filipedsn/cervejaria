@@ -2,7 +2,6 @@ import { createBrowserRouter, RouterProvider, Navigate, Outlet, useSearchParams,
 import { Suspense, useEffect, type ReactNode } from 'react';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { ThemeProvider, restoreAppThemeFromStorage } from './contexts/ThemeContext';
-import { EventoProvider, useEvento } from './contexts/EventoContext';
 import { LoginPage } from './pages/LoginPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
@@ -11,8 +10,8 @@ import {
   AdminCervejariasPage, AdminConfiguracoesPage,
   OperacaoCatalogoPage, OperacaoAgendaPage, OperacaoEstoquePage, OperacaoDashboardPage, OperacaoTurnoResumoPage, OperacaoConfiguracoesPage,
   OperacaoCozinhaTvPage, OperacaoCozinhaTvDemoPage,
-  RankingPage, RankingPdvPage, RankingPeriodoPage, RankingSeriePage, RankingFullscreenPage, RankingSerieFullscreenPage, RankingPeriodoFullscreenPage,
-  DashboardPage, ResumoExecutivoPage, ConfiguracoesPage,
+  RankingPdvPage, RankingPeriodoPage, RankingFullscreenPage, RankingSerieFullscreenPage, RankingPeriodoFullscreenPage,
+  ResumoExecutivoPage,
   ClientesPage, NovoClientePage, ClienteDetailPage,
   CadastroLinkDescontinuadoPage, PortalEventoRedirectPage, PortalPdvPage,
 } from './lazy-pages';
@@ -25,17 +24,12 @@ import { OperacaoVendaAvulsaPage } from './pages/operacao/OperacaoVendaAvulsaPag
 import { OperacaoComandaDetailPage } from './pages/operacao/OperacaoComandaDetailPage';
 import { OperacaoCozinhaPage } from './pages/operacao/OperacaoCozinhaPage';
 import { useOperacaoContexto } from './hooks/useOperacaoContexto';
-import { SelecionarTrailerPage } from './pages/SelecionarTrailerPage';
-import { EventoPage } from './pages/EventoPage';
-import { ComandasPage } from './pages/ComandasPage';
-import { EventoContasPendentesPage } from './pages/EventoContasPendentesPage';
-import { ComandaDetailPage } from './pages/ComandaDetailPage';
-import { NovaComandaPage } from './pages/NovaComandaPage';
-import { VendaAvulsaPage } from './pages/VendaAvulsaPage';
+import { ConfiguracoesLegadoRedirect } from './pages/ConfiguracoesLegadoRedirect';
 import { Layout } from './components/Layout';
 import { AdminLayout } from './components/AdminLayout';
 import { InstallAppBanner } from './components/InstallAppBanner';
 import { Loading } from './components/Loading';
+import { EmptyState } from './components/EmptyState';
 import { ensureAppShellBranding } from './lib/app-branding';
 import { resetBreweryTheme } from './lib/theme';
 import { AuditTracker } from './components/AuditTracker';
@@ -106,11 +100,19 @@ function useOperacaoEntry() {
 }
 
 function TenantEntryRedirect() {
-  const { needsTrailerSelection, evento, isLoading } = useEvento();
-  const { cashEntryPath, contextoIndisponivel, retryContexto, isLoading: entryLoading } = useOperacaoEntry();
-  if (isLoading || entryLoading) return <Loading fullScreen />;
-  const decision = getTenantEntryDecision({ contextoIndisponivel, cashEntryPath, needsTrailerSelection, eventoStatus: evento?.status });
+  const { cashEntryPath, contextoIndisponivel, retryContexto, isLoading } = useOperacaoEntry();
+  if (isLoading) return <Loading fullScreen />;
+  const decision = getTenantEntryDecision({ contextoIndisponivel, cashEntryPath });
   if (decision.kind === 'contexto-indisponivel') return <ContextoOperacaoIndisponivel onRetry={retryContexto} />;
+  if (decision.kind === 'sem-operacao') {
+    // TAP-219: o modelo por evento saiu do app; não há tela para redirecionar sem criar um laço.
+    return (
+      <EmptyState
+        title="Operação indisponível"
+        description="A operação desta empresa ainda não está no modo caixa. Procure o suporte para ativá-la."
+      />
+    );
+  }
   return <Navigate to={decision.to} replace />;
 }
 
@@ -118,16 +120,6 @@ function OperacaoEntryRedirect() {
   const { entryPath, isLoading } = useOperacaoEntry();
   if (isLoading) return <Loading fullScreen />;
   return <Navigate to={entryPath} replace />;
-}
-
-/** Evita que um PWA restaurado em /eventos ignore o modo CAIXA da empresa. */
-function RequireEventoMode() {
-  const { cashEntryPath, contextoIndisponivel, retryContexto, isLoading } = useOperacaoEntry();
-  if (isLoading) return <Loading fullScreen />;
-  // Sem contexto não dá para saber o modo: não abrir a tela antiga.
-  if (contextoIndisponivel) return <ContextoOperacaoIndisponivel onRetry={retryContexto} />;
-  if (cashEntryPath) return <Navigate to={cashEntryPath} replace />;
-  return <Outlet />;
 }
 
 function PublicOnly() {
@@ -222,7 +214,7 @@ function RequireDono() {
   if (isLoading) return <Loading fullScreen />;
   const allowed = isDono || (location.pathname === '/dashboard' && hasPermission('dashboard.read'))
     || (/^\/eventos\/[^/]+\/resumo$/.test(location.pathname) && hasPermission('reports.read'));
-  if (!allowed) return <Navigate to="/comandas" replace />;
+  if (!allowed) return <Navigate to="/" replace />;
   return <Outlet />;
 }
 
@@ -244,19 +236,10 @@ function RequireDonoOperacao() {
   return <Outlet />;
 }
 
-function RequireTrailerContext() {
-  const { needsTrailerSelection, isLoading } = useEvento();
-  if (isLoading) return <Loading fullScreen />;
-  if (needsTrailerSelection) return <Navigate to="/trailer" replace />;
-  return <Outlet />;
-}
-
 function TenantShell() {
   return (
     <OnboardingProvider>
-      <EventoProvider>
-        <Layout />
-      </EventoProvider>
+      <Layout />
       <OnboardingSurface />
       <OnboardingChecklist />
       <OperationalSetupWizard />
@@ -285,11 +268,7 @@ function RankingTvShell({ children }: { children: ReactNode }) {
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (isAdmin) return <Navigate to="/admin/cervejarias" replace />;
 
-  return (
-    <div className="qt-tv">
-      <EventoProvider>{children}</EventoProvider>
-    </div>
-  );
+  return <div className="qt-tv">{children}</div>;
 }
 
 function RankingTvEntry() {
@@ -317,8 +296,8 @@ function RankingPeriodoTvEntry() {
 }
 
 /**
- * TAP-218: tela histórica do modelo por evento abre a tela canônica. A página
- * antiga continua no código e só aparece no `fallback` (modo demonstração da TV).
+ * TAP-218: tela histórica do modelo por evento abre a tela canônica. O TAP-219
+ * apagou as páginas antigas; o `fallback` só aparece no modo demonstração da TV.
  */
 function HistoricoRedirect({ fallback = null }: { fallback?: ReactNode }) {
   const { pathname, search } = useLocation();
@@ -509,44 +488,23 @@ const router = createBrowserRouter([
                   {
                     element: <RequireModuloCervejaria />,
                     children: [
-                      { path: 'trailer', element: <SelecionarTrailerPage /> },
-                      {
-                        element: <RequireEventoMode />,
-                        children: [
-                          { path: 'eventos', element: <EventoPage /> },
-                          { path: 'eventos/:eventoId/contas-pendentes', element: <EventoContasPendentesPage /> },
-                        ],
-                      },
-                      { path: 'ranking/serie/:serieId', element: <HistoricoRedirect fallback={<RankingSeriePage />} /> },
+                      // TAP-218/219: as páginas antigas saíram; o redirecionamento para a tela canônica fica.
+                      { path: 'ranking/serie/:serieId', element: <HistoricoRedirect fallback={<Navigate to="/" replace />} /> },
+                      { path: 'ranking/:eventoId', element: <HistoricoRedirect fallback={<Navigate to="/" replace />} /> },
                       { path: 'ranking/periodo/:eventoId', element: <RankingPeriodoPage /> },
-                      { path: 'clientes', element: <RequirePermissionRoute permission="clients.manage" fallback="/eventos" />, children: [{ index: true, element: <ClientesPage /> }] },
-                      { path: 'clientes/novo', element: <RequirePermissionRoute permission="clients.manage" fallback="/eventos" />, children: [{ index: true, element: <NovoClientePage /> }] },
-                      { path: 'clientes/:id', element: <RequirePermissionRoute permission="clients.manage" fallback="/eventos" />, children: [{ index: true, element: <ClienteDetailPage /> }] },
-                      {
-                        element: <RequireEventoMode />,
-                        children: [
-                          {
-                            element: <RequireTrailerContext />,
-                            children: [
-                      { path: 'comandas', element: <RequirePermissionRoute permission="command.read" fallback="/eventos" />, children: [{ index: true, element: <ComandasPage /> }] },
-                              { path: 'comandas/nova', element: <RequirePermissionRoute permission="command.operate" fallback="/eventos" />, children: [{ index: true, element: <NovaComandaPage /> }] },
-                              { path: 'comandas/venda-avulsa', element: <RequirePermissionRoute permission="command.operate" fallback="/eventos" />, children: [{ index: true, element: <VendaAvulsaPage /> }] },
-                              { path: 'comandas/:id', element: <RequirePermissionRoute permission="command.read" fallback="/eventos" />, children: [{ index: true, element: <ComandaDetailPage /> }] },
-                              { path: 'ranking/:eventoId?', element: <RankingPage /> },
-                            ],
-                          },
-                        ],
-                      },
+                      { path: 'clientes', element: <RequirePermissionRoute permission="clients.manage" />, children: [{ index: true, element: <ClientesPage /> }] },
+                      { path: 'clientes/novo', element: <RequirePermissionRoute permission="clients.manage" />, children: [{ index: true, element: <NovoClientePage /> }] },
+                      { path: 'clientes/:id', element: <RequirePermissionRoute permission="clients.manage" />, children: [{ index: true, element: <ClienteDetailPage /> }] },
                       {
                         element: <RequireDono />,
                         children: [
-                          { path: 'dashboard', element: <HistoricoRedirect fallback={<DashboardPage />} /> },
+                          { path: 'dashboard', element: <HistoricoRedirect /> },
                           { path: 'eventos/:eventoId/resumo', element: <ResumoExecutivoPage /> },
-                          { path: 'configuracoes', element: <Navigate to="/configuracoes/equipe" replace /> },
-                          { path: 'configuracoes/:tab', element: <ConfiguracoesPage /> },
+                          { path: 'configuracoes', element: <Navigate to="/operacao/configuracoes/equipe" replace /> },
+                          { path: 'configuracoes/:tab', element: <ConfiguracoesLegadoRedirect /> },
                           { path: 'catalogo', element: <Navigate to="/operacao/catalogo" replace /> },
-                          { path: 'funcionarios', element: <Navigate to="/configuracoes/equipe" replace /> },
-                          { path: 'aparencia', element: <Navigate to="/configuracoes/aparencia" replace /> },
+                          { path: 'funcionarios', element: <Navigate to="/operacao/configuracoes/equipe" replace /> },
+                          { path: 'aparencia', element: <Navigate to="/operacao/configuracoes/aparencia" replace /> },
                           { path: 'relatorios', element: <Navigate to="/operacao/dashboard" replace /> },
                         ],
                       },

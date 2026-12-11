@@ -382,11 +382,9 @@ test.describe('Current operating model — attendant sales parity', () => {
             horaInicio: '18:00', recorrencia: 'NENHUMA', abrirAgora: true,
             trailerId: tenant.trailerId, cardapioId: savedMenu.id,
           });
-          await gotoAfterLogin(page, '/operacao/comandas');
-          await expect(page).toHaveURL(/^https?:\/\/[^/]+\/comandas(?:\?.*)?$/);
-          await expect(page.getByRole('heading', { name: /comandas/i }).first()).toBeVisible();
-          await gotoAfterLogin(page, '/operacao/turnos/rota-invalida');
-          await expect(page).toHaveURL(/^https?:\/\/[^/]+\/comandas(?:\?.*)?$/);
+          // TAP-219: as telas de comandas por evento saíram; fora do modo caixa a entrada mostra um aviso.
+          await gotoAfterLogin(page, '/');
+          await expect(page.getByText('Operação indisponível')).toBeVisible();
           const eventMenu = await required<Json>('GET', `/api/eventos/${event.id}/cardapio`, tenant.ownerCookie);
           expect(eventMenu.produtoIds).toEqual([tenant.foodId]);
           expect(eventMenu.catalogo.some((product: Json) => product.id === tenant.beerId)).toBe(false);
@@ -421,14 +419,6 @@ test.describe('Current operating model — attendant sales parity', () => {
             eventoId: event.id, clienteNome: 'Cliente E2E', clienteTelefone: '11987654321',
           });
           comandaId = comanda.id;
-          await gotoAfterLogin(page, `/comandas/${comandaId}`);
-          await page.getByRole('button', { name: '+ Itens' }).click();
-          const addItemDialog = page.getByRole('dialog', { name: 'Adicionar item' });
-          await expect(addItemDialog.getByRole('checkbox', { name: /Para viagem/ })).toHaveCount(0);
-          await page.getByRole('button', { name: /Porção E2E/ }).click();
-          await expect(addItemDialog.getByRole('checkbox', { name: /Para viagem/ })).toBeVisible();
-          await expect(page.getByRole('checkbox', { name: /Adicional E2E/ })).toBeVisible();
-          await page.getByRole('button', { name: 'Voltar', exact: true }).click();
           const foodItem = await required('POST', `/api/comandas/${comandaId}/itens`, tenant.ownerCookie, {
             produtoId: tenant.foodId, volumeMl: 1, quantidade: 1, observacao: 'Bem passado',
             opcionais: [{ opcionalId: tenant.optionalId, quantidade: 1 }],
@@ -502,16 +492,11 @@ test.describe('Current operating model — attendant sales parity', () => {
             expect.objectContaining({ sessaoId: postSwitchSession.id, receitaTotal: 15 }),
           ]));
           await attachSession(page, tenant.adminOwnerCookie);
-          await gotoAfterLogin(page, '/dashboard');
-          const filtroCaixa = page.getByRole('button', { name: 'Caixa', exact: true });
-          await expect(filtroCaixa).toBeVisible();
-          const responseCaixa = page.waitForResponse((response) =>
-            response.url().includes('/api/cervejaria/dashboard') && response.url().includes('tipo=caixa'),
-          );
-          await filtroCaixa.click();
-          await responseCaixa;
-          await expect(page.getByRole('heading', { name: 'Turnos de caixa com movimentação' })).toBeVisible();
-          await expect(page.getByRole('link', { name: /Ponto principal/ })).toBeVisible();
+          // TAP-218/219: a tela antiga /dashboard (com o filtro por tipo) saiu; o quadro canônico é /operacao/dashboard.
+          const responseQuadro = page.waitForResponse((response) => response.url().includes('/api/operacao/dashboard'));
+          await gotoAfterLogin(page, '/operacao/dashboard');
+          expect((await responseQuadro).status()).toBe(200);
+          await expect(page.getByRole('tablist', { name: 'Seção do quadro' })).toBeVisible();
         }
 
         const afterFood = await stock(tenant.ownerCookie, tenant.posId, tenant.foodId);
