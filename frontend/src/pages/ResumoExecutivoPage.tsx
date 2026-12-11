@@ -17,7 +17,7 @@ import type { EventoResumoExecutivo } from '../types';
 import { PAYMENT_LABELS } from '../types';
 import { Loading } from '../components/Loading';
 import { VerRankingButton } from '../components/VerRankingButton';
-import { BackToEventosLink } from '../components/BackToEventosLink';
+import { BackLink } from '../components/BackLink';
 import { EmptyState } from '../components/EmptyState';
 import { StatusBadge } from '../components/StatusBadge';
 function formatDuracaoMinutos(min: number): string {
@@ -126,8 +126,8 @@ export function ResumoExecutivoPage() {
       <EmptyState
         title="Resumo disponível apenas para eventos encerrados"
         action={
-          <Link to="/eventos" className="touch-btn-orange touch-btn-sm inline-block">
-            Voltar para Eventos
+          <Link to="/operacao/dashboard" className="touch-btn-orange touch-btn-sm inline-block">
+            Voltar para o quadro
           </Link>
         }
       />
@@ -155,7 +155,7 @@ export function ResumoExecutivoPage() {
   return (
     <div className="space-y-6 pb-6">
       <div>
-        <BackToEventosLink className="mb-3" />
+        <BackLink to="/operacao/dashboard" label="Voltar para o quadro" className="mb-3" />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="page-eyebrow">Resumo executivo</p>
