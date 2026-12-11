@@ -30,7 +30,7 @@ import { emitToEvento } from '../../lib/realtime.js';
 import { assertCaixaAberto, lockCaixaEmTx } from '../../lib/operacao/caixa.js';
 import { bloquearCaixaEvento, obterCaixaAtualEvento } from '../../lib/evento-caixa.js';
 import { estornarVendaAvulsaFechada } from '../../lib/operacao/estorno-venda-avulsa.js';
-import { permissoesIndividuaisAtivas, requirePermissao } from '../../lib/operacao/permissoes.js';
+import { requirePermissao } from '../../lib/operacao/permissoes.js';
 
 const alterarStatusSchema = z.object({
   status: z.enum(['RECEBIDO', 'EM_PREPARO', 'PRONTO', 'ENTREGUE', 'CANCELAMENTO_PENDENTE', 'CANCELADO']),
@@ -122,9 +122,6 @@ export function criarRotasEstacao(estacao: EstacaoPreparo) {
     }
 
     if (status === 'CANCELAMENTO_PENDENTE') {
-      if (!permissoesIndividuaisAtivas() && user.papel !== 'DONO') {
-        return reply.status(403).send({ error: 'Só o dono pode cancelar um pedido' });
-      }
       if (pedido.comanda.status !== 'ABERTA' && !(pedido.comanda.tipo === 'AVULSA' && pedido.comanda.status === 'FECHADA')) {
         return reply.status(409).send({ error: `Esta comanda não pode ser cancelada ${regras.pelaEstacao}` });
       }

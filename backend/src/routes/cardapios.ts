@@ -13,7 +13,7 @@ import { cervejariaUsaCardapio } from '../lib/cardapio-toggle.js';
 import { prisma } from '../lib/prisma.js';
 import { emitToCervejaria } from '../lib/realtime.js';
 import { listOpenEventsUsingCardapio } from '../lib/cardapio-event-sync.js';
-import { requireDonoComPermissoesDesligadas, requirePermissaoOuDono } from '../lib/operacao/permissoes.js';
+import { requirePermissaoOuDono } from '../lib/operacao/permissoes.js';
 
 const itemCardapioSchema = z.object({
   produtoId: z.string().min(1),
@@ -28,7 +28,6 @@ const saveCardapioSchema = z.object({
 
 export async function cardapiosRoutes(app: FastifyInstance) {
   app.addHook('preHandler', app.authenticate);
-  app.addHook('preHandler', requireDonoComPermissoesDesligadas(app));
 
   app.addHook('preHandler', async (request, reply) => {
     const user = getTenantUser(app, request);
