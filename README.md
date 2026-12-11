@@ -64,7 +64,7 @@ O DEV oficial é local. `tapdev.quivercloud.com.br` e o tunnel Cloudflare para D
 
 | Papel | E-mail | Senha |
 |-------|--------|-------|
-| Admin (cadastra cervejarias) | contato@quivercloud.com.br | *(definida no seed)* |
+| Admin (cadastra cervejarias) | contato@quivercloud.com.br | *(variável `SEED_ADMIN_PASSWORD`; sem ela o seed gera uma e mostra uma vez)* |
 | Proprietário | dono@demo.com | 123456 |
 | Atendente | atendente@demo.com | 123456 |
 
