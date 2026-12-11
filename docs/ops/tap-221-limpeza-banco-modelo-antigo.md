@@ -1,5 +1,11 @@
 # TAP-221 — limpeza do banco do modelo antigo (runbook)
 
+> **Situação em 2026-12-11: expand/contract em dois deploys (opção 2 abaixo).** A migration
+> destrutiva saiu da `main` para o código do TAP-221 publicar primeiro, sem DROP. As tabelas
+> continuam no banco e no `schema.prisma`, sem uso no código. A migration volta numa PR
+> própria (commit `2ed2bf0d` da branch `chore/tap-221-limpeza-banco`), publicada só depois do
+> passo 1 (exportação) e com `allow_destructive=true`.
+
 > **Em PRD, rode a exportação com autorização do usuário antes do deploy.** A migration
 > `20261206120000_tap221_remover_tabelas_migracao_pdv` apaga tabelas (é destrutiva). Sem o
 > arquivo exportado e conferido, não publique.
