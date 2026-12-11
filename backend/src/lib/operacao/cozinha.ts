@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { Prisma, StatusPedidoOperacao, ComandaTipo } from '@prisma/client';
+import type { Prisma, StatusPedidoOperacao } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import { emitToCervejaria } from '../realtime.js';
 import { listCategoriasEstabelecimento } from '../portal-categorias.js';
@@ -290,18 +290,6 @@ export function itemBloqueadoPorCancelamentoIntegral(pedido: {
 }, item: { exigePreparo: boolean; cancelamentoPendenteEm?: Date | null; canceladoEm?: Date | null }): boolean {
   return pedidoCanceladoIntegralmente(pedido) || Boolean(item.cancelamentoPendenteEm || item.canceladoEm) ||
     (item.exigePreparo && pedido.status === 'CANCELADO');
-}
-
-/** Itens cancelados não entram no total; demais contam ao ser lançados. */
-export function pedidoContaNaComanda(
-  pedido: {
-    status: StatusPedidoOperacao;
-    itens: Array<{ exigePreparo: boolean; cancelamentoPendenteEm?: Date | null; canceladoEm?: Date | null }>;
-  },
-  _comanda?: { tipo: ComandaTipo },
-): boolean {
-  if (pedidoCanceladoIntegralmente(pedido)) return false;
-  return pedido.itens.some((item) => !item.cancelamentoPendenteEm && !item.canceladoEm);
 }
 
 type PedidoPendenciaPreparo = {

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { tenantPdvActivation } from '../pdv-tenant-activation.js';
 
 /** Normalization only enforces identity; the display name is never rewritten. */
 export function normalizarNomeCategoria(value: string): string {
@@ -11,8 +10,3 @@ export const categoriaPdvInputSchema = z.object({
   nome: z.string().trim().min(1).max(80),
   gamificada: z.boolean().default(false),
 });
-
-/** Disabled by default so legacy requests never query the additive catalog. */
-export function catalogoCategoriasCanonicoAtivo(env: NodeJS.ProcessEnv = process.env): boolean {
-  return tenantPdvActivation(undefined, env) ?? env.PDV_GAMIFIED_CATEGORY_CATALOG === '1';
-}

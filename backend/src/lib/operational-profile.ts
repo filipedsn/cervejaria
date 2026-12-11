@@ -1,7 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma.js';
-import { recordLegacyFallback, type LegacyFallbackRecorder } from './legacy-fallback.js';
-import { readCanonicalPdvOperationalSettingsIfEnabled, type CanonicalPdvOperationalSettings } from './canonical-pdv-operational-config.js';
+import { readCanonicalPdvOperationalSettings, type CanonicalPdvOperationalSettings } from './canonical-pdv-operational-config.js';
 
 export interface OperationalCapabilities {
   cashRegister: boolean;
@@ -16,34 +15,16 @@ export interface OperationalCapabilities {
 
 export type OperationMode = 'CAIXA' | 'EVENTO';
 
+/**
+ * Fatos lidos do banco para montar o perfil. TAP-220: a configuração do PDV
+ * único é a única fonte; ConfiguracaoOperacao/ConfiguracaoOperacional não
+ * decidem mais capacidades.
+ */
 export interface OperationalProfileFacts {
   tenantId: string;
-  legacyOperacao: {
-    enabled: boolean;
-    exclusivo: boolean;
-    controlaEstoque: boolean;
-    temCozinha: boolean;
-    quantidadeMesas?: number;
-  } | null;
+  canonicalPdvSettings: CanonicalPdvOperationalSettings;
   activeTrailers: number;
   activePointsOfSale: number;
-  activePointOfSaleCashRegisterSettings: Array<boolean | null>;
-  operationalEnablement?: {
-    plannedOperationsEnabled: boolean | null;
-    tapsEnabled: boolean | null;
-    inventoryEnabled: boolean | null;
-    kitchenEnabled: boolean | null;
-    kitchenItemsChargeAtLaunch?: boolean | null;
-    allowCloseComandaWithPendingKitchenOrders?: boolean | null;
-    barEnabled?: boolean | null;
-    barItemsChargeAtLaunch?: boolean | null;
-    allowCloseComandaWithPendingBarOrders?: boolean | null;
-    agendaEnabled?: boolean | null;
-    whatsappPedidoProntoEnabled?: boolean | null;
-    whatsappPedidoProntoNaCozinha?: boolean | null;
-    whatsappPedidoProntoNoBar?: boolean | null;
-  } | null;
-  canonicalPdvSettings?: CanonicalPdvOperationalSettings | null;
   activeTaps: number;
   plannedOperationCount: number;
   openPlannedOperationCount: number;
@@ -74,8 +55,8 @@ export interface OperationalProfile {
     exclusivo: boolean | null;
   };
   effectiveSettings: {
-    source: 'LEGACY' | 'CANONICAL_PDV';
-    pointId: string | null;
+    source: 'CANONICAL_PDV';
+    pointId: string;
     tapsEnabled: boolean;
     inventoryEnabled: boolean;
     kitchenEnabled: boolean;
@@ -106,50 +87,22 @@ export type OperationalProfileFactsReader = (
   tenantId: string,
 ) => Promise<OperationalProfileFacts | null>;
 
-/** Pure mapping so legacy configurations can be validated without database I/O. */
-export function deriveOperationalProfile(
-  facts: OperationalProfileFacts,
-  onLegacyFallback: LegacyFallbackRecorder = recordLegacyFallback,
-): OperationalProfile {
-  const operacaoEnabled = facts.legacyOperacao?.enabled === true;
+/** Mapeamento puro da configuração do PDV único para o perfil operacional. */
+export function deriveOperationalProfile(facts: OperationalProfileFacts): OperationalProfile {
   const canonical = facts.canonicalPdvSettings;
-  // The legacy mode flag is only a compatibility selector while the temporary
-  // QA activation is off. Canonical configuration always uses Por Caixa.
-  const plannedOperationsEnabled = facts.operationalEnablement?.plannedOperationsEnabled;
-  if (!canonical && (plannedOperationsEnabled === null || plannedOperationsEnabled === undefined)) onLegacyFallback('operational_config');
-  const operationMode: OperationMode = canonical ? 'CAIXA' : plannedOperationsEnabled === true ? 'EVENTO' : 'CAIXA';
-  const tapsEnabled = canonical?.tapsEnabled ?? facts.operationalEnablement?.tapsEnabled ?? facts.activeTaps > 0;
-  const inventoryEnabled = canonical?.inventoryEnabled ?? facts.operationalEnablement?.inventoryEnabled
-    ?? (operacaoEnabled && facts.legacyOperacao!.controlaEstoque);
-  const kitchenEnabled = canonical?.kitchenEnabled ?? facts.operationalEnablement?.kitchenEnabled
-    ?? (operacaoEnabled && facts.legacyOperacao!.temCozinha);
-  // O Bar nasceu depois do modelo legado: sem escolha persistida, fica desligado.
-  const barEnabled = canonical?.barEnabled ?? facts.operationalEnablement?.barEnabled ?? false;
-  // Agenda already existed for canonical PDVs; unset/null means enabled.
-  const agendaEnabled = canonical?.agendaEnabled ?? facts.operationalEnablement?.agendaEnabled ?? true;
-  // Every active point of sale is cash-capable in CAIXA. Per-unit legacy
-  // toggles are intentionally excluded from this decision.
-  const hasCashRegisterUnit = canonical ? true : operationMode === 'CAIXA' && facts.activePointsOfSale > 0;
-
   return {
     tenantId: facts.tenantId,
-    operationMode,
+    // O PDV único opera sempre Por Caixa; Agenda/ocorrência é contexto, não motor.
+    operationMode: 'CAIXA',
     capabilities: {
-      // The current direct-sale route requires an open SessaoCaixaOperacao.
-      // A POS-capable tenant can therefore operate the cash-register workflow,
-      // while an event-only tenant remains valid without it.
-      cashRegister: hasCashRegisterUnit,
-      inventory: inventoryEnabled,
-      kitchen: kitchenEnabled,
-      bar: barEnabled,
-      agenda: agendaEnabled,
-      // Taps are evidenced by active physical resources, never tenant naming.
-      taps: tapsEnabled,
-      // Today, direct sales are the POS flow and require an active POS unit.
-      cashMode: operationMode === 'CAIXA',
-      // Today, an active Trailer is the prerequisite unit for Evento creation.
-      // Agenda/occurrence remains context; it does not select a second engine.
-      plannedOperations: canonical ? false : operationMode === 'EVENTO',
+      cashRegister: true,
+      inventory: canonical.inventoryEnabled,
+      kitchen: canonical.kitchenEnabled,
+      bar: canonical.barEnabled,
+      agenda: canonical.agendaEnabled,
+      taps: canonical.tapsEnabled,
+      cashMode: true,
+      plannedOperations: false,
     },
     operationalUnits: {
       trailers: facts.activeTrailers,
@@ -162,29 +115,25 @@ export function deriveOperationalProfile(
     },
     legacy: {
       compatibilityOnly: true,
-      operacaoEnabled,
-      exclusivo: operacaoEnabled ? facts.legacyOperacao!.exclusivo : null,
+      operacaoEnabled: false,
+      exclusivo: null,
     },
     effectiveSettings: {
-      source: canonical ? 'CANONICAL_PDV' : 'LEGACY',
-      pointId: canonical?.pointId ?? null,
-      tapsEnabled,
-      inventoryEnabled,
-      kitchenEnabled,
-      kitchenItemsChargeAtLaunch: canonical?.kitchenItemsChargeAtLaunch ?? facts.operationalEnablement?.kitchenItemsChargeAtLaunch ?? false,
-      allowCloseComandaWithPendingKitchenOrders: canonical?.allowCloseComandaWithPendingKitchenOrders ?? facts.operationalEnablement?.allowCloseComandaWithPendingKitchenOrders ?? false,
-      barEnabled,
-      barItemsChargeAtLaunch: canonical?.barItemsChargeAtLaunch ?? facts.operationalEnablement?.barItemsChargeAtLaunch ?? false,
-      allowCloseComandaWithPendingBarOrders: canonical?.allowCloseComandaWithPendingBarOrders ?? facts.operationalEnablement?.allowCloseComandaWithPendingBarOrders ?? false,
-      agendaEnabled,
-      whatsappPedidoProntoEnabled: canonical?.whatsappPedidoProntoEnabled ?? facts.operationalEnablement?.whatsappPedidoProntoEnabled ?? false,
-      whatsappPedidoProntoNaCozinha: canonical?.whatsappPedidoProntoNaCozinha ?? facts.operationalEnablement?.whatsappPedidoProntoNaCozinha ?? false,
-      whatsappPedidoProntoNoBar: canonical?.whatsappPedidoProntoNoBar ?? facts.operationalEnablement?.whatsappPedidoProntoNoBar ?? false,
-      quantidadeMesas: canonical
-        ? canonical.quantidadeMesas ?? 0
-        : facts.legacyOperacao?.enabled
-          ? facts.legacyOperacao.quantidadeMesas ?? 0
-          : 0,
+      source: 'CANONICAL_PDV',
+      pointId: canonical.pointId,
+      tapsEnabled: canonical.tapsEnabled,
+      inventoryEnabled: canonical.inventoryEnabled,
+      kitchenEnabled: canonical.kitchenEnabled,
+      kitchenItemsChargeAtLaunch: canonical.kitchenItemsChargeAtLaunch,
+      allowCloseComandaWithPendingKitchenOrders: canonical.allowCloseComandaWithPendingKitchenOrders,
+      barEnabled: canonical.barEnabled,
+      barItemsChargeAtLaunch: canonical.barItemsChargeAtLaunch,
+      allowCloseComandaWithPendingBarOrders: canonical.allowCloseComandaWithPendingBarOrders,
+      agendaEnabled: canonical.agendaEnabled,
+      whatsappPedidoProntoEnabled: canonical.whatsappPedidoProntoEnabled,
+      whatsappPedidoProntoNaCozinha: canonical.whatsappPedidoProntoNaCozinha,
+      whatsappPedidoProntoNoBar: canonical.whatsappPedidoProntoNoBar,
+      quantidadeMesas: canonical.quantidadeMesas ?? 0,
     },
   };
 }
@@ -212,87 +161,24 @@ function countOpenPlannedOperations(tenantId: string): Promise<number> {
 }
 
 /**
- * Tenant-scoped reads only (counts, never row lists). It intentionally has no
- * mutation delegate, transaction, raw SQL, cache or side effect.
+ * Lê a configuração do PDV único e as contagens do tenant. Só leitura: sem
+ * escrita, transação, SQL cru, cache ou efeito colateral.
  */
 export const readOperationalProfileFacts: OperationalProfileFactsReader = async (tenantId) => {
-  const canonicalPdvSettings = await readCanonicalPdvOperationalSettingsIfEnabled(tenantId);
-  if (canonicalPdvSettings) {
-    const [tenant, openPlannedOperationCount] = await Promise.all([
-      prisma.cervejaria.findUnique({
-        where: { id: tenantId },
-        select: { id: true, ...TENANT_COUNTS_SELECT },
-      }),
-      countOpenPlannedOperations(tenantId),
-    ]);
-    if (!tenant) return null;
-    return {
-      tenantId: tenant.id,
-      legacyOperacao: null,
-      activeTrailers: tenant._count.trailers,
-      activePointsOfSale: tenant._count.pontosVenda,
-      activePointOfSaleCashRegisterSettings: [null],
-      canonicalPdvSettings,
-      operationalEnablement: null,
-      activeTaps: tenant._count.taps,
-      plannedOperationCount: tenant._count.eventos,
-      openPlannedOperationCount,
-      openCashRegisterCount: tenant._count.sessoesCaixaOperacao,
-    };
-  }
-
-  const [tenant, openPlannedOperationCount] = await Promise.all([prisma.cervejaria.findUnique({
-    where: { id: tenantId },
-    select: {
-      id: true,
-      configuracaoOperacao: {
-        select: {
-          ativo: true,
-          exclusivo: true,
-          controlaEstoque: true,
-          temCozinha: true,
-          quantidadeMesas: true,
-        },
-      },
-      configuracaoOperacional: {
-        select: {
-          plannedOperationsEnabled: true,
-          tapsEnabled: true,
-          inventoryEnabled: true,
-          kitchenEnabled: true,
-          kitchenItemsChargeAtLaunch: true,
-          allowCloseComandaWithPendingKitchenOrders: true,
-          barEnabled: true,
-          barItemsChargeAtLaunch: true,
-          allowCloseComandaWithPendingBarOrders: true,
-          agendaEnabled: true,
-          whatsappPedidoProntoEnabled: true,
-          whatsappPedidoProntoNaCozinha: true,
-          whatsappPedidoProntoNoBar: true,
-        },
-      },
-      ...TENANT_COUNTS_SELECT,
-    },
-  }), countOpenPlannedOperations(tenantId)]);
-
+  const [tenant, openPlannedOperationCount] = await Promise.all([
+    prisma.cervejaria.findUnique({
+      where: { id: tenantId },
+      select: { id: true, ...TENANT_COUNTS_SELECT },
+    }),
+    countOpenPlannedOperations(tenantId),
+  ]);
   if (!tenant) return null;
-
-  const legacyOperacao = tenant.configuracaoOperacao?.ativo
-    ? {
-        enabled: true,
-        exclusivo: tenant.configuracaoOperacao.exclusivo,
-        controlaEstoque: tenant.configuracaoOperacao.controlaEstoque,
-        temCozinha: tenant.configuracaoOperacao.temCozinha,
-        quantidadeMesas: tenant.configuracaoOperacao.quantidadeMesas,
-      }
-    : null;
+  const canonicalPdvSettings = await readCanonicalPdvOperationalSettings(tenantId);
   return {
     tenantId: tenant.id,
-    legacyOperacao,
+    canonicalPdvSettings,
     activeTrailers: tenant._count.trailers,
     activePointsOfSale: tenant._count.pontosVenda,
-    activePointOfSaleCashRegisterSettings: Array.from({ length: tenant._count.pontosVenda }, () => null),
-    operationalEnablement: tenant.configuracaoOperacional,
     activeTaps: tenant._count.taps,
     plannedOperationCount: tenant._count.eventos,
     openPlannedOperationCount,

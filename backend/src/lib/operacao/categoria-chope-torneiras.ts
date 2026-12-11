@@ -2,7 +2,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import { CATEGORIA_CHOPE } from '../produto-utils.js';
 import { normalizarNomeCategoria } from './catalogo-categorias.js';
-import { readCanonicalPdvOperationalSettingsIfEnabled } from '../canonical-pdv-operational-config.js';
+import { readCanonicalPdvOperationalSettings } from '../canonical-pdv-operational-config.js';
 
 function isNomeChope(value: string): boolean {
   return value.trim().toLocaleLowerCase('pt-BR') === 'chope';
@@ -17,13 +17,8 @@ export function filtrarCategoriaChopeSeTapsDesligados<T extends string>(
 }
 
 export async function tapsEnabledDaCervejaria(cervejariaId: string): Promise<boolean> {
-  const canonical = await readCanonicalPdvOperationalSettingsIfEnabled(cervejariaId);
-  if (canonical) return canonical.tapsEnabled === true;
-  const legacy = await prisma.configuracaoOperacional.findUnique({
-    where: { cervejariaId },
-    select: { tapsEnabled: true },
-  });
-  return legacy?.tapsEnabled === true;
+  const canonical = await readCanonicalPdvOperationalSettings(cervejariaId);
+  return canonical.tapsEnabled === true;
 }
 
 /**
