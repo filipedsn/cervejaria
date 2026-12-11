@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../prisma.js';
 import type { Prisma } from '@prisma/client';
 import { getAuthUser, type JwtPayload } from '../../types/auth.js';
+import { lerAutoridadeOperacional } from './autoridade-operacional.js';
 
 export const PERMISSOES_OPERACAO = [
   'cash.open',
@@ -58,10 +59,8 @@ export async function usuarioPode(
   db: Pick<Prisma.TransactionClient, 'usuario'> | typeof prisma = prisma,
 ): Promise<boolean> {
   if (!user.cervejariaId) return false;
-  const persisted = await db.usuario.findUnique({
-    where: { id: user.sub },
-    select: { papel: true, cervejariaId: true, permissoesOperacao: true },
-  });
+  // Uma leitura por requisição: a autenticação já trouxe esta linha (TAP-222).
+  const persisted = await lerAutoridadeOperacional(user, db);
   if (!persisted || persisted.cervejariaId !== user.cervejariaId) return false;
   if (persisted.papel === 'DONO') return true;
   return persisted.permissoesOperacao.includes(permissao);
@@ -101,10 +100,7 @@ export function requireDonoAtual(app: FastifyInstance) {
   return async (request: FastifyRequest) => {
     const user = getAuthUser(request);
     if (!user.cervejariaId) negar(app, 'Acesso restrito ao proprietário');
-    const persisted = await prisma.usuario.findUnique({
-      where: { id: user.sub },
-      select: { papel: true, cervejariaId: true },
-    });
+    const persisted = await lerAutoridadeOperacional(user);
     if (persisted?.papel !== 'DONO' || persisted.cervejariaId !== user.cervejariaId) {
       negar(app, 'Acesso restrito ao proprietário da empresa');
     }
