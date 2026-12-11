@@ -44,6 +44,11 @@ export type AlertPollerState = {
   telegramLiveNoticeAt?: string;
   /** Quando cada alerta (regra|alertId) ficou ativo: a mensagem de "normalizado" diz quanto durou. */
   activeSince?: Record<string, string>;
+  /** Batimento externo (dead-man switch): último ping aceito, último erro e o que o suspende agora. */
+  lastDeadmanPingAt?: string;
+  lastDeadmanPingError?: string;
+  lastDeadmanPingErrorAt?: string;
+  deadmanBlockedBy?: string;
 };
 
 const STRING_KEYS = [
@@ -52,6 +57,7 @@ const STRING_KEYS = [
   'lastDeliveryErrorAt', 'lastDeliveryError', 'lastAbandonedAlertId', 'lastAbandonedAt',
   'lastHeartbeatAt', 'lastHeartbeatEnv', 'lastHeartbeatRows', 'lastDigestDate', 'lastDigestAttemptAt',
   'heartbeatStaleNotifiedAt', 'lastTelegramMode', 'telegramLiveNoticeAt',
+  'lastDeadmanPingAt', 'lastDeadmanPingError', 'lastDeadmanPingErrorAt', 'deadmanBlockedBy',
 ] as const;
 
 function stateFilePath(): string {
