@@ -1,6 +1,5 @@
 import type { Prisma, TransacaoTipo } from '@prisma/client';
 import { prisma } from './prisma.js';
-import { csvRow } from './csv.js';
 import { emitAuditEvent } from './audit/emit-audit-event.js';
 import { describeTransacao } from './audit/describe.js';
 import { mergeTransacaoMetadata } from './transacao-payload.js';
@@ -308,40 +307,4 @@ export function formatTransacaoDescricao(tipo: TransacaoTipo, metadata: unknown)
     default:
       return tipo;
   }
-}
-
-export async function listTransacoesEvento(params: {
-  eventoId: string;
-  cervejariaId: string;
-  limit?: number;
-}) {
-  const limit = Math.min(params.limit ?? 200, 500);
-  const rows = await prisma.transacaoLog.findMany({
-    where: { eventoId: params.eventoId, cervejariaId: params.cervejariaId },
-    orderBy: { createdAt: 'desc' },
-    take: limit,
-    include: {
-      usuario: { select: { id: true, nome: true } },
-    },
-  });
-
-  return rows.map((row) => ({
-    id: row.id,
-    tipo: row.tipo,
-    descricao: formatTransacaoDescricao(row.tipo, row.metadata),
-    createdAt: row.createdAt.toISOString(),
-    usuario: row.usuario,
-    comandaId: row.comandaId,
-    metadata: row.metadata,
-  }));
-}
-
-export function transacoesToCsv(
-  rows: Awaited<ReturnType<typeof listTransacoesEvento>>,
-): string {
-  const header = 'data_hora,tipo,descricao,usuario,comanda_id';
-  const lines = rows.map((r) =>
-    csvRow([r.createdAt, r.tipo, r.descricao, r.usuario?.nome ?? '', r.comandaId ?? '']),
-  );
-  return [header, ...lines].join('\n');
 }

@@ -15,7 +15,6 @@ import {
 import { buildCervejariaDashboard } from '../lib/cervejaria-dashboard.js';
 import { parseCervejariaDashboardPeriodo } from '../lib/cervejaria-dashboard-periodo.js';
 import { requirePermissaoOuDono } from '../lib/operacao/permissoes.js';
-import { getOperationalProfile } from '../lib/operational-profile.js';
 import { readOperationalConfig, updateOperationalConfig, updateOperationalConfigSchema } from '../lib/operational-config.js';
 import { syncCategoriaChopeComTorneiras } from '../lib/operacao/categoria-chope-torneiras.js';
 import {
@@ -225,25 +224,20 @@ export async function cervejariaRoutes(app: FastifyInstance) {
   app.get('/configuracao-operacional', { preHandler: [app.requireDono] }, async (request) => {
     const user = getAuthUser(request);
     const configuration = await readOperationalConfig(user.cervejariaId!);
-    const canonical = configuration && 'configurationSource' in configuration && configuration.configurationSource === 'CANONICAL_PDV';
-    const profile = canonical ? null : await getOperationalProfile(user.cervejariaId!);
+    // TAP-220: a configuração vem sempre do PDV único.
     return {
-      // The client must distinguish confirmed LEGACY from a missing or failed
-      // configuration read before showing mode-specific controls.
-      configurationSource: canonical ? 'CANONICAL_PDV' as const : 'LEGACY' as const,
+      configurationSource: configuration.configurationSource,
       configuration,
-      enablements: canonical
-        ? {
-            cashMode: true,
-            cashRegister: true,
-            plannedOperations: false,
-            taps: configuration.tapsEnabled,
-            inventory: configuration.inventoryEnabled,
-            kitchen: configuration.kitchenEnabled,
-            bar: configuration.barEnabled === true,
-            agenda: configuration.agendaEnabled !== false,
-          }
-        : profile?.capabilities ?? { cashMode: false, cashRegister: false, plannedOperations: false, taps: false, inventory: false, kitchen: false, bar: false, agenda: true },
+      enablements: {
+        cashMode: true,
+        cashRegister: true,
+        plannedOperations: false,
+        taps: configuration.tapsEnabled,
+        inventory: configuration.inventoryEnabled,
+        kitchen: configuration.kitchenEnabled,
+        bar: configuration.barEnabled === true,
+        agenda: configuration.agendaEnabled !== false,
+      },
     };
   });
 

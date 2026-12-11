@@ -158,15 +158,6 @@ const CATALOG: Record<string, ActionSpec> = {
   'DELETE /api/operacao/comandas/:id/solicitacao-pagamento': { frase: 'fato', name: 'comanda.cancelar_solicitacao_pagamento' },
   'GET /api/operacao/comandas/:id/espelho-turno': { name: 'comanda.espelho_turno' },
 
-  // Modo evento (legado; escrita bloqueada quando o PDV novo está ativo).
-  'DELETE /api/comandas/:id/itens/:itemId': { frase: 'fato', name: 'comanda_evento.cancelar_item' },
-  'POST /api/comandas/:id/cancelar': { frase: 'fato', name: 'comanda_evento.cancelar', labels: [{ key: 'app.cancelamento.tipo', value: 'comanda' }] },
-  'POST /api/pedidos/:id/recusar': {
-    name: 'pedido_portal.recusar',
-    labels: [{ key: 'app.cancelamento.tipo', value: 'recusa_portal' }, { key: 'app.cancelamento.motivo', from: 'input', path: 'motivo' }],
-    describe: ({ input }) => (get(input, 'motivo') ? `Pedido do portal recusado · motivo: ${String(get(input, 'motivo'))}` : 'Pedido do portal recusado'),
-  },
-
   'GET /api/operacao/produtos': { name: 'produto.listar' },
   'POST /api/operacao/produtos': {
     name: 'produto.criar',

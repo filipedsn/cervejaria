@@ -6,15 +6,12 @@ import {
   CozinhaComPedidosAtivosError,
   ConfirmacaoEstoqueObrigatoriaError,
 } from './operacao/capacidades.js';
-import { emitAuditEvent } from './audit/emit-audit-event.js';
-import { diaOperacional } from './operacao/venda.js';
 import type { Prisma } from '@prisma/client';
 import {
   CanonicalPdvConfigurationError,
-  readCanonicalPdvOperationalSettingsIfEnabled,
+  readCanonicalPdvOperationalSettings,
   type CanonicalPdvOperationalSettings,
 } from './canonical-pdv-operational-config.js';
-import { recalcComandaTotalInTx } from './comanda-service.js';
 import { recalcComandaTotalOperacao } from './operacao/comanda-adapter.js';
 
 export const updateOperationalConfigSchema = z
@@ -80,8 +77,6 @@ type OperationalConfigClient = Pick<Prisma.TransactionClient,
   | 'pedidoOperacao'
   | 'transacaoLog'
   | 'comanda'
-  | 'sessaoCaixaOperacao'
-  | 'evento'
 >;
 export type UpdateOperationalConfigInput = z.infer<typeof updateOperationalConfigSchema>;
 export type OperationalConfigActor = { userId: string; role: 'DONO' | 'ADMIN' };
@@ -90,30 +85,6 @@ export class CanonicalPdvModeChangeUnsupportedError extends CanonicalPdvConfigur
   constructor() {
     super('CANONICAL_PDV_MODE_CHANGE_UNSUPPORTED', 'A operação canônica usa sempre o fluxo Por Caixa; EVENTO permanece como contexto de agenda.');
     this.name = 'CanonicalPdvModeChangeUnsupportedError';
-  }
-}
-
-export class OperationalTableCountRequiresCanonicalPdvError extends Error {
-  statusCode = 400;
-
-  constructor() {
-    super('A quantidade de mesas deve ser atualizada pelo endpoint de configuração do Operacao.');
-    this.name = 'OperationalTableCountRequiresCanonicalPdvError';
-  }
-}
-
-export class OperationalModeTransitionBlockedError extends Error {
-  statusCode = 409;
-  readonly reason: 'OPEN_CASH_REGISTER' | 'ACTIVE_EVENT';
-
-  constructor(reason: 'OPEN_CASH_REGISTER' | 'ACTIVE_EVENT') {
-    super(
-      reason === 'OPEN_CASH_REGISTER'
-        ? 'Feche o caixa antes de mudar para Opera\u00e7\u00f5es / Eventos.'
-        : 'Encerre a opera\u00e7\u00e3o ativa antes de mudar para Por caixa.',
-    );
-    this.name = 'OperationalModeTransitionBlockedError';
-    this.reason = reason;
   }
 }
 
@@ -182,19 +153,9 @@ function chargeAtLaunchChanged(
     || (input.barItemsChargeAtLaunch !== undefined && input.barItemsChargeAtLaunch !== (current?.barItemsChargeAtLaunch ?? false));
 }
 
-export class OperationalSetupModeRequiredError extends Error {
-  statusCode = 400;
-
-  constructor() {
-    super('A configuração inicial LEGACY precisa informar o modo de operação.');
-    this.name = 'OperationalSetupModeRequiredError';
-  }
-}
-
-/** Reads the effective settings; legacy operation parameters are not read in canonical mode. */
+/** Lê a configuração efetiva do PDV único da empresa (TAP-220: não há mais modo antigo). */
 export async function readOperationalConfig(cervejariaId: string, db: OperationalConfigClient = prisma) {
-  const canonical = await readCanonicalPdvOperationalSettingsIfEnabled(cervejariaId, db);
-  if (!canonical) return db.configuracaoOperacional.findUnique({ where: { cervejariaId } });
+  const canonical = await readCanonicalPdvOperationalSettings(cervejariaId, db);
 
   // Setup completion is company onboarding metadata, not an operational parameter.
   const setup = await db.configuracaoOperacional.findUnique({
@@ -230,18 +191,11 @@ function canonicalConfigurationView(canonical: CanonicalPdvOperationalSettings, 
 
 async function recalculateOpenComandasAfterKitchenPricingChange(db: OperationalConfigClient, cervejariaId: string) {
   const openComandas = await db.comanda.findMany({
-    where: {
-      status: 'ABERTA',
-      OR: [
-        { evento: { cervejariaId } },
-        { origem: 'CAIXA', pontoVenda: { cervejariaId } },
-      ],
-    },
-    select: { id: true, origem: true },
+    where: { status: 'ABERTA', origem: 'CAIXA', pontoVenda: { cervejariaId } },
+    select: { id: true },
   });
   for (const comanda of openComandas) {
-    if (comanda.origem === 'CAIXA') await recalcComandaTotalOperacao(db as Prisma.TransactionClient, comanda.id);
-    else await recalcComandaTotalInTx(db as Prisma.TransactionClient, comanda.id);
+    await recalcComandaTotalOperacao(db as Prisma.TransactionClient, comanda.id);
   }
 }
 
@@ -252,126 +206,8 @@ export async function updateOperationalConfig(
   input: UpdateOperationalConfigInput,
   actor?: OperationalConfigActor,
 ) {
-  const canonical = await readCanonicalPdvOperationalSettingsIfEnabled(cervejariaId, db);
-  if (canonical) return updateCanonicalOperationalConfig(db, cervejariaId, input, canonical, actor);
-  if (input.completeInitialSetup === true && input.operationMode === undefined) {
-    throw new OperationalSetupModeRequiredError();
-  }
-  if (input.quantidadeMesas !== undefined) throw new OperationalTableCountRequiresCanonicalPdvError();
-
-  const operationMode = input.operationMode ?? (
-    input.plannedOperationsEnabled === undefined
-      ? undefined
-      : input.plannedOperationsEnabled ? 'EVENTO' : 'CAIXA'
-  );
-  const current = await db.configuracaoOperacional.findUnique({ where: { cervejariaId } });
-  const kitchenItemsChargeAtLaunch = input.kitchenItemsChargeAtLaunch ?? current?.kitchenItemsChargeAtLaunch ?? false;
-  const clearPendingClosePermission = input.kitchenItemsChargeAtLaunch === false || (
-    input.kitchenItemsChargeAtLaunch === true &&
-    current?.kitchenItemsChargeAtLaunch !== true &&
-    current?.allowCloseComandaWithPendingKitchenOrders === true
-  );
-  if (input.allowCloseComandaWithPendingKitchenOrders === true && !kitchenItemsChargeAtLaunch) {
-    throw new PendingKitchenCloseDependencyError();
-  }
-  const currentMode = current?.plannedOperationsEnabled === true ? 'EVENTO' : 'CAIXA';
-  const modeChanged = operationMode !== undefined && operationMode !== currentMode;
-
-  // Serialize mode changes with caixa/evento open/close transactions when the
-  // real Prisma transaction client is available. This closes the basic race
-  // between a mode switch and an opening/activation request.
-  if (modeChanged && '$executeRaw' in db && typeof db.$executeRaw === 'function') {
-    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${cervejariaId}, 0))`;
-  }
-
-  if (modeChanged && operationMode === 'EVENTO' && db.sessaoCaixaOperacao?.findFirst) {
-    const openCash = await db.sessaoCaixaOperacao.findFirst({
-      where: { cervejariaId, status: 'ABERTO' },
-      select: { id: true },
-    });
-    if (openCash) {
-      const blocked = new OperationalModeTransitionBlockedError('OPEN_CASH_REGISTER');
-      emitAuditEvent({
-        action: 'operational_mode_change_blocked',
-        message: blocked.message,
-        outcome: 'failure',
-        entityType: 'ConfiguracaoOperacional',
-        entityId: cervejariaId,
-        metadata: { tenantId: cervejariaId, currentMode, requestedMode: operationMode, reason: blocked.reason },
-      });
-      throw blocked;
-    }
-  }
-
-  if (modeChanged && operationMode === 'CAIXA' && db.evento?.findFirst) {
-    const activeEvent = await db.evento.findFirst({
-      where: { cervejariaId, status: 'ABERTO' },
-      select: { id: true },
-    });
-    if (activeEvent) {
-      const blocked = new OperationalModeTransitionBlockedError('ACTIVE_EVENT');
-      emitAuditEvent({
-        action: 'operational_mode_change_blocked',
-        message: blocked.message,
-        outcome: 'failure',
-        entityType: 'ConfiguracaoOperacional',
-        entityId: cervejariaId,
-        metadata: { tenantId: cervejariaId, currentMode, requestedMode: operationMode, reason: blocked.reason },
-      });
-      throw blocked;
-    }
-  }
-
-  // A new tenant has no persisted choice yet; treat that unset value as the
-  // default disabled state so saving the default does not trigger a warning.
-  const inventoryChanges = input.inventoryEnabled !== undefined && input.inventoryEnabled !== (current?.inventoryEnabled ?? false);
-  const kitchenTurnsOff = input.kitchenEnabled === false && current?.kitchenEnabled !== false;
-  const barTurnsOff = input.barEnabled === false && current?.barEnabled === true;
-
-  if (inventoryChanges && input.confirmacaoEstoque !== true) {
-    throw new ConfirmacaoEstoqueObrigatoriaError();
-  }
-
-  if (kitchenTurnsOff) await assertStationCanTurnOff(db, cervejariaId, 'COZINHA');
-  if (barTurnsOff) await assertStationCanTurnOff(db, cervejariaId, 'BAR');
-  const barData = barCloseSettings(input, current);
-
-  const data = {
-    ...(operationMode !== undefined
-      ? {
-          plannedOperationsEnabled: operationMode === 'EVENTO',
-        }
-      : {}),
-    ...(input.tapsEnabled !== undefined ? { tapsEnabled: input.tapsEnabled } : {}),
-    ...(input.inventoryEnabled !== undefined ? { inventoryEnabled: input.inventoryEnabled } : {}),
-    ...(input.kitchenEnabled !== undefined ? { kitchenEnabled: input.kitchenEnabled } : {}),
-    ...(input.kitchenItemsChargeAtLaunch !== undefined ? { kitchenItemsChargeAtLaunch: input.kitchenItemsChargeAtLaunch } : {}),
-    ...(input.allowCloseComandaWithPendingKitchenOrders !== undefined
-      ? { allowCloseComandaWithPendingKitchenOrders: input.allowCloseComandaWithPendingKitchenOrders }
-      : {}),
-    ...(clearPendingClosePermission
-      ? { allowCloseComandaWithPendingKitchenOrders: false }
-      : {}),
-    ...(input.agendaEnabled !== undefined ? { agendaEnabled: input.agendaEnabled } : {}),
-    ...(input.whatsappPedidoProntoEnabled !== undefined
-      ? { whatsappPedidoProntoEnabled: input.whatsappPedidoProntoEnabled }
-      : {}),
-    ...(input.whatsappPedidoProntoNaCozinha !== undefined
-      ? { whatsappPedidoProntoNaCozinha: input.whatsappPedidoProntoNaCozinha }
-      : {}),
-    ...barData,
-    ...(input.completeInitialSetup === true ? { setupCompletedAt: new Date() } : {}),
-  };
-
-  const updated = await db.configuracaoOperacional.upsert({
-    where: { cervejariaId },
-    create: { cervejariaId, ...data },
-    update: data,
-  });
-  if (chargeAtLaunchChanged(input, current)) {
-    await recalculateOpenComandasAfterKitchenPricingChange(db, cervejariaId);
-  }
-  return updated;
+  const canonical = await readCanonicalPdvOperationalSettings(cervejariaId, db);
+  return updateCanonicalOperationalConfig(db, cervejariaId, input, canonical, actor);
 }
 
 async function updateCanonicalOperationalConfig(
