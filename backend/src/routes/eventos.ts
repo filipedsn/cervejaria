@@ -22,7 +22,7 @@ import {
 import {
   findEventoSessao,
   listTapsComChopeAtual,
-  listTapsMontagemPrevista,
+  listarTapsDoEvento,
   posicionarChopeNoTap,
   removerChopeDoTap,
   ensureMontagemEvento,
@@ -249,15 +249,10 @@ export async function eventosRoutes(app: FastifyInstance) {
     const user = getTenantUser(app, request);
     const { id } = request.params as { id: string };
 
-    const evento = await findEventoSessao(id, user.cervejariaId!);
-    if (!evento) return reply.status(404).send({ error: 'Evento não encontrado' });
-
-    if (evento.status === 'ABERTO') {
-      await ensureMontagemEvento(evento.id, evento.trailerId, user.cervejariaId!);
-      return listTapsComChopeAtual(evento.id, evento.trailerId);
-    }
-
-    return listTapsMontagemPrevista(evento.trailerId);
+    // Só leitura (TAP-217): a montagem dos taps nasce ao abrir o evento, não num GET.
+    const taps = await listarTapsDoEvento(id, user.cervejariaId!);
+    if (!taps) return reply.status(404).send({ error: 'Evento não encontrado' });
+    return taps;
   });
 
   app.put('/:id/taps/:tapId/chope', { preHandler: [requirePermissao(app, 'taps.operate')] }, async (request, reply) => {
