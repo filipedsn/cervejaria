@@ -3342,6 +3342,14 @@ button[title="Excluir"].icon-btn-danger {
   margin-top: 1.45rem;
 }
 
+/* TAP-212: aviso no lugar do campo Nome quando o telefone já tem cadastro. */
+.portal-login-hint {
+  margin-top: 1.45rem;
+  color: #cbd5e1;
+  font-size: clamp(1rem, 1.5vw, 1.15rem);
+  font-weight: 600;
+}
+
 .portal-login-field > span,
 .portal-login-field label {
   display: flex;
