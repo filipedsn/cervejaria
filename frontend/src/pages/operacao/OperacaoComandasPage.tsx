@@ -26,6 +26,7 @@ import { atendimentoBalcaoDaComanda, limparAtendimentosJaServidos } from '../../
 import { useComandasAtendimentoAlarme } from '../../hooks/useComandasAtendimentoAlarme';
 import {
   estacaoDoPedido,
+  faltaPagarComanda,
   mesasOperacionais,
   ordenarComandasAbertasOperacao,
   ordenarComandasParaOperacao,
@@ -207,7 +208,8 @@ export function OperacaoComandasPage() {
       comandasFechadas: contas.length,
       vendasAvulsas: avulsas.length,
       receitaAvulsa: avulsas.reduce((soma, c) => soma + c.total, 0),
-      valorAberto: abertasTurno.reduce((soma, c) => soma + c.total, 0),
+      // TAP-232: o que já foi pago escolhendo itens já está no caixa; aberto é só o que falta.
+      valorAberto: abertasTurno.reduce((soma, c) => soma + faltaPagarComanda(c), 0),
       valorFechado: contas.reduce((soma, c) => soma + c.total, 0),
     };
   }, [caixaAberto, abertasTurno, fechadasTurno]);
@@ -235,7 +237,8 @@ export function OperacaoComandasPage() {
   });
 
   const totalGrupo = useMemo(
-    () => selectedComandas.reduce((sum, c) => sum + c.total, 0),
+    // TAP-232: o servidor cobra no grupo só o que falta de cada comanda.
+    () => selectedComandas.reduce((sum, c) => sum + faltaPagarComanda(c), 0),
     [selectedComandas],
   );
 

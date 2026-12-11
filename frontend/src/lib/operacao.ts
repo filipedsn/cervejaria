@@ -186,6 +186,8 @@ export interface ItemPedido {
   quantidade: number;
   volumeMl: number;
   subtotal: number;
+  /** TAP-232: unidades já pagas com a comanda aberta (pagamento parcial por itens). */
+  quantidadePaga?: number;
   exigePreparo: boolean;
   /** Estação do preparo; ausente em respostas antigas = Cozinha. */
   estacaoPreparo?: EstacaoPreparo;
@@ -290,6 +292,10 @@ export interface ComandaOperacao {
   desconto: number;
   total: number;
   valorEmAberto: number;
+  /** TAP-232: já pago escolhendo itens com a comanda aberta. */
+  pago?: number;
+  /** TAP-232: o que o fechamento ainda cobra (total menos o pago). */
+  falta?: number;
   solicitacaoPagamentoEm?: string | null;
   cliente: { id: string; nome: string; telefone: string | null; email?: string | null } | null;
   pedidos: PedidoOperacao[];
@@ -1253,4 +1259,51 @@ export interface OperacaoDashboardProdutoDetalhe {
       registradoPorNome?: string | null;
     }>;
   }>;
+}
+
+/** TAP-232: o que falta pagar na comanda (respostas antigas sem `falta` = total). */
+export function faltaPagarComanda(comanda: Pick<ComandaOperacao, 'total' | 'falta'>): number {
+  return comanda.falta ?? comanda.total;
+}
+
+export interface ItemPagavel {
+  id: string;
+  nome: string;
+  precoUnit: number;
+  /** Unidades que ainda não foram pagas. */
+  disponivel: number;
+  quantidadePaga: number;
+}
+
+/**
+ * TAP-232: itens que podem ser pagos com a comanda aberta — os que já entraram na
+ * conta (entregues ou cobrados ao lançar), ativos e com unidade ainda não paga.
+ * O servidor confere de novo; isto só monta a lista da tela.
+ */
+export function itensPagaveisDaComanda(
+  comanda: Pick<ComandaOperacao, 'pedidos'>,
+  cobrancaAoLancar: boolean | CobrancaAoLancar = false,
+): ItemPagavel[] {
+  return comanda.pedidos
+    .filter((pedido) => pedido.status !== 'CANCELADO' && pedido.status !== 'CANCELAMENTO_PENDENTE')
+    .flatMap((pedido) => pedido.itens
+      .filter((item) => !item.cancelamentoPendenteEm && !item.canceladoEm)
+      .filter((item) => pedido.status === 'ENTREGUE' || itemCobradoAoLancar(item, cobrancaAoLancar))
+      .map((item) => ({
+        id: item.id,
+        nome: item.nome,
+        precoUnit: item.precoUnit,
+        quantidadePaga: item.quantidadePaga ?? 0,
+        disponivel: item.quantidade - (item.quantidadePaga ?? 0),
+      })))
+    .filter((item) => item.disponivel > 0 && item.precoUnit > 0);
+}
+
+/** Valor da seleção de itens a pagar, somado em centavos. */
+export function valorSelecaoPagamento(
+  selecao: Record<string, number>,
+  itens: Array<Pick<ItemPagavel, 'id' | 'precoUnit'>>,
+): number {
+  const centavos = itens.reduce((soma, item) => soma + Math.round(item.precoUnit * 100) * (selecao[item.id] ?? 0), 0);
+  return centavos / 100;
 }

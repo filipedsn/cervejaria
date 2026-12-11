@@ -3,7 +3,7 @@ import { recalculateClienteStats } from './cliente-stats.js';
 import { registrarTransacao } from './transacao-log.js';
 import { recordComandaFechada } from './business-metrics.js';
 import { toNumber } from './utils.js';
-import { centavos } from './dinheiro.js';
+import { centavos, reais } from './dinheiro.js';
 import { DomainError } from './domain-error.js';
 import { lockComandaItemsInTx } from './comanda-service.js';
 import { normalizePhone } from './phone.js';
@@ -159,6 +159,10 @@ export async function fecharComandaComPagamentos(
   }
 
   const total = toNumber(comandaAtual.total);
+  // TAP-232: com a comanda aberta só existem pagamentos parciais (itens pagos por quem saiu antes).
+  // O fechamento cobra o que falta; o total da comanda continua sendo a venda inteira.
+  const pagoAntesCentavos = comandaAtual.pagamentos.reduce((soma, pagamento) => soma + centavos(pagamento.valor), 0);
+  const devido = reais(Math.max(0, centavos(total) - pagoAntesCentavos));
   const desconto = toNumber(comandaAtual.desconto ?? 0);
   const origem = params.origem ?? comandaAtual.origem;
   const linhasPagamento = params.pagamentosDetalhados ?? pagamentos;
@@ -182,8 +186,8 @@ export async function fecharComandaComPagamentos(
       throw new DomainError('CONTA_PENDENTE_INVALIDA', 400, 'Conta pendente exige cliente cadastrado com telefone válido e nenhum pagamento no fechamento');
     }
   } else {
-    assertPagamentosParaTotal(total, linhasPagamento);
-    assertValorPagamentosParaTotal(total, linhasPagamento);
+    assertPagamentosParaTotal(devido, linhasPagamento);
+    assertValorPagamentosParaTotal(devido, linhasPagamento);
   }
 
   const fechou = await tx.comanda.updateMany({
@@ -219,7 +223,7 @@ export async function fecharComandaComPagamentos(
       data: {
         comandaId: comandaAtual.id,
         clienteId: comandaAtual.clienteId!,
-        valorOriginal: total,
+        valorOriginal: devido,
         criadoPorId: params.usuarioId,
       },
     });
@@ -229,6 +233,7 @@ export async function fecharComandaComPagamentos(
     total,
     pagamentos: linhasPagamento,
     ...(params.deixarPendente ? { contaPendente: true } : {}),
+    ...(pagoAntesCentavos > 0 ? { pagoAntes: reais(pagoAntesCentavos) } : {}),
   };
   if (desconto > 0) metadata.desconto = desconto;
   if (params.grupoPagamentoId) {

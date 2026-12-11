@@ -15,7 +15,8 @@ import {
   type EstacaoPreparo,
 } from './estacao-preparo.js';
 import { EstoqueInvalidoError, baixarEstoqueItemPedido, estornarEstoqueItemPedido } from './estoque.js';
-import { centavos, reais, resumoComanda, subtotalComandaEmCentavos } from './venda.js';
+import { centavos, quantidadePagaDoItem, reais, resumoComanda, subtotalComandaEmCentavos } from './venda.js';
+import { assertNaoMexeNoQueFoiPago } from './pagamento-parcial.js';
 import {
   INCLUDE_COMANDA_OPERACAO,
   recalcComandaTotalOperacao,
@@ -40,13 +41,15 @@ export function resolverQuantidadeCancelamento(quantidadeAtual: number, solicita
 
 async function ajustarDescontoSeNecessario(tx: Prisma.TransactionClient, comanda: ComandaCompleta, cervejariaId: string) {
   const canonical = await readCanonicalPdvOperationalSettings(cervejariaId, tx);
-  const subtotalEmCents = subtotalComandaEmCentavos(comanda, cobrancaAoLancarDasConfiguracoes(canonical));
+  // TAP-232: o desconto não pode cobrir o que já foi pago com a comanda aberta.
+  const pagoEmCents = comanda.pagamentos.reduce((soma, pagamento) => soma + centavos(pagamento.valor), 0);
+  const limiteEmCents = Math.max(0, subtotalComandaEmCentavos(comanda, cobrancaAoLancarDasConfiguracoes(canonical)) - pagoEmCents);
   const descontoEmCents = centavos(toNumber(comanda.desconto ?? 0));
-  if (descontoEmCents <= subtotalEmCents) return;
+  if (descontoEmCents <= limiteEmCents) return;
 
   await tx.comanda.update({
     where: { id: comanda.id },
-    data: { desconto: reais(subtotalEmCents) },
+    data: { desconto: reais(limiteEmCents) },
   });
 }
 
@@ -80,6 +83,7 @@ async function carregarItem(
     include: {
       produto: true,
       opcionais: { include: { opcionalCatalogo: { select: { produtoEstoqueId: true } } } },
+      pagamentosParciais: { select: { quantidade: true } },
       pedidoCozinha: {
         include: {
           comanda: { include: INCLUDE_COMANDA_OPERACAO },
@@ -192,6 +196,12 @@ export async function removeItemFromComandaOperacao(params: {
     if (quantidadeCancelada == null) {
       throw Object.assign(new Error('Quantidade inválida para cancelamento'), { statusCode: 400 });
     }
+    assertNaoMexeNoQueFoiPago({
+      nome: itemAtual.nome ?? itemAtual.produto?.nome ?? 'Item',
+      quantidadeAtual: itemAtual.quantidade,
+      quantidadePaga: quantidadePagaDoItem(itemAtual),
+      quantidadeQueSai: quantidadeCancelada,
+    });
 
     if (itemAtual.produto) {
       await estornarEstoqueItemPedido(tx, {
@@ -338,14 +348,18 @@ async function cancelarItemEntregueOperacao(
     if (itemBloqueadoPorCancelamentoIntegral(item.pedidoCozinha, item) || item.cancelamentoPendenteEm || item.canceladoEm) {
       throw Object.assign(new Error('Este item já foi cancelado ou está em cancelamento'), { statusCode: 409 });
     }
-    if (item.pedidoCozinha.comanda.pagamentos.length > 0 || await tx.pagamento.count({ where: { comandaId: params.comandaId } }) > 0) {
-      throw Object.assign(new Error('Esta comanda possui pagamentos. Use o fluxo próprio de correção ou estorno.'), { statusCode: 409 });
-    }
     if (item.quantidade !== params.quantidadeEsperada) {
       throw Object.assign(new Error('A quantidade disponível mudou em outra sessão. Atualize a comanda e tente novamente.'), { statusCode: 409 });
     }
     const quantidade = resolverQuantidadeCancelamento(item.quantidade, params.quantidade);
     if (quantidade == null) throw Object.assign(new Error('Quantidade inválida para cancelamento'), { statusCode: 400 });
+    // TAP-232: com pagamento parcial a comanda tem pagamentos e segue aberta; só o que foi pago fica travado.
+    assertNaoMexeNoQueFoiPago({
+      nome: item.nome ?? item.produto?.nome ?? 'Item',
+      quantidadeAtual: item.quantidade,
+      quantidadePaga: quantidadePagaDoItem(item),
+      quantidadeQueSai: quantidade,
+    });
 
     const pedidoId = item.pedidoCozinhaId!;
     let estoqueEstornado = false;
@@ -579,6 +593,14 @@ export async function updateItemQuantidadeComandaOperacao(params: {
       }
 
       const deltaAtual = params.quantidade - itemAtual.quantidade;
+      if (deltaAtual < 0) {
+        assertNaoMexeNoQueFoiPago({
+          nome: itemAtual.nome ?? itemAtual.produto?.nome ?? 'Item',
+          quantidadeAtual: itemAtual.quantidade,
+          quantidadePaga: quantidadePagaDoItem(itemAtual),
+          quantidadeQueSai: -deltaAtual,
+        });
+      }
       if (deltaAtual < 0 && !(await usuarioPode(params.user, 'command.item.cancel', tx))) {
         throw Object.assign(new Error('Você não tem permissão para cancelar itens'), { statusCode: 403 });
       }
