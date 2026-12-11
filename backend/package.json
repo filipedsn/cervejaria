@@ -11,6 +11,7 @@
     "postinstall": "prisma generate",
     "build": "tsc",
     "build:deploy": "tsc --noCheck",
+    "lint": "eslint .",
     "start": "node --import ./scripts/otel-resource-policy.mjs --import @elastic/opentelemetry-node dist/index.js",
     "db:migrate": "node scripts/run-with-env.mjs development npx prisma migrate dev",
     "db:migrate:prod": "node scripts/run-with-env.mjs production npx prisma migrate deploy",
@@ -85,11 +86,13 @@
     "@types/node": "^22.13.10",
     "@types/nodemailer": "^8.0.2",
     "@types/web-push": "^3.6.4",
+    "eslint": "^10.16.0",
     "fast-check": "^3.23.2",
     "prisma": "^6.5.0",
     "socket.io-client": "^4.8.4",
     "tsx": "^4.19.3",
-    "typescript": "^5.8.2"
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.74.0"
   },
   "overrides": {
     "@prisma/config": {
