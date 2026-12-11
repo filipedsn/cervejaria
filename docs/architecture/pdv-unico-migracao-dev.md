@@ -696,6 +696,8 @@ For CIA Marítima and Churrasquinho separately, sign in with a QA-created creden
 
 **Current status:** no shared DEV or PROD connection/write, no metadata access, no real cutover, and no legacy removal. Authenticated migrated-tenant flows, all-tenant global preflight, and apply-core QA are blockers. TAP-76 stays In Progress.
 
+> **Removido em TAP-221 (2026-12-06):** os scripts da migração PDV (`backend/scripts/pdv-unico-*`, `run-pdv-unico-*`, `run-pdv-gamified-category-qa.mjs`, `run-isolated-qa*.mjs` e afins), os comandos npm `qa:pdv-*` que dependiam deles, `plan:pdv-dev-cutover`, `inventory:pdv-dev:readonly`, `test:pdv-inventory-summary` e as tabelas `PdvMigrationRun`/`PdvMigrationBatch`/`PdvMigrationMap`, `PdvCategoriaTransformacao*` e `ProdutoMigracaoMapa` citados aqui não existem mais. O texto abaixo é registro histórico. Exportação e volta: [runbook do TAP-221](../ops/tap-221-limpeza-banco-modelo-antigo.md).
+
 ## Classificação do bloqueio operacional focado (2026-10-08)
 
 A revisão certificada é `0a237d39d248a064a572a40173087bdc5db1793d` (tree `7396c0a9cf6aa025b80b9b1876181764d5a73714`). A comanda histórica `cmuqaoyta0007hvdg3q4v7hkj`, do Churrasquinho do Thiago, já consta na foto aprovada e permaneceu `ABERTA`, tipo `APELIDO`, origem `CAIXA`, dia operacional `2026-10-01`, criada em `2026-10-02T01:39:21.790Z`. Total R$ 0,00; sem pagamentos, itens ou contas a receber; saldo R$ 0,00. PDV `cmsry9xry0004hvlge0wgboza`; cliente `cmumnla0z0014hv18nth4smgx`; sem usuário de abertura, evento, ocorrência, sessão operacional ou fechamento. O registro foi preservado.
