@@ -44,6 +44,14 @@ const fraseTorneira = (verbo: string) => ({ output, input }: Objects) => {
   return `Torneira${typeof numero === 'number' ? ` ${numero}` : ''} ${verbo}${typeof chope === 'string' && chope ? ` com ${chope}` : ''}`;
 };
 
+/** "Cliente anonimizado; 3 venda(s) mantida(s)". Só números: nome e telefone nunca entram. */
+const fraseAnonimizacao = ({ output }: Objects) => {
+  const resultado = get(output, 'anonimizacao');
+  if (get(resultado, 'jaAnonimizado') === true) return 'Cliente já estava anonimizado (nada mudou)';
+  const vendas = get(resultado, 'comandasMantidas');
+  return typeof vendas === 'number' ? `Cliente anonimizado; ${vendas} venda(s) mantida(s)` : 'Cliente anonimizado';
+};
+
 const ativo = (objects: Objects, objeto: string) => {
   const valor = get(objects.input, 'ativo');
   const nome = nomeDoObjeto(objects);
@@ -51,8 +59,8 @@ const ativo = (objects: Objects, objeto: string) => {
   return `${objeto} ${verbo}${nome ? `: ${nome}` : ''}`;
 };
 
-/** Cardápios e catálogo de produtos: mesmas ações no PDV (/api/operacao) e no modo evento (/api). */
-function catalogoSpecs(base: string): Record<string, ActionSpec> {
+/** Cardápios do PDV (/api/operacao). */
+function cardapioSpecs(base: string): Record<string, ActionSpec> {
   return {
     [`GET ${base}/cardapios`]: { name: 'cardapio.listar' },
     [`GET ${base}/cardapios/catalogo`]: { name: 'cardapio.consultar_catalogo' },
@@ -61,7 +69,12 @@ function catalogoSpecs(base: string): Record<string, ActionSpec> {
     [`PUT ${base}/cardapios/:id`]: { name: 'cardapio.alterar', describe: nomeado('Cardápio alterado') },
     [`PATCH ${base}/cardapios/:id/ativo`]: { name: 'cardapio.ativar_desativar', describe: (o) => ativo(o, 'Cardápio') },
     [`DELETE ${base}/cardapios/:id`]: { name: 'cardapio.excluir', describe: fixo('Cardápio excluído') },
+  };
+}
 
+/** Opcionais dos produtos: mesmas ações no PDV (/api/operacao) e no cadastro de produtos (/api). */
+function opcionalSpecs(base: string): Record<string, ActionSpec> {
+  return {
     [`GET ${base}/produtos/opcionais`]: { name: 'opcional.listar' },
     [`POST ${base}/produtos/opcionais`]: { name: 'opcional.criar', entities: [out('opcional', 'id')], describe: nomeado('Opcional criado') },
     [`PUT ${base}/produtos/opcionais/:id`]: { name: 'opcional.alterar', describe: nomeado('Opcional alterado') },
@@ -90,10 +103,6 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
     name: 'venda_avulsa.registrar',
     entities: [out('comanda', 'id'), out('pedido', 'pedidos[].id'), inp('ponto_venda', 'pontoVendaId'), inp('cliente', 'clienteId')],
   },
-  'POST /api/vendas-avulsas': { frase: 'fato',
-    name: 'venda_avulsa.registrar_evento',
-    entities: [out('comanda', 'id'), inp('evento', 'eventoId'), inp('cliente', 'clienteId')],
-  },
 
   // Agenda operacional (turnos/eventos recorrentes).
   'GET /api/operacao/agenda/ocorrencias': { name: 'agenda.listar_ocorrencias' },
@@ -119,6 +128,8 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
   'PATCH /api/clientes/:id': { name: 'cliente.alterar', describe: nomeado('Cliente alterado', 'cliente') },
   'POST /api/clientes/:id/unir': { name: 'cliente.unir', entities: [inp('cliente', 'fonteId')], describe: nomeado('Cadastro duplicado unido ao cliente', 'cliente') },
   'DELETE /api/clientes/:id': { name: 'cliente.excluir', describe: fixo('Cliente excluído') },
+  // LGPD (TAP-227): a frase nunca leva o nome nem o telefone (nem o antigo, nem o novo).
+  'POST /api/clientes/:id/anonimizar': { name: 'cliente.anonimizar', describe: fraseAnonimizacao },
 
   // Equipe.
   'GET /api/usuarios': { name: 'equipe.listar' },
@@ -155,8 +166,9 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
   'PUT /api/cervejaria/configuracao-portal-alerta-balcao': { name: 'configuracao.alterar_alerta_balcao', describe: fixo('Alerta de balcão do portal alterado') },
 
   // Catálogo: cardápios, opcionais e produtos (PDV e modo evento).
-  ...catalogoSpecs('/api/operacao'),
-  ...catalogoSpecs('/api'),
+  ...cardapioSpecs('/api/operacao'),
+  ...opcionalSpecs('/api/operacao'),
+  ...opcionalSpecs('/api'),
   'PUT /api/operacao/produtos/categorias/:id': { name: 'produto.alterar_categoria', describe: nomeado('Categoria alterada') },
   'DELETE /api/operacao/produtos/categorias/:id': { name: 'produto.excluir_categoria', describe: fixo('Categoria excluída') },
   'PUT /api/operacao/produtos/categorias/ordem': { name: 'produto.ordenar_categorias', describe: fixo('Ordem das categorias alterada') },
@@ -173,28 +185,7 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
   'PUT /api/produtos/categorias-comanda/ordem': { name: 'produto.ordenar_categorias', describe: fixo('Ordem das categorias alterada') },
 
   // Eventos (modo evento).
-  'GET /api/eventos': { name: 'evento.listar' },
-  'GET /api/eventos/ativos': { name: 'evento.listar_ativos' },
-  'GET /api/eventos/ativo': { name: 'evento.consultar_ativo' },
-  'GET /api/eventos/:id': { name: 'evento.consultar' },
-  'GET /api/eventos/:id/dashboard': { name: 'evento.consultar_dashboard' },
   'GET /api/eventos/:id/resumo-executivo': { name: 'evento.consultar_resumo' },
-  'GET /api/eventos/:id/transacoes': { name: 'evento.listar_transacoes' },
-  'GET /api/eventos/:id/transacoes/csv': { name: 'evento.exportar_transacoes' },
-  'GET /api/eventos/:id/taps': { name: 'evento.listar_taps' },
-  'PUT /api/eventos/:id/taps/:tapId/chope': { name: 'evento.trocar_chope', describe: fixo('Chope do tap trocado') },
-  'DELETE /api/eventos/:id/taps/:tapId/chope': { name: 'evento.remover_chope', describe: fixo('Chope do tap removido') },
-  'PATCH /api/eventos/:id/taps/:tapId/ativo': { name: 'evento.ativar_tap', describe: (o) => ativo(o, 'Tap') },
-  'GET /api/eventos/:id/cardapio': { name: 'evento.consultar_cardapio' },
-  'PUT /api/eventos/:id/cardapio': { name: 'evento.alterar_cardapio', describe: fixo('Cardápio do evento alterado') },
-  'POST /api/eventos': { name: 'evento.criar', entities: [out('evento', 'id')], describe: nomeado('Evento criado') },
-  'PATCH /api/eventos/:id': { name: 'evento.alterar', describe: nomeado('Evento alterado') },
-  'POST /api/eventos/:id/iniciar': { name: 'evento.iniciar', describe: nomeado('Evento iniciado') },
-  'PATCH /api/eventos/:id/fechar': { name: 'evento.fechar', describe: nomeado('Evento encerrado') },
-  'PATCH /api/eventos/:id/reabrir': { name: 'evento.reabrir', describe: nomeado('Evento reaberto') },
-  'POST /api/eventos/:id/cancelar-agendamento': { name: 'evento.cancelar_agendamento', describe: nomeado('Agendamento do evento cancelado') },
-  'POST /api/eventos/:id/reverter-para-agendado': { name: 'evento.reverter_para_agendado', describe: nomeado('Evento voltou para agendado') },
-  'DELETE /api/eventos/:id': { name: 'evento.excluir', describe: fixo('Evento excluído') },
 
   // Portal do cliente (QR code no PDV): o cliente é o autor; a comanda liga ao caixa do balcão.
   'GET /api/public/cervejarias/:slug/info': { name: 'portal.consultar_empresa' },
@@ -213,33 +204,7 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
     name: 'portal.solicitar_pagamento',
     describe: ({ output }) => (get(output, 'pendente') === true ? 'Cliente pediu a conta pelo portal' : undefined),
   },
-  // Portal do modo evento (trailers).
-  'GET /api/public/cervejarias/:slug/trailers/:trailerId/info': { name: 'portal_evento.consultar_trailer' },
-  'GET /api/public/cervejarias/:slug/trailers/:trailerId/cliente-por-telefone': { name: 'portal_evento.identificar_cliente' },
-  'POST /api/public/cervejarias/:slug/trailers/:trailerId/sessao': { name: 'portal_evento.entrar', describe: fixo('Cliente entrou no portal do evento') },
-  'POST /api/public/cliente/logout': { name: 'portal.sair', describe: fixo('Cliente saiu do portal') },
-  'GET /api/public/cliente/comanda': { name: 'portal_evento.consultar_comanda' },
-  'GET /api/public/cliente/cardapio': { name: 'portal_evento.consultar_cardapio' },
-  'GET /api/public/cliente/pedidos': { name: 'portal_evento.listar_pedidos' },
-  'POST /api/public/cliente/pedidos': { frase: 'fato', name: 'portal_evento.fazer_pedido', entities: [out('pedido_cliente', 'id')] },
-  'POST /api/public/cliente/pedidos/:id/cancelar': {
-    name: 'portal_evento.cancelar_pedido',
-    labels: [{ key: 'app.cancelamento.tipo', value: 'cancelado_pelo_cliente' }],
-    describe: fixo('Cliente cancelou o pedido pelo portal'),
-  },
   'GET /api/public/dev/app-origin': { name: 'sistema.consultar_origem_app' },
-
-  // Modo evento: comandas, pedidos do portal e pagamento (legado).
-  'POST /api/comandas': { frase: 'fato', name: 'comanda_evento.abrir', entities: [out('comanda', 'id')] },
-  'GET /api/comandas/evento/:eventoId': { name: 'comanda_evento.listar' },
-  'GET /api/comandas/:id': { name: 'comanda_evento.consultar' },
-  'POST /api/comandas/:id/itens': { frase: 'fato', name: 'comanda_evento.lancar_itens' },
-  'POST /api/comandas/:id/itens/lancar': { frase: 'fato', name: 'comanda_evento.lancar_itens_lote' },
-  'PATCH /api/comandas/:id/desconto': { frase: 'fato', name: 'comanda_evento.aplicar_desconto' },
-  'POST /api/pagamentos/comandas/:id/fechar': { frase: 'fato', name: 'comanda_evento.fechar' },
-  'POST /api/pagamentos/fechar-grupo': { frase: 'fato', name: 'comanda_evento.fechar_grupo' },
-  'GET /api/pedidos/eventos/:eventoId/pedidos': { name: 'pedido_portal.listar' },
-  'POST /api/pedidos/:id/confirmar': { name: 'pedido_portal.confirmar', entities: [out('comanda', 'comandaId')], describe: fixo('Pedido do portal confirmado pela equipe') },
 
   // Torneiras e trailers.
   'GET /api/taps': { name: 'tap.listar' },
@@ -249,14 +214,8 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
   'PATCH /api/taps/:id/ativo': { name: 'tap.ativar_desativar', describe: (o) => ativo(o, 'Torneira') },
   'GET /api/operacao/caixa/taps': { name: 'caixa.listar_taps' },
   'GET /api/trailers': { name: 'trailer.listar' },
-  'GET /api/trailers/operacional': { name: 'trailer.listar_operacao' },
-  'POST /api/trailers': { name: 'trailer.criar', entities: [out('trailer', 'id')], describe: nomeado('Trailer cadastrado') },
-  'PUT /api/trailers/:id': { name: 'trailer.alterar', describe: nomeado('Trailer alterado') },
-  'DELETE /api/trailers/:id': { name: 'trailer.excluir', describe: fixo('Trailer excluído') },
-  'PATCH /api/trailers/:id/ativo': { name: 'trailer.ativar_desativar', describe: (o) => ativo(o, 'Trailer') },
 
   // Relatórios, rankings e consultas de apoio.
-  'GET /api/relatorios/evento/:eventoId': { name: 'relatorio.consultar_evento' },
   'GET /api/relatorios/evento/:eventoId/csv': { name: 'relatorio.exportar_evento' },
   'GET /api/ranking/pdv/:pontoVendaId': { name: 'ranking.consultar_pdv' },
   'GET /api/ranking/pdv/:pontoVendaId/periodo': { name: 'ranking.consultar_pdv_periodo' },
@@ -292,13 +251,4 @@ export const AREA_CATALOG: Record<string, ActionSpec> = {
   'GET /api/admin/settings/backups/:filename': { name: 'admin.baixar_backup' },
 
   // Caixa e contas pendentes do evento (frases das transações do caixa do evento).
-  'GET /api/eventos/:eventoId/caixa': { name: 'evento_caixa.consultar' },
-  'POST /api/eventos/:eventoId/caixa/abrir': { frase: 'fato', name: 'evento_caixa.abrir' },
-  'POST /api/eventos/:eventoId/caixa/movimentos': { frase: 'fato', name: 'evento_caixa.registrar_movimento' },
-  'POST /api/eventos/:eventoId/caixa/fechar': { frase: 'fato', name: 'evento_caixa.fechar' },
-  'GET /api/eventos/:eventoId/contas-pendentes': { name: 'evento_conta_pendente.listar' },
-  'POST /api/eventos/:eventoId/contas-pendentes/:contaId/pagamentos': { frase: 'fato',
-    name: 'evento_conta_pendente.receber',
-    entities: [out('comanda', 'conta.comanda.id'), out('cliente', 'conta.cliente.id')],
-  },
 };

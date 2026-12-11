@@ -27,7 +27,6 @@ import {
   recalcComandaTotalOperacao,
 } from '../../lib/operacao/comanda-adapter.js';
 import { assertPodeDarDescontoOperacao, DescontoInvalidoError } from '../../lib/operacao/desconto.js';
-import { cashOccurrenceContextEnabled } from '../../lib/operacao/contexto-ocorrencia.js';
 import { requirePermissao } from '../../lib/operacao/permissoes.js';
 import { addActionFact } from '../../lib/functional/action-scope.js';
 import {
@@ -86,7 +85,6 @@ export async function vendasOperacaoRoutes(app: FastifyInstance) {
     let chave: string | undefined;
     try {
       const { temCozinha, temBar, controlaEstoque, tapsEnabled } = request.operacao;
-      const canonicalPdv = request.operacao.effectiveSettings.source === 'CANONICAL_PDV';
       const user = getAuthUser(request);
       const body = vendaAvulsaSchema.parse(request.body);
       chave = body.idempotencyKey;
@@ -141,8 +139,8 @@ export async function vendasOperacaoRoutes(app: FastifyInstance) {
           data: {
             origem: 'CAIXA',
             pontoVendaId: body.pontoVendaId,
-            ...(canonicalPdv ? { sessaoCaixaRealizacaoId: sessao.id } : {}),
-            ...(cashOccurrenceContextEnabled() ? { ocorrenciaId: sessao.ocorrenciaId ?? null } : {}),
+            sessaoCaixaRealizacaoId: sessao.id,
+            ocorrenciaId: sessao.ocorrenciaId ?? null,
             tipo: 'AVULSA',
             identificador: body.nomeCliente || null,
             ...(cliente ? { clienteId: cliente.id } : {}),
@@ -166,6 +164,7 @@ export async function vendasOperacaoRoutes(app: FastifyInstance) {
           itens,
           temCozinha,
           temBar,
+          balcaoEntregueNoLancamento: true,
         });
 
         for (const { pedido, itens: itensPedido } of pedidosCriados) await inventoryService.consumeSale(tx, {

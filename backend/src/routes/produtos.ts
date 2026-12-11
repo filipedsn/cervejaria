@@ -5,10 +5,9 @@ import { getTenantUser } from '../types/auth.js';
 import { assertProdutoPodeExcluir } from '../lib/catalogo-utils.js';
 import { isBebidaChope, isVendaUnitaria, normalizePrecos, produtoFieldsForSave } from '../lib/produto-utils.js';
 import { listarOpcionaisProduto, substituirOpcionaisProduto } from '../lib/produto-opcionais.js';
-import { CATEGORIAS_ABA_COMANDA, CATEGORIA_CHOPE_TAP_ORDEM_ID, normalizarOrdemCategoriasCanonicas, normalizarOrdemCategoriasComanda, normalizarOrdemCategoriasProduto, persistirOrdemCategoriasCanonicas } from '../lib/operacao/categorias.js';
-import { canonicalPdvQaActivationEnabled, readCanonicalPdvOperationalSettingsIfEnabled } from '../lib/canonical-pdv-operational-config.js';
+import { CATEGORIA_CHOPE_TAP_ORDEM_ID, normalizarOrdemCategoriasCanonicas, persistirOrdemCategoriasCanonicas } from '../lib/operacao/categorias.js';
+import { readCanonicalPdvOperationalSettings } from '../lib/canonical-pdv-operational-config.js';
 import { requirePermissaoOuDono } from '../lib/operacao/permissoes.js';
-import { catalogoCategoriasCanonicoAtivo } from '../lib/operacao/catalogo-categorias.js';
 import { getOperationalProfile } from '../lib/operational-profile.js';
 import { diffPriceChanges, emitPriceChangeAudit } from '../lib/audit/price-changes.js';
 
@@ -108,73 +107,47 @@ export async function produtosRoutes(app: FastifyInstance) {
 
   app.get('/categorias-comanda/ordem', async (request) => {
     const user = getTenantUser(app, request);
-    if (catalogoCategoriasCanonicoAtivo()) {
-      const categorias = await prisma.categoriaProdutoPdv.findMany({ where: { cervejariaId: user.cervejariaId }, select: { nome: true }, orderBy: [{ nomeNormalizado: 'asc' }, { nome: 'asc' }] });
-      const cervejaria = await prisma.cervejaria.findUnique({ where: { id: user.cervejariaId }, select: { operacaoCategoriasOrdem: true } });
-      const names = categorias.map((category) => category.nome);
-      const profile = await getOperationalProfile(user.cervejariaId);
-      return {
-        ordem: normalizarOrdemCategoriasCanonicas(cervejaria?.operacaoCategoriasOrdem, names, profile?.capabilities.taps === true),
-        catalogoCanonico: true,
-      };
-    }
-    const cervejaria = await prisma.cervejaria.findUnique({
-      where: { id: user.cervejariaId },
-      select: { operacaoCategoriasOrdem: true },
-    });
-    return { ordem: normalizarOrdemCategoriasComanda(cervejaria?.operacaoCategoriasOrdem), catalogoCanonico: false };
+    const categorias = await prisma.categoriaProdutoPdv.findMany({ where: { cervejariaId: user.cervejariaId }, select: { nome: true }, orderBy: [{ nomeNormalizado: 'asc' }, { nome: 'asc' }] });
+    const cervejaria = await prisma.cervejaria.findUnique({ where: { id: user.cervejariaId }, select: { operacaoCategoriasOrdem: true } });
+    const names = categorias.map((category) => category.nome);
+    const profile = await getOperationalProfile(user.cervejariaId);
+    return {
+      ordem: normalizarOrdemCategoriasCanonicas(cervejaria?.operacaoCategoriasOrdem, names, profile?.capabilities.taps === true),
+      catalogoCanonico: true,
+    };
   });
 
   app.put('/categorias-comanda/ordem', { preHandler: [requirePermissaoOuDono(app, 'catalog.manage')] }, async (request) => {
     const user = getTenantUser(app, request);
-    if (catalogoCategoriasCanonicoAtivo()) {
-      const categorias = await prisma.categoriaProdutoPdv.findMany({ where: { cervejariaId: user.cervejariaId }, select: { nome: true } });
-      const nomes = categorias.map((category) => category.nome);
-      const atual = await prisma.cervejaria.findUnique({ where: { id: user.cervejariaId }, select: { operacaoCategoriasOrdem: true } });
-      const profile = await getOperationalProfile(user.cervejariaId);
-      const tapsEnabled = profile?.capabilities.taps === true;
-      const ordemInput = z.array(z.string()).min(nomes.length).max(nomes.length + 1).refine(
-        (items) => {
-          const categories = items.filter((item) => item !== CATEGORIA_CHOPE_TAP_ORDEM_ID);
-          const tapCount = items.filter((item) => item === CATEGORIA_CHOPE_TAP_ORDEM_ID).length;
-          return new Set(items).size === items.length
-            && categories.length === nomes.length
-            && new Set(categories).size === nomes.length
-            && categories.every((name) => nomes.includes(name))
-            && tapCount <= 1
-            && (tapsEnabled || tapCount === 0);
-        },
-        'A ordem deve conter cada categoria disponível uma única vez e somente abas permitidas',
-      ).parse((request.body as { ordem?: unknown })?.ordem);
-      const ordem = persistirOrdemCategoriasCanonicas(ordemInput, nomes, tapsEnabled, atual?.operacaoCategoriasOrdem);
-      const preferences = Array.isArray(atual?.operacaoCategoriasOrdem)
-        ? { catalogo: atual.operacaoCategoriasOrdem }
-        : atual?.operacaoCategoriasOrdem && typeof atual.operacaoCategoriasOrdem === 'object'
-          ? atual.operacaoCategoriasOrdem as Record<string, unknown>
-          : {};
-      const updated = await prisma.cervejaria.update({ where: { id: user.cervejariaId }, data: { operacaoCategoriasOrdem: { ...preferences, catalogo: ordem } }, select: { operacaoCategoriasOrdem: true } });
-      return {
-        ordem: normalizarOrdemCategoriasCanonicas(updated.operacaoCategoriasOrdem, nomes, tapsEnabled),
-        catalogoCanonico: true,
-      };
-    }
-    const ordem = z.array(z.enum(CATEGORIAS_ABA_COMANDA)).length(CATEGORIAS_ABA_COMANDA.length).refine(
-      (items) => new Set(items).size === CATEGORIAS_ABA_COMANDA.length,
-      'A ordem deve conter cada categoria uma única vez',
+    const categorias = await prisma.categoriaProdutoPdv.findMany({ where: { cervejariaId: user.cervejariaId }, select: { nome: true } });
+    const nomes = categorias.map((category) => category.nome);
+    const atual = await prisma.cervejaria.findUnique({ where: { id: user.cervejariaId }, select: { operacaoCategoriasOrdem: true } });
+    const profile = await getOperationalProfile(user.cervejariaId);
+    const tapsEnabled = profile?.capabilities.taps === true;
+    const ordemInput = z.array(z.string()).min(nomes.length).max(nomes.length + 1).refine(
+      (items) => {
+        const categories = items.filter((item) => item !== CATEGORIA_CHOPE_TAP_ORDEM_ID);
+        const tapCount = items.filter((item) => item === CATEGORIA_CHOPE_TAP_ORDEM_ID).length;
+        return new Set(items).size === items.length
+          && categories.length === nomes.length
+          && new Set(categories).size === nomes.length
+          && categories.every((name) => nomes.includes(name))
+          && tapCount <= 1
+          && (tapsEnabled || tapCount === 0);
+      },
+      'A ordem deve conter cada categoria disponível uma única vez e somente abas permitidas',
     ).parse((request.body as { ordem?: unknown })?.ordem);
-    const atual = await prisma.cervejaria.findUnique({
-      where: { id: user.cervejariaId },
-      select: { operacaoCategoriasOrdem: true },
-    });
-    const preferencias = atual?.operacaoCategoriasOrdem && typeof atual.operacaoCategoriasOrdem === 'object' && !Array.isArray(atual.operacaoCategoriasOrdem)
-      ? atual.operacaoCategoriasOrdem as Record<string, unknown>
-      : { catalogo: normalizarOrdemCategoriasProduto(atual?.operacaoCategoriasOrdem, true) };
-    const cervejaria = await prisma.cervejaria.update({
-      where: { id: user.cervejariaId },
-      data: { operacaoCategoriasOrdem: { ...preferencias, comanda: ordem } },
-      select: { operacaoCategoriasOrdem: true },
-    });
-    return { ordem: normalizarOrdemCategoriasComanda(cervejaria.operacaoCategoriasOrdem), catalogoCanonico: false };
+    const ordem = persistirOrdemCategoriasCanonicas(ordemInput, nomes, tapsEnabled, atual?.operacaoCategoriasOrdem);
+    const preferences = Array.isArray(atual?.operacaoCategoriasOrdem)
+      ? { catalogo: atual.operacaoCategoriasOrdem }
+      : atual?.operacaoCategoriasOrdem && typeof atual.operacaoCategoriasOrdem === 'object'
+        ? atual.operacaoCategoriasOrdem as Record<string, unknown>
+        : {};
+    const updated = await prisma.cervejaria.update({ where: { id: user.cervejariaId }, data: { operacaoCategoriasOrdem: { ...preferences, catalogo: ordem } }, select: { operacaoCategoriasOrdem: true } });
+    return {
+      ordem: normalizarOrdemCategoriasCanonicas(updated.operacaoCategoriasOrdem, nomes, tapsEnabled),
+      catalogoCanonico: true,
+    };
   });
 
   const opcionalCadastroSchema = z.object({ nome: z.string().trim().min(1).max(80), preco: z.number().min(0).max(9999), ativo: z.boolean().optional() });
@@ -182,12 +155,11 @@ export async function produtosRoutes(app: FastifyInstance) {
   app.post('/opcionais', { preHandler: [requirePermissaoOuDono(app, 'catalog.manage')] }, async (request, reply) => {
     const user = getTenantUser(app, request);
     const body = opcionalCadastroSchema.parse(request.body);
-    // When canonical PDV mode is active, derive the scope from the validated
-    // tenant configuration. Legacy mode keeps global optionals (NULL PDV).
-    const settings = await readCanonicalPdvOperationalSettingsIfEnabled(user.cervejariaId);
+    // O escopo vem da configuração validada do PDV único do tenant.
+    const settings = await readCanonicalPdvOperationalSettings(user.cervejariaId);
     return reply.status(201).send(await prisma.opcional.create({ data: {
       cervejariaId: user.cervejariaId,
-      pontoVendaId: settings?.pointId ?? null,
+      pontoVendaId: settings.pointId,
       nome: body.nome,
       preco: body.preco,
       ativo: body.ativo ?? true,
@@ -213,7 +185,7 @@ export async function produtosRoutes(app: FastifyInstance) {
     const user = getTenantUser(app, request);
     return prisma.produto.findMany({
       where: { cervejariaId: user.cervejariaId },
-      include: { precos: { orderBy: { volumeMl: 'asc' } }, gruposOpcionais: { where: { ativo: true }, include: { opcoes: { where: { ativo: true }, orderBy: { ordem: 'asc' } } }, orderBy: { ordem: 'asc' } } },
+      include: { precos: { orderBy: { volumeMl: 'asc' } } },
       orderBy: [{ tipo: 'asc' }, { formato: 'asc' }, { nome: 'asc' }],
     });
   });
@@ -253,13 +225,11 @@ export async function produtosRoutes(app: FastifyInstance) {
     const body = createProdutoSchema.parse(request.body);
     let categoria = body.categoria;
     let categoriaPdvId: string | undefined;
-    if (catalogoCategoriasCanonicoAtivo()) {
-      if (!body.categoriaPdvId) return reply.status(400).send({ error: 'Selecione uma categoria cadastrada' });
-      const categoriaPdv = await prisma.categoriaProdutoPdv.findFirst({ where: { id: body.categoriaPdvId, cervejariaId: user.cervejariaId } });
-      if (!categoriaPdv) return reply.status(404).send({ error: 'Categoria não encontrada neste PDV' });
-      categoria = categoriaPdv.nome;
-      categoriaPdvId = categoriaPdv.id;
-    }
+    if (!body.categoriaPdvId) return reply.status(400).send({ error: 'Selecione uma categoria cadastrada' });
+    const categoriaPdv = await prisma.categoriaProdutoPdv.findFirst({ where: { id: body.categoriaPdvId, cervejariaId: user.cervejariaId } });
+    if (!categoriaPdv) return reply.status(404).send({ error: 'Categoria não encontrada neste PDV' });
+    categoria = categoriaPdv.nome;
+    categoriaPdvId = categoriaPdv.id;
     const formato = body.tipo === 'BEBIDA' ? (body.formato ?? 'CHOPE') : null;
     const precos = normalizePrecos(body.tipo, formato, body.precos);
     const fields = produtoFieldsForSave(body.tipo, formato, body);
@@ -277,7 +247,7 @@ export async function produtosRoutes(app: FastifyInstance) {
         controlaEstoque: body.controlaEstoque,
         exigePreparo: body.exigePreparo,
         estacaoPreparo: body.estacaoPreparo,
-        ...(canonicalPdvQaActivationEnabled() ? { prepararEmPedidoSeparado: body.prepararEmPedidoSeparado } : {}),
+        prepararEmPedidoSeparado: body.prepararEmPedidoSeparado,
         ordem: body.ordem,
         cervejariaId: user.cervejariaId,
         precos: {
@@ -285,10 +255,6 @@ export async function produtosRoutes(app: FastifyInstance) {
         },
       },
       include: { precos: { orderBy: { volumeMl: 'asc' } } },
-      omit: {
-        ...(catalogoCategoriasCanonicoAtivo() ? {} : { categoriaPdvId: true }),
-        ...(canonicalPdvQaActivationEnabled() ? {} : { prepararEmPedidoSeparado: true }),
-      },
     });
 
     return reply.status(201).send(produto);
@@ -299,19 +265,18 @@ export async function produtosRoutes(app: FastifyInstance) {
     const { id } = request.params as { id: string };
     const body = updateProdutoSchema.parse(request.body);
 
-    const canonicalCategoriesEnabled = catalogoCategoriasCanonicoAtivo();
-    const existing = await prisma.produto.findFirst({ where: { id, cervejariaId: user.cervejariaId }, ...(canonicalCategoriesEnabled ? { include: { categoriaPdv: true } } : {}) });
+    const existing = await prisma.produto.findFirst({ where: { id, cervejariaId: user.cervejariaId }, include: { categoriaPdv: true } });
     if (!existing) return reply.status(404).send({ error: 'Produto não encontrado' });
 
-    const categoriaPdvAtual = (existing as typeof existing & { categoriaPdv?: { nome: string } | null }).categoriaPdv;
-    let categoria = body.categoria ?? (canonicalCategoriesEnabled ? categoriaPdvAtual?.nome ?? existing.categoria : existing.categoria);
+    const categoriaPdvAtual = existing.categoriaPdv;
+    let categoria = body.categoria ?? categoriaPdvAtual?.nome ?? existing.categoria;
     let categoriaPdvId: string | null | undefined;
-    if (canonicalCategoriesEnabled && body.categoriaPdvId) {
+    if (body.categoriaPdvId) {
       const categoriaPdv = await prisma.categoriaProdutoPdv.findFirst({ where: { id: body.categoriaPdvId, cervejariaId: user.cervejariaId } });
       if (!categoriaPdv) return reply.status(404).send({ error: 'Categoria não encontrada neste PDV' });
       categoria = categoriaPdv.nome;
       categoriaPdvId = categoriaPdv.id;
-    } else if (canonicalCategoriesEnabled) {
+    } else {
       const categoriaCanonicaAtual = categoriaPdvAtual?.nome ?? existing.categoria;
       if (body.categoria !== undefined && body.categoria !== categoriaCanonicaAtual) return reply.status(400).send({ error: 'Para trocar a categoria, selecione uma categoria cadastrada' });
       categoria = categoriaCanonicaAtual;
@@ -352,12 +317,12 @@ export async function produtosRoutes(app: FastifyInstance) {
           formato: fields.formato,
           cor: fields.cor,
           estilo: fields.estilo,
-          categoria: categoriaPdvId !== undefined || (canonicalCategoriesEnabled && existing.categoriaPdvId) ? categoria : body.categoria,
+          categoria: categoriaPdvId !== undefined || existing.categoriaPdvId ? categoria : body.categoria,
           ...(categoriaPdvId !== undefined ? { categoriaPdvId } : {}),
           controlaEstoque: body.controlaEstoque,
           exigePreparo: body.exigePreparo,
           estacaoPreparo: body.estacaoPreparo,
-          ...(canonicalPdvQaActivationEnabled() ? { prepararEmPedidoSeparado: body.prepararEmPedidoSeparado } : {}),
+          prepararEmPedidoSeparado: body.prepararEmPedidoSeparado,
           ordem: body.ordem,
           ativo: body.ativo,
         },

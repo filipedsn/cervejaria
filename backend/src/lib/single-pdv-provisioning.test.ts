@@ -2,6 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createSinglePdv, SinglePdvProvisioningConflictError } from './single-pdv-provisioning.js';
 
+const operationalSettings = {
+  tapsEnabled: false,
+  inventoryEnabled: false,
+  kitchenEnabled: false,
+  kitchenItemsChargeAtLaunch: false,
+  allowCloseComandaWithPendingKitchenOrders: false,
+  whatsappPedidoProntoEnabled: false,
+  whatsappPedidoProntoNaCozinha: false,
+  quantidadeMesas: null,
+};
+
 test('existing PDV blocks a second creation without changing the point or config', async () => {
   const calls: string[] = [];
   const tx = {
@@ -12,7 +23,7 @@ test('existing PDV blocks a second creation without changing the point or config
     },
     configuracaoPontoVenda: { create: async () => { calls.push('create-config'); } },
   };
-  await assert.rejects(createSinglePdv(tx, { mode: 'LEGACY', cervejariaId: 'tenant', nome: 'Second' }), (error) => {
+  await assert.rejects(createSinglePdv(tx, { cervejariaId: 'tenant', nome: 'Second', operationalSettings }), (error) => {
     assert(error instanceof SinglePdvProvisioningConflictError);
     assert.equal(error.existingCount, 2);
     assert.equal(error.code, 'PDV_ALREADY_EXISTS');
@@ -21,17 +32,18 @@ test('existing PDV blocks a second creation without changing the point or config
   assert.deepEqual(calls, ['lock', 'read']);
 });
 
-test('legacy first-PDV creation does not inspect or write the additive configuration delegate', async () => {
+test('first PDV creation always writes its operational configuration (TAP-220)', async () => {
   const calls: string[] = [];
   const tx = {
     $executeRaw: async () => { calls.push('lock'); },
     pontoVenda: {
       findMany: async () => { calls.push('read'); return []; },
-      create: async ({ data }: any) => { calls.push('create-point'); return { id: 'point-legacy', ...data }; },
+      create: async ({ data }: any) => { calls.push('create-point'); return { id: 'point-a', ...data }; },
     },
+    configuracaoPontoVenda: { create: async ({ data }: any) => { calls.push('create-config'); return data; } },
   };
-  const result = await createSinglePdv(tx, { mode: 'LEGACY', cervejariaId: 'tenant', nome: 'Principal' });
-  assert.equal(result.pontoVenda.id, 'point-legacy');
-  assert.equal(result.configuracaoPdv, null);
-  assert.deepEqual(calls, ['lock', 'read', 'create-point']);
+  const result = await createSinglePdv(tx, { cervejariaId: 'tenant', nome: 'Principal', operationalSettings });
+  assert.equal(result.pontoVenda.id, 'point-a');
+  assert.equal(result.configuracaoPdv.pontoVendaId, 'point-a');
+  assert.deepEqual(calls, ['lock', 'read', 'create-point', 'create-config']);
 });

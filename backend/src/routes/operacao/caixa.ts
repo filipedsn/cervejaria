@@ -31,18 +31,12 @@ import { resumoComanda } from '../../lib/operacao/venda.js';
 import { INCLUDE_COMANDA_OPERACAO, whereComandaOperacao } from '../../lib/operacao/comanda-adapter.js';
 import { resolveUniqueOpenCashSession } from '../../lib/operacao/cash-session-resolution.js';
 import {
-  inicializarMontagemSessaoCaixa,
   inicializarMontagemPdv,
   hasUnmappedCanonicalTaps,
-  listTapsComChopeAtualSessaoCaixa,
   listTapsComChopeAtualPdv,
-  posicionarChopeNoTurno,
   posicionarChopeNoPdv,
-  removerChopeDoTurno,
   removerChopeDoPdv,
 } from '../../lib/tap-montagem.js';
-import { canonicalPdvQaActivationEnabled } from '../../lib/canonical-pdv-operational-config.js';
-import { cashOccurrenceContextEnabled } from '../../lib/operacao/contexto-ocorrencia.js';
 import { requireDonoAtual, requirePermissao, requirePermissaoPrecoCardapioTurno, usuarioPode } from '../../lib/operacao/permissoes.js';
 
 const pontoVendaQuery = z.object({
@@ -77,31 +71,6 @@ const movimentoSchema = z.object({
   valor: z.number({ invalid_type_error: 'Informe o valor', required_error: 'Informe o valor' }).positive('O valor da movimentação deve ser maior que zero'),
   observacao: z.string().trim().max(280).optional(),
 });
-
-/** Corrige sessões antigas abertas sem trailer somente quando há um único trailer ativo. */
-async function resolverTrailerSessao(sessao: { id: string; trailerId: string | null }, cervejariaId: string) {
-  if (sessao.trailerId) return sessao.trailerId;
-
-  const trailers = await prisma.trailer.findMany({
-    where: { cervejariaId, ativo: true },
-    select: { id: true },
-    take: 2,
-  });
-  if (trailers.length !== 1) return null;
-
-  const trailerId = trailers[0]!.id;
-  const vinculada = await prisma.sessaoCaixaOperacao.updateMany({
-    where: { id: sessao.id, cervejariaId, status: 'ABERTO', trailerId: null },
-    data: { trailerId },
-  });
-  if (vinculada.count === 1) return trailerId;
-
-  const atual = await prisma.sessaoCaixaOperacao.findFirst({
-    where: { id: sessao.id, cervejariaId, status: 'ABERTO' },
-    select: { trailerId: true },
-  });
-  return atual?.trailerId ?? null;
-}
 
 const fecharSchema = z.object({
   pontoVendaId: z.string().min(1),
@@ -415,7 +384,7 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
     }
 
     const resumo = await montarResumoCaixa(sessao, cervejariaId);
-    if (!sessao.ocorrenciaId || !cashOccurrenceContextEnabled()) {
+    if (!sessao.ocorrenciaId) {
       return {
         sessao: resumo,
         comandasAbertas,
@@ -437,7 +406,7 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
     const { pontoVendaId, sessaoCaixaId } = tapTurnoQuery.parse(request.query);
     const sessoes = await prisma.sessaoCaixaOperacao.findMany({
       where: { cervejariaId, pontoVendaId, status: 'ABERTO' },
-      select: { id: true, trailerId: true },
+      select: { id: true },
       orderBy: { abertoEm: 'asc' },
       take: 2,
     });
@@ -446,21 +415,9 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
     if (sessaoCaixaId && sessao.id !== sessaoCaixaId) {
       return reply.status(409).send({ error: 'O turno mudou. Atualize a seleção de Tap e tente novamente.', code: 'CASH_SESSION_CHANGED' });
     }
-    if (canonicalPdvQaActivationEnabled()) {
-      if (await hasUnmappedCanonicalTaps(cervejariaId)) return reply.status(409).send({ error: 'Existem Taps sem mapeamento confirmado para um PDV', code: 'CANONICAL_TAP_MAPPING_REQUIRED' });
-      await inicializarMontagemPdv(sessao.id, pontoVendaId, cervejariaId);
-      return { pontoVendaId, sessaoCaixaId: sessao.id, taps: await listTapsComChopeAtualPdv(sessao.id, pontoVendaId, cervejariaId) };
-    }
-    const trailerId = await resolverTrailerSessao(sessao, cervejariaId);
-    if (!trailerId) return { pontoVendaId, sessaoCaixaId: sessao.id, trailerId: null, taps: [] };
-
-    await inicializarMontagemSessaoCaixa(sessao.id, trailerId);
-    return {
-      pontoVendaId,
-      sessaoCaixaId: sessao.id,
-      trailerId,
-      taps: await listTapsComChopeAtualSessaoCaixa(sessao.id, trailerId),
-    };
+    if (await hasUnmappedCanonicalTaps(cervejariaId)) return reply.status(409).send({ error: 'Existem Taps sem mapeamento confirmado para um PDV', code: 'CANONICAL_TAP_MAPPING_REQUIRED' });
+    await inicializarMontagemPdv(sessao.id, pontoVendaId, cervejariaId);
+    return { pontoVendaId, sessaoCaixaId: sessao.id, taps: await listTapsComChopeAtualPdv(sessao.id, pontoVendaId, cervejariaId) };
   });
 
   app.put('/taps/:tapId/chope', { preHandler: [requirePermissao(app, 'taps.operate')] }, async (request, reply) => {
@@ -470,35 +427,14 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
     const body = z.object({ pontoVendaId: z.string().min(1), produtoId: z.string().min(1) }).parse(request.body);
     const sessoes = await prisma.sessaoCaixaOperacao.findMany({
       where: { cervejariaId, pontoVendaId: body.pontoVendaId, status: 'ABERTO' },
-      select: { id: true, trailerId: true },
+      select: { id: true },
       orderBy: { abertoEm: 'asc' },
       take: 2,
     });
     const sessao = resolveUniqueOpenCashSession(sessoes);
-    if (!sessao) return reply.status(400).send({ error: 'O caixa não possui trailer vinculado' });
-    if (canonicalPdvQaActivationEnabled()) {
-      if (await hasUnmappedCanonicalTaps(cervejariaId)) return reply.status(409).send({ error: 'Existem Taps sem mapeamento confirmado para um PDV', code: 'CANONICAL_TAP_MAPPING_REQUIRED' });
-      const result = await posicionarChopeNoPdv({ sessaoCaixaId: sessao.id, pontoVendaId: body.pontoVendaId, tapId, produtoId: body.produtoId, cervejariaId });
-      if ('error' in result) return reply.status(400).send({ error: result.error });
-      addActionFact(fraseTrocaChope(result.tapNumero, result.chopeAnterior, result.chopeNovo));
-      applyBusinessSpanContext({
-        action: 'tap.chope_posicionado',
-        entityType: 'Tap',
-        entityId: tapId,
-        operation: 'caixa.tap.chope.posicionar',
-        metadata: { pontoVendaId: body.pontoVendaId, produtoId: body.produtoId },
-      });
-      return { pontoVendaId: body.pontoVendaId, taps: await listTapsComChopeAtualPdv(sessao.id, body.pontoVendaId, cervejariaId), message: 'Montagem atualizada'};
-    }
-    const trailerId = await resolverTrailerSessao(sessao, cervejariaId);
-    if (!trailerId) return reply.status(400).send({ error: 'Trailer required' });
-    const result = await posicionarChopeNoTurno({
-      sessaoCaixaId: sessao.id,
-      trailerId,
-      tapId,
-      produtoId: body.produtoId,
-      cervejariaId,
-    });
+    if (!sessao) return reply.status(400).send({ error: 'Abra o caixa antes de configurar os Taps' });
+    if (await hasUnmappedCanonicalTaps(cervejariaId)) return reply.status(409).send({ error: 'Existem Taps sem mapeamento confirmado para um PDV', code: 'CANONICAL_TAP_MAPPING_REQUIRED' });
+    const result = await posicionarChopeNoPdv({ sessaoCaixaId: sessao.id, pontoVendaId: body.pontoVendaId, tapId, produtoId: body.produtoId, cervejariaId });
     if ('error' in result) return reply.status(400).send({ error: result.error });
     addActionFact(fraseTrocaChope(result.tapNumero, result.chopeAnterior, result.chopeNovo));
     applyBusinessSpanContext({
@@ -506,13 +442,9 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
       entityType: 'Tap',
       entityId: tapId,
       operation: 'caixa.tap.chope.posicionar',
-      metadata: { trailerId, produtoId: body.produtoId },
+      metadata: { pontoVendaId: body.pontoVendaId, produtoId: body.produtoId },
     });
-    return {
-      trailerId,
-      taps: await listTapsComChopeAtualSessaoCaixa(sessao.id, trailerId),
-      message: `Tap ${result.tapNumero}: ${result.chopeAnterior ?? 'vazio'} → ${result.chopeNovo}`,
-    };
+    return { pontoVendaId: body.pontoVendaId, taps: await listTapsComChopeAtualPdv(sessao.id, body.pontoVendaId, cervejariaId), message: 'Montagem atualizada'};
   });
 
   app.delete('/taps/:tapId/chope', { preHandler: [requirePermissao(app, 'taps.operate')] }, async (request, reply) => {
@@ -522,33 +454,17 @@ export async function caixaOperacaoRoutes(app: FastifyInstance) {
     const body = z.object({ pontoVendaId: z.string().min(1) }).parse(request.body);
     const sessoes = await prisma.sessaoCaixaOperacao.findMany({
       where: { cervejariaId, pontoVendaId: body.pontoVendaId, status: 'ABERTO' },
-      select: { id: true, trailerId: true },
+      select: { id: true },
       orderBy: { abertoEm: 'asc' },
       take: 2,
     });
     const sessao = resolveUniqueOpenCashSession(sessoes);
-    if (!sessao) return reply.status(400).send({ error: 'O caixa não possui trailer vinculado' });
-    if (canonicalPdvQaActivationEnabled()) {
-      if (await hasUnmappedCanonicalTaps(cervejariaId)) return reply.status(409).send({ error: 'Existem Taps sem mapeamento confirmado para um PDV', code: 'CANONICAL_TAP_MAPPING_REQUIRED' });
-      const result = await removerChopeDoPdv({ sessaoCaixaId: sessao.id, pontoVendaId: body.pontoVendaId, tapId, cervejariaId });
-      if ('error' in result) return reply.status(400).send({ error: result.error });
-      addActionFact(fraseRemocaoChope(result.tapNumero));
-      return { pontoVendaId: body.pontoVendaId, taps: await listTapsComChopeAtualPdv(sessao.id, body.pontoVendaId, cervejariaId) };
-    }
-    const trailerId = await resolverTrailerSessao(sessao, cervejariaId);
-    if (!trailerId) return reply.status(400).send({ error: 'Trailer required' });
-    const result = await removerChopeDoTurno({
-      sessaoCaixaId: sessao.id,
-      trailerId,
-      tapId,
-      cervejariaId,
-    });
+    if (!sessao) return reply.status(400).send({ error: 'Abra o caixa antes de configurar os Taps' });
+    if (await hasUnmappedCanonicalTaps(cervejariaId)) return reply.status(409).send({ error: 'Existem Taps sem mapeamento confirmado para um PDV', code: 'CANONICAL_TAP_MAPPING_REQUIRED' });
+    const result = await removerChopeDoPdv({ sessaoCaixaId: sessao.id, pontoVendaId: body.pontoVendaId, tapId, cervejariaId });
     if ('error' in result) return reply.status(400).send({ error: result.error });
     addActionFact(fraseRemocaoChope(result.tapNumero));
-    return {
-      trailerId,
-      taps: await listTapsComChopeAtualSessaoCaixa(sessao.id, trailerId),
-    };
+    return { pontoVendaId: body.pontoVendaId, taps: await listTapsComChopeAtualPdv(sessao.id, body.pontoVendaId, cervejariaId) };
   });
 
   app.post('/abrir', { preHandler: [requirePermissao(app, 'cash.open')] }, async (request, reply) => {

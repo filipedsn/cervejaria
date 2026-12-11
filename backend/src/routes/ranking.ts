@@ -5,7 +5,7 @@ import { prisma } from '../lib/prisma.js';
 import { getTenantUser } from '../types/auth.js';
 import { isSerie } from '../lib/evento-utils.js';
 import { diaOperacional } from '../lib/operacao/venda.js';
-import { readCanonicalPdvOperationalSettingsIfEnabled } from '../lib/canonical-pdv-operational-config.js';
+import { readCanonicalPdvOperationalSettings } from '../lib/canonical-pdv-operational-config.js';
 import { getOperationalProfile } from '../lib/operational-profile.js';
 import { requirePermissao } from '../lib/operacao/permissoes.js';
 import {
@@ -20,10 +20,10 @@ export async function rankingRoutes(app: FastifyInstance) {
 
   const pdvScope = async (cervejariaId: string, pontoVendaId: string, reply: FastifyReply) => {
     const [settings, profile] = await Promise.all([
-      readCanonicalPdvOperationalSettingsIfEnabled(cervejariaId),
+      readCanonicalPdvOperationalSettings(cervejariaId),
       getOperationalProfile(cervejariaId),
     ]);
-    if (!settings || !settings.tapsEnabled || settings.pointId !== pontoVendaId
+    if (!settings.tapsEnabled || settings.pointId !== pontoVendaId
       || profile?.operationMode !== 'CAIXA' || !profile.capabilities.cashRegister || !profile.capabilities.taps) {
       reply.status(404).send({ error: 'PDV com ranking de chope não encontrado' });
       return null;

@@ -48,7 +48,7 @@ import {
 import { lockComandaItemsInTx, lockComandasInTx } from '../../lib/comanda-service.js';
 import { resolveClienteParaComanda, TelefoneConflitoError } from '../../lib/cliente-resolver.js';
 import { normalizePhone } from '../../lib/phone.js';
-import { assertCommandOccurrenceMatchesSession, cashOccurrenceContextEnabled } from '../../lib/operacao/contexto-ocorrencia.js';
+import { assertCommandOccurrenceMatchesSession } from '../../lib/operacao/contexto-ocorrencia.js';
 import { requireFechamentoGrupo, requirePermissao, requirePermissaoOuDono, requirePermissaoQuantidadeItem } from '../../lib/operacao/permissoes.js';
 import { DomainError } from '../../lib/domain-error.js';
 
@@ -174,23 +174,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       });
       if (!sessao) return reply.status(404).send({ error: 'Sessão de caixa não encontrada neste ponto de venda' });
 
-      const associacoes: Prisma.ComandaWhereInput[] = request.operacao.effectiveSettings.source === 'CANONICAL_PDV'
-        ? [{ sessaoCaixaRealizacaoId: sessao.id }]
-        : [];
-      if (request.operacao.effectiveSettings.source === 'LEGACY') {
-        // Compatibility only: older LEGACY rows may lack both explicit links.
-        // This mirrors the pre-existing day/turn-time view; it cannot prove which
-        // shift owns an unlinked row when multiple shifts share an operational day.
-        associacoes.push({
-          AND: [
-            { diaOperacional: sessao.diaOperacional },
-            status === 'ABERTA'
-              ? { createdAt: { gte: sessao.abertoEm } }
-              : { fechadaEm: { gte: sessao.abertoEm } },
-          ],
-        });
-      }
-      filtroSessao = { OR: associacoes };
+      filtroSessao = { sessaoCaixaRealizacaoId: sessao.id };
     }
 
     const diaOperacionalFiltro = dia
@@ -711,14 +695,13 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
       await lockCaixaEmTx(tx, cervejariaId, body.pontoVendaId, dia);
       const sessao = await assertCaixaAberto(cervejariaId, body.pontoVendaId, dia, tx);
       const diaTurno = sessao.diaOperacional;
-      const occurrenceScoped = cashOccurrenceContextEnabled();
       const jaAberta = await tx.comanda.findFirst({
         where: whereComandaOperacao(cervejariaId, {
           pontoVendaId: body.pontoVendaId,
           tipo: body.tipo,
           identificador: body.identificador,
           status: 'ABERTA',
-          ...(occurrenceScoped ? { ocorrenciaId: sessao.ocorrenciaId ?? null } : {}),
+          ocorrenciaId: sessao.ocorrenciaId ?? null,
         }),
       });
       if (jaAberta) return { kind: 'conflito' as const, jaAberta };
@@ -733,8 +716,8 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
         data: {
           origem: 'CAIXA',
           pontoVendaId: body.pontoVendaId,
-          ...(request.operacao.effectiveSettings.source === 'CANONICAL_PDV' ? { sessaoCaixaRealizacaoId: sessao.id } : {}),
-          ...(occurrenceScoped ? { ocorrenciaId: sessao.ocorrenciaId ?? null } : {}),
+          sessaoCaixaRealizacaoId: sessao.id,
+          ocorrenciaId: sessao.ocorrenciaId ?? null,
           tipo: body.tipo,
           identificador: body.identificador,
           ...(clienteResolvido ? { clienteId: clienteResolvido.id } : {}),
@@ -760,6 +743,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
           itens,
           temCozinha,
           temBar,
+          balcaoEntregueNoLancamento: true,
         });
 
         for (const { pedido, itens: itensPedido } of pedidosCriados) await inventoryService.consumeSale(tx, {
@@ -896,6 +880,7 @@ export async function comandasOperacaoRoutes(app: FastifyInstance) {
         itens,
         temCozinha,
         temBar,
+        balcaoEntregueNoLancamento: true,
       });
 
       for (const { pedido, itens: itensPedido } of pedidosCriados) await inventoryService.consumeSale(tx, {

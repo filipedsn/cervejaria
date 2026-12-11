@@ -13,9 +13,8 @@ import { operacaoUsaCardapio } from '../cardapio-toggle.js';
 import { assertProdutoNoCardapioTurno } from './sessao-cardapio.js';
 import { resolverOpcionais, type OpcionalSelecionadoInput, type OpcionalResolvido } from '../produto-opcionais.js';
 import { resolverEscolhasCombo, type EscolhaComboInput } from './combo.js';
-import { canonicalPdvQaActivationEnabled, CanonicalPdvConfigurationError } from '../canonical-pdv-operational-config.js';
+import { CanonicalPdvConfigurationError } from '../canonical-pdv-operational-config.js';
 import {
-  cobrancaAoLancarDasConfiguracoes,
   estacaoDoItem,
   itemCobradoAoLancar,
   itemVaiParaEstacao,
@@ -108,7 +107,6 @@ type TxClient = Prisma.TransactionClient;
 export async function validarChopeDoTurno(
   tx: TxClient,
   sessaoCaixaId: string,
-  trailerId: string | null | undefined,
   pontoVendaId: string | null | undefined,
   cervejariaId: string,
   produtos: Array<{ id: string; tipo: Prisma.ProdutoGetPayload<{}>['tipo']; formato: Prisma.ProdutoGetPayload<{}>['formato']; categoria: string | null; precos: Array<{ volumeMl: number }> }>,
@@ -126,7 +124,7 @@ export async function validarChopeDoTurno(
       continue;
     }
     if (!linha.tapId || !linha.volumeMl) throw new VendaInvalidaError('Selecione o Tap e o volume do chope');
-    if (!trailerId && !pontoVendaId) throw new VendaInvalidaError('Este turno não possui PDV vinculado para vender chope');
+    if (!pontoVendaId) throw new VendaInvalidaError('Este turno não possui PDV vinculado para vender chope');
 
     const montagem = await tx.tapMontagem.findFirst({
       where: {
@@ -134,12 +132,7 @@ export async function validarChopeDoTurno(
         tapId: linha.tapId,
         produtoId: produto.id,
         encerradoEm: null,
-        tap: {
-          ...(canonicalPdvQaActivationEnabled() && pontoVendaId
-            ? { pontoVendaId, cervejariaId }
-            : { trailerId }),
-          ativo: true,
-        },
+        tap: { pontoVendaId, cervejariaId, ativo: true },
       },
       select: { id: true },
     });
@@ -237,7 +230,7 @@ export async function resolverItens(
     select: {
       id: true, nome: true, tipo: true, formato: true, categoria: true, pontoVendaId: true,
       exigePreparo: true, estacaoPreparo: true, controlaEstoque: true, combo: true,
-      ...(canonicalPdvQaActivationEnabled() ? { prepararEmPedidoSeparado: true } : {}),
+      prepararEmPedidoSeparado: true,
       precos: { orderBy: { volumeMl: 'asc' } },
     },
   });
@@ -251,9 +244,9 @@ export async function resolverItens(
     if (usaCardapio) {
       const sessao = await tx.sessaoCaixaOperacao.findUnique({
         where: { id: opts.sessaoCaixaId },
-        select: { cardapioId: true, trailerId: true, pontoVendaId: true },
+        select: { cardapioId: true, pontoVendaId: true },
       });
-      if (canonicalPdvQaActivationEnabled() && (!sessao?.pontoVendaId || produtos.some((p) => p.pontoVendaId !== sessao.pontoVendaId))) {
+      if (!sessao?.pontoVendaId || produtos.some((p) => p.pontoVendaId !== sessao.pontoVendaId)) {
         throw new VendaInvalidaError('Produto indisponível neste PDV');
       }
       const precosTemplate = sessao?.cardapioId
@@ -282,7 +275,7 @@ export async function resolverItens(
         }
       }
 
-      await validarChopeDoTurno(tx, opts.sessaoCaixaId, sessao?.trailerId, sessao?.pontoVendaId, cervejariaId, produtos, itens, opts.tapsEnabled ?? false);
+      await validarChopeDoTurno(tx, opts.sessaoCaixaId, sessao?.pontoVendaId, cervejariaId, produtos, itens, opts.tapsEnabled ?? false);
 
       return (await Promise.all(itens.map(async (linha): Promise<ItemResolvido | ItemResolvido[]> => {
         const produto = produtoPorId.get(linha.produtoId)!;
@@ -319,12 +312,12 @@ export async function resolverItens(
   if (opts?.sessaoCaixaId) {
     const sessao = await tx.sessaoCaixaOperacao.findUnique({
       where: { id: opts.sessaoCaixaId },
-      select: { trailerId: true, pontoVendaId: true },
+      select: { pontoVendaId: true },
     });
-    if (canonicalPdvQaActivationEnabled() && (!sessao?.pontoVendaId || produtos.some((p) => p.pontoVendaId !== sessao.pontoVendaId))) {
+    if (!sessao?.pontoVendaId || produtos.some((p) => p.pontoVendaId !== sessao.pontoVendaId)) {
       throw new VendaInvalidaError('Produto indisponível neste PDV');
     }
-    await validarChopeDoTurno(tx, opts.sessaoCaixaId, sessao?.trailerId, sessao?.pontoVendaId, cervejariaId, produtos, itens, opts.tapsEnabled ?? false);
+    await validarChopeDoTurno(tx, opts.sessaoCaixaId, sessao?.pontoVendaId, cervejariaId, produtos, itens, opts.tapsEnabled ?? false);
   }
 
   const produtoPorId = new Map(produtos.map((produto) => [produto.id, produto]));
@@ -396,6 +389,12 @@ export async function criarPedidos(
     temCozinha: boolean;
     /** Ausente = Bar desligado (chamadas anteriores ao TAP-181). */
     temBar?: boolean;
+    /**
+     * Item sem preparo lançado pelo atendente é servido na hora, no balcão:
+     * já nasce entregue. O portal deixa falso, porque lá a equipe ainda precisa
+     * confirmar Servir.
+     */
+    balcaoEntregueNoLancamento?: boolean;
   },
 ) {
   const estacoes = { temCozinha: params.temCozinha, temBar: params.temBar === true };
@@ -449,6 +448,7 @@ async function criarPedidoUnico(
     observacao?: string;
     itens: ItemResolvido[];
     estacoes: EstacoesAtivas;
+    balcaoEntregueNoLancamento?: boolean;
   },
 ) {
   const numero = await proximoNumeroPedidoOperacao(tx, params.cervejariaId, params.dia);
@@ -468,6 +468,7 @@ async function criarPedidoUnico(
 
   const itensCriados = [] as Array<{ id: string }>;
   for (const item of params.itens) {
+      const vaiParaPreparo = itemVaiParaPreparo(item, params.estacoes);
       const criado = await tx.itemComanda.create({ data: {
       comandaId: params.comandaId,
       produtoId: item.produtoId,
@@ -478,9 +479,10 @@ async function criarPedidoUnico(
       nome: item.nome,
       observacao: item.observacao,
       paraViagem: item.paraViagem,
-      exigePreparo: itemVaiParaPreparo(item, params.estacoes),
+      exigePreparo: vaiParaPreparo,
       estacaoPreparo: estacaoDoItem(item),
       pedidoCozinhaId: pedido.id,
+      ...(params.balcaoEntregueNoLancamento && !vaiParaPreparo ? { balcaoAtendidoEm: pedido.createdAt } : {}),
       ...(item.combo ? {
         comboInstanciaId: item.combo.instanciaId,
         comboProdutoId: item.combo.produtoId,
@@ -619,18 +621,14 @@ export function subtotalComandaEmCentavos(
 /**
  * Monta a conta como o operador ve. Total vem persistido na comanda (padrão cervejaria).
  */
-export function resumoComanda(comanda: ComandaCompleta, effectiveCobrancaAoLancar?: CobrancaAoLancar) {
-  const canonicalEnabled = canonicalPdvQaActivationEnabled();
-  if (canonicalEnabled && effectiveCobrancaAoLancar === undefined) {
+export function resumoComanda(comanda: ComandaCompleta, effectiveCobrancaAoLancar: CobrancaAoLancar) {
+  if (effectiveCobrancaAoLancar === undefined) {
     throw new CanonicalPdvConfigurationError(
       'CANONICAL_PDV_SETTINGS_CONTEXT_REQUIRED',
       'A configuração canônica validada deve acompanhar o resumo da comanda.',
     );
   }
-  const cobrancaAoLancar = effectiveCobrancaAoLancar ?? cobrancaAoLancarDasConfiguracoes(
-    comanda.pontoVenda?.cervejaria.configuracaoOperacional
-      ?? comanda.evento?.cervejaria.configuracaoOperacional,
-  );
+  const cobrancaAoLancar = effectiveCobrancaAoLancar;
   const pedidos = comanda.pedidosOperacao.map((pedido) => ({
     id: pedido.id,
     numero: pedido.numero,

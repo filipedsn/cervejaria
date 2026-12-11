@@ -145,6 +145,25 @@ test('catálogo: nome de negócio, entidades da entrada/saída e frase sem dado 
   assert.equal(actionSpecFor('GET', '/api/operacao/caixa/')?.name, 'caixa.consultar');
 });
 
+test('catálogo: anonimizar cliente (LGPD) tem frase sem nome nem telefone, antigo ou novo', () => {
+  const ok = createActionScope('anon1');
+  ok.objects.output = { type: 'x', data: { id: 'cli-1', nome: 'Cliente anonimizado', telefone: null, anonimizacao: { clienteId: 'cli-1', jaAnonimizado: false, comandasMantidas: 3, identificadoresTrocados: 1, registrosLimpos: 2 } }, bytes: 1 };
+  applyActionCatalog(ok, 'POST', '/api/clientes/:id/anonimizar', 200);
+  assert.equal(ok.name, 'cliente.anonimizar');
+  assert.equal(ok.description, 'Cliente anonimizado; 3 venda(s) mantida(s)');
+  assert.equal(ACTION_LABELS['cliente.anonimizar'], 'Anonimizou cliente (LGPD)');
+
+  const repetida = createActionScope('anon2');
+  repetida.objects.output = { type: 'x', data: { id: 'cli-1', nome: 'Cliente anonimizado', anonimizacao: { jaAnonimizado: true, comandasMantidas: 3 } }, bytes: 1 };
+  applyActionCatalog(repetida, 'POST', '/api/clientes/:id/anonimizar', 200);
+  assert.equal(repetida.description, 'Cliente já estava anonimizado (nada mudou)');
+
+  const recusada = createActionScope('anon3');
+  recusada.objects.output = { type: 'x', data: { error: 'Possui 1 comanda aberta. Feche ou cancele antes de anonimizar.' }, bytes: 1 };
+  applyActionCatalog(recusada, 'POST', '/api/clientes/:id/anonimizar', 409);
+  assert.match(recusada.description ?? '', /^Recusado: Anonimizou cliente \(LGPD\) · Possui 1 comanda aberta/);
+});
+
 test('entidades viram atributos filtráveis app.entity.<tipo>', () => {
   const scope = createActionScope('a3');
   addActionEntity('comanda', 'c1', scope);
@@ -365,7 +384,7 @@ test('cancelamento de item: frase por tipo, campos filtráveis e entidades', () 
   assert.deepEqual(comanda.facts, ['Cancelada a comanda nº 7; 2 pedido(s) aguardando a cozinha/bar confirmar o cancelamento']);
 });
 
-test('catálogo de cancelamento: pedido inteiro na estação, recusa do portal e frase de recusa', () => {
+test('catálogo de cancelamento: pedido inteiro na estação e frase de recusa', () => {
   const solicitar = createActionScope('s1');
   solicitar.objects.input = { type: 'x', data: { status: 'CANCELAMENTO_PENDENTE' }, bytes: 1 } as never;
   solicitar.objects.output = { type: 'y', data: { numero: 12, status: 'CANCELAMENTO_PENDENTE', comanda: { id: 'c1', numero: 4 } }, bytes: 1 } as never;
@@ -387,13 +406,6 @@ test('catálogo de cancelamento: pedido inteiro na estação, recusa do portal e
   assert.equal(avancar.name, 'cozinha.avancar_pedido');
   assert.equal(avancar.labels['app.cancelamento.tipo'], undefined);
 
-  const recusa = createActionScope('s4');
-  recusa.objects.input = { type: 'x', data: { motivo: 'sem estoque' }, bytes: 1 } as never;
-  applyActionCatalog(recusa, 'POST', '/api/pedidos/:id/recusar');
-  assert.equal(recusa.name, 'pedido_portal.recusar');
-  assert.equal(recusa.labels['app.cancelamento.motivo'], 'sem estoque');
-  assert.equal(recusa.description, 'Pedido do portal recusado · motivo: sem estoque');
-
   const recusado = createActionScope('s5');
   recusado.objects.output = { type: 'y', data: { error: 'Este item já está em cancelamento' }, bytes: 1 } as never;
   applyActionCatalog(recusado, 'DELETE', '/api/operacao/comandas/:comandaId/itens/:itemId');
@@ -401,7 +413,7 @@ test('catálogo de cancelamento: pedido inteiro na estação, recusa do portal e
 });
 
 test('dicionário: cenários de cancelamento cobrem todos os tipos e as frases de exemplo são as reais', () => {
-  const tipos = ['imediato', 'pendente', 'confirmado', 'entregue', 'pedido_solicitado', 'pedido_confirmado', 'comanda', 'recusa_portal', 'recusado', 'cancelado_pelo_cliente'];
+  const tipos = ['imediato', 'pendente', 'confirmado', 'entregue', 'pedido_solicitado', 'pedido_confirmado', 'comanda', 'recusado'];
   assert.deepEqual(CANCEL_SCENARIOS.map((c) => c.tipo).sort(), [...tipos].sort());
   assert.deepEqual(CANCEL_SCENARIOS.flatMap((c) => c.acoes).filter((a) => !ACTION_LABELS[a]), []);
 
@@ -419,10 +431,6 @@ test('dicionário: cenários de cancelamento cobrem todos os tipos e as frases d
   registrarCancelamentoComanda({ comandaNumero: 3, pedidosAguardando: 1 }, comanda);
   assert.equal(ex('comanda'), comanda.facts[0]);
 
-  const recusa = createActionScope('exr');
-  recusa.objects.input = { type: 'x', data: { motivo: 'sem estoque' }, bytes: 1 } as never;
-  applyActionCatalog(recusa, 'POST', '/api/pedidos/:id/recusar');
-  assert.equal(ex('recusa_portal'), recusa.description);
   const recusado = createActionScope('exd');
   recusado.objects.output = { type: 'y', data: { error: 'Este item já está em cancelamento' }, bytes: 1 } as never;
   applyActionCatalog(recusado, 'DELETE', '/api/operacao/comandas/:comandaId/itens/:itemId');
@@ -433,10 +441,9 @@ test('dicionário: cenários de cancelamento cobrem todos os tipos e as frases d
 const ROTAS_DAS_AREAS = `
 POST /api/auth/login|POST /api/auth/forgot-password|POST /api/auth/reset-password|POST /api/auth/logout|GET /api/auth/me
 GET /api/operacao/contas-pendentes|GET /api/operacao/contas-pendentes/resumo|POST /api/operacao/contas-pendentes/:id/pagamentos
-POST /api/operacao/vendas|POST /api/vendas-avulsas
+POST /api/operacao/vendas
 GET /api/operacao/estoque|POST /api/operacao/estoque/entrada|POST /api/operacao/estoque/saida|POST /api/operacao/estoque/ajuste|PUT /api/operacao/estoque/minimo
 GET /api/operacao/cardapios|POST /api/operacao/cardapios|PUT /api/operacao/cardapios/:id|PATCH /api/operacao/cardapios/:id/ativo|DELETE /api/operacao/cardapios/:id
-GET /api/cardapios|POST /api/cardapios|PUT /api/cardapios/:id|PATCH /api/cardapios/:id/ativo|DELETE /api/cardapios/:id
 GET /api/operacao/produtos|POST /api/operacao/produtos|PUT /api/operacao/produtos/:id|DELETE /api/operacao/produtos/:id|PUT /api/operacao/produtos/:id/combo
 POST /api/operacao/produtos/opcionais|PUT /api/operacao/produtos/categorias/:id|PUT /api/operacao/produtos/categorias/ordem
 GET /api/produtos|POST /api/produtos|PUT /api/produtos/:id|PATCH /api/produtos/:id/ativo|DELETE /api/produtos/:id|POST /api/produtos/opcionais
@@ -446,9 +453,7 @@ GET /api/clientes|GET /api/clientes/:id|POST /api/clientes|PATCH /api/clientes/:
 GET /api/operacao/dashboard|GET /api/operacao/dashboard/produtos|GET /api/cervejaria/dashboard
 GET /api/usuarios|POST /api/usuarios|PATCH /api/usuarios/:id/permissoes-operacao|PATCH /api/operacao/config|PATCH /api/operacao/capacidades|POST /api/operacao/pontos-venda
 PATCH /api/cervejaria/branding|PATCH /api/cervejaria/chave-pix|PATCH /api/cervejaria/operacao|PATCH /api/cervejaria/configuracao-operacional
-GET /api/eventos|POST /api/eventos|PATCH /api/eventos/:id|POST /api/eventos/:id/iniciar|PATCH /api/eventos/:id/fechar|PATCH /api/eventos/:id/reabrir|DELETE /api/eventos/:id
-GET /api/eventos/:eventoId/caixa|POST /api/eventos/:eventoId/caixa/abrir|POST /api/eventos/:eventoId/caixa/fechar|GET /api/eventos/:eventoId/contas-pendentes
-POST /api/eventos/:eventoId/contas-pendentes/:contaId/pagamentos
+GET /api/eventos/:id/resumo-executivo
 `.trim().split(/[|\n]/).map((r) => r.trim()).filter(Boolean);
 
 test('cobertura: toda rota das áreas pedidas tem nome de negócio no catálogo e tradução', () => {
@@ -472,8 +477,8 @@ test('catálogo das áreas: frase com o nome do objeto, venda avulsa liga comand
   assert.equal(cliente.description, 'Cliente alterado: Ana Teste');
 
   const excluir = createActionScope('x');
-  applyActionCatalog(excluir, 'DELETE', '/api/eventos/:id');
-  assert.equal(excluir.description, 'Evento excluído');
+  applyActionCatalog(excluir, 'DELETE', '/api/clientes/:id');
+  assert.equal(excluir.description, 'Cliente excluído');
 
   const inativar = createActionScope('i');
   inativar.objects.input = { data: { ativo: false } } as never;
@@ -630,7 +635,7 @@ test('TAP-230: DomainError gera o mesmo documento de recusa que o erro com statu
   }
 });
 
-test('portal e modo evento: nomes de negócio e cancelamento pelo cliente', () => {
+test('portal do PDV: nomes de negócio e pedido de conta', () => {
   const pedido = createActionScope('p');
   pedido.objects.output = { data: { id: 'cm1', numero: 7 } } as never;
   applyActionCatalog(pedido, 'POST', '/api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda/pedidos', 201);
@@ -641,11 +646,6 @@ test('portal e modo evento: nomes de negócio e cancelamento pelo cliente', () =
   conta.objects.output = { data: { pendente: true } } as never;
   applyActionCatalog(conta, 'POST', '/api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda/solicitar-pagamento', 200);
   assert.equal(conta.description, 'Cliente pediu a conta pelo portal');
-
-  const cancel = createActionScope('x');
-  applyActionCatalog(cancel, 'POST', '/api/public/cliente/pedidos/:id/cancelar', 200);
-  assert.equal(cancel.labels['app.cancelamento.tipo'], 'cancelado_pelo_cliente');
-  assert.equal(cancel.description, 'Cliente cancelou o pedido pelo portal');
 });
 
 test('exceções: recusa devolvida pela rota (sem exceção) também leva o tipo do erro; exceção lançada mantém o seu', async () => {
@@ -732,17 +732,15 @@ test('tela: rotas que eram "unresolved" agora têm tela de negócio', () => {
     ['PUT', '/api/operacao/cardapios/:id', 'Cardápio'],
     ['POST', '/api/operacao/vendas', 'Venda avulsa'],
     ['GET', '/api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/cardapio', 'Portal PDV'],
-    ['POST', '/api/public/cervejarias/:slug/trailers/:trailerId/sessao', 'Portal do evento'],
-    ['GET', '/api/public/cliente/comanda', 'Portal do evento'],
     ['GET', '/api/ranking/pdv/:pontoVendaId', 'Ranking'],
     ['GET', '/api/operacao/dashboard', 'Quadro do turno'],
     ['GET', '/api/cervejaria/dashboard', 'Quadro'],
     ['PATCH', '/api/cervejaria/branding', 'Aparência'],
     ['POST', '/api/usuarios', 'Equipe'],
-    ['GET', '/api/trailers/operacional', 'Selecionar trailer'],
+    ['GET', '/api/trailers', 'Trailers'],
+    ['GET', '/api/eventos/:id/resumo-executivo', 'Eventos'],
     ['GET', '/api/auth/me', 'Início'],
     ['POST', '/api/auth/logout', 'Sair'],
-    ['POST', '/api/pedidos/:id/confirmar', 'Pedidos do portal'],
   ];
   for (const [m, r, tela] of casos) assert.equal(screenForHttp(m, r), tela, `${m} ${r}`);
   // Regras antigas continuam valendo.

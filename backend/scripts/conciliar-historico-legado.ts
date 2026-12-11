@@ -201,11 +201,18 @@ async function main() {
   log('A comparação é por id de cliente: total de mL de chope de cada um.');
   log();
 
-  const mapas = await prisma.pdvMigrationMap.findMany({
-    where: { sourceType: 'EVENTO' },
-    select: { sourceId: true, destinationType: true, destinationId: true, pontoVendaId: true, cervejariaId: true },
-  });
-  const mapaPorEvento = new Map(mapas.map((m) => [m.sourceId, m]));
+  // A migração PDV manteve os ids: a série virou a agenda com o mesmo id e cada
+  // evento virou a ocorrência com o mesmo id. O mapa da migração
+  // (PdvMigrationMap) saiu do banco no TAP-221; a correspondência vem dos ids.
+  const [agendasMesmoId, ocorrenciasMesmoId] = await Promise.all([
+    prisma.agendaOperacional.findMany({ select: { id: true, pontoVendaId: true } }),
+    prisma.ocorrenciaOperacional.findMany({ select: { id: true, pontoVendaId: true } }),
+  ]);
+  type MapaEvento = { destinationType: 'AGENDA_OPERACIONAL' | 'OCORRENCIA_OPERACIONAL'; destinationId: string; pontoVendaId: string };
+  const mapaPorEvento = new Map<string, MapaEvento>([
+    ...agendasMesmoId.map((a) => [a.id, { destinationType: 'AGENDA_OPERACIONAL' as const, destinationId: a.id, pontoVendaId: a.pontoVendaId }] as const),
+    ...ocorrenciasMesmoId.map((o) => [o.id, { destinationType: 'OCORRENCIA_OPERACIONAL' as const, destinationId: o.id, pontoVendaId: o.pontoVendaId }] as const),
+  ]);
 
   const series = await prisma.evento.findMany({
     where: { recorrencia: { not: 'NENHUMA' }, serieId: null },
@@ -324,10 +331,10 @@ async function main() {
     where: { origem: 'EVENTO' },
     select: { id: true, status: true, total: true, fechadaEm: true, pontoVendaId: true, evento: { select: { cervejariaId: true, cervejaria: { select: { ativo: true } } } } },
   });
-  const mapeadas = new Set((await prisma.pdvMigrationMap.findMany({ where: { sourceType: 'COMANDA' }, select: { sourceId: true } })).map((m) => m.sourceId));
   const naoMapeadas: ComandaNaoMapeada[] = [];
   for (const comanda of comandasEvento) {
-    if (mapeadas.has(comanda.id) && comanda.pontoVendaId) continue;
+    // A migração manteve o id da comanda e preencheu o pontoVendaId: é o que marca a comanda como migrada.
+    if (comanda.pontoVendaId) continue;
     const cervejariaId = comanda.evento?.cervejariaId ?? '';
     const temPontoVenda = cervejariaId ? (await prisma.pontoVenda.count({ where: { cervejariaId } })) > 0 : false;
     naoMapeadas.push({

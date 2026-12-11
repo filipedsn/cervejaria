@@ -1,5 +1,4 @@
 import type { Prisma } from '@prisma/client';
-import { randomUUID } from 'node:crypto';
 import { recalculateClienteStats } from './cliente-stats.js';
 import { registrarTransacao } from './transacao-log.js';
 import { recordComandaFechada } from './business-metrics.js';
@@ -8,7 +7,6 @@ import { centavos } from './dinheiro.js';
 import { DomainError } from './domain-error.js';
 import { lockComandaItemsInTx } from './comanda-service.js';
 import { normalizePhone } from './phone.js';
-import { canonicalPdvQaActivationEnabled } from './canonical-pdv-operational-config.js';
 
 export type PagamentoInput = {
   forma: 'DINHEIRO' | 'PIX' | 'CARTAO' | 'CARTAO_DEBITO' | 'CARTAO_CREDITO';
@@ -164,8 +162,7 @@ export async function fecharComandaComPagamentos(
   const desconto = toNumber(comandaAtual.desconto ?? 0);
   const origem = params.origem ?? comandaAtual.origem;
   const linhasPagamento = params.pagamentosDetalhados ?? pagamentos;
-  const canonicalPdv = canonicalPdvQaActivationEnabled();
-  if (canonicalPdv && origem === 'CAIXA' && !params.sessaoCaixaId) {
+  if (origem === 'CAIXA' && !params.sessaoCaixaId) {
     throw new DomainError('FECHAMENTO_SEM_SESSAO_CAIXA', 409, 'O fechamento canônico exige a sessão Por Caixa de realização.');
   }
 
@@ -193,7 +190,7 @@ export async function fecharComandaComPagamentos(
     where: { id: comandaAtual.id, status: 'ABERTA' },
     data: {
       status: 'FECHADA', fechadoPorId: usuarioId, fechadaEm,
-      ...(canonicalPdv && params.sessaoCaixaId
+      ...(params.sessaoCaixaId
         ? { sessaoCaixaRealizacaoId: comandaAtual.sessaoCaixaRealizacaoId ?? params.sessaoCaixaId }
         : {}),
     },
@@ -273,66 +270,4 @@ export async function fecharComandaComPagamentos(
   }
 
   return fechada;
-}
-
-export async function cancelarComandaVaziaInTx(
-  tx: TxClient,
-  params: {
-    comandaId: string;
-    cervejariaId: string;
-    fechadoPorId: string;
-    motivo?: 'manual' | 'empty_on_close' | 'empty_on_group_close';
-  },
-) {
-  await lockComandaItemsInTx(tx, params.comandaId);
-  const comanda = await tx.comanda.findFirst({
-    where: {
-      id: params.comandaId,
-      status: 'ABERTA',
-      OR: [
-        { evento: { cervejariaId: params.cervejariaId } },
-        { origem: 'CAIXA', pontoVenda: { cervejariaId: params.cervejariaId } },
-      ],
-    },
-    include: { itens: true, cliente: true },
-  });
-
-  if (!comanda) {
-    throw new DomainError('COMANDA_NAO_ENCONTRADA', 404, 'Comanda não encontrada ou já encerrada');
-  }
-  if (comanda.itens.length > 0) {
-    throw new DomainError('COMANDA_COM_CONSUMO', 400, 'Comanda com consumação deve ser fechada com pagamento');
-  }
-
-  await tx.comanda.update({
-    where: { id: params.comandaId },
-    data: { status: 'CANCELADA', fechadoPorId: params.fechadoPorId },
-  });
-
-  const updated = await tx.comanda.findUniqueOrThrow({
-    where: { id: params.comandaId },
-    include: comandaFechadaInclude,
-  });
-
-  await registrarTransacao(
-    {
-      cervejariaId: params.cervejariaId,
-      tipo: 'COMANDA_CANCELADA',
-      usuarioId: params.fechadoPorId,
-      eventoId: comanda.eventoId ?? undefined,
-      comandaId: comanda.id,
-      metadata: {
-        clienteNome: updated.cliente?.nome ?? updated.identificador,
-        motivo: params.motivo ?? 'manual',
-      },
-      payload: updated,
-    },
-    tx,
-  );
-
-  return { comanda: updated, eventoId: comanda.eventoId };
-}
-
-export function newGrupoPagamentoId(): string {
-  return randomUUID();
 }

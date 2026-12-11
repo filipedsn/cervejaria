@@ -1,6 +1,6 @@
 # Handoff arquiteto / IA — Quiver Tap no VPS Hostinger
 
-**Data:** 2026-10-24 (cutover + hardening + CI/CD + segregação Dev/PRD + checklist canônico) · atualizado 2026-10-26 (esteira ativa, painel Ops, pasta única) · atualizado 2026-11-29 (TAP-192: Kibana público com Cloudflare Access) · atualizado 2026-12-06 (TAP-209: trilha funcional e alertas em PRD, crons instalados pelo deploy, IPs e e-mails retirados deste arquivo)  
+**Data:** 2026-10-24 (cutover + hardening + CI/CD + segregação Dev/PRD + checklist canônico) · atualizado 2026-10-26 (esteira ativa, painel Ops, pasta única) · atualizado 2026-11-29 (TAP-192: Kibana público com Cloudflare Access) · atualizado 2026-12-06 (TAP-209: trilha funcional e alertas em PRD, crons instalados pelo deploy, IPs e e-mails retirados deste arquivo) · atualizado 2026-12-06 (TAP-231: histórico do super prompt movido para §13)  
 **Repo:** `filipedsn/cervejaria` (**público**) · clone típico `C:\Users\Papai\Documents\Desenvolvimento\Cervejaria`  
 **Escopo:** operação PRD no VPS Hostinger + Cloudflare + CI/CD + mapa Dev/PRD + postura de segurança  
 **Estado:** **PRD** só no VPS (`https://tap.quivercloud.com.br`) · **DEV** só no PC · clusters Elastic **separados** · CI Actions + branch protection em `main` · PC **não** serve clientes · Kibana PRD em `https://kibana.quivercloud.com.br` **somente** atrás de Cloudflare Access (ES nunca público)
@@ -736,3 +736,143 @@ Workflows: `.github/workflows/ci.yml`, `.github/workflows/deploy-vps.yml`.
 ## 12. Mensagem executiva (1 parágrafo)
 
 O Quiver Tap **saiu do notebook**: **PRD** só no **VPS** (Cloudflare → nginx → Docker); **DEV** só no **PC**; Elastic **separado** (cluster local ≠ cluster VPS). Backup Postgres **local + off-site OneDrive já configurados e comprovados**; restore ensaiado em 2026-10-26 (TAP-129, PRD→`cervejaria_dev`), faltando só repetir com o arquivo do OneDrive. CI: Actions `build-and-unit` **obriga** merge em `main`; `npm run ci` local é **complementar** (não rivais). Cutover OK com PC desligado. Codex: checklist canônico no topo · Dev/PRD §0.1 · CD §7.1. Publicação: esteira com aprovação humana ativa desde 2026-10-26 (§7.1), operada pelo painel Ops. Outras lacunas: ensaiar rollback intencional; restaurar o arquivo do OneDrive; API DEV em Docker. Doc **interno** — não republicar paths/credenciais.
+
+---
+
+## 13. Histórico movido do super prompt (TAP-231)
+
+Em 2026-12-06 o [super prompt](codex-super-prompt-arquitetura-vps.md) foi reduzido às regras invariantes. O que era estado, histórico, pendência datada, exemplo ou roteiro de missão veio para cá, sem mudar o sentido. As listas vivas continuam sendo o checklist do topo e o §11.0; as listas abaixo são o retrato do super prompt naquela data. O mapa regra a regra está em [`docs/qa/TAP-231-checklist-super-prompt.md`](qa/TAP-231-checklist-super-prompt.md).
+
+### 13.1 Estado vigente no super prompt antigo (§1)
+
+**Dois mundos físicos (tabela antiga §1.1):**
+
+| | **DEV** | **PRD** |
+|---|---|---|
+| Máquina | PC Windows do Filipe | VPS Hostinger (KVM) |
+| App Quiver Tap | Node **nativo** hoje | Docker `cervejaria-api` |
+| Postgres | Docker no PC (`docker-compose.yml`) | Docker no VPS |
+| Elasticsearch + Kibana | **Cluster Docker no PC** | **Outro cluster** no VPS; Kibana HTTPS público só com Access (`kibana.quivercloud.com.br`); ES nunca público |
+| URL que cliente usa | Nenhuma (só local) | `https://tap.quivercloud.com.br` |
+| Como chega o HTTPS | — | Cloudflare **proxy** → nginx VPS `:443` → app `127.0.0.1:3001` |
+| SSH admin | — | **Só Tailscale**; porta 22 **fechada** na internet |
+
+"PC desligado **não** derruba produção" foi provado no cutover (§0).
+
+**O que JÁ está feito (NÃO tratar como pendência), antiga §1.2:**
+
+- Cutover do Tap para o VPS + Cloudflare Full Strict
+- Tunnel Cloudflare do hostname `tap` removido do path de produção
+- Watchdog/tarefas de prod no PC (AtLogon/AtStartup) desativados/removidos para o Tap público
+- SSH só Tailscale
+- Repo **público** + GitHub Actions job **`build-and-unit`** + branch protection em `main`
+- Backup Postgres no VPS: dumps locais (cron 01:00 BRT, 30) **E** cópia off-site OneDrive via rclone (`OFFSITE_ENABLED=1`, comprovado)
+- Segregação Dev/PRD documentada neste handoff
+- Esteira "Deploy PRD (VPS)" **ativa** desde 2026-10-26 (TAP-126): push na `main` → CI → build → aprovação humana → deploy via Tailscale → smoke público com `releaseSha`
+- Painel Ops (`ops-panel/`, `http://127.0.0.1:3099`, TAP-127+): o usuário aceita PRs, autoriza publicações e troca a versão do DEV por ele (§7.1)
+
+**O que AINDA era pendência real (só executar se a missão pedir explicitamente), antiga §1.3, conforme §11.0:**
+
+1. ~~Restore drill do Postgres~~ feito em 2026-10-26 (TAP-129); falta só repetir com o arquivo do OneDrive
+2. ~~Ativar a esteira de deploy PRD~~ ativa desde 2026-10-26 (TAP-126, §7.1)
+3. ~~`releaseSha` no container~~ feito; falta **ensaiar um rollback intencional** para uma versão anterior
+4. ~~Smoke automático no promote~~ feito (smoke público da esteira)
+5. ~~OTEL → ES PRD~~ feito (collector + EDOT na API)
+6. Equalizar API DEV em Docker
+7. Observabilidade TAP-209 em PRD: confirmar a entrega no Telegram, `rede-alta` e o 1º backup de uploads (§11.0, item 7)
+
+**NÃO é pendência:** "configurar backup OneDrive do banco". Já está feito.
+
+### 13.2 Exemplo real do `gh` sem acesso (antiga §2.4)
+
+A branch `fix/cozinha-tablet-ocupacao` foi entregue com o relatório-padrão do super prompt (§4, item 4: push + link compare, sem PR); outro ambiente abriu a PR [#121](https://github.com/filipedsn/cervejaria/pull/121).
+
+### 13.3 Missão padrão de alinhamento de docs (antigas §3, §4 e §5)
+
+Vale quando o usuário pedir para adequar o projeto / "super prompt de arquitetura".
+
+**Objetivo:** atualizar docs/skills/rules/templates para a arquitetura vigente (super prompt §2 e §3; este handoff §0 e §0.1).
+
+**Escopo:** `AGENTS.md`, `README.md`, `CONTRIBUTING.md`, `deploy/README.md`, `.github/pull_request_template.md`, `.cursor/skills/**`, `.cursor/rules/**`, e outros docs de processo que ainda ensinem prod-no-PC.
+
+**Fora de escopo (nessa missão):** runtime da API, Dockerfile de prod, secrets Actions, SSH no VPS para "ajustar prod". Se `gh` quebrado → só push + link compare.
+
+**Busca obrigatória:**
+
+```text
+GitHub Actions está desligado
+TAP-116
+Cloudflare Tunnel
+cloudflared
+tapdev.quivercloud.com.br
+PC de produção
+deploy.cmd -Confirmed
+fonte de verdade
+sem branch protection
+QuiverTap-AtLogon
+QuiverTap-AtStartup
+watchdog
+tunnel run
+```
+
+**Arquivos já flagrados (alinhar todos em missão de docs):**
+
+1. `AGENTS.md`
+2. `README.md`
+3. `deploy/README.md`
+4. `.github/pull_request_template.md`
+5. `.cursor/skills/quiver-tap-deploy/SKILL.md`
+6. `.cursor/skills/quiver-tap-deploy/reference.md`
+7. `.cursor/skills/quiver-tap-environments/SKILL.md`
+8. `.cursor/skills/quiver-tap-git-workflow/SKILL.md`
+9. `.cursor/rules/quiver-tap-deploy.mdc`
+10. `.cursor/rules/quiver-tap-dev-refresh.mdc`
+11. Qualquer outro hit vigente da busca
+
+**Padrão de reescrita:** PRD=VPS+Cloudflare+Docker; deploy oficial≠`deploy.cmd`; CI Actions obrigatório + `npm run ci` complementar; DEV=localhost; tunnel/watchdog=legado; link handoff; sem duplicar secrets.
+
+**História única (teste mental):** qualquer agente lendo `AGENTS.md` + `CONTRIBUTING.md` + skill de deploy conclui: PRD=VPS; DEV=PC; merge exige `build-and-unit`; publish ≠ deploy.cmd; off-site backup feito; restore ensaiado (TAP-129); Elastic DEV≠PRD; detalhes→handoff.
+
+**Commits, push e PR:**
+
+```powershell
+git add <arquivos>
+git commit -m "docs: align agent guides to VPS production architecture"
+git push -u origin HEAD
+gh auth status
+gh pr create --base main --head <branch> --title "..." --body-file pr-body.md
+```
+
+Se o `gh` falhar → relatório-padrão com o link compare (super prompt §4, item 4). Produção intocada. Merge: docs-only + PR sua + CI verde → squash ok; senão, regra de merge do super prompt (§4, item 6).
+
+**Definition of Done:**
+
+- [ ] Partiu de `origin/main`
+- [ ] Leu o super prompt + este handoff (checklist, §0.1, §7.1, §11.0)
+- [ ] Busca obsoleta limpa ou só sob Legado/histórico
+- [ ] Lista de arquivos acima tratada
+- [ ] Branch pushed
+- [ ] PR criada **ou** compare URL com o modelo do super prompt §4, item 4
+- [ ] Produção não alterada
+- [ ] Relatório final
+
+**Relatório final:**
+
+```text
+## Feito
+- Branch: <nome> @ <sha>
+- PR: <url>  OU  Compare: https://github.com/filipedsn/cervejaria/compare/main...<branch>?expand=1
+- Motivo se sem PR: <403 / gh auth / browser>
+- Arquivos tocados: <lista>
+- npm run ci: <pass/fail/skip + sha>
+- Produção alterada?: NÃO
+
+## História única (5 linhas)
+- ...
+
+## Próximos passos (handoff §11.0)
+- ensaio de rollback / restore do arquivo OneDrive / API DEV Docker
+
+## O que NÃO fiz
+- ...
+```
