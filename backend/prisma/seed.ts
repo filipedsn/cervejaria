@@ -1,19 +1,26 @@
 import '../src/lib/load-env.js';
 import { PrismaClient } from '@prisma/client';
 import { hashPassword } from '../src/lib/utils.js';
+import { assertSeedPermitido, resolverSenhaAdminSeed } from '../src/lib/seed-policy.js';
+
+// Seed só de desenvolvimento local (TAP-211): sem senha fixa de admin e sem alterar admin existente.
+assertSeedPermitido();
 
 const prisma = new PrismaClient();
+const SEED_ADMIN_EMAIL = 'contato@quivercloud.com.br';
 
 async function main() {
-  const adminSenhaHash = await hashPassword('M1H2sy27!pedro01');
+  const adminSenha = resolverSenhaAdminSeed();
+  const adminSenhaHash = await hashPassword(adminSenha.senha);
   const demoSenhaHash = await hashPassword('123456');
 
+  const adminExistente = await prisma.usuario.findUnique({ where: { email: SEED_ADMIN_EMAIL }, select: { id: true } });
   await prisma.usuario.upsert({
-    where: { email: 'contato@quivercloud.com.br' },
-    update: { senhaHash: adminSenhaHash, nome: 'Admin Quiver Cloud', papel: 'ADMIN' },
+    where: { email: SEED_ADMIN_EMAIL },
+    update: {},
     create: {
       nome: 'Admin Quiver Cloud',
-      email: 'contato@quivercloud.com.br',
+      email: SEED_ADMIN_EMAIL,
       senhaHash: adminSenhaHash,
       papel: 'ADMIN',
     },
@@ -149,7 +156,13 @@ async function main() {
   }
 
   console.log('Seed concluído!');
-  console.log('Login admin: contato@quivercloud.com.br');
+  if (adminExistente) {
+    console.log(`Login admin: ${SEED_ADMIN_EMAIL} (já existia; senha não foi alterada)`);
+  } else if (adminSenha.gerada) {
+    console.log(`Login admin: ${SEED_ADMIN_EMAIL} / ${adminSenha.senha} (gerada agora; guarde, não será mostrada de novo)`);
+  } else {
+    console.log(`Login admin: ${SEED_ADMIN_EMAIL} / senha de SEED_ADMIN_PASSWORD`);
+  }
   console.log('Login dono: dono@demo.com / 123456');
   console.log('Login atendente: atendente@demo.com / 123456');
 }
