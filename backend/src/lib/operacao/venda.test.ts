@@ -407,3 +407,47 @@ describe('resumoComanda e autoridade da cobrança de cozinha', () => {
     assert.deepEqual([resumoComanda(comanda, false).total, resumoComanda(comanda, false).valorEmAberto], [0, 10]);
   });
 });
+
+describe('TAP-230: dinheiro em centavos num módulo só (lib/dinheiro.ts)', () => {
+  it('a venda reexporta as mesmas funções do módulo de dinheiro (sem cópia)', async () => {
+    const dinheiro = await import('../dinheiro.js');
+    const venda = await import('./venda.js');
+    assert.equal(venda.centavos, dinheiro.centavos);
+    assert.equal(venda.reais, dinheiro.reais);
+    assert.equal(venda.totalEmCentavos, dinheiro.totalEmCentavos);
+  });
+
+  it('centavos/reais/somas não erram centavo onde o float erra', async () => {
+    const { arredondarReais, centavos, reais, somarCentavos, somarReaisEmCentavos, totalEmCentavos } = await import('../dinheiro.js');
+    assert.notEqual(0.1 + 0.2, 0.3);
+    assert.equal(somarReaisEmCentavos([0.1, 0.2]), 30);
+    assert.equal(reais(somarReaisEmCentavos([0.1, 0.2])), 0.3);
+    assert.equal(centavos('12.35'), 1235);
+    assert.equal(centavos({ toString: () => '7.10', toNumber: () => 7.1 }), 710);
+    assert.equal(somarCentavos([1235, 2470, 1235]), 4940);
+    assert.equal(somarCentavos(new Set([1, 2]).values()), 3);
+    assert.equal(totalEmCentavos([{ precoUnit: '12.35', quantidade: 3 }, { precoUnit: 0.1, quantidade: 7 }]), 3705 + 70);
+    assert.equal(arredondarReais(37.049999), 37.05);
+  });
+
+  it('arredondarReais é o antigo Math.round(x * 100) / 100 (mesmos números no relatório do turno)', async () => {
+    const { arredondarReais } = await import('../dinheiro.js');
+    for (const valor of [0, 0.005, 1.005, 2.675, 10.1, 37.05, 99.999, 123.454, -3.335, 1 / 3, 1234567.891]) {
+      assert.equal(arredondarReais(valor), Math.round(valor * 100) / 100, String(valor));
+    }
+  });
+});
+
+describe('TAP-230: VendaInvalidaError é DomainError (status 400, mesma mensagem)', () => {
+  it('mantém status, mensagem e instanceof', async () => {
+    const { DomainError } = await import('../domain-error.js');
+    const erro = new VendaInvalidaError('Inclua ao menos um item na venda');
+    assert.ok(erro instanceof VendaInvalidaError);
+    assert.ok(erro instanceof DomainError);
+    assert.ok(erro instanceof Error);
+    assert.equal(erro.statusCode, 400);
+    assert.equal(erro.code, 'VENDA_INVALIDA');
+    assert.equal(erro.message, 'Inclua ao menos um item na venda');
+    assert.equal(erro.name, 'VendaInvalidaError');
+  });
+});

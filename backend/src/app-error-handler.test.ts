@@ -105,3 +105,49 @@ test('handler global preserva respostas públicas para erros conhecidos e descon
     await app.close();
   }
 });
+
+test('TAP-230: DomainError responde o mesmo status e corpo que o erro com statusCode que ele substitui', async () => {
+  const app = await buildApp();
+  const { DomainError } = await import('./lib/domain-error.js');
+  const { VendaInvalidaError } = await import('./lib/operacao/venda.js');
+  const { CaixaInvalidoError, CAIXA_FECHADO } = await import('./lib/operacao/caixa.js');
+
+  app.get('/__test/legado', async () => {
+    throw Object.assign(new Error('Esta comanda já foi fechada'), { statusCode: 409 });
+  });
+  app.get('/__test/dominio', async () => {
+    throw new DomainError('COMANDA_FECHADA', 409, 'Esta comanda já foi fechada');
+  });
+  app.get('/__test/venda', async () => {
+    throw new VendaInvalidaError('Informe como o cliente pagou');
+  });
+  app.get('/__test/caixa', async () => {
+    throw new CaixaInvalidoError('Abra o caixa antes de registrar vendas', 400, CAIXA_FECHADO);
+  });
+  app.get('/__test/dominio-404', async () => {
+    throw new DomainError('CLIENTE_NAO_ENCONTRADO', 404, 'Cliente não encontrado');
+  });
+
+  try {
+    const legado = await app.inject('/__test/legado');
+    const dominio = await app.inject('/__test/dominio');
+    assert.equal(dominio.statusCode, legado.statusCode);
+    assert.deepEqual(dominio.json(), legado.json());
+    // O código é interno: não aparece na resposta (contrato da API inalterado).
+    assert.deepEqual(dominio.json(), { error: 'Esta comanda já foi fechada' });
+
+    const venda = await app.inject('/__test/venda');
+    assert.equal(venda.statusCode, 400);
+    assert.deepEqual(venda.json(), { error: 'Informe como o cliente pagou' });
+
+    const caixa = await app.inject('/__test/caixa');
+    assert.equal(caixa.statusCode, 400);
+    assert.deepEqual(caixa.json(), { error: 'Abra o caixa antes de registrar vendas' });
+
+    const naoEncontrado = await app.inject('/__test/dominio-404');
+    assert.equal(naoEncontrado.statusCode, 404);
+    assert.deepEqual(naoEncontrado.json(), { error: 'Cliente não encontrado' });
+  } finally {
+    await app.close();
+  }
+});

@@ -12,6 +12,7 @@ import { assertClientePodeExcluir, buildExclusaoMeta, getComandaCountsByClienteI
 import { ClienteMergeError, mergeClientes } from '../lib/cliente-merge.js';
 import { desvincularComandasCanceladasDoCliente } from '../lib/comanda-exclusao.js';
 import { isForeignKeyViolation } from '../lib/prisma-errors.js';
+import { ClienteAnonimizarError, anonimizarCliente, isClienteAnonimizado } from '../lib/cliente-anonimizar.js';
 import { requireDonoAtual, requirePermissao } from '../lib/operacao/permissoes.js';
 import { notificarComandaOperacaoAtualizada } from '../lib/operacao/cozinha.js';
 
@@ -71,6 +72,7 @@ function serializeCliente(
     motivoExclusao: exclusao.motivoExclusao,
     comandasAbertas: exclusao.comandasAbertas,
     comandasFechadas: exclusao.comandasFechadas,
+    anonimizado: isClienteAnonimizado(cliente),
   };
 }
 
@@ -460,6 +462,26 @@ export async function clientesRoutes(app: FastifyInstance) {
       throw err;
     }
     return reply.status(204).send();
+  });
+
+  // LGPD (TAP-227): apaga os dados pessoais e mantém as vendas. Só o dono; idempotente.
+  app.post('/:id/anonimizar', { preHandler: [requireDonoAtual(app)] }, async (request, reply) => {
+    const user = getTenantUser(app, request);
+    const { id } = z.object({ id: z.string().min(1) }).parse(request.params);
+
+    try {
+      const anonimizacao = await anonimizarCliente({ cervejariaId: user.cervejariaId!, clienteId: id });
+      const cliente = await prisma.cliente.findFirstOrThrow({
+        where: { id, cervejariaId: user.cervejariaId },
+        include: clienteInclude,
+      });
+      return { ...(await serializeClienteWithExclusao(cliente)), anonimizacao };
+    } catch (err) {
+      if (err instanceof ClienteAnonimizarError) {
+        return reply.status(err.statusCode).send({ error: err.message });
+      }
+      throw err;
+    }
   });
 
   app.post('/find-or-create', async (request, reply) => {

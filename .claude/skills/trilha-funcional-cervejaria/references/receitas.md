@@ -40,7 +40,7 @@ Rota fora da trilha de propósito (health, prontidão, lote de eventos de UI, we
 
 ## 2. Regra de negócio ou recusa nova
 
-- Prefira `return reply.status(409).send({ error: '<mensagem em português que a tela mostra>' })`, ou lance um erro de domínio com `statusCode`.
+- Prefira `return reply.status(409).send({ error: '<mensagem em português que a tela mostra>' })`, ou lance `new DomainError('<CODIGO>', 409, '<mensagem>')` (`lib/domain-error.ts`, TAP-230) em vez de `Object.assign(new Error(...), { statusCode })`. O tratador central responde só `{ error }` (o código não sai na resposta) e o tipo do erro fica `http_<status>`; o código serve para o código decidir sem olhar o texto (ex.: portal com caixa fechado).
   - A mensagem vira o motivo em "Recusado: <tradução> · <mensagem>".
   - Mensagens técnicas em inglês ganham tradução em `ERRO_TRADUZIDO` (`action-catalog.ts`).
 - Confira o tipo do erro:
