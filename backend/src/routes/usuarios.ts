@@ -5,7 +5,6 @@ import { hashPassword } from '../lib/utils.js';
 import { getAuthUser } from '../types/auth.js';
 import {
   PERMISSOES_OPERACAO,
-  permissoesIndividuaisAtivas,
   permissoesOperacaoSchema as permissionListSchema,
   requireDonoAtual,
 } from '../lib/operacao/permissoes.js';
@@ -43,12 +42,11 @@ export async function usuariosRoutes(app: FastifyInstance) {
         email: true,
         papel: true,
         podeDarDescontoOperacao: true,
-        ...(permissoesIndividuaisAtivas() ? { permissoesOperacao: true } : {}),
+        permissoesOperacao: true,
         createdAt: true,
       },
       orderBy: { nome: 'asc' },
     });
-    if (!permissoesIndividuaisAtivas()) return usuarios;
     return usuarios.map((usuario) => ({
       ...usuario,
       permissoesOperacao: usuario.papel === 'DONO' ? [...PERMISSOES_OPERACAO] : usuario.permissoesOperacao,
@@ -69,7 +67,6 @@ export async function usuariosRoutes(app: FastifyInstance) {
     }
 
     const senhaHash = await hashPassword(body.senha);
-    const permissionMode = permissoesIndividuaisAtivas();
     const explicitPermissions = body.permissoesOperacao
       ?? (body.podeDarDescontoOperacao ? ['discount.apply' as const] : []);
     const usuario = await prisma.usuario.create({
@@ -79,10 +76,8 @@ export async function usuariosRoutes(app: FastifyInstance) {
         senhaHash,
         papel: 'ATENDENTE',
         cervejariaId: user.cervejariaId,
-        podeDarDescontoOperacao: permissionMode
-          ? explicitPermissions.includes('discount.apply')
-          : (body.podeDarDescontoOperacao ?? false),
-        ...(permissionMode ? { permissoesOperacao: explicitPermissions } : {}),
+        podeDarDescontoOperacao: explicitPermissions.includes('discount.apply'),
+        permissoesOperacao: explicitPermissions,
       },
       select: {
         id: true,
@@ -90,7 +85,7 @@ export async function usuariosRoutes(app: FastifyInstance) {
         email: true,
         papel: true,
         podeDarDescontoOperacao: true,
-        ...(permissionMode ? { permissoesOperacao: true } : {}),
+        permissoesOperacao: true,
         createdAt: true,
       },
     });
@@ -112,7 +107,7 @@ export async function usuariosRoutes(app: FastifyInstance) {
       select: {
         id: true,
         papel: true,
-        ...(permissoesIndividuaisAtivas() ? { permissoesOperacao: true } : {}),
+        permissoesOperacao: true,
       },
     });
     if (!alvo) return reply.status(404).send({ error: 'Usuário não encontrado' });
@@ -120,31 +115,28 @@ export async function usuariosRoutes(app: FastifyInstance) {
       return reply.status(409).send({ error: 'Permissão aplicável apenas a atendentes' });
     }
 
-    const permissionMode = permissoesIndividuaisAtivas();
-    const existingPermissions = 'permissoesOperacao' in alvo ? alvo.permissoesOperacao ?? [] : [];
+    const existingPermissions = alvo.permissoesOperacao;
     const permissions = body.permissoesOperacao ?? (body.podeDarDescontoOperacao
       ? [...new Set([...existingPermissions, 'discount.apply' as const])]
       : existingPermissions.filter((permission) => permission !== 'discount.apply'));
     const atualizado = await prisma.usuario.update({
       where: { id: alvo.id },
-      data: permissionMode
-        ? {
-            permissoesOperacao: permissions,
-            podeDarDescontoOperacao: permissions.includes('discount.apply'),
-          }
-        : { podeDarDescontoOperacao: body.podeDarDescontoOperacao },
+      data: {
+        permissoesOperacao: permissions,
+        podeDarDescontoOperacao: permissions.includes('discount.apply'),
+      },
       select: {
         id: true,
         nome: true,
         email: true,
         papel: true,
         podeDarDescontoOperacao: true,
-        ...(permissionMode ? { permissoesOperacao: true } : {}),
+        permissoesOperacao: true,
         createdAt: true,
       },
     });
 
-    if (permissionMode) await reconcileRealtimePermissionsForUser(app, alvo.id, user.cervejariaId);
+    await reconcileRealtimePermissionsForUser(app, alvo.id, user.cervejariaId);
 
     return atualizado;
   });

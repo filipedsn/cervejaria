@@ -35,23 +35,32 @@ test('TAP-42: invalida contexto, cozinha, bar e estoque após salvar', () => {
 });
 
 test('TAP-50: mostra abas complementares quando capabilities estao ativas', () => {
-  assert.deepEqual(getComplementaryNavItems({ controlaEstoque: true, temCozinha: true }).map((item) => item.path), [
+  assert.deepEqual(getComplementaryNavItems({ controlaEstoque: true, temCozinha: true, isDono: true }).map((item) => item.path), [
     '/operacao/cozinha',
     '/operacao/estoque',
   ]);
-  assert.deepEqual(getComplementaryNavItems({ controlaEstoque: false, temCozinha: false }), []);
+  assert.deepEqual(getComplementaryNavItems({ controlaEstoque: false, temCozinha: false, isDono: true }), []);
+});
+
+test('TAP-216: atendente sem a lista de permissões não vê abas protegidas', () => {
+  const recursos = { controlaEstoque: true, temCozinha: true, isDono: false };
+  assert.deepEqual(getComplementaryNavItems(recursos), []);
+  assert.deepEqual(getComplementaryNavItems({ ...recursos, permissoesOperacao: [] }), []);
+  assert.deepEqual(getComplementaryNavItems({ ...recursos, permissoesOperacao: ['kitchen.read'] }).map((item) => item.path), ['/operacao/cozinha']);
+  assert.equal(getOperationalModeNavItems({ operationMode: 'CAIXA', cashRegisterEnabled: true }).some((item) => item.path === '/operacao/comandas'), false);
+  assert.equal(getOperationalModeNavItems({ operationMode: 'CAIXA', cashRegisterEnabled: true, permissoesOperacao: ['command.read'] }).some((item) => item.path === '/operacao/comandas'), true);
 });
 
 test('navigation exposes Comandas and the traditional product catalog by operating mode', () => {
   assert.equal(NAV_ITEMS_OPERACAO[0].shortLabel, 'Comandas');
-  assert.deepEqual(getOperationalModeNavItems({ operationMode: 'CAIXA', cashRegisterEnabled: false }).map((item) => item.path), ['/operacao/comandas', '/operacao/catalogo']);
-  assert.deepEqual(getOperationalModeNavItems({ operationMode: 'EVENTO', cashRegisterEnabled: true }).map((item) => item.path), ['/operacao/catalogo']);
+  assert.deepEqual(getOperationalModeNavItems({ operationMode: 'CAIXA', cashRegisterEnabled: false, isDono: true }).map((item) => item.path), ['/operacao/comandas', '/operacao/catalogo']);
+  assert.deepEqual(getOperationalModeNavItems({ operationMode: 'EVENTO', cashRegisterEnabled: true, isDono: true }).map((item) => item.path), ['/operacao/catalogo']);
 });
 
 test('cash-register mode does not duplicate the brewery Comandas entry', () => {
   const navItems = getCervejariaNavItems({ isDono: true, operationMode: 'CAIXA' });
   assert.equal(navItems.some((item) => item.path === '/comandas'), false);
-  assert.deepEqual(getOperationalModeNavItems({ operationMode: 'CAIXA', cashRegisterEnabled: true }).map((item) => item.path), ['/operacao/comandas', '/operacao/catalogo']);
+  assert.deepEqual(getOperationalModeNavItems({ operationMode: 'CAIXA', cashRegisterEnabled: true, isDono: true }).map((item) => item.path), ['/operacao/comandas', '/operacao/catalogo']);
 });
 
 test('EVENTO navigation opens event commands and keeps CAIXA navigation unchanged', () => {
