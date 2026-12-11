@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { API_BASE, apiLogin, apiRequest } from './helpers/api';
-import { CREDENTIALS, gotoAfterLogin, login } from './helpers/auth';
+import { CREDENTIALS, login } from './helpers/auth';
 
 const stamp = Date.now();
 const companyName = `TAP-42 E2E ${stamp}`;
@@ -68,127 +68,8 @@ test.describe('TAP-42 — capacidades do Quiosque', () => {
     expect(withoutConfirmation.status).toBe(400);
   });
 
-  test('DONO alterna cozinha e estoque, com atualização imediata da navegação', async ({ page }) => {
-    await login(page, owner.email, owner.password);
-    await gotoAfterLogin(page, '/operacao/configuracoes/operacao');
-
-    await expect(page.getByRole('heading', { name: /Como voc/ })).toBeVisible();
-
-    const kitchenResponse = page.waitForResponse((response) =>
-      response.url().includes('/api/cervejaria/configuracao-operacional') && response.request().method() === 'PATCH',
-    );
-    await page.getByRole('button', { name: 'Ativar Cozinha / preparo' }).click();
-    expect((await kitchenResponse).status()).toBe(200);
-    await expect(page.getByRole('button', { name: 'Desativar Cozinha / preparo' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Cozinha' })).toBeVisible();
-
-    await page.getByRole('button', { name: 'Desativar Cozinha / preparo' }).click();
-    await expect(page.getByRole('button', { name: 'Ativar Cozinha / preparo' })).toBeVisible();
-
-    page.once('dialog', (dialog) => dialog.accept());
-    await page.getByRole('button', { name: 'Ativar Controle de estoque' }).click();
-    await expect(page.getByRole('button', { name: 'Desativar Controle de estoque' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Estoque', exact: true })).toBeVisible();
-
-    page.once('dialog', (dialog) => dialog.accept());
-    await page.getByRole('button', { name: 'Desativar Controle de estoque' }).click();
-    await expect(page.getByRole('button', { name: 'Ativar Controle de estoque' })).toBeVisible();
-  });
-
-  test('mantém CAIXA e EVENTO como escolhas independentes das capabilities', async ({ page }) => {
-    const ownerCookie = await apiLogin(CREDENTIALS.dono.email, CREDENTIALS.dono.password);
-    const concluiuSetup = await apiRequest('PATCH', '/api/cervejaria/configuracao-operacional', {
-      cookie: ownerCookie,
-      body: { operationMode: 'CAIXA', tapsEnabled: true, inventoryEnabled: false, kitchenEnabled: false, completeInitialSetup: true },
-    });
-    expect(concluiuSetup.status).toBe(200);
-    await login(page, CREDENTIALS.caixa.email, CREDENTIALS.caixa.password);
-    await gotoAfterLogin(page, '/operacao/configuracoes/operacao');
-    await expect(page.getByRole('heading', { name: /Como voc/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Por caixa' })).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('button', { name: 'Por caixa' })).toContainText('Selecionado');
-    await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link').first()).toHaveAccessibleName('Comandas');
-
-    await page.context().clearCookies();
-    await login(page, CREDENTIALS.dono.email, CREDENTIALS.dono.password);
-    await gotoAfterLogin(page, '/configuracoes/operacao');
-    await expect(page.getByRole('heading', { name: /Como voc/ })).toBeVisible();
-    const modoEvento = page.getByRole('button', { name: /^Por operações \/ eventos/ }).first();
-    await modoEvento.click();
-    await expect(modoEvento).toHaveAttribute('aria-pressed', 'true');
-    await expect(modoEvento).toContainText('Selecionado');
-    await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link').first()).toHaveAccessibleName('Eventos');
-
-    const restaurouCaixa = await apiRequest('PATCH', '/api/cervejaria/configuracao-operacional', {
-      cookie: ownerCookie,
-      body: { operationMode: 'CAIXA', tapsEnabled: true, inventoryEnabled: false, kitchenEnabled: false, completeInitialSetup: true },
-    });
-    expect(restaurouCaixa.status).toBe(200);
-  });
-
-  test('cria o primeiro ponto de venda pela tela do caixa', async ({ page }) => {
-    await login(page, owner.email, owner.password);
-    let forceEmpty = true;
-    await page.route('**/api/operacao/contexto', async (route) => {
-      const response = await route.fetch();
-      if (!forceEmpty) return route.fulfill({ response });
-      const body = await response.json() as { pontosVenda?: unknown[] };
-      body.pontosVenda = [];
-      await route.fulfill({ response, body: JSON.stringify(body) });
-    });
-    await gotoAfterLogin(page, '/operacao/configuracoes/operacao');
-    await page.getByRole('button', { name: 'Por caixa' }).click();
-    await page.goto('/operacao/caixa');
-    await expect(page.getByRole('heading', { name: 'Você ainda não possui um ponto de venda.' })).toBeVisible();
-    await page.getByLabel('Nome do ponto').fill(`PDV visual ${stamp}`);
-    forceEmpty = false;
-    await page.getByRole('button', { name: 'Criar ponto de venda' }).click();
-    await expect(page.getByRole('heading', { name: 'Caixa do dia' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Abrir caixa' })).toBeEnabled();
-  });
-
-  test('exibe de forma compreensível o bloqueio devolvido pelo backend', async ({ page }) => {
-    await login(page, owner.email, owner.password);
-    await gotoAfterLogin(page, '/operacao/configuracoes/operacao');
-    await page.getByRole('button', { name: 'Ativar Cozinha / preparo' }).click();
-    await expect(page.getByRole('button', { name: 'Desativar Cozinha / preparo' })).toBeVisible();
-
-    await page.route('**/api/cervejaria/configuracao-operacional', async (route) => {
-      await route.fulfill({
-        status: 409,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          error: 'A cozinha não pode ser desativada enquanto houver pedidos em andamento',
-        }),
-      });
-    });
-
-    await page.getByRole('button', { name: 'Desativar Cozinha / preparo' }).click();
-    await expect(page.getByText(/cozinha não pode ser desativada enquanto houver pedidos/i)).toBeVisible();
-    await page.unroute('**/api/cervejaria/configuracao-operacional');
-    await page.getByRole('button', { name: 'Desativar Cozinha / preparo' }).click();
-    await expect(page.getByRole('button', { name: 'Ativar Cozinha / preparo' })).toBeVisible();
-  });
-
-  test('preserva CAIXA quando a API bloqueia a mudanca para EVENTO', async ({ page }) => {
-    await login(page, owner.email, owner.password);
-    await page.goto('/operacao/configuracoes/operacao');
-    const caixa = page.getByRole('button', { name: 'Por caixa' });
-    const evento = page.getByRole('button', { name: /Por opera/ });
-    await expect(caixa).toHaveAttribute('aria-pressed', 'true');
-    await page.route('**/api/cervejaria/configuracao-operacional', async (route) => {
-      if (route.request().method() !== 'PATCH') return route.continue();
-      await route.fulfill({
-        status: 409,
-        contentType: 'application/json',
-        body: JSON.stringify({ error: 'Feche o caixa antes de mudar para Opera\u00e7\u00f5es / Eventos.' }),
-      });
-    });
-    await evento.click();
-    await expect(page.getByText(/Feche o caixa antes de mudar/i)).toBeVisible();
-    await expect(caixa).toHaveAttribute('aria-pressed', 'true');
-    await expect(evento).toHaveAttribute('aria-pressed', 'false');
-  });
+  // TAP-219: os testes da tela LEGACY de operação (/operacao/configuracoes/operacao, escolha
+  // Por caixa / Por operações) saíram junto com a tela. A configuração canônica fica em pdv-settings*.spec.ts.
 
   test('ADMIN edita capacidades operacionais sem modo principal legado', async ({ page }) => {
     await login(page, CREDENTIALS.admin.email, CREDENTIALS.admin.password);
