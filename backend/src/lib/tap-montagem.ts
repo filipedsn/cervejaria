@@ -216,6 +216,28 @@ export async function listTapsComChopeAtual(eventoId: string, trailerId: string)
   return taps.map((tap) => mapTapComChope(tap, montagemPorTap.get(tap.id), 'evento'));
 }
 
+export type ListarTapsDoEventoDeps = {
+  findEventoSessao: typeof findEventoSessao;
+  listTapsComChopeAtual: typeof listTapsComChopeAtual;
+  listTapsMontagemPrevista: typeof listTapsMontagemPrevista;
+};
+
+const listarTapsDoEventoDeps: ListarTapsDoEventoDeps = { findEventoSessao, listTapsComChopeAtual, listTapsMontagemPrevista };
+
+/**
+ * Leitura dos taps de um evento para `GET /api/eventos/:id/taps` (TAP-217).
+ * Só lê: não cria Tap nem TapMontagem. A montagem inicial nasce nas escritas
+ * que abrem o evento (criar aberto, iniciar, reabrir), que passam pela trava
+ * de escrita do modelo antigo; um GET passaria por fora dela.
+ * Devolve `null` quando o evento não existe para a empresa.
+ */
+export async function listarTapsDoEvento(eventoId: string, cervejariaId: string, deps: ListarTapsDoEventoDeps = listarTapsDoEventoDeps) {
+  const evento = await deps.findEventoSessao(eventoId, cervejariaId);
+  if (!evento) return null;
+  if (evento.status === 'ABERTO') return deps.listTapsComChopeAtual(evento.id, evento.trailerId);
+  return deps.listTapsMontagemPrevista(evento.trailerId);
+}
+
 export async function listTapsComChopeAtualSessaoCaixa(sessaoCaixaId: string, trailerId: string) {
   const [taps, montagensAtivas] = await Promise.all([
     loadTapsDoTrailer(trailerId, { apenasAtivos: false }),
