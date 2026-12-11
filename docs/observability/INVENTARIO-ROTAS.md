@@ -2,7 +2,7 @@
 
 > Gerado por `backend/scripts/obs/functional-route-coverage.ts`. Não edite à mão: rode o script.
 
-Rotas: **186** · na trilha: **182** (8 de atualização automática, registradas 1× a cada 10 min por pessoa) · fora de propósito: **4** (técnicas).
+Rotas: **187** · na trilha: **183** (8 de atualização automática, registradas 1× a cada 10 min por pessoa) · fora de propósito: **4** (técnicas).
 
 Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de onde sai o "O que aconteceu" (`app.summary`) quando a ação dá certo:
 `catálogo` (describe), `fato da regra` (addActionFact / transação), `handler`, `genérica (leitura)` = tradução · tela · status · SQL. Recusas sempre saem como "Recusado: <ação> · <motivo>".
@@ -51,6 +51,7 @@ Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de 
 | DELETE | `/api/clientes/:id` | `cliente.excluir` | Excluiu cliente | Clientes | sempre | catálogo |
 | GET | `/api/clientes/:id` | `cliente.consultar` | Abriu o cadastro do cliente | Clientes | sempre | genérica (leitura) |
 | PATCH | `/api/clientes/:id` | `cliente.alterar` | Alterou cadastro do cliente | Clientes | sempre | catálogo |
+| POST | `/api/clientes/:id/anonimizar` | `cliente.anonimizar` | Anonimizou cliente (LGPD) | Clientes | sempre | catálogo |
 | GET | `/api/clientes/:id/historico` | `cliente.consultar_historico` | Consultou o histórico do cliente | Clientes | sempre | genérica (leitura) |
 | POST | `/api/clientes/:id/unir` | `cliente.unir` | Uniu cadastros duplicados do cliente | Clientes | sempre | catálogo |
 | POST | `/api/clientes/find-or-create` | `cliente.buscar_ou_criar` | Identificou cliente pelo telefone (cria se não existe) | Clientes | sempre | catálogo |

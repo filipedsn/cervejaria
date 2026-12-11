@@ -142,6 +142,25 @@ test('catálogo: nome de negócio, entidades da entrada/saída e frase sem dado 
   assert.equal(actionSpecFor('GET', '/api/operacao/caixa/')?.name, 'caixa.consultar');
 });
 
+test('catálogo: anonimizar cliente (LGPD) tem frase sem nome nem telefone, antigo ou novo', () => {
+  const ok = createActionScope('anon1');
+  ok.objects.output = { type: 'x', data: { id: 'cli-1', nome: 'Cliente anonimizado', telefone: null, anonimizacao: { clienteId: 'cli-1', jaAnonimizado: false, comandasMantidas: 3, identificadoresTrocados: 1, registrosLimpos: 2 } }, bytes: 1 };
+  applyActionCatalog(ok, 'POST', '/api/clientes/:id/anonimizar', 200);
+  assert.equal(ok.name, 'cliente.anonimizar');
+  assert.equal(ok.description, 'Cliente anonimizado; 3 venda(s) mantida(s)');
+  assert.equal(ACTION_LABELS['cliente.anonimizar'], 'Anonimizou cliente (LGPD)');
+
+  const repetida = createActionScope('anon2');
+  repetida.objects.output = { type: 'x', data: { id: 'cli-1', nome: 'Cliente anonimizado', anonimizacao: { jaAnonimizado: true, comandasMantidas: 3 } }, bytes: 1 };
+  applyActionCatalog(repetida, 'POST', '/api/clientes/:id/anonimizar', 200);
+  assert.equal(repetida.description, 'Cliente já estava anonimizado (nada mudou)');
+
+  const recusada = createActionScope('anon3');
+  recusada.objects.output = { type: 'x', data: { error: 'Possui 1 comanda aberta. Feche ou cancele antes de anonimizar.' }, bytes: 1 };
+  applyActionCatalog(recusada, 'POST', '/api/clientes/:id/anonimizar', 409);
+  assert.match(recusada.description ?? '', /^Recusado: Anonimizou cliente \(LGPD\) · Possui 1 comanda aberta/);
+});
+
 test('entidades viram atributos filtráveis app.entity.<tipo>', () => {
   const scope = createActionScope('a3');
   addActionEntity('comanda', 'c1', scope);

@@ -3,10 +3,13 @@ import { toNumber } from './utils.js';
 import { isBebidaChope } from './produto-utils.js';
 import { itemContaNaVendaLiquida } from './venda-liquida.js';
 
+/**
+ * Linha do ranking que vai para a TV (tela pública no bar). LGPD (TAP-227): sem
+ * telefone. Pessoas com o mesmo nome continuam separadas pelo `clienteId`.
+ */
 export interface ChopeRankingRow {
   clienteId: string;
   nome: string;
-  telefone: string | null;
   totalMl: number;
   totalValor: number;
   pedidos: number;
@@ -18,7 +21,7 @@ export interface ChopeRankingEntry extends ChopeRankingRow {
 
 type ComandaForRanking = {
   clienteId: string | null;
-  cliente: { nome: string; telefone: string | null } | null;
+  cliente: { nome: string } | null;
   itens: Array<{
     volumeMl: number;
     quantidade: number;
@@ -38,7 +41,6 @@ export function aggregateChopeRanking(comandas: ComandaForRanking[]): ChopeRanki
     const current = rankingMap.get(key) ?? {
       clienteId: comanda.clienteId,
       nome: comanda.cliente.nome,
-      telefone: comanda.cliente.telefone,
       totalMl: 0,
       totalValor: 0,
       pedidos: 0,
