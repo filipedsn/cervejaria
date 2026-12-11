@@ -31,16 +31,6 @@ function scriptsDoPacote(pkgDir: string): string {
 
 /** Testes que rodam por outro caminho ou que saem com o modelo antigo. Cada um precisa de motivo. */
 const FORA_DA_LISTA_COM_MOTIVO: Record<string, string> = {
-  'scripts/inventory-pdv-unico-env.test.ts': 'ferramenta da migração PDV único (concluída em 2026-10-18); sai com TAP-220/TAP-221',
-  'scripts/pdv-unico-catalog-transform.test.ts': 'ferramenta da migração PDV único; sai com TAP-220/TAP-221',
-  'scripts/pdv-unico-migration-planner.test.ts': 'ferramenta da migração PDV único; sai com TAP-220/TAP-221',
-  'scripts/pdv-unico-snapshot.test.ts': 'ferramenta da migração PDV único; sai com TAP-220/TAP-221',
-  'scripts/pdv-unico-business-migrate-env.test.mjs': 'ferramenta da migração PDV único; sai com TAP-220/TAP-221',
-  'scripts/pdv-unico-commerce-qa-manifest.test.mjs': 'ferramenta da migração PDV único; sai com TAP-220/TAP-221',
-  'scripts/pdv-unico-git-snapshot-import-audit.test.mjs': 'ferramenta da migração PDV único; sai com TAP-220/TAP-221',
-  'scripts/pdv-unico-payment-session-classifier.test.mjs': 'ferramenta da migração PDV único; sai com TAP-220/TAP-221',
-  'scripts/pdv-unico-representative-photo.test.mjs': 'ferramenta da migração PDV único; sai com TAP-220/TAP-221',
-  'scripts/pdv-unico-transacao-log-comparison.test.mjs': 'ferramenta da migração PDV único; sai com TAP-220/TAP-221',
 };
 
 /**

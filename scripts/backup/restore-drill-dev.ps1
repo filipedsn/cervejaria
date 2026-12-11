@@ -27,17 +27,11 @@ try {
   $revision=(git -C $repoRoot rev-parse HEAD).Trim()
   if ($LASTEXITCODE -ne 0) { throw 'Git revision lookup failed.' }
   $ledgerValidation=Invoke-DevMigrationLedgerValidation -RepositoryPath $repoRoot -Revision $revision -LedgerRows $ledgerRows
-  $probeOutput = & node (Join-Path $repoRoot 'backend\scripts\pdv-unico-dev-cutover-restore-probe.mjs') "--database=$name" "--revision=$revision" --through=20261004150000_pdv_finance_session_link
-  $probeExit=$LASTEXITCODE
-  $probeLine=@($probeOutput | ForEach-Object { $_.ToString() } | Where-Object { $_.Trim() } | Select-Object -Last 1)
-  if (-not $probeLine) { throw "Prisma migration application probe produced no JSON result (exit $probeExit)." }
-  $applicationProbe=$probeLine[0] | ConvertFrom-Json
-  if ($probeExit -ne 0 -or $applicationProbe.status -ne 'PASS') { throw "Prisma migration application probe blocked: $($applicationProbe | ConvertTo-Json -Depth 8 -Compress)" }
   $proof = [ordered]@{
     status='PASS'; sourceEnvironment='development'; sourceDatabase='cervejaria_dev'; backupSha256=$backupSha256
-    recoveryDatabase=$name; schemaValidation='PASS'; migrationLedgerValidation='PASS'; migrationApplicationValidation='PASS'
+    recoveryDatabase=$name; schemaValidation='PASS'; migrationLedgerValidation='PASS'
     migrationAppliedCount=$ledgerValidation.appliedCount; migrationLedgerRowCount=$ledgerValidation.ledgerRowCount
-    checksumMatches=$ledgerValidation.checksumMatches; applicationProbe=$applicationProbe; reviewedRevision=$revision
+    checksumMatches=$ledgerValidation.checksumMatches; reviewedRevision=$revision
     completedAtUtc=[DateTime]::UtcNow.ToString('o')
   }
   if ($ProofFile) {
