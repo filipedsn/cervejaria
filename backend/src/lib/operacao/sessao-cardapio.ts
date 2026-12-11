@@ -180,23 +180,6 @@ export async function aplicarCardapioInicialTurno(params: {
   return { ok: true as const, count: itens.length };
 }
 
-/** Se o turno ficou sem cardapio, inclui todos os produtos ativos do catalogo. */
-export async function aplicarCardapioCatalogoSeVazio(sessaoCaixaId: string, cervejariaId: string) {
-  const count = await prisma.sessaoCaixaProdutoOperacao.count({ where: { sessaoCaixaId } });
-  if (count > 0) return count;
-
-  const catalog = await listCatalogoCardapioOperacao(cervejariaId);
-  if (catalog.length === 0) return 0;
-
-  await setProdutosDoTurno(
-    sessaoCaixaId,
-    catalog.flatMap((p) => isBebidaChopeOperacao(p)
-      ? p.precos.filter((preco) => preco.volumeMl > 1).map((preco) => ({ produtoId: p.id, volumeMl: preco.volumeMl }))
-      : [{ produtoId: p.id, volumeMl: 0 }]),
-  );
-  return catalog.length;
-}
-
 export async function salvarCardapioTurno(params: {
   sessaoCaixaId: string;
   cervejariaId: string;

@@ -2,7 +2,7 @@
 
 > Gerado por `backend/scripts/obs/functional-route-coverage.ts`. Não edite à mão: rode o script.
 
-Rotas: **250** · na trilha: **246** (12 de atualização automática, registradas 1× a cada 10 min por pessoa) · fora de propósito: **4** (técnicas).
+Rotas: **187** · na trilha: **183** (8 de atualização automática, registradas 1× a cada 10 min por pessoa) · fora de propósito: **4** (técnicas).
 
 Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de onde sai o "O que aconteceu" (`app.summary`) quando a ação dá certo:
 `catálogo` (describe), `fato da regra` (addActionFact / transação), `handler`, `genérica (leitura)` = tradução · tela · status · SQL. Recusas sempre saem como "Recusado: <ação> · <motivo>".
@@ -31,13 +31,6 @@ Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de 
 | POST | `/api/auth/logout` | `sessao.logout` | Saiu do sistema | Sair | sempre | catálogo |
 | GET | `/api/auth/me` | `sessao.consultar` | Conferiu a sessão (quem está logado) | Início | sempre | genérica (leitura) |
 | POST | `/api/auth/reset-password` | `senha.redefinir` | Redefiniu a senha pelo link | Nova senha | sempre | fato da regra |
-| GET | `/api/cardapios` | `cardapio.listar` | Listou cardápios | Cardápio | sempre | genérica (leitura) |
-| POST | `/api/cardapios` | `cardapio.criar` | Criou cardápio | Cardápio | sempre | catálogo |
-| DELETE | `/api/cardapios/:id` | `cardapio.excluir` | Excluiu cardápio | Cardápio | sempre | catálogo |
-| GET | `/api/cardapios/:id` | `cardapio.consultar` | Abriu os detalhes do cardápio | Cardápio | sempre | genérica (leitura) |
-| PUT | `/api/cardapios/:id` | `cardapio.alterar` | Alterou cardápio | Cardápio | sempre | catálogo |
-| PATCH | `/api/cardapios/:id/ativo` | `cardapio.ativar_desativar` | Ativou ou desativou cardápio | Cardápio | sempre | catálogo |
-| GET | `/api/cardapios/catalogo` | `cardapio.consultar_catalogo` | Consultou o catálogo do cardápio | Cardápio | sempre | genérica (leitura) |
 | GET | `/api/cervejaria/branding` | `configuracao.consultar_marca` | Consultou a marca (logo e cores) | Aparência | sempre | genérica (leitura) |
 | PATCH | `/api/cervejaria/branding` | `configuracao.alterar_marca` | Alterou a marca (cores e textos) | Aparência | sempre | catálogo |
 | POST | `/api/cervejaria/branding/logo` | `configuracao.enviar_logo` | Enviou logo | Aparência | sempre | catálogo |
@@ -62,42 +55,7 @@ Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de 
 | GET | `/api/clientes/:id/historico` | `cliente.consultar_historico` | Consultou o histórico do cliente | Clientes | sempre | genérica (leitura) |
 | POST | `/api/clientes/:id/unir` | `cliente.unir` | Uniu cadastros duplicados do cliente | Clientes | sempre | catálogo |
 | POST | `/api/clientes/find-or-create` | `cliente.buscar_ou_criar` | Identificou cliente pelo telefone (cria se não existe) | Clientes | sempre | catálogo |
-| POST | `/api/comandas` | `comanda_evento.abrir` | Abriu comanda (modo evento) | Comanda do evento | sempre | fato da regra |
-| GET | `/api/comandas/:id` | `comanda_evento.consultar` | Abriu os detalhes da comanda (modo evento) | Comanda do evento | sempre | genérica (leitura) |
-| POST | `/api/comandas/:id/cancelar` | `comanda_evento.cancelar` | Cancelou a comanda (modo evento) | Comanda do evento | sempre | fato da regra |
-| PATCH | `/api/comandas/:id/desconto` | `comanda_evento.aplicar_desconto` | Aplicou desconto na comanda (modo evento) | Comanda do evento | sempre | fato da regra |
-| POST | `/api/comandas/:id/itens` | `comanda_evento.lancar_itens` | Lançou item na comanda (modo evento) | Comanda do evento | sempre | fato da regra |
-| DELETE | `/api/comandas/:id/itens/:itemId` | `comanda_evento.cancelar_item` | Cancelou item da comanda (modo evento) | Comanda do evento | sempre | fato da regra |
-| POST | `/api/comandas/:id/itens/lancar` | `comanda_evento.lancar_itens_lote` | Lançou itens na comanda (modo evento) | Comanda do evento | sempre | fato da regra |
-| GET | `/api/comandas/evento/:eventoId` | `comanda_evento.listar` | Listou comandas do evento | Comanda do evento | sempre | genérica (leitura) |
-| GET | `/api/eventos` | `evento.listar` | Listou eventos | Eventos | sempre | genérica (leitura) |
-| POST | `/api/eventos` | `evento.criar` | Criou evento | Eventos | sempre | catálogo |
-| GET | `/api/eventos/:eventoId/caixa` | `evento_caixa.consultar` | Consultou o caixa do evento | Caixa do evento | sempre | genérica (leitura) |
-| POST | `/api/eventos/:eventoId/caixa/abrir` | `evento_caixa.abrir` | Abriu o caixa do evento | Caixa do evento | sempre | fato da regra |
-| POST | `/api/eventos/:eventoId/caixa/fechar` | `evento_caixa.fechar` | Fechou o caixa do evento | Caixa do evento | sempre | fato da regra |
-| POST | `/api/eventos/:eventoId/caixa/movimentos` | `evento_caixa.registrar_movimento` | Registrou sangria ou suprimento no caixa do evento | Caixa do evento | sempre | fato da regra |
-| GET | `/api/eventos/:eventoId/contas-pendentes` | `evento_conta_pendente.listar` | Listou contas pendentes do evento | Eventos | sempre | genérica (leitura) |
-| POST | `/api/eventos/:eventoId/contas-pendentes/:contaId/pagamentos` | `evento_conta_pendente.receber` | Recebeu pagamento de conta pendente do evento | Eventos | sempre | fato da regra |
-| DELETE | `/api/eventos/:id` | `evento.excluir` | Excluiu evento | Eventos | sempre | catálogo |
-| GET | `/api/eventos/:id` | `evento.consultar` | Abriu os detalhes do evento | Eventos | sempre | genérica (leitura) |
-| PATCH | `/api/eventos/:id` | `evento.alterar` | Alterou evento | Eventos | sempre | catálogo |
-| POST | `/api/eventos/:id/cancelar-agendamento` | `evento.cancelar_agendamento` | Cancelou o agendamento do evento | Eventos | sempre | catálogo |
-| GET | `/api/eventos/:id/cardapio` | `evento.consultar_cardapio` | Consultou o cardápio do evento | Eventos | sempre | genérica (leitura) |
-| PUT | `/api/eventos/:id/cardapio` | `evento.alterar_cardapio` | Alterou o cardápio do evento | Eventos | sempre | catálogo |
-| GET | `/api/eventos/:id/dashboard` | `evento.consultar_dashboard` | Abriu o dashboard do evento | Eventos | sempre | genérica (leitura) |
-| PATCH | `/api/eventos/:id/fechar` | `evento.fechar` | Encerrou evento | Eventos | sempre | catálogo |
-| POST | `/api/eventos/:id/iniciar` | `evento.iniciar` | Iniciou evento | Eventos | sempre | catálogo |
-| PATCH | `/api/eventos/:id/reabrir` | `evento.reabrir` | Reabriu evento | Eventos | sempre | catálogo |
 | GET | `/api/eventos/:id/resumo-executivo` | `evento.consultar_resumo` | Consultou o resumo executivo do evento | Eventos | sempre | genérica (leitura) |
-| POST | `/api/eventos/:id/reverter-para-agendado` | `evento.reverter_para_agendado` | Voltou o evento para agendado | Eventos | sempre | catálogo |
-| GET | `/api/eventos/:id/taps` | `evento.listar_taps` | Listou as torneiras do evento | Eventos | sempre | genérica (leitura) |
-| PATCH | `/api/eventos/:id/taps/:tapId/ativo` | `evento.ativar_tap` | Ativou ou desativou torneira do evento | Eventos | sempre | catálogo |
-| DELETE | `/api/eventos/:id/taps/:tapId/chope` | `evento.remover_chope` | Removeu o chope de uma torneira do evento | Eventos | sempre | catálogo |
-| PUT | `/api/eventos/:id/taps/:tapId/chope` | `evento.trocar_chope` | Trocou o chope de uma torneira do evento | Eventos | sempre | catálogo |
-| GET | `/api/eventos/:id/transacoes` | `evento.listar_transacoes` | Listou as transações do evento | Eventos | sempre | genérica (leitura) |
-| GET | `/api/eventos/:id/transacoes/csv` | `evento.exportar_transacoes` | Exportou as transações do evento (CSV) | Eventos | sempre | genérica (leitura) |
-| GET | `/api/eventos/ativo` | `evento.consultar_ativo` | Consultou o evento ativo | Eventos | sempre | genérica (leitura) |
-| GET | `/api/eventos/ativos` | `evento.listar_ativos` | Listou eventos ativos | Eventos | sempre | genérica (leitura) |
 | GET | `/api/health` | — | — | — | fora da trilha: verificação de saúde (monitoramento), sem ação de pessoa | — |
 | POST | `/api/observability/kibana-alert` | — | — | — | fora da trilha: webhook do alerta do Kibana (integração técnica) | — |
 | GET | `/api/onboarding/readiness` | `onboarding.consultar_pendencias` | Consultou as pendências de configuração inicial | Início | sempre | genérica (leitura) |
@@ -193,11 +151,6 @@ Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de 
 | PUT | `/api/operacao/produtos/opcionais/:id` | `opcional.alterar` | Alterou opcional | Cardápio | sempre | catálogo |
 | POST | `/api/operacao/vendas` | `venda_avulsa.registrar` | Registrou venda avulsa (sem comanda aberta) | Venda avulsa | sempre | fato da regra |
 | GET | `/api/operacao/write-freeze-status` | `sistema.consultar_bloqueio_escrita` | Conferiu se o sistema está em manutenção (escrita bloqueada) | Início | sempre | genérica (leitura) |
-| POST | `/api/pagamentos/comandas/:id/fechar` | `comanda_evento.fechar` | Fechou a comanda (modo evento, pagamento) | Pagamento do evento | sempre | fato da regra |
-| POST | `/api/pagamentos/fechar-grupo` | `comanda_evento.fechar_grupo` | Fechou comandas em grupo (modo evento) | Pagamento do evento | sempre | fato da regra |
-| POST | `/api/pedidos/:id/confirmar` | `pedido_portal.confirmar` | Confirmou pedido do portal (modo evento) | Pedidos do portal | sempre | catálogo |
-| POST | `/api/pedidos/:id/recusar` | `pedido_portal.recusar` | Recusou pedido do portal do cliente (modo evento) | Pedidos do portal | sempre | catálogo |
-| GET | `/api/pedidos/eventos/:eventoId/pedidos` | `pedido_portal.listar` | Listou pedidos do portal (modo evento) | Pedidos do portal | 1× a cada 10 min por pessoa (polling) | genérica (leitura) |
 | GET | `/api/produtos` | `produto.listar` | Listou produtos | Cardápio | sempre | genérica (leitura) |
 | POST | `/api/produtos` | `produto.criar` | Cadastrou produto | Cardápio | sempre | catálogo |
 | DELETE | `/api/produtos/:id` | `produto.excluir` | Excluiu produto | Cardápio | sempre | catálogo |
@@ -221,15 +174,6 @@ Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de 
 | POST | `/api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/comanda/solicitar-pagamento` | `portal.solicitar_pagamento` | Cliente pediu a conta pelo portal | Pedir a conta | sempre | catálogo |
 | POST | `/api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/comandas` | `portal.abrir_comanda` | Cliente abriu comanda pelo portal (QR code) | Portal PDV | sempre | catálogo |
 | GET | `/api/public/cervejarias/:slug/pontos-venda/:pontoVendaId/info` | `portal.consultar_ponto_venda` | Cliente abriu o portal do ponto de venda | Portal PDV | sempre | genérica (leitura) |
-| GET | `/api/public/cervejarias/:slug/trailers/:trailerId/cliente-por-telefone` | `portal_evento.identificar_cliente` | Portal do evento procurou o cliente pelo telefone | Portal do evento | sempre | genérica (leitura) |
-| GET | `/api/public/cervejarias/:slug/trailers/:trailerId/info` | `portal_evento.consultar_trailer` | Cliente abriu o portal do trailer (evento) | Portal do evento | sempre | genérica (leitura) |
-| POST | `/api/public/cervejarias/:slug/trailers/:trailerId/sessao` | `portal_evento.entrar` | Cliente entrou no portal do evento | Portal do evento | sempre | catálogo |
-| GET | `/api/public/cliente/cardapio` | `portal_evento.consultar_cardapio` | Cliente consultou o cardápio no portal do evento | Portal do evento | 1× a cada 10 min por pessoa (polling) | genérica (leitura) |
-| GET | `/api/public/cliente/comanda` | `portal_evento.consultar_comanda` | Cliente consultou a comanda no portal do evento | Portal do evento | 1× a cada 10 min por pessoa (polling) | genérica (leitura) |
-| POST | `/api/public/cliente/logout` | `portal.sair` | Cliente saiu do portal | Portal do evento | sempre | catálogo |
-| GET | `/api/public/cliente/pedidos` | `portal_evento.listar_pedidos` | Cliente listou os pedidos no portal do evento | Portal do evento | 1× a cada 10 min por pessoa (polling) | genérica (leitura) |
-| POST | `/api/public/cliente/pedidos` | `portal_evento.fazer_pedido` | Cliente fez pedido pelo portal do evento | Portal do evento | sempre | fato da regra |
-| POST | `/api/public/cliente/pedidos/:id/cancelar` | `portal_evento.cancelar_pedido` | Cliente cancelou pedido no portal do evento | Portal do evento | sempre | catálogo |
 | GET | `/api/public/dev/app-origin` | `sistema.consultar_origem_app` | Consultou o endereço do app (desenvolvimento) | Técnico (ambiente de desenvolvimento) | sempre | genérica (leitura) |
 | DELETE | `/api/push/subscribe` | `notificacao.desativar` | Desativou notificações no aparelho | Notificações | sempre | catálogo |
 | POST | `/api/push/subscribe` | `notificacao.ativar` | Ativou notificações no aparelho | Notificações | sempre | catálogo |
@@ -242,7 +186,6 @@ Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de 
 | GET | `/api/ranking/pdv/:pontoVendaId/periodo` | `ranking.consultar_pdv_periodo` | Consultou o ranking do ponto de venda por período | Ranking | 1× a cada 10 min por pessoa (polling) | genérica (leitura) |
 | GET | `/api/ranking/serie/:serieId` | `ranking.consultar_serie` | Consultou o ranking de uma série de eventos | Ranking | 1× a cada 10 min por pessoa (polling) | genérica (leitura) |
 | GET | `/api/ready` | — | — | — | fora da trilha: verificação de prontidão (deploy), sem ação de pessoa | — |
-| GET | `/api/relatorios/evento/:eventoId` | `relatorio.consultar_evento` | Consultou o relatório do evento | Relatórios | sempre | genérica (leitura) |
 | GET | `/api/relatorios/evento/:eventoId/csv` | `relatorio.exportar_evento` | Exportou o relatório do evento (CSV) | Relatórios | sempre | genérica (leitura) |
 | GET | `/api/taps` | `tap.listar` | Listou torneiras | Torneiras | sempre | genérica (leitura) |
 | POST | `/api/taps` | `tap.criar` | Cadastrou torneira | Torneiras | sempre | catálogo |
@@ -250,12 +193,6 @@ Colunas: **Ação** = `app.action.name`; **Tela** = `ui.screen`; **Frase** = de 
 | PUT | `/api/taps/:id` | `tap.alterar` | Alterou torneira | Torneiras | sempre | catálogo |
 | PATCH | `/api/taps/:id/ativo` | `tap.ativar_desativar` | Ativou ou desativou torneira | Torneiras | sempre | catálogo |
 | GET | `/api/trailers` | `trailer.listar` | Listou trailers | Trailers | sempre | genérica (leitura) |
-| POST | `/api/trailers` | `trailer.criar` | Cadastrou trailer | Trailers | sempre | catálogo |
-| DELETE | `/api/trailers/:id` | `trailer.excluir` | Excluiu trailer | Trailers | sempre | catálogo |
-| PUT | `/api/trailers/:id` | `trailer.alterar` | Alterou trailer | Trailers | sempre | catálogo |
-| PATCH | `/api/trailers/:id/ativo` | `trailer.ativar_desativar` | Ativou ou desativou trailer | Trailers | sempre | catálogo |
-| GET | `/api/trailers/operacional` | `trailer.listar_operacao` | Listou trailers em operação | Selecionar trailer | sempre | genérica (leitura) |
 | GET | `/api/usuarios` | `equipe.listar` | Listou a equipe | Equipe | sempre | genérica (leitura) |
 | POST | `/api/usuarios` | `equipe.cadastrar` | Cadastrou membro da equipe | Equipe | sempre | catálogo |
 | PATCH | `/api/usuarios/:id/permissoes-operacao` | `equipe.alterar_permissoes` | Alterou permissões de membro da equipe | Equipe | sempre | catálogo |
-| POST | `/api/vendas-avulsas` | `venda_avulsa.registrar_evento` | Registrou venda avulsa (modo evento) | Venda avulsa | sempre | fato da regra |

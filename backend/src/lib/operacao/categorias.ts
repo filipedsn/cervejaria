@@ -80,17 +80,6 @@ export function persistirOrdemCategoriasCanonicas(
   return next;
 }
 
-export function normalizarOrdemCategoriasComanda(value: unknown): string[] {
-  const config = value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as { comanda?: unknown }).comanda
-    : undefined;
-  const custom = Array.isArray(config)
-    ? config.filter((item): item is string => typeof item === 'string' && CATEGORIAS_ABA_COMANDA.includes(item as typeof CATEGORIAS_ABA_COMANDA[number]))
-    : [];
-  const unique = [...new Set(custom)];
-  return [...unique, ...CATEGORIAS_ABA_COMANDA.filter((categoria) => !unique.includes(categoria))];
-}
-
 export function normalizarOrdemCategoriasProduto(value: unknown, incluirChope = false): string[] {
   const categorias = incluirChope ? [...CATEGORIAS_PRODUTO_OPERACAO, 'Chope'] : [...CATEGORIAS_PRODUTO_OPERACAO];
   const disponiveis = new Set<string>(categorias);
