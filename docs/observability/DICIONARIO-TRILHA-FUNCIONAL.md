@@ -81,7 +81,7 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 | **Categoria (id)** | `attributes.app.entity.categoria` | Id da categoria de produto. | Ações de categoria. |  |  |
 | **Membro da equipe (id)** | `attributes.app.entity.usuario` | Id do usuário tocado pela ação (cadastro, permissões, login, redefinição de senha). Quem fez a ação está em Usuário. | Equipe, login e senha. |  |  |
 | **Torneira (id)** | `attributes.app.entity.tap` | Id da torneira de chope. | Trocar, remover ou ativar chope. |  |  |
-| **Trailer (id)** | `attributes.app.entity.trailer` | Id do trailer (ponto de venda do modo evento). | Cadastro de trailer e portal do evento. |  |  |
+| **Trailer (id)** | `attributes.app.entity.trailer` | Id do trailer (ponto de venda do modo evento). | Dados antigos do modo evento (removido no TAP-220). |  |  |
 | **Pedido do portal (id)** | `attributes.app.entity.pedido_cliente` | Id do pedido feito pelo cliente no portal (QR code), antes de virar pedido da comanda. | Pedidos e recusas do portal. |  |  |
 | **Configuração da operação (id)** | `attributes.app.entity.configuracao_operacional` | Id da configuração da operação da empresa (módulos e capacidades). | Alterações de configuração. |  |  |
 | **Configuração do ponto de venda (id)** | `attributes.app.entity.configuracao_ponto_venda` | Id da configuração de um ponto de venda. | Alterações de configuração do ponto de venda. |  |  |
@@ -98,7 +98,7 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 
 | Rótulo | Campo | O que é | Quando aparece | Exemplo | Pessoal |
 |---|---|---|---|---|---|
-| **Tipo de cancelamento** | `attributes.app.cancelamento.tipo` | imediato, pendente (aguarda cozinha/bar), confirmado (estação confirmou), entregue (já entregue), pedido_solicitado / pedido_confirmado (pedido inteiro), comanda (inteira), recusa_portal (equipe recusou), cancelado_pelo_cliente (no portal). | Ações de cancelamento. | `pendente` |  |
+| **Tipo de cancelamento** | `attributes.app.cancelamento.tipo` | imediato, pendente (aguarda cozinha/bar), confirmado (estação confirmou), entregue (já entregue), pedido_solicitado / pedido_confirmado (pedido inteiro), comanda (inteira). recusa_portal e cancelado_pelo_cliente: só em dados antigos (modo evento). | Ações de cancelamento. | `pendente` |  |
 | **Motivo do cancelamento** | `attributes.app.cancelamento.motivo` | Motivo digitado pelo operador. A tela só pede motivo para item já entregue e para recusa de pedido do portal. | Cancelamento de item entregue e recusa do portal. |  | sim |
 | **Qtd. cancelada** | `attributes.app.cancelamento.quantidade` | Quantas unidades do item foram canceladas (cancelamento parcial cancela menos que o lançado). | Cancelamento de item. | `1` |  |
 | **Estação do cancelamento** | `attributes.app.cancelamento.estacao` | cozinha ou bar: estação que precisa confirmar ou que confirmou. | Cancelamento de item ou pedido com preparo. |  |  |
@@ -183,10 +183,8 @@ a **Qtd. cancelada** mostra quantas saíram. Nenhum caso pede passo a mais ao op
 | `entregue` | Item já entregue ao cliente (inclusive chope servido) | Caixa com permissão "Cancelar item já entregue" | `comanda.cancelar_item` | Cancelado 1× Drink já entregue da comanda nº 4 (R$ 28,50 retirados) · motivo: Cliente desistiu · estoque devolvido | Motivo; Tratamento de estoque; Estoque devolvido; Valor retirado; Qtd. cancelada; Estação | Nenhum. Só é aceito em comanda sem pagamento. Clique repetido gera "Repetição sem nova alteração". |
 | `pedido_solicitado` | Pedido inteiro marcado para cancelar no painel da estação | Dono | `cozinha.solicitar_cancelamento_pedido`<br>`bar.solicitar_cancelamento_pedido` | Pedido nº 12 da comanda nº 4 com cancelamento solicitado na cozinha | Estação; Pedido e Comanda (id) | A estação confirma (tipo pedido_confirmado). |
 | `pedido_confirmado` | Estação confirma o cancelamento de um pedido inteiro | Cozinha/bar, no painel da estação | `cozinha.confirmar_cancelamento_pedido`<br>`bar.confirmar_cancelamento_pedido` | Pedido nº 12 da comanda nº 4 cancelado na cozinha | Estação; Pedido e Comanda (id) | Fim. Acontece depois de pedido_solicitado ou do cancelamento da comanda inteira com pedido na fila. |
-| `comanda` | Comanda inteira cancelada | Caixa com permissão de cancelar comanda, ou dono | `comanda.cancelar`<br>`comanda_evento.cancelar` | Cancelada a comanda nº 3; 1 pedido(s) aguardando a cozinha/bar confirmar o cancelamento | Tipo de cancelamento; Comanda e Sessão de caixa (id) | Cada pedido que estava na fila precisa ser confirmado pela estação (pedido_confirmado). Recusado se a comanda tem pagamento. |
-| `recusa_portal` | Pedido feito pelo cliente no portal recusado (modo evento) | Operador do evento | `pedido_portal.recusar` | Pedido do portal recusado · motivo: sem estoque | Motivo; Tipo de cancelamento | Nenhum. |
+| `comanda` | Comanda inteira cancelada | Caixa com permissão de cancelar comanda, ou dono | `comanda.cancelar` | Cancelada a comanda nº 3; 1 pedido(s) aguardando a cozinha/bar confirmar o cancelamento | Tipo de cancelamento; Comanda e Sessão de caixa (id) | Cada pedido que estava na fila precisa ser confirmado pela estação (pedido_confirmado). Recusado se a comanda tem pagamento. |
 | `recusado` | Tentativa de cancelar recusada pelo sistema | Qualquer um | `comanda.cancelar_item`<br>`comanda.cancelar`<br>`cozinha.confirmar_cancelamento`<br>`bar.confirmar_cancelamento` | Recusado: Cancelou item da comanda · Este item já está em cancelamento | Resultado = rejected; o motivo da recusa está na frase e em Resposta. Não tem Tipo de cancelamento. | Nada mudou. Veja a lista de recusas comuns abaixo. |
-| `cancelado_pelo_cliente` | Cliente cancela o próprio pedido no portal do evento antes de a equipe confirmar | Cliente, no celular (portal do evento) | `portal_evento.cancelar_pedido` | Cliente cancelou o pedido pelo portal | Tipo de cancelamento; Pedido do portal (id) quando a rota o informa | Nenhum: o pedido some da fila da equipe. |
 
 ### Recusas comuns
 
@@ -274,16 +272,6 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `cliente.excluir` | Excluiu cliente |
 | `cliente.listar` | Listou clientes |
 | `cliente.unir` | Uniu cadastros duplicados do cliente |
-| `comanda_evento.abrir` | Abriu comanda (modo evento) |
-| `comanda_evento.aplicar_desconto` | Aplicou desconto na comanda (modo evento) |
-| `comanda_evento.cancelar` | Cancelou a comanda (modo evento) |
-| `comanda_evento.cancelar_item` | Cancelou item da comanda (modo evento) |
-| `comanda_evento.consultar` | Abriu os detalhes da comanda (modo evento) |
-| `comanda_evento.fechar` | Fechou a comanda (modo evento, pagamento) |
-| `comanda_evento.fechar_grupo` | Fechou comandas em grupo (modo evento) |
-| `comanda_evento.lancar_itens` | Lançou item na comanda (modo evento) |
-| `comanda_evento.lancar_itens_lote` | Lançou itens na comanda (modo evento) |
-| `comanda_evento.listar` | Listou comandas do evento |
 | `comanda.abrir` | Abriu comanda |
 | `comanda.alterar_item` | Alterou item da comanda |
 | `comanda.aplicar_desconto` | Aplicou desconto na comanda |
@@ -336,34 +324,7 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `estoque.definir_minimo` | Definiu o estoque mínimo |
 | `estoque.entrada` | Deu entrada no estoque |
 | `estoque.saida` | Deu saída no estoque |
-| `evento_caixa.abrir` | Abriu o caixa do evento |
-| `evento_caixa.consultar` | Consultou o caixa do evento |
-| `evento_caixa.fechar` | Fechou o caixa do evento |
-| `evento_caixa.registrar_movimento` | Registrou sangria ou suprimento no caixa do evento |
-| `evento_conta_pendente.listar` | Listou contas pendentes do evento |
-| `evento_conta_pendente.receber` | Recebeu pagamento de conta pendente do evento |
-| `evento.alterar` | Alterou evento |
-| `evento.alterar_cardapio` | Alterou o cardápio do evento |
-| `evento.ativar_tap` | Ativou ou desativou torneira do evento |
-| `evento.cancelar_agendamento` | Cancelou o agendamento do evento |
-| `evento.consultar` | Abriu os detalhes do evento |
-| `evento.consultar_ativo` | Consultou o evento ativo |
-| `evento.consultar_cardapio` | Consultou o cardápio do evento |
-| `evento.consultar_dashboard` | Abriu o dashboard do evento |
 | `evento.consultar_resumo` | Consultou o resumo executivo do evento |
-| `evento.criar` | Criou evento |
-| `evento.excluir` | Excluiu evento |
-| `evento.exportar_transacoes` | Exportou as transações do evento (CSV) |
-| `evento.fechar` | Encerrou evento |
-| `evento.iniciar` | Iniciou evento |
-| `evento.listar` | Listou eventos |
-| `evento.listar_ativos` | Listou eventos ativos |
-| `evento.listar_taps` | Listou as torneiras do evento |
-| `evento.listar_transacoes` | Listou as transações do evento |
-| `evento.reabrir` | Reabriu evento |
-| `evento.remover_chope` | Removeu o chope de uma torneira do evento |
-| `evento.reverter_para_agendado` | Voltou o evento para agendado |
-| `evento.trocar_chope` | Trocou o chope de uma torneira do evento |
 | `notificacao.ativar` | Ativou notificações no aparelho |
 | `notificacao.consultar_chave` | Preparou notificações no aparelho |
 | `notificacao.desativar` | Desativou notificações no aparelho |
@@ -372,19 +333,8 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `opcional.criar` | Criou opcional |
 | `opcional.excluir` | Excluiu opcional |
 | `opcional.listar` | Listou opcionais |
-| `pedido_portal.confirmar` | Confirmou pedido do portal (modo evento) |
-| `pedido_portal.listar` | Listou pedidos do portal (modo evento) |
-| `pedido_portal.recusar` | Recusou pedido do portal do cliente (modo evento) |
 | `ponto_venda.criar` | Criou ponto de venda |
 | `ponto_venda.listar` | Listou pontos de venda |
-| `portal_evento.cancelar_pedido` | Cliente cancelou pedido no portal do evento |
-| `portal_evento.consultar_cardapio` | Cliente consultou o cardápio no portal do evento |
-| `portal_evento.consultar_comanda` | Cliente consultou a comanda no portal do evento |
-| `portal_evento.consultar_trailer` | Cliente abriu o portal do trailer (evento) |
-| `portal_evento.entrar` | Cliente entrou no portal do evento |
-| `portal_evento.fazer_pedido` | Cliente fez pedido pelo portal do evento |
-| `portal_evento.identificar_cliente` | Portal do evento procurou o cliente pelo telefone |
-| `portal_evento.listar_pedidos` | Cliente listou os pedidos no portal do evento |
 | `portal.abrir_comanda` | Cliente abriu comanda pelo portal (QR code) |
 | `portal.consultar_cardapio` | Cliente consultou o cardápio no portal |
 | `portal.consultar_categorias` | Cliente consultou as categorias no portal |
@@ -393,7 +343,6 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `portal.consultar_ponto_venda` | Cliente abriu o portal do ponto de venda |
 | `portal.fazer_pedido` | Cliente fez pedido pelo portal |
 | `portal.identificar_cliente` | Portal procurou o cliente pelo telefone |
-| `portal.sair` | Cliente saiu do portal |
 | `portal.solicitar_pagamento` | Cliente pediu a conta pelo portal |
 | `produto.alterar` | Alterou produto |
 | `produto.alterar_categoria` | Alterou categoria de produto |
@@ -419,7 +368,6 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `ranking.consultar_pdv_ocorrencias` | Consultou o ranking por dia da agenda |
 | `ranking.consultar_pdv_periodo` | Consultou o ranking do ponto de venda por período |
 | `ranking.consultar_serie` | Consultou o ranking de uma série de eventos |
-| `relatorio.consultar_evento` | Consultou o relatório do evento |
 | `relatorio.exportar_evento` | Exportou o relatório do evento (CSV) |
 | `senha.redefinir` | Redefiniu a senha pelo link |
 | `senha.solicitar_redefinicao` | Pediu link para redefinir a senha |
@@ -433,14 +381,8 @@ Tradução de **Ação** (`attributes.app.action.name`). Ação fora desta lista
 | `tap.criar` | Cadastrou torneira |
 | `tap.excluir` | Excluiu torneira |
 | `tap.listar` | Listou torneiras |
-| `trailer.alterar` | Alterou trailer |
-| `trailer.ativar_desativar` | Ativou ou desativou trailer |
-| `trailer.criar` | Cadastrou trailer |
-| `trailer.excluir` | Excluiu trailer |
 | `trailer.listar` | Listou trailers |
-| `trailer.listar_operacao` | Listou trailers em operação |
 | `venda_avulsa.registrar` | Registrou venda avulsa (sem comanda aberta) |
-| `venda_avulsa.registrar_evento` | Registrou venda avulsa (modo evento) |
 
 ## Dados pessoais
 

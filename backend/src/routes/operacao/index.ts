@@ -18,7 +18,6 @@ import {
   atualizarCapacidadesOperacao,
   updateCapacidadesOperacaoSchema,
 } from '../../lib/operacao/capacidades.js';
-import { canonicalPdvQaActivationEnabled } from '../../lib/canonical-pdv-operational-config.js';
 import { writeFreezeStatus } from '../../lib/write-freeze.js';
 import { requireDonoAtual } from '../../lib/operacao/permissoes.js';
 import { updateOperationalConfig } from '../../lib/operational-config.js';
@@ -76,7 +75,7 @@ export async function operacaoRoutes(app: FastifyInstance) {
       whatsappPedidoProntoEnabled: profile?.effectiveSettings.whatsappPedidoProntoEnabled ?? false,
       whatsappPedidoProntoNaCozinha: profile?.effectiveSettings.whatsappPedidoProntoNaCozinha ?? false,
       whatsappPedidoProntoNoBar: profile?.effectiveSettings.whatsappPedidoProntoNoBar ?? false,
-      operationalSettingsSource: profile?.effectiveSettings.source ?? 'LEGACY',
+      operationalSettingsSource: profile?.effectiveSettings.source ?? null,
       pontosVenda,
     };
   });
@@ -101,18 +100,12 @@ export async function operacaoRoutes(app: FastifyInstance) {
         .refine((value) => value.quantidadeMesas !== undefined)
         .parse(request.body);
 
-      if (canonicalPdvQaActivationEnabled()) {
-        const updated = await prisma.$transaction((tx) => updateOperationalConfig(
-          tx,
-          cervejariaId,
-          { quantidadeMesas: body.quantidadeMesas },
-          { userId: getAuthUser(request).sub, role: 'DONO' },
-        ));
-        return { quantidadeMesas: (updated as { quantidadeMesas?: number }).quantidadeMesas ?? 0 };
-      }
-
-      const updated = await prisma.configuracaoOperacao.update({ where: { cervejariaId }, data: body });
-
+      const updated = await prisma.$transaction((tx) => updateOperationalConfig(
+        tx,
+        cervejariaId,
+        { quantidadeMesas: body.quantidadeMesas },
+        { userId: getAuthUser(request).sub, role: 'DONO' },
+      ));
       return { quantidadeMesas: updated.quantidadeMesas };
     });
 
@@ -142,11 +135,9 @@ export async function operacaoRoutes(app: FastifyInstance) {
     moduloScope.post('/pontos-venda', { preHandler: [app.requireDono] }, async (request, reply) => {
       const { cervejariaId } = request.operacao;
       const body = createPontoVendaSchema.parse(request.body);
-      const canonical = canonicalPdvQaActivationEnabled();
       try {
-        const created = await prisma.$transaction((tx) => canonical
-          ? createSinglePdv(tx, {
-              mode: 'CANONICAL', cervejariaId, nome: body.nome,
+        const created = await prisma.$transaction((tx) => createSinglePdv(tx, {
+              cervejariaId, nome: body.nome,
               operationalSettings: {
                 tapsEnabled: false,
                 inventoryEnabled: request.operacao.controlaEstoque,
@@ -162,8 +153,7 @@ export async function operacaoRoutes(app: FastifyInstance) {
                 whatsappPedidoProntoNoBar: request.operacao.effectiveSettings.whatsappPedidoProntoNoBar,
                 quantidadeMesas: request.operacao.quantidadeMesas,
               },
-            })
-          : createSinglePdv(tx, { mode: 'LEGACY', cervejariaId, nome: body.nome }));
+            }));
         return reply.status(201).send(created.pontoVenda);
       } catch (error) {
         if (error instanceof SinglePdvProvisioningConflictError) {

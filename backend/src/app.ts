@@ -1,5 +1,4 @@
 import Fastify, { LogController, type FastifyBaseLogger } from 'fastify';
-import { registerPdvTenantContext } from './lib/pdv-tenant-activation.js';
 import { CanonicalPdvConfigurationError } from './lib/canonical-pdv-operational-config.js';
 import { registerWriteFreezeGuard } from './lib/write-freeze.js';
 import { installZodPtBrErrorMap } from './lib/zod-pt-br.js';
@@ -38,17 +37,10 @@ import { tapsRoutes } from './routes/taps.js';
 
 import { trailersRoutes } from './routes/trailers.js';
 
-import { cardapiosRoutes } from './routes/cardapios.js';
-
 import { eventosRoutes } from './routes/eventos.js';
-import { eventoCaixaRoutes } from './routes/evento-caixa.js';
 
 import { clientesRoutes } from './routes/clientes.js';
 
-import { comandasRoutes } from './routes/comandas.js';
-
-import { pagamentosRoutes } from './routes/pagamentos.js';
-import { vendasAvulsasRoutes } from './routes/vendas-avulsas.js';
 
 import { rankingRoutes } from './routes/ranking.js';
 
@@ -59,9 +51,7 @@ import { adminRoutes } from './routes/admin.js';
 import { cervejariaRoutes } from './routes/cervejaria.js';
 
 import { publicRoutes } from './routes/public.js';
-import { pedidosRoutes } from './routes/pedidos.js';
 import { operacaoRoutes } from './routes/operacao/index.js';
-import { registerClienteSessionAuth } from './lib/cliente-session.js';
 
 import { ensureUploadsDir, getUploadsRoot } from './lib/uploads.js';
 
@@ -166,7 +156,6 @@ export async function buildApp(options: BuildAppOptions = {}) {
   }
   // Primeiro hook: o span ganha a rota e o log de fim sai mesmo quando um guarda recusa antes.
   registerRequestTelemetry(app);
-  registerPdvTenantContext(app);
   registerWriteFreezeGuard(app);
 
   await app.register(helmet, {
@@ -292,8 +281,6 @@ export async function buildApp(options: BuildAppOptions = {}) {
 
   });
 
-  registerClienteSessionAuth(app);
-
   registerCorrelationContext(app);
   registerAuditHooks(app);
 
@@ -381,18 +368,9 @@ export async function buildApp(options: BuildAppOptions = {}) {
 
   await app.register(trailersRoutes, { prefix: '/api/trailers' });
 
-  await app.register(cardapiosRoutes, { prefix: '/api/cardapios' });
-
   await app.register(eventosRoutes, { prefix: '/api/eventos' });
-  await app.register(eventoCaixaRoutes, { prefix: '/api/eventos' });
 
   await app.register(clientesRoutes, { prefix: '/api/clientes' });
-
-  await app.register(comandasRoutes, { prefix: '/api/comandas' });
-
-  await app.register(pagamentosRoutes, { prefix: '/api/pagamentos' });
-
-  await app.register(vendasAvulsasRoutes, { prefix: '/api/vendas-avulsas' });
 
   await app.register(rankingRoutes, { prefix: '/api/ranking' });
 
@@ -403,8 +381,6 @@ export async function buildApp(options: BuildAppOptions = {}) {
   await app.register(cervejariaRoutes, { prefix: '/api/cervejaria' });
 
   await app.register(publicRoutes, { prefix: '/api/public' });
-
-  await app.register(pedidosRoutes, { prefix: '/api/pedidos' });
 
   await app.register(pushRoutes, { prefix: '/api/push' });
 

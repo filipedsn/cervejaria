@@ -25,9 +25,9 @@ import { lockComandaItemsInTx } from '../comanda-service.js';
 import type { JwtPayload } from '../../types/auth.js';
 import { registrarCancelamentoItem } from '../functional/cancelamento.js';
 import { usuarioPode, usuarioPodeCancelarItemEntregue } from './permissoes.js';
-import { readCanonicalPdvOperationalSettingsIfEnabled } from '../canonical-pdv-operational-config.js';
+import { readCanonicalPdvOperationalSettings } from '../canonical-pdv-operational-config.js';
 import { assertCaixaAberto, lockCaixaEmTx } from './caixa.js';
-import { assertCommandOccurrenceMatchesSession, cashOccurrenceContextEnabled, CashOccurrenceContextError } from './contexto-ocorrencia.js';
+import { assertCommandOccurrenceMatchesSession, CashOccurrenceContextError } from './contexto-ocorrencia.js';
 
 type ComandaCompleta = Prisma.ComandaGetPayload<{ include: typeof INCLUDE_COMANDA_OPERACAO }>;
 
@@ -39,12 +39,8 @@ export function resolverQuantidadeCancelamento(quantidadeAtual: number, solicita
 }
 
 async function ajustarDescontoSeNecessario(tx: Prisma.TransactionClient, comanda: ComandaCompleta, cervejariaId: string) {
-  const canonical = await readCanonicalPdvOperationalSettingsIfEnabled(cervejariaId, tx);
-  const configuracao = canonical ? null : await tx.configuracaoOperacional.findUnique({
-    where: { cervejariaId },
-    select: { kitchenItemsChargeAtLaunch: true, barItemsChargeAtLaunch: true },
-  });
-  const subtotalEmCents = subtotalComandaEmCentavos(comanda, cobrancaAoLancarDasConfiguracoes(canonical ?? configuracao));
+  const canonical = await readCanonicalPdvOperationalSettings(cervejariaId, tx);
+  const subtotalEmCents = subtotalComandaEmCentavos(comanda, cobrancaAoLancarDasConfiguracoes(canonical));
   const descontoEmCents = centavos(toNumber(comanda.desconto ?? 0));
   if (descontoEmCents <= subtotalEmCents) return;
 
@@ -55,13 +51,8 @@ async function ajustarDescontoSeNecessario(tx: Prisma.TransactionClient, comanda
 }
 
 async function cobrancaAoLancarEmpresa(tx: typeof prisma | Prisma.TransactionClient, cervejariaId: string) {
-  const canonical = await readCanonicalPdvOperationalSettingsIfEnabled(cervejariaId, tx);
-  if (canonical) return cobrancaAoLancarDasConfiguracoes(canonical);
-  const configuracao = await tx.configuracaoOperacional.findUnique({
-    where: { cervejariaId },
-    select: { kitchenItemsChargeAtLaunch: true, barItemsChargeAtLaunch: true },
-  });
-  return cobrancaAoLancarDasConfiguracoes(configuracao);
+  const canonical = await readCanonicalPdvOperationalSettings(cervejariaId, tx);
+  return cobrancaAoLancarDasConfiguracoes(canonical);
 }
 
 async function cancelarPedidoSeVazio(tx: Prisma.TransactionClient, pedidoId: string) {
@@ -455,7 +446,7 @@ export async function confirmarCancelamentoItemComandaOperacao(params: {
       ...(params.estacao ? { estacaoPreparo: params.estacao } : {}),
       pedidoCozinha: { cervejariaId: params.cervejariaId },
     },
-    include: { pedidoCozinha: true, comanda: { select: { eventoId: true, numero: true } } },
+    include: { pedidoCozinha: true, comanda: { select: { numero: true } } },
   });
   if (!item?.pedidoCozinha) return { error: 'Item não encontrado' as const };
   if (!item.cancelamentoPendenteEm || item.canceladoEm) {
@@ -503,7 +494,7 @@ export async function confirmarCancelamentoItemComandaOperacao(params: {
 
   notificarComandaOperacaoAtualizada(params.app, params.cervejariaId, item.comandaId);
   await notificarMudancaCozinha(params.app, params.cervejariaId, true, params.pedidoId);
-  return { ok: true as const, eventoId: item.comanda.eventoId, comandaId: item.comandaId };
+  return { ok: true as const, comandaId: item.comandaId };
 }
 
 export async function updateItemQuantidadeComandaOperacao(params: {
@@ -550,17 +541,16 @@ export async function updateItemQuantidadeComandaOperacao(params: {
   }
 
   const pedidoId = item.pedidoCozinhaId!;
-  const occurrenceScoped = cashOccurrenceContextEnabled();
-  const cashLockScope = occurrenceScoped ? {
+  const cashLockScope = {
     pontoVendaId: item.pedidoCozinha.comanda.pontoVendaId,
     diaOperacional: item.pedidoCozinha.comanda.diaOperacional,
-  } : null;
+  };
 
   try {
     const atualizada = await prisma.$transaction(async (tx) => {
       // Match order launch and payment: serialize by cash session before taking
       // the comanda lock so close-vs-consumption races cannot validate stale context.
-      if (cashLockScope?.diaOperacional && cashLockScope.pontoVendaId) {
+      if (cashLockScope.diaOperacional && cashLockScope.pontoVendaId) {
         await lockCaixaEmTx(tx, params.cervejariaId, cashLockScope.pontoVendaId, cashLockScope.diaOperacional);
       }
       await lockComandaItemsInTx(tx, params.comandaId);
@@ -595,7 +585,7 @@ export async function updateItemQuantidadeComandaOperacao(params: {
       if (deltaAtual > 0 && !(await usuarioPode(params.user, 'command.operate', tx))) {
         throw Object.assign(new Error('Você não tem permissão para aumentar itens'), { statusCode: 403 });
       }
-      if (deltaAtual > 0 && occurrenceScoped) {
+      if (deltaAtual > 0) {
         const comandaAtual = itemAtual.pedidoCozinha.comanda;
         const pontoVendaId = comandaAtual.pontoVendaId;
         const dia = comandaAtual.diaOperacional;
@@ -605,7 +595,7 @@ export async function updateItemQuantidadeComandaOperacao(params: {
             'A comanda não possui tenant, PDV e dia operacional para autorizar novo consumo.',
           );
         }
-        if (pontoVendaId !== cashLockScope?.pontoVendaId || dia.getTime() !== cashLockScope?.diaOperacional?.getTime()) {
+        if (pontoVendaId !== cashLockScope.pontoVendaId || dia.getTime() !== cashLockScope.diaOperacional?.getTime()) {
           throw new CashOccurrenceContextError(
             'CASH_OCCURRENCE_COMMAND_SCOPE_CHANGED',
             'A comanda mudou de PDV ou dia operacional enquanto a edição aguardava seu lock.',

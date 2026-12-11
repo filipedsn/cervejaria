@@ -8,7 +8,7 @@ const session = {
 };
 
 test('canonical PDV includes EVENTO and CAIXA payments only with the exact persisted session and canonical tenant/PDV', () => {
-  assert.deepEqual(paymentFilterForOperationalSession(session, 'tenant-1', true), {
+  assert.deepEqual(paymentFilterForOperationalSession(session, 'tenant-1'), {
     sessaoCaixaId: 'session-1',
     comanda: {
       pontoVendaId: 'point-1',
@@ -19,21 +19,4 @@ test('canonical PDV includes EVENTO and CAIXA payments only with the exact persi
       ],
     },
   });
-});
-
-test('legacy mode retains its existing null-session interval fallback', () => {
-  const filter = paymentFilterForOperationalSession(session, 'tenant-1', false) as { OR: Array<Record<string, any>> };
-  assert.equal(filter.OR.length, 2);
-  assert.deepEqual(filter.OR[0], {
-    sessaoCaixaId: 'session-1',
-    comanda: { origem: 'CAIXA', pontoVenda: { cervejariaId: 'tenant-1' } },
-  });
-  assert.equal(filter.OR[1].sessaoCaixaId, null);
-  assert.equal(filter.OR[1].contaReceberId, null);
-  const window = filter.OR[1].comanda as Record<string, any>;
-  assert.equal(window.origem, 'CAIXA');
-  assert.deepEqual(window.pontoVenda, { cervejariaId: 'tenant-1' });
-  assert.equal(window.pontoVendaId, 'point-1');
-  assert.equal(window.diaOperacional, session.diaOperacional);
-  assert.deepEqual(window.fechadaEm, { gte: session.abertoEm, lte: session.fechadoEm });
 });

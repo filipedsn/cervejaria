@@ -27,24 +27,6 @@ function databaseUrlWithPool(url: string | undefined): string | undefined {
 }
 
 const databaseUrl = databaseUrlWithPool(process.env.DATABASE_URL);
-// A coluna da entrega é aditiva. Com o caminho canônico desligado, excluí-la
-// dos SELECTs escalares padrão para manter compatibilidade com bancos antigos.
-const canonicalActivationConfigured = process.env.PDV_CANONICAL_ALL === '1' || Boolean(process.env.PDV_CANONICAL_TENANTS);
-const canonicalSchemaOmit = process.env.PDV_CANONICAL_CONFIG_QA === '1' || canonicalActivationConfigured
-  ? {}
-  : {
-    produto: { prepararEmPedidoSeparado: true },
-    comanda: { sessaoCaixaRealizacaoId: true },
-  } as const;
-const legacySchemaOmit = {
-  ...canonicalSchemaOmit,
-  produto: {
-    ...('produto' in canonicalSchemaOmit ? canonicalSchemaOmit.produto : {}),
-    // The category column is additive. Keep old-schema SELECTs compatible
-    // whenever the canonical category catalog is switched off.
-    ...(process.env.PDV_GAMIFIED_CATEGORY_CATALOG !== '1' && !canonicalActivationConfigured ? { categoriaPdvId: true } : {}),
-  },
-};
 /** Traduz a URL do Prisma (connection_limit, pool_timeout…) para o pool do `pg`. */
 export function pgPoolConfigFromUrl(url: string): pg.PoolConfig {
   const parsed = new URL(url);
@@ -80,7 +62,7 @@ function createCaptureClient(url: string): PrismaClient {
     onExecution: recordExecution,
     onStart: noteExecutionStart,
   });
-  return new CaptureClient({ adapter: new PrismaPg(pool), omit: legacySchemaOmit } as unknown as Prisma.PrismaClientOptions) as PrismaClient;
+  return new CaptureClient({ adapter: new PrismaPg(pool) } as unknown as Prisma.PrismaClientOptions) as PrismaClient;
 }
 
 function createDefaultClient(): PrismaClient {
@@ -89,7 +71,7 @@ function createDefaultClient(): PrismaClient {
   // inferência do genérico de PrismaClient (TS2345 em `datasources`).
   const client = new PrismaClient({
     log: prismaLog,
-    ...(databaseUrl ? { datasources: { db: { url: databaseUrl } }, omit: legacySchemaOmit } : {}),
+    ...(databaseUrl ? { datasources: { db: { url: databaseUrl } } } : {}),
   });
   attachPrismaQueryAudit(client);
   return client as unknown as PrismaClient;

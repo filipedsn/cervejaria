@@ -2,8 +2,6 @@ import type { PaymentMethod, Prisma } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import { toNumber } from '../utils.js';
 import { totaisPorForma } from './caixa.js';
-import { pedidoContaNaComanda } from './cozinha.js';
-import { readCanonicalPdvOperationalSettingsIfEnabled } from '../canonical-pdv-operational-config.js';
 import { paymentFilterForOperationalSession } from './payment-session-filter.js';
 import { contasPendentesWhere, sumDebtSettledAfterTurn } from './dashboard-fiado.js';
 import { agregarItensSoltosECombo } from './dashboard-combo.js';
@@ -51,11 +49,10 @@ async function fetchClosedComandas(
   inicio: Date,
   fim: Date,
   pontoVendaId?: string,
-  canonicalPdvEnabled = false,
 ) {
   return prisma.comanda.findMany({
     where: {
-      ...(canonicalPdvEnabled ? { origem: { in: ['CAIXA', 'EVENTO'] }, pontoVendaId: { not: null } } : { origem: 'CAIXA' }),
+      origem: { in: ['CAIXA', 'EVENTO'] }, pontoVendaId: { not: null },
       pontoVenda: { cervejariaId },
       status: 'FECHADA',
       fechadaEm: { gte: inicio, lte: fim },
@@ -83,13 +80,12 @@ async function fetchRecebimentos(
   inicio: Date,
   fim: Date,
   pontoVendaId?: string,
-  canonicalPdvEnabled = false,
 ) {
   return prisma.pagamento.findMany({
     where: {
       pagoEm: { gte: inicio, lte: fim },
       comanda: {
-        ...(canonicalPdvEnabled ? { origem: { in: ['CAIXA', 'EVENTO'] }, pontoVendaId: { not: null } } : { origem: 'CAIXA' }),
+        origem: { in: ['CAIXA', 'EVENTO'] }, pontoVendaId: { not: null },
         status: 'FECHADA',
         pontoVenda: { cervejariaId },
         ...(pontoVendaId ? { pontoVendaId } : {}),
@@ -100,13 +96,11 @@ async function fetchRecebimentos(
 }
 
 async function fetchHistoricoSemAtribuicao(
-  enabled: boolean,
   cervejariaId: string,
   inicio: Date,
   fim: Date,
   pontoVendaId?: string,
 ) {
-  if (!enabled) return { count: 0, total: 0, byForm: [] as Array<{ forma: PaymentMethod; valor: number }> };
   const rows = await (prisma.pagamento as any).findMany({
     where: {
       provenienciaHistorica: 'CAIXA_NAO_COMPROVADA',
@@ -124,11 +118,10 @@ async function fetchHistoricoSemAtribuicao(
 async function saldoContasPendentes(
   cervejariaId: string,
   pontoVendaId?: string,
-  canonicalPdvEnabled = false,
   periodo?: { inicio: Date; fim: Date },
 ) {
   const contas = await prisma.contaReceber.findMany({
-    where: contasPendentesWhere(cervejariaId, pontoVendaId, canonicalPdvEnabled, periodo),
+    where: contasPendentesWhere(cervejariaId, pontoVendaId, periodo),
     include: { pagamentos: { select: { valor: true } } },
   });
   return contas.reduce((total, conta) => {
@@ -277,10 +270,9 @@ function dailyEvolution(comandas: ClosedComanda[], inicio: Date, fim: Date) {
 async function pagamentosDoTurno(
   sessao: Prisma.SessaoCaixaOperacaoGetPayload<{ include: { movimentos: true } }>,
   cervejariaId: string,
-  canonicalPdvEnabled: boolean,
 ) {
   return prisma.pagamento.findMany({
-    where: paymentFilterForOperationalSession(sessao, cervejariaId, canonicalPdvEnabled),
+    where: paymentFilterForOperationalSession(sessao, cervejariaId),
     select: { forma: true, valor: true, comandaId: true, contaReceberId: true },
   });
 }
@@ -290,7 +282,6 @@ async function buildTurnosRecentes(
   inicio: Date,
   fim: Date,
   pontoVendaId?: string,
-  canonicalPdvEnabled = false,
 ) {
   const sessoes = await prisma.sessaoCaixaOperacao.findMany({
     where: {
@@ -311,35 +302,22 @@ async function buildTurnosRecentes(
   for (const sessao of sessoes) {
     if (!sessao.fechadoEm) continue;
     const chaveDia = `${sessao.pontoVendaId}:${sessao.diaOperacional.toISOString().slice(0, 10)}`;
-    const pagamentos = await pagamentosDoTurno(sessao, cervejariaId, canonicalPdvEnabled);
+    const pagamentos = await pagamentosDoTurno(sessao, cervejariaId);
     const pagamentosDeVenda = pagamentos.filter((payment) => payment.contaReceberId === null);
-    const comandasFechadas = canonicalPdvEnabled
-      ? await prisma.comanda.findMany({
-        where: {
-          OR: [
-            { sessaoCaixaRealizacaoId: sessao.id },
-            { id: { in: [...new Set(pagamentosDeVenda.map((payment) => payment.comandaId))] } },
-          ],
-          pontoVendaId: sessao.pontoVendaId,
-          pontoVenda: { cervejariaId },
-          status: 'FECHADA',
-        },
-        select: { id: true, tipo: true, total: true, pagamentos: { select: { valor: true, sessaoCaixaId: true, contaReceberId: true } } },
-      })
-      : await prisma.comanda.findMany({
-        where: {
-          origem: 'CAIXA',
-          pontoVenda: { cervejariaId },
-          pontoVendaId: sessao.pontoVendaId,
-          diaOperacional: sessao.diaOperacional,
-          status: 'FECHADA',
-          fechadaEm: { gte: sessao.abertoEm, lte: sessao.fechadoEm },
-        },
-        select: { id: true, tipo: true, total: true, pagamentos: { select: { valor: true, sessaoCaixaId: true, contaReceberId: true } } },
-      });
-    // A canonical turn that only collects debt is still an operational turn.
-    // Keep the legacy filter unchanged while showing those real receipts in Por Caixa.
-    if (comandasFechadas.length === 0 && sessao.movimentos.length === 0 && (!canonicalPdvEnabled || pagamentos.length === 0)) continue;
+    const comandasFechadas = await prisma.comanda.findMany({
+      where: {
+        OR: [
+          { sessaoCaixaRealizacaoId: sessao.id },
+          { id: { in: [...new Set(pagamentosDeVenda.map((payment) => payment.comandaId))] } },
+        ],
+        pontoVendaId: sessao.pontoVendaId,
+        pontoVenda: { cervejariaId },
+        status: 'FECHADA',
+      },
+      select: { id: true, tipo: true, total: true, pagamentos: { select: { valor: true, sessaoCaixaId: true, contaReceberId: true } } },
+    });
+    // A turn that only collects debt is still an operational turn.
+    if (comandasFechadas.length === 0 && sessao.movimentos.length === 0 && pagamentos.length === 0) continue;
 
     const turnoDoDia = (indiceTurnoDia.get(chaveDia) ?? 0) + 1;
     indiceTurnoDia.set(chaveDia, turnoDoDia);
@@ -407,7 +385,6 @@ async function buildComparativoPontos(
   inicio: Date,
   fim: Date,
   turnosRecentes: Awaited<ReturnType<typeof buildTurnosRecentes>>,
-  canonicalPdvEnabled: boolean,
 ) {
   const pontos = await prisma.pontoVenda.findMany({
     where: { cervejariaId, ativo: true },
@@ -417,7 +394,7 @@ async function buildComparativoPontos(
 
   const grupos = [];
   for (const ponto of pontos) {
-    const comandas = await fetchClosedComandas(cervejariaId, inicio, fim, ponto.id, canonicalPdvEnabled);
+    const comandas = await fetchClosedComandas(cervejariaId, inicio, fim, ponto.id);
     const ids = [...new Set(comandas.map((comanda) => comanda.fechadoPorId).filter(Boolean) as string[])];
     const nomes = await fetchUsuariosNomes(ids);
     const resumo = aggregateComandas(comandas, nomes);
@@ -446,20 +423,19 @@ export async function buildOperacaoDashboard(
   const now = new Date();
   const anoVigente = now.getFullYear();
   const { inicio, fim } = periodo;
-  const canonicalSettings = await readCanonicalPdvOperationalSettingsIfEnabled(cervejariaId);
 
   const [comandasMes, comandasAno, turnosRecentes, recebimentosMes, totalPendente, pendentePeriodo, historicoSemAtribuicao] = await Promise.all([
-    fetchClosedComandas(cervejariaId, inicio, fim, pontoVendaId, canonicalSettings !== null),
-    fetchClosedComandas(cervejariaId, yearBounds(anoVigente).inicio, yearBounds(anoVigente).fim, pontoVendaId, canonicalSettings !== null),
-    buildTurnosRecentes(cervejariaId, inicio, fim, pontoVendaId, canonicalSettings !== null),
-    fetchRecebimentos(cervejariaId, inicio, fim, pontoVendaId, canonicalSettings !== null),
-    saldoContasPendentes(cervejariaId, pontoVendaId, canonicalSettings !== null),
-    saldoContasPendentes(cervejariaId, pontoVendaId, canonicalSettings !== null, { inicio, fim }),
-    fetchHistoricoSemAtribuicao(canonicalSettings !== null, cervejariaId, inicio, fim, pontoVendaId),
+    fetchClosedComandas(cervejariaId, inicio, fim, pontoVendaId),
+    fetchClosedComandas(cervejariaId, yearBounds(anoVigente).inicio, yearBounds(anoVigente).fim, pontoVendaId),
+    buildTurnosRecentes(cervejariaId, inicio, fim, pontoVendaId),
+    fetchRecebimentos(cervejariaId, inicio, fim, pontoVendaId),
+    saldoContasPendentes(cervejariaId, pontoVendaId),
+    saldoContasPendentes(cervejariaId, pontoVendaId, { inicio, fim }),
+    fetchHistoricoSemAtribuicao(cervejariaId, inicio, fim, pontoVendaId),
   ]);
   const comparativoPontos = pontoVendaId
     ? []
-    : await buildComparativoPontos(cervejariaId, inicio, fim, turnosRecentes, canonicalSettings !== null);
+    : await buildComparativoPontos(cervejariaId, inicio, fim, turnosRecentes);
 
   const fechadoPorIds = [
     ...new Set(comandasMes.map((comanda) => comanda.fechadoPorId).filter(Boolean) as string[]),
@@ -503,7 +479,6 @@ export async function buildOperacaoDashboard(
       boundsAnterior.inicio,
       boundsAnterior.fim,
       pontoVendaId,
-      canonicalSettings !== null,
     );
     const resumoAnterior = aggregateComandas(
       comandasMesAnterior,
