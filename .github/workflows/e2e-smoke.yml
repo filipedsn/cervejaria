@@ -1,0 +1,163 @@
+# TAP-229 — smoke e2e dos fluxos de dinheiro (Playwright) em cada PR.
+#
+# NÃO barra o merge:
+# - o job tem `continue-on-error: true`;
+# - a branch protection só exige o check `build-and-unit` (ci.yml).
+# Fica num workflow próprio, e não no ci.yml, para não entrar na esteira "Deploy PRD (VPS)",
+# que reutiliza o ci.yml via workflow_call.
+#
+# Sem segredos: Postgres descartável (service) e senhas geradas no próprio job.
+# Nada aqui conhece DEV ou PRD.
+# Plano de volta: apagar este arquivo.
+name: E2E smoke
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e-smoke:
+    name: e2e-smoke (não obrigatório)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: smoke
+          POSTGRES_PASSWORD: smoke
+          POSTGRES_DB: cervejaria_qa_pdv_unico
+        ports:
+          # As travas do QA isolado só aceitam 127.0.0.1:55439-55449/cervejaria_qa_pdv_unico.
+          # São elas: backend/scripts/isolated-qa-env.mjs e o assertActivationDestination de
+          # backend/src/lib/pdv-tenant-activation.ts.
+          - 55439:5432
+        options: >-
+          --health-cmd "pg_isready -U smoke -d cervejaria_qa_pdv_unico"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      NODE_ENV: test
+      PDV_ISOLATED_QA: "1"
+      PDV_CANONICAL_ALL: "1"
+      QA_MODE: "1"
+      QA_RATE_LIMIT_LOGIN_MAX: "500"
+      DATABASE_URL: postgresql://smoke:smoke@127.0.0.1:55439/cervejaria_qa_pdv_unico
+      QA_DATABASE_URL: postgresql://smoke:smoke@127.0.0.1:55439/cervejaria_qa_pdv_unico
+      PDV_QA_RUN_ID: ci${{ github.run_id }}x${{ github.run_attempt }}
+      RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      HOST: 127.0.0.1
+      PORT: "3901"
+      RELEASE_QA_BASE_URL: http://127.0.0.1:3901
+      LOG_LEVEL: warn
+      # Sem coletor OTLP na CI: o exportador técnico aponta para uma porta fechada local.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://127.0.0.1:9
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      # As senhas são geradas aqui, mascaradas no log e nunca ficam fixas no YAML.
+      # SEED_ADMIN_PASSWORD serve ao seed com o TAP-211 (#233), que a exige.
+      # O seed sem o TAP-211 a ignora.
+      # O smoke não depende dela: usa o admin com senha aleatória do seed de QA.
+      - name: Preparar ambiente descartável
+        run: |
+          jwt_secret="$(openssl rand -base64 48 | tr -d '\n')"
+          seed_admin_password="$(openssl rand -base64 24 | tr -d '\n')"
+          echo "::add-mask::${jwt_secret}"
+          echo "::add-mask::${seed_admin_password}"
+          {
+            echo "JWT_SECRET=${jwt_secret}"
+            echo "SEED_ADMIN_PASSWORD=${seed_admin_password}"
+            echo "RELEASE_QA_CONTEXT=${RUNNER_TEMP}/smoke-context.json"
+            echo "FRONTEND_DIST=${RUNNER_TEMP}/frontend-dist"
+            echo "UPLOADS_DIR=${RUNNER_TEMP}/uploads"
+          } >> "$GITHUB_ENV"
+
+      - name: Install root
+        run: npm ci
+
+      - name: Install backend
+        run: npm ci --prefix backend
+
+      - name: Install frontend
+        run: npm ci --prefix frontend
+
+      - name: Prisma generate
+        working-directory: backend
+        run: npx prisma generate
+
+      - name: Migrations do zero
+        working-directory: backend
+        run: npx --no-install prisma migrate deploy
+
+      # O seed atual termina com `.catch(console.error)` e sai com 0 mesmo se falhar.
+      # Por isso conferimos no banco o que ele precisa ter criado.
+      - name: Seed (prisma/seed.ts)
+        working-directory: backend
+        run: |
+          node --import ../scripts/node24-tsx-host.mjs --import tsx prisma/seed.ts
+          count="$(PGPASSWORD=smoke psql -h 127.0.0.1 -p 55439 -U smoke -d cervejaria_qa_pdv_unico -tAc "SELECT count(*) FROM \"Cervejaria\" WHERE slug = 'demo-chopp'")"
+          test "$count" = "1" || { echo "::error::Seed não criou a empresa demo-chopp"; exit 1; }
+
+      # Empresas, usuários e admin sintéticos com senha aleatória; grava o contexto em RELEASE_QA_CONTEXT.
+      - name: Seed de QA do smoke (qa/release/seed-release.ts)
+        working-directory: backend
+        run: node --import ../scripts/node24-tsx-host.mjs --import tsx qa/release/seed-release.ts
+
+      - name: Build do frontend (servido pela API)
+        run: npm run build:deploy --prefix frontend -- --outDir "$FRONTEND_DIST" --emptyOutDir
+
+      - name: Instalar Chromium do Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Subir a API
+        working-directory: backend
+        run: |
+          mkdir -p "$UPLOADS_DIR"
+          nohup node --import ../scripts/node24-tsx-host.mjs --import tsx src/index.ts > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS "$RELEASE_QA_BASE_URL/api/health" > /dev/null 2>&1; then
+              curl -fsS "$RELEASE_QA_BASE_URL/login" | grep -q '<div id="root"' || { echo "::error::API não está servindo o frontend"; exit 1; }
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::API não respondeu /api/health em 120 s"
+          tail -n 100 "$RUNNER_TEMP/api.log"
+          exit 1
+
+      - name: Smoke (login, caixa, venda avulsa, comanda, fechamentos)
+        run: npm run test:e2e:smoke-ci
+
+      - name: Log da API
+        if: failure()
+        run: tail -n 200 "$RUNNER_TEMP/api.log" || true
+
+      - name: Guardar relatório do Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-smoke-${{ github.run_id }}
+          path: artifacts/e2e-smoke/
+          retention-days: 7

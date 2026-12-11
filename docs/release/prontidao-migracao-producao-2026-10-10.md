@@ -1,5 +1,7 @@
 # Prontidão para migração de produção — Tap Quiver
 
+> **Removido em TAP-221 (2026-12-06):** os scripts da migração PDV (`backend/scripts/pdv-unico-*`, `run-pdv-unico-*`, `run-pdv-gamified-category-qa.mjs`, `run-isolated-qa*.mjs` e afins), os comandos npm `qa:pdv-*` que dependiam deles, `plan:pdv-dev-cutover`, `inventory:pdv-dev:readonly`, `test:pdv-inventory-summary` e as tabelas `PdvMigrationRun`/`PdvMigrationBatch`/`PdvMigrationMap`, `PdvCategoriaTransformacao*` e `ProdutoMigracaoMapa` citados aqui não existem mais. O texto abaixo é registro histórico. Exportação e volta: [runbook do TAP-221](../ops/tap-221-limpeza-banco-modelo-antigo.md).
+
 **Etapas 1–2 — fixação do candidato, validação de origem e ensaio isolado**  
 **Data:** 10/10/2026 (America/Sao_Paulo)  
 **Decisão nesta preparação:** candidato-fonte identificado; **NO-GO para janela de produção**. Nenhuma consulta, operação, leitura de metadados ou alteração de PRD foi feita. Nenhuma migração ou publicação foi executada. `PROD_DEPLOY_REQUIRED=NO`.
