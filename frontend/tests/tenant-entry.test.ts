@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { OPERACAO_NO_ACCESS_PATH, getOperacaoEntryPath, getTenantCashEntryPath } from '../src/lib/tenant-entry';
+import { OPERACAO_NO_ACCESS_PATH, contextoIndisponivelTitulo, getOperacaoEntryPath, getTenantCashEntryPath, getTenantEntryDecision } from '../src/lib/tenant-entry';
 
 const grants = (...permissions: string[]) => (permission: string) => permissions.includes(permission);
 const all = () => true;
@@ -54,4 +54,31 @@ test('bar staff enters the bar queue only when the bar is enabled', () => {
   assert.equal(getOperacaoEntryPath({ can, ...enabled }), OPERACAO_NO_ACCESS_PATH);
   // kitchen permission does not grant the bar queue and vice versa
   assert.equal(getOperacaoEntryPath({ can: grants('kitchen.read'), kitchenEnabled: false, barEnabled: true, inventoryEnabled: false }), OPERACAO_NO_ACCESS_PATH);
+});
+
+test('TAP-217: contexto com erro mostra a tela de erro e nunca aponta para o modelo antigo', () => {
+  const decision = getTenantEntryDecision({ contextoIndisponivel: true, cashEntryPath: null, needsTrailerSelection: false, eventoStatus: null });
+  assert.deepEqual(decision, { kind: 'contexto-indisponivel' });
+  // Mesmo com um eventoAtivo velho (ABERTO) ou seleção de trailer pendente, o erro vence.
+  for (const eventoStatus of ['ABERTO', 'FECHADO', null, undefined]) {
+    for (const needsTrailerSelection of [true, false]) {
+      const d = getTenantEntryDecision({ contextoIndisponivel: true, cashEntryPath: null, needsTrailerSelection, eventoStatus });
+      assert.equal(d.kind, 'contexto-indisponivel');
+    }
+  }
+});
+
+test('TAP-217: com contexto carregado a entrada segue o modo da empresa', () => {
+  assert.deepEqual(
+    getTenantEntryDecision({ contextoIndisponivel: false, cashEntryPath: '/operacao/comandas', needsTrailerSelection: true, eventoStatus: 'ABERTO' }),
+    { kind: 'redirect', to: '/operacao/comandas' },
+  );
+  assert.deepEqual(getTenantEntryDecision({ contextoIndisponivel: false, cashEntryPath: null, needsTrailerSelection: true }), { kind: 'redirect', to: '/trailer' });
+  assert.deepEqual(getTenantEntryDecision({ contextoIndisponivel: false, cashEntryPath: null, needsTrailerSelection: false, eventoStatus: 'ABERTO' }), { kind: 'redirect', to: '/comandas' });
+  assert.deepEqual(getTenantEntryDecision({ contextoIndisponivel: false, cashEntryPath: null, needsTrailerSelection: false }), { kind: 'redirect', to: '/eventos' });
+});
+
+test('TAP-217: título da tela de erro distingue aparelho sem rede de erro da API', () => {
+  assert.equal(contextoIndisponivelTitulo(false), 'Sem conexão com o sistema');
+  assert.equal(contextoIndisponivelTitulo(true), 'Não foi possível carregar a operação');
 });
