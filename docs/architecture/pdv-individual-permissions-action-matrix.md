@@ -1,6 +1,6 @@
 # Matriz de acoes e permissoes individuais do PDV unico
 
-Atualizado em 2026-10-07. Inventario das operacoes atuais de Cervejaria, Evento e Por Caixa/Quiosque. As permissoes individuais persistem por usuario e a autoridade e consultada no backend. Esta matriz cobre acoes e rotas nomeadas com evidencias; nao afirma que toda API esteja protegida. A flag PDV_INDIVIDUAL_PERMISSIONS_ENABLED=1 ativa a lista. Desligada, a politica legada permanece e a coluna aditiva nao e consultada.
+Atualizado em 2026-10-07. Inventario das operacoes atuais de Cervejaria, Evento e Por Caixa/Quiosque. As permissoes individuais persistem por usuario e a autoridade e consultada no backend. Esta matriz cobre acoes e rotas nomeadas com evidencias; nao afirma que toda API esteja protegida. Desde o TAP-216 (2026-12) a lista vale sempre e nega por padrao: nao depende de `PDV_INDIVIDUAL_PERMISSIONS_ENABLED`, `PDV_CANONICAL_*` nem do formato da `DATABASE_URL`. DONO da propria empresa recebe todas as chaves; ATENDENTE so as da sua lista; usuario sem empresa (ADMIN) nenhuma. A politica legada "flag desligada libera" foi removida; as mencoes a LEGACY abaixo sao historicas.
 
 ## Permissoes implementadas
 

@@ -19,7 +19,7 @@ export function papelPodeDarDescontoOperacao(
 }
 
 export async function assertPodeDarDescontoOperacao(user: JwtPayload) {
-  if (!(await usuarioPode(user, 'discount.apply', { allowLegacyDiscount: true }))) {
+  if (!(await usuarioPode(user, 'discount.apply'))) {
     throw new DescontoInvalidoError('Sem permissão para aplicar desconto na comanda', 403);
   }
 }

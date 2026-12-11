@@ -40,7 +40,7 @@ import {
 import { rateLimitKeyFromRequest } from '../lib/client-network.js';
 import { emitAuthEvent } from '../lib/auth-observability.js';
 import { CODE_CERVEJARIA_INATIVA, MSG_CERVEJARIA_INATIVA } from '../lib/cervejaria.js';
-import { PERMISSOES_OPERACAO, permissoesIndividuaisAtivas } from '../lib/operacao/permissoes.js';
+import { PERMISSOES_OPERACAO } from '../lib/operacao/permissoes.js';
 
 function authRateLimitKey(request: {
   ip: string;
@@ -102,11 +102,9 @@ function authResponse(
       email: usuario.email,
       papel: usuario.papel,
       podeDarDescontoOperacao: usuario.podeDarDescontoOperacao ?? false,
-      ...(permissoesIndividuaisAtivas() ? {
-        permissoesOperacao: usuario.papel === 'DONO'
-          ? [...PERMISSOES_OPERACAO]
-          : (usuario.permissoesOperacao ?? []),
-      } : {}),
+      permissoesOperacao: usuario.papel === 'DONO'
+        ? [...PERMISSOES_OPERACAO]
+        : (usuario.permissoesOperacao ?? []),
     },
     cervejaria: cervejaria ? formatCervejariaAuth(cervejaria) : null,
   };
@@ -142,7 +140,7 @@ export async function authRoutes(app: FastifyInstance) {
         select: {
           id: true, nome: true, email: true, papel: true, cervejariaId: true,
           senhaHash: true, passwordChangedAt: true, podeDarDescontoOperacao: true,
-          ...(permissoesIndividuaisAtivas() ? { permissoesOperacao: true } : {}),
+          permissoesOperacao: true,
           cervejaria: true,
         },
 
@@ -399,7 +397,7 @@ export async function authRoutes(app: FastifyInstance) {
       select: {
         id: true, nome: true, email: true, papel: true, cervejariaId: true,
         podeDarDescontoOperacao: true,
-        ...(permissoesIndividuaisAtivas() ? { permissoesOperacao: true } : {}),
+        permissoesOperacao: true,
         cervejaria: true,
       },
 
@@ -430,11 +428,9 @@ export async function authRoutes(app: FastifyInstance) {
         email: usuario.email,
         papel: usuario.papel,
         podeDarDescontoOperacao: usuario.podeDarDescontoOperacao,
-        ...(permissoesIndividuaisAtivas() ? {
-          permissoesOperacao: usuario.papel === 'DONO'
-            ? [...PERMISSOES_OPERACAO]
-            : (usuario.permissoesOperacao ?? []),
-        } : {}),
+        permissoesOperacao: usuario.papel === 'DONO'
+          ? [...PERMISSOES_OPERACAO]
+          : (usuario.permissoesOperacao ?? []),
       },
       cervejaria: usuario.cervejaria ? formatCervejariaAuth(usuario.cervejaria) : null,
     };
