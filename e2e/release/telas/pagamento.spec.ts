@@ -321,8 +321,7 @@ test('TPG-S12 janela prende o foco, fecha com Esc e devolve o foco', async ({ op
   await expect(abrir).toBeFocused();
 });
 
-// Defeito conhecido: as linhas do carrinho são achadas só pelo produto; quando o app corrigir, este teste avisa.
-test.fail('TPG-X01 mudar a quantidade de uma linha não mexe na outra do mesmo produto', async ({ ops, page, evidence }) => {
+test('TPG-X01 mudar a quantidade de uma linha não mexe na outra do mesmo produto', async ({ ops, page, evidence }) => {
   let id = '';
   await donoNaOperacao(ops, page, { antes: async (t) => { id = (await t.openComanda(t.owner, [], { identificador: 'Duas' })).id; } });
   await evidence.checkpoint();
@@ -340,4 +339,25 @@ test.fail('TPG-X01 mudar a quantidade de uma linha não mexe na outra do mesmo p
   await expect(menos).toHaveCount(2);
   await menos.first().click();
   await expect(menos, 'tirou uma porção, a outra fica').toHaveCount(1, { timeout: 3_000 });
+  await expect(itens.getByText('Bacon QA'), 'sobrou a porção sem bacon').toHaveCount(0);
+});
+
+test('TPG-X02 venda avulsa: remover uma linha não tira a outra do mesmo produto', async ({ ops, page, evidence }) => {
+  await donoNaOperacao(ops, page);
+  await evidence.checkpoint();
+  await page.goto('/operacao/comandas/venda-avulsa');
+  await page.getByRole('button', { name: '+ Item' }).click();
+  const itens = janela(page, 'Adicionar item');
+  await itens.getByRole('button', { name: /^Cardápio/ }).click();
+  for (const comBacon of [true, false]) {
+    await itens.getByRole('button', { name: /^Porção QA/ }).click();
+    const detalhe = page.getByRole('dialog').last();
+    if (comBacon) await detalhe.getByLabel(/Bacon QA/).check();
+    await detalhe.getByRole('button', { name: /^Adicionar/ }).click();
+  }
+  await itens.getByRole('button', { name: 'Adicionar à venda' }).click();
+  const remover = page.getByRole('button', { name: 'Remover item' });
+  await expect(remover).toHaveCount(2);
+  await remover.first().click();
+  await expect(remover, 'a outra porção fica na venda').toHaveCount(1);
 });

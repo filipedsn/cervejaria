@@ -159,16 +159,27 @@ test('RBAC-S09 o menu só mostra as telas que a pessoa pode abrir', async ({ ops
   await expect(page).toHaveURL(/\/operacao\/caixa$/);
 });
 
-// Defeito conhecido (13/12/2026): estas duas telas pedem o saldo do estoque sem olhar a permissão,
-// o servidor recusa e o vendedor fica sem o aviso de "sem estoque". Quando for corrigido, este teste
-// avisa que passou e a marca test.fail deve sair.
-test('RBAC-X11 vender sem acesso ao estoque não gera pedido recusado', async ({ ops, page, evidence }) => {
-  test.fail();
+test('RBAC-X11 vender sem acesso ao estoque: só o que acabou aparece esgotado, sem pedido recusado', async ({ ops, page, evidence }) => {
   const recusados: string[] = [];
   page.on('response', (resposta) => { if (resposta.status() === 403) recusados.push(new URL(resposta.url()).pathname); });
-  const { tenant } = await entrarCom(ops, page, ['command.read', 'command.operate', 'payment.receive']);
+  const { tenant } = await entrarCom(ops, page, ['command.read', 'command.operate', 'payment.receive'], async (t) => {
+    await t.owner.expect(t.owner.post('/api/operacao/estoque/ajuste', { pontoVendaId: t.pointId, produtoId: t.catalog!.porcao.id, quantidadeNova: 0 }), 201, 'zerar porção');
+  });
   const comanda = await tenant.openComanda(tenant.owner, [tenant.item('agua')]);
   await evidence.checkpoint();
-  for (const tela of ['/operacao/comandas/venda-avulsa', `/operacao/comandas/${comanda.id}`]) await page.goto(tela, { waitUntil: 'networkidle' });
+  for (const [tela, abrir] of [['/operacao/comandas/venda-avulsa', '+ Item'], [`/operacao/comandas/${comanda.id}`, '+ Itens']] as const) {
+    await page.goto(tela, { waitUntil: 'networkidle' });
+    await page.getByRole('button', { name: abrir, exact: true }).click();
+    const itens = page.getByRole('dialog').first();
+    await itens.getByRole('button', { name: /^Cardápio/ }).click();
+    const porcao = itens.getByRole('button', { name: /^Porção QA/ });
+    await expect(porcao).toContainText('Esgotado');
+    await expect(porcao).toBeDisabled();
+    await itens.getByRole('button', { name: /^Lata QA/ }).click();
+    const detalhe = page.getByRole('dialog').last();
+    await expect(detalhe, 'a quantidade em estoque continua restrita').not.toContainText('Disponível para esta comanda');
+    await detalhe.getByRole('button', { name: /^Adicionar/ }).click();
+    await expect(itens.getByRole('button', { name: 'Remover um Lata QA' })).toBeVisible();
+  }
   expect(recusados).toEqual([]);
 });

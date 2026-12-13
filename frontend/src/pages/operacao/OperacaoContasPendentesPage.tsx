@@ -193,7 +193,7 @@ export function OperacaoContasPendentesPage() {
         </div>
       )}
       {mensagem && <div className="alert-success">{mensagem}</div>}
-      {erro && <div className="alert-error">{erro}</div>}
+      {erro && !contaSelecionada && <div className="alert-error">{erro}</div>}
       {contasQuery.error && <div className="alert-error">Não foi possível carregar as contas pendentes.</div>}
 
       {contas.length > 0 && (
@@ -344,7 +344,7 @@ export function OperacaoContasPendentesPage() {
           )}
         </>
       )}
-      {contas.length === 0 && <EmptyState icon="✓" title="Nenhuma conta pendente" description="As contas deixadas para pagamento futuro aparecerão aqui." />}
+      {contasQuery.isSuccess && contas.length === 0 && <EmptyState icon="✓" title="Nenhuma conta pendente" description="As contas deixadas para pagamento futuro aparecerão aqui." />}
 
       {contaItensAbertos && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setContaItensAbertos(null); }}>
@@ -373,16 +373,17 @@ export function OperacaoContasPendentesPage() {
         total={contaSelecionada?.saldo ?? 0}
         paymentForm={paymentForm}
         setPaymentForm={setPaymentForm}
-        onConfirm={() => receber.mutate()}
+        onConfirm={() => { setErro(''); receber.mutate(); }}
         isPending={receber.isPending}
         allowPartial
         confirmMessage={(caixaAberto ? 'O recebimento será lançado na sessão de caixa aberta.' : 'Sem caixa aberto, o recebimento será identificado como Pendurado e não entrará no fechamento do turno.') + ' Se o valor for parcial, o restante continuará pendente.'}
-        headerExtra={contaSelecionada ? (
+        headerExtra={contaSelecionada ? (<>
+          {erro && <div role="alert" className="alert-error mb-3 text-sm">{erro}</div>}
           <div className="rounded-xl border border-line bg-surface-lighter p-3 text-sm">
             <strong>{contaSelecionada.cliente.nome}</strong>
             <p className="text-ink-muted">{formatPhone(contaSelecionada.cliente.telefone ?? '')} · Turno {dataTurnoLabel(contaSelecionada)} · {rotuloConta(contaSelecionada)}</p>
           </div>
-        ) : undefined}
+        </>) : undefined}
       />
     </div>
   );

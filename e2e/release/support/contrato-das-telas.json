@@ -322,6 +322,11 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TAG-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/agenda/agendamentos {data,diaSemana,fim,horaFim,horaInicio,local,nome,repetirSemanalmente,requestId}"
+  ],
   "TAG-X01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -629,6 +634,11 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TDV-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/contas-pendentes/:id/pagamentos {idempotencyKey,pagamentos:[{forma,valor}],pontoVendaId}"
+  ],
   "TEA-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -736,6 +746,10 @@
    "POST /api/auth/logout"
   ],
   "TPG-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TPG-X02": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
@@ -972,8 +986,10 @@
   "click Remover Porção QA",
   "click Remover Suco errado QA",
   "click Remover fundo",
+  "click Remover item",
   "click Remover um Lata QA",
   "click Remover um Porção QA",
+  "click Repetir semanalmente",
   "click Resolver solicitação",
   "click Restaurar agendamento",
   "click Resumo da conta",
@@ -994,6 +1010,7 @@
   "click Selecionar Tap #, Pilsen QA",
   "click Selecionar carregados",
   "click Selecionar comandas",
+  "click Sem data de término",
   "click Suco :x R$ #,# · Bebidas QA",
   "click Suprimento",
   "click Suprimir painel do caixa",
@@ -1035,6 +1052,7 @@
   "click operacao-estoque-saida",
   "click operacao-estoque-saida-confirmar",
   "click pwa-update-now",
+  "click select:Dia da semana domingo segunda-feira terça-feira quarta-feira quinta-feira sexta-",
   "click select:Máximo de pedidos por linha # # # # # A tela usa o menor entre este valor e o qu",
   "click select:Perfil padrão neste dispositivo Automático Leitura ampliada Mais pedidos",
   "click select:Tipo do produto",

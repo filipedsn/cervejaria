@@ -33,6 +33,18 @@ export function classificarEstoque(quantidade: number, estoqueMinimo: number | n
   return 'NORMAL';
 }
 
+/**
+ * Avisa quem vende que o produto acabou, sem revelar quantidades: o saldo continua
+ * restrito a quem tem `inventory.read`.
+ */
+export function marcarEsgotados<T extends { id: string }>(
+  produtos: T[],
+  saldos: Array<{ produtoId: string; quantidade: number }>,
+): Array<T & { esgotado?: true }> {
+  const semSaldo = new Set(saldos.filter((saldo) => saldo.quantidade <= 0).map((saldo) => saldo.produtoId));
+  return produtos.map((produto) => (semSaldo.has(produto.id) ? { ...produto, esgotado: true as const } : produto));
+}
+
 /** Serializa mutações do saldo materializado de um produto em um ponto de venda. */
 function chaveLockEstoque(cervejariaId: string, pontoVendaId: string, produtoId: string): bigint {
   const digest = createHash('sha256')

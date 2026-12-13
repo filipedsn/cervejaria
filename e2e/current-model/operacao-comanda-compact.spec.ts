@@ -28,7 +28,7 @@ const FECHAMENTO_LIBERADO = { kitchenItemsChargeAtLaunch: true, allowCloseComand
 for (const width of [390, 768]) {
   test(`comanda cheia cabe em ${width}px e o rodapé não cobre os itens`, async ({ page, respostas }) => {
     let aguas = 2;
-    const configuracao: string[] = [];
+    const semPermissao: string[] = [];
     await entrarComo(page, respostas, PERMISSOES, { contexto: FECHAMENTO_LIBERADO });
     await page.route(`**${CAMINHO}`, (route) => route.fulfill({ json: comandaLonga(respostas, aguas) }));
     await page.route(`**${CAMINHO}/itens/agua`, (route) => {
@@ -38,9 +38,9 @@ for (const width of [390, 768]) {
       return route.fulfill({ json: resposta });
     });
     // Só o dono lê a configuração: para o atendente o servidor recusa, e a tela não deve nem pedir.
-    await page.route('**/api/cervejaria/configuracao-operacional', (route) => { configuracao.push(route.request().method()); return route.fulfill({ status: 403, json: { error: 'Acesso restrito ao dono' } }); });
-    // Sem inventory.read o servidor recusa o estoque (defeito conhecido: a tela pede mesmo assim).
-    await page.route('**/api/operacao/estoque?*', (route) => route.fulfill({ status: 403, json: { error: 'Você não tem permissão para esta ação' } }));
+    await page.route('**/api/cervejaria/configuracao-operacional', (route) => { semPermissao.push(route.request().method()); return route.fulfill({ status: 403, json: { error: 'Acesso restrito ao dono' } }); });
+    // Sem inventory.read o servidor recusa o estoque, e a tela também não deve pedir.
+    await page.route('**/api/operacao/estoque?*', (route) => { semPermissao.push(route.request().method()); return route.fulfill({ status: 403, json: { error: 'Você não tem permissão para esta ação' } }); });
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/operacao/comandas/comanda-layout');
 
@@ -62,7 +62,7 @@ for (const width of [390, 768]) {
       expect(caixaFechar!.y).toBe(caixaVoltar!.y);
       expect(caixaFechar!.x + caixaFechar!.width).toBeLessThanOrEqual(caixaVoltar!.x);
     }
-    expect(configuracao).toEqual([]);
+    expect(semPermissao).toEqual([]);
   });
 }
 
