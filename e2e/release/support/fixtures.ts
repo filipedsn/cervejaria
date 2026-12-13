@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test as base, type Page } from '@playwright/test';
+import { anotarContrato } from './contrato';
 
 const requireBackend = createRequire(path.join(process.cwd(), 'backend', 'package.json'));
 const { PrismaClient } = requireBackend('@prisma/client') as { PrismaClient: new () => any };
@@ -36,7 +37,7 @@ async function tenantSnapshot(prisma: any, tenantId: string) {
     cardapios: await prisma.cardapio.findMany({ ...byTenant, select: { id: true, nome: true, ativo: true } }),
     taps: await prisma.tap.findMany({ ...byTenant, select: { id: true, numero: true, produtoId: true, pontoVendaId: true, ativo: true } }),
     clientes: await prisma.cliente.findMany({ ...byTenant, select: { id: true, nome: true, telefone: true, ativo: true } }),
-    comandas: await prisma.comanda.findMany({ where: { pontoVenda: { cervejariaId: tenantId } }, orderBy: { id: 'asc' }, select: { id: true, status: true, tipo: true, total: true, desconto: true, identificador: true, fechadaEm: true, itens: { orderBy: { id: 'asc' }, select: { id: true, produtoId: true, quantidade: true, precoUnit: true, canceladoEm: true, cancelamentoPendenteEm: true } }, pagamentos: { orderBy: { id: 'asc' }, select: { id: true, valor: true, forma: true } }, contaReceber: { select: { id: true, valorOriginal: true, pagamentos: { select: { id: true, valor: true } } } } } }),
+    comandas: await prisma.comanda.findMany({ where: { pontoVenda: { cervejariaId: tenantId } }, orderBy: { id: 'asc' }, select: { id: true, status: true, tipo: true, total: true, desconto: true, identificador: true, fechadaEm: true, itens: { orderBy: { id: 'asc' }, select: { id: true, produtoId: true, quantidade: true, precoUnit: true, canceladoEm: true, cancelamentoPendenteEm: true } }, pagamentos: { orderBy: { id: 'asc' }, select: { id: true, valor: true, forma: true } }, pagamentosParciais: { orderBy: { id: 'asc' }, select: { id: true, valor: true, itens: { orderBy: { id: 'asc' }, select: { id: true, itemComandaId: true, quantidade: true, valor: true } } } }, contaReceber: { select: { id: true, valorOriginal: true, pagamentos: { select: { id: true, valor: true } } } } } }),
     pontosVenda: await prisma.pontoVenda.findMany({ ...byTenant, select: { id: true, ativo: true } }),
     configuracoesPdv: await prisma.configuracaoPontoVenda.findMany({ ...byTenant }),
     sessoesCaixa: await prisma.sessaoCaixaOperacao.findMany({ ...byTenant, select: { id: true, status: true, trocoInicial: true, fechadoEm: true, tipoEncerramento: true, contadoDinheiro: true, contadoPix: true, contadoCartaoDebito: true, contadoCartaoCredito: true, movimentos: { orderBy: { id: 'asc' }, select: { id: true, tipo: true, valor: true, correcaoDeId: true } } } }),
@@ -71,6 +72,8 @@ export type Evidence = {
   checkpoint: () => Promise<void>;
   /** Proves nothing changed since the last checkpoint; later writes (positive controls) are allowed. */
   assertNoDbChange: () => Promise<void>;
+  /** Mensagem de console esperada neste cenário (defeito já relatado ou falha provocada); qualquer outra reprova. */
+  allowConsole: (pattern: RegExp) => void;
 };
 
 export const test = base.extend<{ evidence: Evidence }>({
@@ -85,6 +88,8 @@ export const test = base.extend<{ evidence: Evidence }>({
     const before = baseline;
     let verified = false;
     const forbiddenPageRequests: string[] = [];
+    const allowedConsole: RegExp[] = [];
+    const gravarContrato = await anotarContrato(page);
     // Network failures are judged by status below, so the generic browser line is not counted twice.
     page.on('console', (message) => { if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) consoleErrors.push(message.text()); });
     page.on('pageerror', (error) => consoleErrors.push(error.message));
@@ -101,6 +106,7 @@ export const test = base.extend<{ evidence: Evidence }>({
     });
     const evidence: Evidence = {
       id,
+      allowConsole: (pattern) => { allowedConsole.push(pattern); },
       recordApi: (item) => {
         const safeItem = {
           actor: item.actor,
@@ -133,6 +139,7 @@ export const test = base.extend<{ evidence: Evidence }>({
       },
     };
     await use(evidence);
+    await gravarContrato(id, testInfo.project.name, releaseRoot);
     const after = await databaseSnapshot(tenantIds);
     if (page.isClosed() === false && page.url() !== 'about:blank') await evidence.screenshot('final').catch(() => undefined);
     await Promise.all([mkdir(apiRoot, { recursive: true }), mkdir(dbRoot, { recursive: true })]);
@@ -151,9 +158,11 @@ export const test = base.extend<{ evidence: Evidence }>({
     if (isException && !verified) expect(unchangedSinceBaseline, `${id} must leave the database unchanged`).toBe(true);
     const expectedOfflineSocketError = (message: string) =>
       id === 'PWA-S02' && /^WebSocket connection to 'ws:\/\/(?:127\.0\.0\.1|localhost):\d+\/socket\.io\/\?EIO=4&transport=websocket' failed: Error in connection establishment: net::ERR_INTERNET_DISCONNECTED$/.test(message);
-    const unexpectedConsoleErrors = consoleErrors.filter((message) => !expectedOfflineSocketError(message));
+    const unexpectedConsoleErrors = consoleErrors.filter((message) => !expectedOfflineSocketError(message) && !allowedConsole.some((pattern) => pattern.test(message)));
     expect(unexpectedConsoleErrors, `${id} must have no unexpected browser console errors`).toEqual([]);
-    expect(serverErrors, `${id} must have no HTTP 5xx responses`).toEqual([]);
+    // SEC-X04 prova justamente a recusa 503 do bloqueio de escritas; nenhum outro 5xx é aceito.
+    const unexpectedServerErrors = serverErrors.filter((item) => !(id === 'SEC-X04' && (item as { responseBody?: { code?: string } }).responseBody?.code === 'WRITE_FREEZE_ACTIVE'));
+    expect(unexpectedServerErrors, `${id} must have no HTTP 5xx responses`).toEqual([]);
     expect([...new Set(forbiddenPageRequests)], `${id} screens must not request endpoints the persona cannot access`).toEqual([]);
   }, { auto: true }],
 });

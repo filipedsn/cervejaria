@@ -46,10 +46,24 @@ test('CFG-S04 torneiras do PDV @api', async ({ ops }) => {
 test('CFG-S05 perfil visual da cozinha salva preferência local', async ({ ops, page, evidence }) => {
   const tenant = await ops.tenant();
   await loginPage(page, tenant.ownerEmail, tenant.ownerPassword);
-  await page.goto('/operacao/cozinha', { waitUntil: 'networkidle' });
-  await expect(page).toHaveURL(/\/operacao\/cozinha/);
+  await evidence.checkpoint();
+  await page.goto('/operacao/configuracoes/pdv', { waitUntil: 'networkidle' });
+  const cozinha = page.locator('section[aria-labelledby="cozinha-visual-title"]');
+  const perfil = cozinha.getByLabel('Perfil padrão neste dispositivo');
+  const colunas = cozinha.getByLabel(/^Máximo de pedidos por linha/);
+  // Grupo recolhido: abre antes de usar.
+  if (!(await perfil.isVisible())) await page.locator('summary').filter({ hasText: /^\s*Cozinha/ }).first().click();
+  await expect(perfil).toHaveValue('automatico');
+  await perfil.selectOption('ampliada');
+  await colunas.selectOption('3');
+  await page.reload({ waitUntil: 'networkidle' });
+  if (!(await perfil.isVisible())) await page.locator('summary').filter({ hasText: /^\s*Cozinha/ }).first().click();
+  await expect(perfil, 'a escolha continua depois de recarregar').toHaveValue('ampliada');
+  await expect(colunas).toHaveValue('3');
+  const gravado = await page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith('qt:cozinha:visual:')).map(([, value]) => JSON.parse(value)));
+  expect(gravado).toEqual([{ profile: 'ampliada', maxColunasPorLinha: 3 }]);
+  await evidence.assertNoDbChange();
   await evidence.screenshot('cozinha-perfil');
-  test.info().annotations.push({ type: 'observed', description: 'Perfil visual da cozinha é preferência por dispositivo (localStorage); a tela carrega sem erro.' });
 });
 
 test('CFG-X01 atendente não acessa configurações', async ({ ops, page, evidence }) => {
@@ -75,11 +89,13 @@ test('CFG-X02 tentar EVENTO dá 409 CANONICAL_PDV_MODE_CHANGE_UNSUPPORTED @api',
   await evidence.assertNoDbChange();
 });
 
-test('CFG-X03 mutação de trailer dá 409 CANONICAL_PDV_TRAILER_MUTATION_BLOCKED @api', async ({ ops, evidence }) => {
+test('CFG-X03 cadastro de trailer do modelo antigo não existe mais @api', async ({ ops, evidence }) => {
   const tenant = await ops.tenant();
   await evidence.checkpoint();
-  const body = await tenant.owner.expect(tenant.owner.post('/api/trailers', { nome: 'Trailer QA' }), 409, 'criar trailer');
-  expect(body.code).toBe('CANONICAL_PDV_TRAILER_MUTATION_BLOCKED');
+  for (const [method, url] of [['POST', '/api/trailers'], ['PATCH', '/api/trailers/qualquer'], ['DELETE', '/api/trailers/qualquer']] as const) {
+    const body = await tenant.owner.expect(tenant.owner.call(method, url, { nome: 'Trailer QA' }), 404, `${method} ${url}`);
+    expect(body.error).toBe('Rota não encontrada');
+  }
   await evidence.assertNoDbChange();
 });
 

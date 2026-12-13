@@ -146,7 +146,11 @@ test('DSH-S11 lista paginada reconcilia 99 vendas e separa dívidas anteriores',
   const scrollBefore = await page.evaluate(() => window.scrollY);
   const boundsBefore = await closeTrigger.boundingBox();
   const requestMethods: string[] = [];
-  page.on('request', (request) => { if (new URL(request.url()).pathname.startsWith('/api/')) requestMethods.push(request.method()); });
+  // A tela é só leitura. O registro de jornada (/api/audit/events) não altera a operação e sai em lote, a qualquer momento.
+  page.on('request', (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/api/') && pathname !== '/api/audit/events') requestMethods.push(`${request.method()} ${pathname}`);
+  });
   await closeTrigger.click();
   const mirror = page.getByRole('dialog');
   await expect(mirror).toBeVisible();
@@ -178,7 +182,7 @@ test('DSH-S11 lista paginada reconcilia 99 vendas e separa dívidas anteriores',
   await expect(oldMirror.getByText('Recebido neste turno').first()).toBeVisible();
   await oldMirror.getByRole('button', { name: 'Fechar' }).click();
   await expect(oldMirror).not.toBeVisible();
-  expect(requestMethods.every((method) => method === 'GET')).toBe(true);
+  expect(requestMethods.filter((request) => !request.startsWith('GET '))).toEqual([]);
   await evidence.assertNoDbChange();
   await evidence.screenshot(`lista-paginada-${viewport.width}px`);
 });

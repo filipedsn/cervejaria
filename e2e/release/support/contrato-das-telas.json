@@ -1,0 +1,1117 @@
+{
+ "gravacoes": {
+  "ADM-X03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "AUT-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "AUT-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "AUT-X04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "AUT-X05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "AUT-X06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "CAT-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "CFG-S05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "CFG-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "CFG-X07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "CMD-S10": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "CMD-S11": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "CMD-S12": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "CMD-S16": [
+   "DELETE /api/operacao/comandas/:id/itens/:id {idempotencyKey,motivo,quantidade,quantidadeEsperada,tratamentoEstoque}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "CMD-S21": [
+   "PATCH /api/clientes/:id {email,nome,observacoes,optInMarketing,telefone}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas {clienteNome,clienteTelefone,identificador,itens:[],pontoVendaId,tipo}"
+  ],
+  "CMD-X20": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "CXA-S09": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "CXA-X10": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "DSH-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "DSH-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "DSH-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "DSH-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "DSH-S05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "DSH-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/caixa/abrir {cardapioId,ocorrenciaId,pontoVendaId,trocoInicial}"
+  ],
+  "DSH-S10": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "DSH-S11": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "DSH-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "EST-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "EST-X06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "KDS-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "KDS-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "KDS-S05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "KDS-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "KDS-X04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "ONB-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "ONB-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "POR-S01": [
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {nome,telefone}"
+  ],
+  "POR-S02": [
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comanda/pedidos {idempotencyKey,itens:[{opcionais:[],paraViagem,produtoId,quantidade,tapId,volumeMl}|{opcionais:[],paraViagem,produtoId,quantidade}]}",
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {nome,telefone}"
+  ],
+  "POR-S03": [
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comanda/pedidos {idempotencyKey,itens:[{opcionais:[],paraViagem,produtoId,quantidade}]}",
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {nome,telefone}"
+  ],
+  "POR-X02": [
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comanda/pedidos {idempotencyKey,itens:[{opcionais:[],paraViagem,produtoId,quantidade}]}",
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {telefone}"
+  ],
+  "PWA-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "PWA-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "PWA-S06": [
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S04": [
+   "PATCH /api/operacao/caixa/cardapio/preco {escopo,precoUnit,produtoId,volumeMl}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S05": [
+   "PATCH /api/operacao/caixa/cardapio/preco {escopo,precoUnit,produtoId,volumeMl}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/agenda/agendamentos {data,diaSemana,horaFim,horaInicio,local,nome,repetirSemanalmente,requestId}"
+  ],
+  "RBAC-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/vendas {desconto,idempotencyKey,itens:[{opcionais:[],paraViagem,produtoId,quantidade}],nomeCliente,pagamentos:[{forma,valor}],pontoVendaId}"
+  ],
+  "RBAC-S08": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "PUT /api/operacao/produtos/:id {categoria,categoriaPdvId,controlaEstoque,estacaoPreparo,exigePreparo,nome,precoUnit,precos:[{preco,volumeMl}],prepararEmPedidoSeparado}"
+  ],
+  "RBAC-S09": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S10": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S11": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S12": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S13": [
+   "PATCH /api/operacao/comandas/:id/itens/:id {quantidade}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S14": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/cancelar"
+  ],
+  "RBAC-S15": [
+   "PATCH /api/operacao/cozinha/:id/status {expectedStatus,status}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S16": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S17": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S18": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S19": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S20": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-S21": [
+   "PATCH /api/usuarios/:id/permissoes-operacao {permissoesOperacao:[]}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-X07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-X08": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-X09": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-X10": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "RBAC-X11": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "SEC-X03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "SMK-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAD-S01": [
+   "PATCH /api/admin/cervejarias/:id (arquivo)",
+   "PATCH /api/admin/cervejarias/:id/ativo {ativo}",
+   "POST /api/admin/cervejarias/provision {dataInicioContrato,diaVencimento,dono:{email,nome,senha},nome}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAG-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/agenda/agendamentos {data,diaSemana,horaFim,horaInicio,local,nome,repetirSemanalmente,requestId}"
+  ],
+  "TAG-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAG-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/agenda/ocorrencias/:id/cancelar {}",
+   "POST /api/operacao/agenda/ocorrencias/:id/restaurar {data,horaFim,horaInicio,requestId}"
+  ],
+  "TAG-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/agenda/agendas/:id/interromper {}"
+  ],
+  "TAG-S05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAG-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAG-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAJ-S01": [
+   "PATCH /api/cervejaria/chave-pix {chavePix}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAJ-S02": [
+   "PATCH /api/cervejaria/configuracao-operacional {tapsEnabled}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAJ-S03": [
+   "PATCH /api/cervejaria/configuracao-operacional {allowCloseComandaWithPendingKitchenOrders}",
+   "PATCH /api/cervejaria/configuracao-operacional {kitchenItemsChargeAtLaunch}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAJ-S04": [
+   "DELETE /api/cervejaria/branding/portal-background",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/cervejaria/branding/portal-background"
+  ],
+  "TAJ-S05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAJ-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAT-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAT-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAT-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCL-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCL-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/clientes/:id/unir {fonteId}"
+  ],
+  "TCM-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCM-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCM-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCM-S04": [
+   "PATCH /api/operacao/comandas/:id/pedidos/:id/cliente-avisado {}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCM-S05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCM-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/fechar-grupo {comandaIds:[],pagamentos:[{forma,valor}]}"
+  ],
+  "TCM-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas {identificador,itens:[],pontoVendaId,tipo}"
+  ],
+  "TCM-S08": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCM-S09": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas {clienteNome,clienteTelefone,identificador,itens:[],pontoVendaId,tipo}"
+  ],
+  "TCM-S10": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCT-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCT-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCT-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/produtos {categoria,categoriaPdvId,controlaEstoque,estacaoPreparo,exigePreparo,formato,nome,precoUnit,precos:[{preco,volumeMl}],prepararEmPedidoSeparado,tipo}",
+   "PUT /api/operacao/produtos/:id {categoria,categoriaPdvId,controlaEstoque,estacaoPreparo,exigePreparo,nome,precoUnit,precos:[{preco,volumeMl}],prepararEmPedidoSeparado}"
+  ],
+  "TCT-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/produtos {categoria,categoriaPdvId,combo,nome}",
+   "POST /api/operacao/produtos {categoria,combo,nome}"
+  ],
+  "TCT-S05": [
+   "DELETE /api/operacao/produtos/categorias/:id",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/produtos/categorias {gamificada,nome}",
+   "PUT /api/produtos/categorias-comanda/ordem {ordem:[]}"
+  ],
+  "TCT-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {telefone}"
+  ],
+  "TCT-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCX-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/caixa/abrir {cardapioId,pontoVendaId,trocoInicial}"
+  ],
+  "TCX-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCX-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/caixa/fechar {contadoCartaoCredito,contadoCartaoDebito,contadoDinheiro,contadoPix,fechadoEm,pontoVendaId}"
+  ],
+  "TCX-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/caixa/movimentos {pontoVendaId,tipo,valor}"
+  ],
+  "TCX-S05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCX-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "PUT /api/operacao/caixa/cardapio {cardapioId}"
+  ],
+  "TCX-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/caixa/sessoes/:id/encerramento-administrativo {motivo}"
+  ],
+  "TCX-S08": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCX-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCZ-S01": [
+   "PATCH /api/operacao/cozinha/:id/status {expectedStatus,status}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCZ-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCZ-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCZ-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCZ-S05": [
+   "PATCH /api/operacao/cozinha/:id/status {expectedStatus,status}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCZ-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDR-S01": [
+   "DELETE /api/operacao/comandas/:id/solicitacao-pagamento {}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDR-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pagamentos {cobrarPendencias:{contaIds:[]},deixarPendente,idempotencyKey,pagamentos:[{forma,valor}]}"
+  ],
+  "TDR-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pedidos {idempotencyKey,itens:[{escolhasCombo:[{grupoId,opcaoIds:[]}],opcionais:[],paraViagem,produtoId,quantidade}]}"
+  ],
+  "TDR-S04": [
+   "PATCH /api/operacao/comandas/:id/desconto {desconto}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pagamentos {deixarPendente,idempotencyKey,pagamentos:[{forma,valor}]}"
+  ],
+  "TDR-S05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas {clienteNome,clienteTelefone,identificador,itens:[],pontoVendaId,tipo}",
+   "POST /api/operacao/comandas {identificador,itens:[],pontoVendaId,tipo}"
+  ],
+  "TDR-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/fechar-grupo {comandaIds:[],pagamentos:[{forma,valor}]}"
+  ],
+  "TDR-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/produtos/:id/converter-combo {}",
+   "PUT /api/operacao/produtos/:id {categoria,categoriaPdvId,controlaEstoque,estacaoPreparo,exigePreparo,nome,precoUnit,precos:[{preco,volumeMl}],prepararEmPedidoSeparado}"
+  ],
+  "TDR-S08": [
+   "PATCH /api/clientes/:id {nome,telefone}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDR-S09": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDR-S10": [
+   "PATCH /api/operacao/cozinha/:id/status {expectedStatus,status}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDR-S11": [
+   "PATCH /api/clientes/:id {email,nome,observacoes,optInMarketing,telefone}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas {clienteId,clienteNome,clienteTelefone,identificador,itens:[],pontoVendaId,tipo}"
+  ],
+  "TDR-S12": [
+   "PATCH /api/cervejaria/operacao {comandasAlarmeIntervaloSegundos}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDR-S13": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDR-S14": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDR-S15": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDR-S16": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDR-S17": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDR-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/fechar-grupo {comandaIds:[],pagamentos:[{forma,valor}]}"
+  ],
+  "TDV-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDV-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/contas-pendentes/:id/pagamentos {idempotencyKey,pagamentos:[{forma,valor}],pontoVendaId}"
+  ],
+  "TDV-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDV-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TEA-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TEA-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TEA-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TEA-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TEA-S05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TEA-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TEA-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TES-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TES-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/estoque/ajuste {pontoVendaId,produtoId,quantidadeNova}",
+   "POST /api/operacao/estoque/entrada {pontoVendaId,produtoId,quantidade}",
+   "POST /api/operacao/estoque/saida {pontoVendaId,produtoId,quantidade,tipo}"
+  ],
+  "TES-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TPG-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pedidos {idempotencyKey,itens:[{observacao,opcionais:[{opcionalId,quantidade}],paraViagem,produtoId,quantidade}|{opcionais:[],paraViagem,produtoId,quantidade}]}"
+  ],
+  "TPG-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pedidos {idempotencyKey,itens:[{paraViagem,produtoId,quantidade,tapId,volumeMl}]}"
+  ],
+  "TPG-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pagamentos {deixarPendente,idempotencyKey,pagamentos:[{forma,valor}]}"
+  ],
+  "TPG-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pagamentos {deixarPendente,idempotencyKey,pagamentos:[{forma,valor}]}"
+  ],
+  "TPG-S05": [
+   "PATCH /api/operacao/comandas/:id/desconto {desconto}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pagamentos {deixarPendente,idempotencyKey,pagamentos:[]}"
+  ],
+  "TPG-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pagamentos {deixarPendente,idempotencyKey,pagamentos:[]}"
+  ],
+  "TPG-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pagamentos {deixarPendente,idempotencyKey,pagamentos:[{forma,valor}]}",
+   "POST /api/operacao/comandas/:id/pagar-itens {idempotencyKey,itens:[{itemId,quantidade}],pagamentos:[{forma,valor}]}"
+  ],
+  "TPG-S08": [
+   "DELETE /api/operacao/comandas/:id/itens/:id",
+   "PATCH /api/operacao/comandas/:id/itens/:id {quantidade}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas {identificador,itens:[],pontoVendaId,tipo}",
+   "POST /api/operacao/comandas/:id/cancelar"
+  ],
+  "TPG-S09": [
+   "DELETE /api/operacao/comandas/:id/itens/:id {idempotencyKey,motivo,quantidade,quantidadeEsperada,tratamentoEstoque}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TPG-S10": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/vendas {desconto,idempotencyKey,itens:[{opcionais:[],paraViagem,produtoId,quantidade}],nomeCliente,pagamentos:[{forma,valor}],pontoVendaId}"
+  ],
+  "TPG-S11": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TPG-S12": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TPG-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-S02": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TTV-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ]
+ },
+ "leituras": [
+  "/api/admin/cervejarias",
+  "/api/admin/metricas/meses",
+  "/api/auth/me",
+  "/api/cervejaria/configuracao-operacional",
+  "/api/cervejaria/configuracao-portal-alerta-balcao",
+  "/api/cervejaria/configuracao-portal-categorias",
+  "/api/clientes",
+  "/api/clientes/:id",
+  "/api/clientes/:id/historico",
+  "/api/onboarding/readiness",
+  "/api/operacao/agenda/ocorrencias",
+  "/api/operacao/caixa",
+  "/api/operacao/caixa/cardapio",
+  "/api/operacao/caixa/sessoes/:id",
+  "/api/operacao/caixa/sessoes/:id/comandas",
+  "/api/operacao/caixa/sessoes/:id/recebimentos-anteriores",
+  "/api/operacao/caixa/taps",
+  "/api/operacao/cardapios",
+  "/api/operacao/cardapios/catalogo",
+  "/api/operacao/comandas",
+  "/api/operacao/comandas/:id",
+  "/api/operacao/comandas/:id/espelho-turno",
+  "/api/operacao/contas-pendentes",
+  "/api/operacao/contas-pendentes/resumo",
+  "/api/operacao/contexto",
+  "/api/operacao/cozinha",
+  "/api/operacao/dashboard",
+  "/api/operacao/dashboard/produtos",
+  "/api/operacao/estoque",
+  "/api/operacao/produtos",
+  "/api/operacao/produtos/:id/combo",
+  "/api/operacao/produtos/:id/opcionais",
+  "/api/operacao/produtos/categorias",
+  "/api/operacao/produtos/opcionais",
+  "/api/produtos",
+  "/api/produtos/categorias-comanda/ordem",
+  "/api/public/cervejarias/:slug/info",
+  "/api/public/cervejarias/:slug/pontos-venda/:id/cardapio",
+  "/api/public/cervejarias/:slug/pontos-venda/:id/cardapio/categorias",
+  "/api/public/cervejarias/:slug/pontos-venda/:id/cliente-por-telefone",
+  "/api/public/cervejarias/:slug/pontos-venda/:id/comanda",
+  "/api/public/cervejarias/:slug/pontos-venda/:id/info",
+  "/api/public/cervejarias/:slug/pontos-venda/trailer-inexistente/info",
+  "/api/public/dev/app-origin",
+  "/api/ranking/pdv/:id",
+  "/api/ranking/pdv/:id/ocorrencias",
+  "/api/ranking/pdv/:id/periodo",
+  "/api/taps",
+  "/api/usuarios"
+ ],
+ "cliques": [
+  "click # de :mês · #:# – #:# R$ #,# vendas do turno # comandas atendidas R$ #,#",
+  "click # ml R$ #,#",
+  "click # — Bruno",
+  "click # — Devolver",
+  "click # — Fogo",
+  "click # — Nina Portal Servir Solicitou pagamento",
+  "click # — Vazia",
+  "click #:# Forró Cancelada ›",
+  "click #:# Forró Programada ›",
+  "click #:# Pagode Programada ›",
+  "click + Categoria",
+  "click + Dividir pagamento",
+  "click + Item",
+  "click + Itens",
+  "click + Nova Empresa",
+  "click + Novo agendamento",
+  "click + Produto",
+  "click Abrir QR Code para comandas",
+  "click Abrir WhatsApp (#) ›",
+  "click Abrir comanda",
+  "click Abrir comanda ›",
+  "click Abrir conta",
+  "click Abrir sem agendamento",
+  "click Adicionar ao pedido",
+  "click Adicionar item",
+  "click Adicionar um Lata QA",
+  "click Adicionar à comanda",
+  "click Adicionar à venda",
+  "click Agenda",
+  "click Agendamentos recorrentes (#)",
+  "click Aplicar",
+  "click Atendimento (#/#)",
+  "click Atendimento e comandas ⌄",
+  "click Ativar cobrança ao lançar itens da cozinha",
+  "click Ativar fechamento com pedido pendente na cozinha",
+  "click Ativar som de novos pedidos",
+  "click Atrasadas",
+  "click Aumentar Lata QA",
+  "click Aumentar quantidade",
+  "click Avisar",
+  "click Avisar cliente pelo WhatsApp, senha #",
+  "click Bacon QA +R$ #,#",
+  "click Bar fila do bar",
+  "click Bebidas QA",
+  "click Cadastrar",
+  "click Caixa",
+  "click Canceladas (#)",
+  "click Cancelar",
+  "click Cancelar agendamento",
+  "click Cancelar item já entregue",
+  "click Cardápio :x",
+  "click Cardápio QA :x # itens ✓",
+  "click Cardápio salvo",
+  "click Cartão",
+  "click Categorias",
+  "click Catálogo (#/#)",
+  "click Chopes",
+  "click Clientes",
+  "click Cobrar também a conta pendente: R$ #,# Este cliente deve R$ #,# de # conta ant",
+  "click Comandas",
+  "click Combo",
+  "click Combo Dupla QA R$ #,#",
+  "click Concluir cortesia",
+  "click Confirmar cancelamento",
+  "click Confirmar encerramento administrativo",
+  "click Confirmar envio da mensagem da senha #",
+  "click Confirmar exclusão",
+  "click Confirmar pendência",
+  "click Continuar editando",
+  "click Corrigir",
+  "click Cozinha",
+  "click Cozinha ⌄",
+  "click Crédito",
+  "click Dashboard e relatórios (#/#)",
+  "click Deixar pendente",
+  "click Desativar Torneiras de chope",
+  "click Desativar empresa",
+  "click Desativar som de novos pedidos",
+  "click Descartar",
+  "click Descartar rascunho",
+  "click Dinheiro",
+  "click Editar",
+  "click Editar Lia Ramos",
+  "click Editar Lia Rocha",
+  "click Editar Odete Antiga",
+  "click Editar repetição Quinta do Chope",
+  "click Efetuar pagamento · R$ #,#",
+  "click Entregue",
+  "click Entregues hoje",
+  "click Enviar cobrança",
+  "click Enviar link por WhatsApp ›",
+  "click Enviar número sequencial da comanda pelo WhatsApp",
+  "click Enviar pedido",
+  "click Enviar resumo da conta pelo WhatsApp",
+  "click Erro de lançamento. A quantidade não foi consumida. O sistema reverte somente um",
+  "click Escuro",
+  "click Estoque",
+  "click Excluir",
+  "click Fechadas (#)",
+  "click Fechado",
+  "click Fechar",
+  "click Geral",
+  "click Gerenciar acessos de Caixa QA",
+  "click Gerenciar acessos de Garcom QA",
+  "click Hoje",
+  "click Iniciar preparo",
+  "click Intervalo",
+  "click Itens",
+  "click Lançar na comanda",
+  "click Lata QA + R$ #,#",
+  "click Lata QA R$ #,#",
+  "click Lata QA R$ #,# # un",
+  "click Lia Ramos R$ #,# (#) # #-# · # visitas · Última: # de :mês de # Sald",
+  "click Lia Rocha R$ #,# (#) # #-# · # visitas",
+  "click Limpar busca de produto",
+  "click Lista",
+  "click Maior valor",
+  "click Mensal",
+  "click Mesa #",
+  "click Montagem de chope nas Taps",
+  "click Montar agora",
+  "click Mostrar histórico cancelado/arquivado (#)",
+  "click Mostrar painel do caixa",
+  "click Mover Especiais :x para cima",
+  "click Mês",
+  "click Mês anterior",
+  "click Mês atual",
+  "click Nova comanda · Ivo",
+  "click OK",
+  "click Ocorrência Agenda QA #/:n/# · #:#–#:#",
+  "click Ocultar nesta sessão",
+  "click Odete Antiga",
+  "click Opcionais",
+  "click Orientação vertical",
+  "click Pagamentos e notificações ⌄",
+  "click Pagar juntas (#) · R$ #,#",
+  "click Pagar mais uma unidade de Água QA",
+  "click Pausar repetição",
+  "click Pedidos (#)",
+  "click Pilsen QA #ml: R$ #,# #ml: R$ #,# #ml: R$ #,# · Cardápio :x",
+  "click Porção QA + R$ #,#",
+  "click Porção QA R$ #,#",
+  "click Porção QA R$ #,# # un",
+  "click Preparar em pedido separado Cria um pedido próprio quando outros itens do bar fo",
+  "click Produtos",
+  "click Pronto",
+  "click Próprios QA",
+  "click Próxima",
+  "click Próximo mês",
+  "click Próximo: Bia Dois ›",
+  "click Quadro",
+  "click Ranking de chope",
+  "click Receber este turno",
+  "click Receber pagamento",
+  "click Recursos do PDV ⌄",
+  "click Registrar recebimento · R$ #,#",
+  "click Remover",
+  "click Remover Porção QA",
+  "click Remover Suco errado QA",
+  "click Remover fundo",
+  "click Remover um Lata QA",
+  "click Remover um Porção QA",
+  "click Resolver solicitação",
+  "click Restaurar agendamento",
+  "click Resumo da conta",
+  "click Revisar cortesia",
+  "click Revisar pagamento · R$ #,#",
+  "click Revisar recebimento · R$ #,#",
+  "click Rui Outro (#) # #-# · # visita(s) · R$ #,#",
+  "click Rui Sena Antigo Sem telefone Sem telefone · # visita(s) · R$ #,#",
+  "click Sair da tela cheia do navegador",
+  "click Salvar",
+  "click Salvar alterações",
+  "click Salvar cardápio",
+  "click Salvar chave PIX",
+  "click Salvar composição",
+  "click Salvar no cardápio “Cardápio QA :x”",
+  "click Salvar ordem",
+  "click Sangria",
+  "click Selecionar Tap #, Pilsen QA",
+  "click Selecionar carregados",
+  "click Selecionar comandas",
+  "click Suco :x R$ #,# · Bebidas QA",
+  "click Suprimento",
+  "click Suprimir painel do caixa",
+  "click Só bebidas # itens ✓",
+  "click Só neste turno",
+  "click Tablet",
+  "click Tela cheia do navegador",
+  "click Tela de comandas ⌄",
+  "click Tentar novamente",
+  "click Tirar uma unidade de Água QA",
+  "click Todas",
+  "click Transformar",
+  "click Transformar em combo",
+  "click Unir",
+  "click Unir clientes",
+  "click Usar restante",
+  "click Vendas avulsas (#)",
+  "click Ver detalhes",
+  "click Voltar",
+  "click Voltar ao dashboard",
+  "click operacao-caixa-abrir",
+  "click operacao-caixa-abrir-confirmar",
+  "click operacao-caixa-corrigir",
+  "click operacao-caixa-encerrar-administrativamente",
+  "click operacao-caixa-fechar",
+  "click operacao-caixa-fechar-confirmar",
+  "click operacao-caixa-sangria",
+  "click operacao-caixa-suprimento",
+  "click operacao-comanda-cancelar",
+  "click operacao-comanda-fechar",
+  "click operacao-comanda-pagar-itens",
+  "click operacao-cozinha-cancelar",
+  "click operacao-cozinha-confirmar-cancelamento",
+  "click operacao-estoque-ajustar",
+  "click operacao-estoque-ajuste-confirmar",
+  "click operacao-estoque-busca",
+  "click operacao-estoque-repor",
+  "click operacao-estoque-repor-confirmar",
+  "click operacao-estoque-saida",
+  "click operacao-estoque-saida-confirmar",
+  "click pwa-update-now",
+  "click select:Máximo de pedidos por linha # # # # # A tela usa o menor entre este valor e o qu",
+  "click select:Perfil padrão neste dispositivo Automático Leitura ampliada Mais pedidos",
+  "click select:Tipo do produto",
+  "click venda-avulsa-pagar",
+  "click Água QA + R$ #,#",
+  "click Água QA R$ #,#",
+  "click Água QA R$ #,# · Cardápio :x bar sem estoque",
+  "click Água QA R$ #,# · Cardápio :x sem estoque",
+  "submit comanda.abrir_nova",
+  "submit comanda.cancelar",
+  "submit comanda.fechar",
+  "submit comanda.item.quantidade",
+  "submit comanda.item.remover",
+  "submit comanda.itens.incluir",
+  "submit comanda.pagamento.solicitacao.resolver",
+  "submit comanda.pagar_itens"
+ ],
+ "paginas": [
+  "/",
+  "/admin/cervejarias",
+  "/c/:slug/cadastro",
+  "/c/:slug/p/:id",
+  "/c/:slug/t/trailer-inexistente",
+  "/clientes",
+  "/clientes/:id",
+  "/comandas",
+  "/dashboard",
+  "/eventos",
+  "/login",
+  "/operacao/agenda",
+  "/operacao/caixa",
+  "/operacao/catalogo",
+  "/operacao/comandas",
+  "/operacao/comandas/:id",
+  "/operacao/comandas/nova",
+  "/operacao/comandas/venda-avulsa",
+  "/operacao/configuracoes/aparencia",
+  "/operacao/configuracoes/equipe",
+  "/operacao/configuracoes/operacao",
+  "/operacao/configuracoes/pdv",
+  "/operacao/configuracoes/trailers",
+  "/operacao/contas-pendentes",
+  "/operacao/cozinha",
+  "/operacao/dashboard",
+  "/operacao/estoque",
+  "/operacao/ranking/tv",
+  "/operacao/sem-acesso",
+  "/operacao/turnos/:id",
+  "/rota-que-nao-existe-:x",
+  "/trailer"
+ ],
+ "nomesNoCodigo": [
+  "`operacao-${estacao}-confirmar-cancelamento`",
+  "error-boundary-reload",
+  "operacao-caixa-abrir",
+  "operacao-caixa-abrir-confirmar",
+  "operacao-caixa-corrigir",
+  "operacao-caixa-encerrar-administrativamente",
+  "operacao-caixa-fechar",
+  "operacao-caixa-fechar-confirmar",
+  "operacao-comanda-cancelar",
+  "operacao-comanda-fechar",
+  "operacao-comanda-pagar-itens",
+  "operacao-confirmar-pagamento",
+  "operacao-cozinha-avancar",
+  "operacao-cozinha-cancelar",
+  "operacao-estoque-ajustar",
+  "operacao-estoque-ajuste-confirmar",
+  "operacao-estoque-busca",
+  "operacao-estoque-minimo",
+  "operacao-estoque-minimo-confirmar",
+  "operacao-estoque-repor",
+  "operacao-estoque-repor-confirmar",
+  "operacao-estoque-saida",
+  "operacao-estoque-saida-confirmar",
+  "pwa-update-now",
+  "tipoMovimento === 'SANGRIA' ? 'operacao-caixa-sangria' : 'operacao-caixa-suprimento'",
+  "venda-avulsa-pagar"
+ ]
+}

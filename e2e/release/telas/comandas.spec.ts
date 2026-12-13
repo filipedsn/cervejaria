@@ -1,0 +1,229 @@
+import { randomUUID } from 'node:crypto';
+import { expect, test } from '../support/ops';
+import { cartao, donoNaOperacao, escritas, indicador, interceptarWhatsApp, reais } from './apoio';
+
+const contar = (nome: string) => ({ identificador: nome });
+
+test('TCM-S01 a lista mostra indicadores, abas e contagens iguais ao movimento do turno', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page, { antes: async (t) => {
+    const parcial = await t.openComanda(t.owner, [t.item('agua', 3)], contar('Mesa do Sol'));
+    const item = parcial.pedidos[0].itens[0];
+    await t.owner.expect(t.owner.post(`/api/operacao/comandas/${parcial.id}/pagar-itens`, { itens: [{ itemId: item.id, quantidade: 1 }], pagamentos: [{ forma: 'PIX', valor: 5 }], idempotencyKey: randomUUID() }), 200, 'pagar item');
+    await t.openComanda(t.owner, [t.item('lata')], contar('Balcão'));
+    const paga = await t.openComanda(t.owner, [t.item('lata', 2)], contar('Paga antes'));
+    await t.owner.expect(t.pay(t.owner, paga.id, [{ forma: 'PIX', valor: 16 }]), 200, 'pagar');
+    await t.owner.expect(t.owner.post('/api/operacao/vendas', { pontoVendaId: t.pointId, itens: [t.item('agua')], pagamentos: [{ forma: 'DINHEIRO', valor: 5 }], idempotencyKey: randomUUID() }), 201, 'venda avulsa');
+  } });
+  await page.goto('/operacao/comandas');
+  await expect(page.getByRole('button', { name: 'Abertas (2)' })).toBeVisible();
+  await expect(indicador(page, 'Comandas abertas')).toContainText('2');
+  await expect(indicador(page, 'Comandas fechadas')).toContainText('1');
+  await expect(indicador(page, 'Vendas avulsas')).toContainText('1');
+  await expect(indicador(page, 'Receita avulsa')).toContainText(reais(5));
+  await expect(indicador(page, 'Valor em aberto'), 'só o que falta pagar: 10 + 8').toContainText(reais(18));
+  await expect(indicador(page, 'Vendas encerradas')).toContainText(reais(16));
+  await expect(cartao(page, 'Mesa do Sol'), 'o cartão mostra o total da comanda').toContainText(reais(15));
+  await page.getByRole('button', { name: 'Fechadas (1)' }).click();
+  await expect(page.getByRole('heading', { level: 3 })).toHaveCount(1);
+  await expect(cartao(page, 'Paga antes')).toContainText(reais(16));
+  await tenant.owner.expect(tenant.owner.patch('/api/cervejaria/operacao', { exibirKpisComanda: false }), 200, 'desligar indicadores');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Abertas (2)' })).toBeVisible();
+  await expect(page.getByText('Valor em aberto')).toHaveCount(0);
+});
+
+test('TCM-S02 a busca ignora acento e maiúscula e acha por nome ou número', async ({ ops, page }) => {
+  let numero = 0;
+  await donoNaOperacao(ops, page, { antes: async (t) => {
+    numero = (await t.openComanda(t.owner, [t.item('agua')], contar('José Antônio'))).numero;
+    await t.openComanda(t.owner, [t.item('agua')], contar('Beatriz'));
+  } });
+  await page.goto('/operacao/comandas');
+  const busca = page.getByPlaceholder(/Buscar nº, mesa, ficha ou apelido/);
+  for (const termo of ['jose antonio', 'ANTÔNIO', String(numero)]) {
+    await busca.fill(termo);
+    await expect(page.getByRole('heading', { level: 3, name: /José Antônio/ }), termo).toBeVisible();
+    await expect(page.getByRole('heading', { level: 3, name: /Beatriz/ }), termo).toHaveCount(0);
+  }
+  await busca.fill('ninguém com esse nome');
+  await expect(page.getByText('Nenhuma comanda encontrada')).toBeVisible();
+  await expect(page.getByText('Tente outro nome ou número.')).toBeVisible();
+});
+
+test('TCM-S03 textos de lista vazia mudam conforme a aba e o caixa', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page);
+  await page.goto('/operacao/comandas');
+  await expect(page.getByText('Nenhuma comanda aberta neste turno')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('link', { name: 'Nova comanda' }).last()).toHaveAttribute('href', '/operacao/comandas/nova');
+  await expect(page.locator('[data-onboarding-target="operacao-start-sale"]'), 'marca usada pelo guia').toHaveAttribute('href', '/operacao/comandas/venda-avulsa');
+  await page.getByRole('button', { name: 'Fechadas (0)' }).click();
+  await expect(page.getByText('Nenhuma comanda fechada neste turno')).toBeVisible();
+  await tenant.closeCash();
+  await page.reload();
+  await expect(page.getByText('Abra o caixa para iniciar um novo turno.')).toBeVisible();
+  for (const nome of [/Nova comanda/, /Venda avulsa/]) await expect(page.getByRole('link', { name: nome }).first()).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.getByText('Valor em aberto'), 'sem indicadores com o caixa fechado').toHaveCount(0);
+  await page.getByRole('button', { name: 'Fechadas (0)' }).click();
+  await expect(page.getByText('Turno encerrado')).toBeVisible();
+});
+
+test('TCM-S04 o cartão inteiro abre a comanda, e o botão de avisar não', async ({ ops, page }) => {
+  let comandaId = '';
+  const tenant = await donoNaOperacao(ops, page, { antes: async (t) => {
+    await t.configure({ whatsappPedidoProntoEnabled: true });
+    const comanda = await t.openComanda(t.owner, [t.porcaoItem(1)], { identificador: 'Carla', clienteNome: 'Carla Souza', clienteTelefone: '11987650001' });
+    comandaId = comanda.id;
+    await t.advanceKitchen(t.owner, comanda.pedidos[0].id, ['EM_PREPARO', 'PRONTO']);
+  } });
+  const enviados = await interceptarWhatsApp(page);
+  await page.goto('/operacao/comandas');
+  await page.getByRole('button', { name: /^Avisar cliente pelo WhatsApp, senha/ }).click();
+  await expect.poll(() => enviados.length).toBe(1);
+  expect(enviados[0]).toContain('5511987650001');
+  const avisadoEm = async () => (await tenant.comanda(tenant.owner, comandaId)).pedidos[0].clienteAvisadoEm;
+  expect(await avisadoEm(), 'abrir o WhatsApp ainda não marca como avisado').toBeNull();
+  await page.getByRole('button', { name: /^Confirmar envio da mensagem da senha/ }).click();
+  await expect(page.getByRole('button', { name: /Confirmar envio|Avisar cliente/ })).toHaveCount(0);
+  expect(await avisadoEm()).not.toBeNull();
+  await expect(page, 'tocar no botão não abre a comanda').toHaveURL(/\/operacao\/comandas$/);
+  const caixa = (await cartao(page, /Carla/).boundingBox())!;
+  await page.mouse.click(caixa.x + caixa.width / 2, caixa.y + 3);
+  await expect(page).toHaveURL(new RegExp(`/operacao/comandas/${comandaId}$`));
+});
+
+test('TCM-S05 uma ou duas colunas conforme a configuração', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page, { antes: async (t) => { for (const nome of ['Primeira', 'Segunda']) await t.openComanda(t.owner, [t.item('agua')], contar(nome)); } });
+  const alturas = () => Promise.all(['Primeira', 'Segunda'].map(async (nome) => (await page.getByRole('heading', { level: 3, name: new RegExp(nome) }).boundingBox())!.y));
+  await page.goto('/operacao/comandas');
+  await expect(page.getByRole('heading', { level: 3 })).toHaveCount(2);
+  let [a, b] = await alturas();
+  expect(Math.abs(a! - b!), 'coluna única: uma embaixo da outra').toBeGreaterThan(30);
+  await tenant.owner.expect(tenant.owner.patch('/api/cervejaria/operacao', { comandasColunaUnica: false }), 200, 'duas colunas');
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 3 })).toHaveCount(2);
+  [a, b] = await alturas();
+  expect(Math.abs(a! - b!), 'duas colunas: lado a lado').toBeLessThan(5);
+});
+
+test('TCM-S06 pagar juntas começa pela comanda, soma o que falta e envia uma vez só', async ({ ops, page }) => {
+  let ids: string[] = [];
+  const tenant = await donoNaOperacao(ops, page, { antes: async (t) => {
+    const ana = await t.openComanda(t.owner, [t.item('agua', 2)], contar('Ana'));
+    await t.owner.expect(t.owner.post(`/api/operacao/comandas/${ana.id}/pagar-itens`, { itens: [{ itemId: ana.pedidos[0].itens[0].id, quantidade: 1 }], pagamentos: [{ forma: 'PIX', valor: 5 }], idempotencyKey: randomUUID() }), 200, 'pagar item');
+    ids = [ana.id, (await t.openComanda(t.owner, [t.item('lata')], contar('Bruno'))).id];
+  } });
+  const envios = escritas(page, 'fechar-grupo');
+  await page.goto(`/operacao/comandas/${ids[0]}`);
+  await page.getByRole('button', { name: /^Fechar Comanda/ }).click();
+  await page.getByRole('button', { name: 'Selecionar comandas' }).click();
+  await expect(page).toHaveURL(/\/operacao\/comandas\?/);
+  await expect(page.getByRole('heading', { level: 3, name: /Ana/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Pagar juntas/ }), 'com uma só não oferece').toHaveCount(0);
+  await cartao(page, /Bruno/).getByRole('button').first().click();
+  const pagar = page.getByRole('button', { name: /^Pagar juntas \(2\)/ });
+  await expect(pagar, 'a primeira já veio marcada; 5 que falta + 8').toContainText(reais(13));
+  await pagar.click();
+  await page.getByRole('button', { name: /^Revisar pagamento/ }).click();
+  // Dois toques no mesmo instante: só um envio pode sair.
+  await page.getByRole('button', { name: /^Efetuar pagamento/ }).evaluate((botao) => { (botao as HTMLButtonElement).click(); (botao as HTMLButtonElement).click(); });
+  await expect(page.getByRole('button', { name: 'Abertas (0)' })).toBeVisible();
+  expect(envios).toHaveLength(1);
+  expect(new Set(envios[0]!.corpo.comandaIds)).toEqual(new Set(ids));
+  expect((await tenant.cashState()).sessao.esperado.totalVendas).toBe(18);
+});
+
+test('TCM-S07 comanda com apelido é contada mas não aparece na lista quando há mesas (comportamento de hoje)', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page, { antes: async (t) => {
+    await t.configure({ quantidadeMesas: 3 });
+    await t.openComanda(t.owner, [t.item('agua')], { tipo: 'MESA', identificador: '2' });
+    await t.openComanda(t.owner, [t.item('agua')], contar('Fulano'));
+  } });
+  await page.goto('/operacao/comandas');
+  await expect(page.getByRole('button', { name: 'Abertas (2)' })).toBeVisible();
+  for (const mesa of [1, 2, 3]) await expect(page.getByRole('heading', { level: 3, name: new RegExp(`Mesa ${mesa}$`) })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 3, name: /Fulano/ })).toHaveCount(0);
+  await cartao(page, 'Mesa 1').getByRole('button').first().click();
+  await expect(page, 'mesa livre abre na hora').toHaveURL(/\/operacao\/comandas\/(?!nova)[a-z0-9]+$/);
+  await expect(page.getByRole('heading', { name: 'Mesa 1' })).toBeVisible();
+});
+
+test('TCM-S08 o som de atendimento repete no intervalo e pode ser desligado', async ({ ops, page }) => {
+  await page.addInitScript(() => {
+    const janela = window as unknown as { __toques: number };
+    janela.__toques = 0;
+    const original = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function criar(this: AudioContext) { janela.__toques += 1; return original.call(this); };
+  });
+  const toques = () => page.evaluate(() => (window as unknown as { __toques: number }).__toques);
+  const tenant = await donoNaOperacao(ops, page, { preferencias: { comandasAlarmeAtivo: true, comandasAlarmeIntervaloSegundos: 5 } });
+  // O aviso sonoro só vale para as categorias que o dono escolheu para o balcão.
+  const alerta = await tenant.owner.expect(tenant.owner.get('/api/cervejaria/configuracao-portal-alerta-balcao'), 200, 'categorias do aviso');
+  expect(alerta.categorias.length, 'precisa haver categoria visível no portal').toBeGreaterThan(0);
+  await tenant.owner.expect(tenant.owner.put('/api/cervejaria/configuracao-portal-alerta-balcao', { categoriasAlertaBalcao: alerta.categorias }), 200, 'ligar aviso');
+  const portal = `/api/public/cervejarias/${tenant.slug}/pontos-venda/${tenant.pointId}`;
+  const cliente = await ops.anonymous('cliente');
+  const pedirNoPortal = () => cliente.expect(cliente.post(`${portal}/comanda/pedidos`, { itens: [tenant.item('agua')] }), 201, 'pedir no portal');
+  await cliente.expect(cliente.post(`${portal}/comandas`, { nome: 'Cliente Portal', telefone: '11987650002' }), 201, 'abrir no portal');
+  await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
+  await page.getByRole('heading', { name: 'Ações rápidas' }).click();
+  expect(await toques(), 'nada a atender, nada de som').toBe(0);
+  await pedirNoPortal();
+  await expect(page.getByText('Servir', { exact: true }).first()).toBeVisible();
+  await expect.poll(toques, { timeout: 10_000 }).toBeGreaterThan(0);
+  const primeiro = await toques();
+  await expect.poll(toques, { timeout: 10_000, message: 'toca de novo sem ninguém mexer' }).toBeGreaterThan(primeiro);
+  await tenant.owner.expect(tenant.owner.patch('/api/cervejaria/operacao', { comandasAlarmeAtivo: false }), 200, 'desligar som');
+  await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
+  await page.getByRole('heading', { name: 'Ações rápidas' }).click();
+  await pedirNoPortal();
+  await expect(page.getByText('Servir', { exact: true }).first()).toBeVisible();
+  await page.waitForTimeout(6_000);
+  expect(await toques(), 'desligado: o pedido novo avisa uma vez (3 bipes) e não repete').toBe(3);
+});
+
+test('TCM-S09 nova comanda pela tela reconhece o cliente e não apaga o nome digitado', async ({ ops, page }) => {
+  let cliente: { id: string };
+  const tenant = await donoNaOperacao(ops, page, { antes: async (t) => {
+    cliente = await t.owner.expect(t.owner.post('/api/clientes', { nome: 'Marina Prado', telefone: '11987650003' }), 201, 'cliente');
+    const visita = await t.openComanda(t.owner, [t.item('lata')], { clienteId: cliente.id });
+    await t.owner.expect(t.pay(t.owner, visita.id, [{ forma: 'PIX', valor: 8 }]), 200, 'visita anterior');
+    for (let i = 0; i < 9; i += 1) await t.owner.expect(t.owner.post('/api/clientes', { nome: `Zeca Teste ${i}`, telefone: `1198765100${i}` }), 201, 'clientes parecidos');
+  } });
+  const envios = escritas(page, '/operacao/comandas');
+  await page.goto('/operacao/comandas/nova');
+  const telefone = page.getByPlaceholder('(11) 9 9999-9999');
+  const nome = page.getByPlaceholder('Digite o nome...');
+  const abrir = page.getByRole('button', { name: 'Abrir comanda' });
+  await nome.fill('z');
+  await page.waitForTimeout(800);
+  await expect(page.getByRole('button', { name: /Zeca Teste/ })).toHaveCount(0);
+  await nome.fill('zeca');
+  await expect(nome, 'ganha maiúscula enquanto digita').toHaveValue('Zeca');
+  await expect(page.getByRole('button', { name: /Zeca Teste/ }), 'no máximo 8 sugestões').toHaveCount(8);
+  await expect(abrir).toBeDisabled();
+  await nome.fill('');
+  await telefone.fill('11987650003');
+  await expect(nome).toHaveValue('Marina Prado');
+  await expect(page.getByText('Cliente cadastrado')).toBeVisible();
+  await expect(indicador(page, 'Visitas')).toContainText('1');
+  await expect(indicador(page, 'Total gasto')).toContainText(reais(8));
+  await expect(page.getByRole('link', { name: 'Ver perfil' })).toHaveAttribute('href', `/clientes/${cliente!.id}`);
+  await nome.fill('mari da silva');
+  await page.waitForTimeout(500);
+  await expect(nome, 'o que foi digitado fica').toHaveValue('Mari Da Silva');
+  await abrir.click();
+  await expect(page).toHaveURL(/\/operacao\/comandas\/(?!nova)[a-z0-9]+$/);
+  expect(envios[0]!.corpo).toMatchObject({ pontoVendaId: tenant.pointId, tipo: 'APELIDO', itens: [] });
+  expect(envios[0]!.corpo.identificador).toBe(envios[0]!.corpo.clienteNome);
+});
+
+test('TCM-S10 mudança feita em outro aparelho aparece na lista sem recarregar', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page);
+  await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
+  await expect(page.getByRole('button', { name: 'Abertas (0)' })).toBeVisible();
+  const comanda = await tenant.openComanda(tenant.owner, [tenant.item('agua')], contar('Veio de fora'));
+  // Bem antes dos 30 s da atualização automática: quem trouxe foi o tempo real.
+  await expect(page.getByRole('heading', { level: 3, name: /Veio De Fora|Veio de fora/i })).toBeVisible({ timeout: 10_000 });
+  await tenant.owner.expect(tenant.owner.post(`/api/operacao/comandas/${comanda.id}/pedidos`, { itens: [tenant.item('lata')], idempotencyKey: randomUUID() }), 201, 'novo pedido');
+  await expect(cartao(page, /Veio de fora/i)).toContainText(reais(13), { timeout: 10_000 });
+});

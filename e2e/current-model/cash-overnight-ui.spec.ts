@@ -1,137 +1,77 @@
-import { expect, test, type Page } from '@playwright/test';
+import { entrarComo, expect, test, type Page, type Respostas } from './support/telas';
 
-const point = { id: 'cash-overnight-point', nome: 'Principal', ativo: true };
-const openSession = {
-  id: 'cash-overnight-session', status: 'ABERTO', diaOperacional: '2026-10-09',
-  abertoEm: '2026-10-10T02:55:00.000Z', fechadoEm: null, ocorrencia: null,
-  gaveta: { esperadoDinheiro: 100 },
-  esperado: { totalVendas: 0, pix: 0, cartaoDebito: 0, cartaoCredito: 0 },
-  movimentos: [],
-};
+/** Madrugada de 10/10: o caixa aberto às 23h55 do dia 9 continua sendo o turno do dia 9. */
+const AGORA = new Date('2026-10-10T01:30:00-03:00');
+const NOITE = { id: 'turno-noite', diaOperacional: '2026-10-09', abertoEm: '2026-10-09T23:55:00-03:00' };
+const SEGUINTE = { id: 'turno-seguinte', diaOperacional: '2026-10-10', abertoEm: '2026-10-10T10:00:00-03:00' };
 
-const overnightClosedCommands = [
-  ['cash-ui-136', 'PIX 136', 136],
-  ['cash-ui-111', 'PIX 111', 111],
-  ['cash-ui-235', 'PIX 235', 235],
-  ['cash-ui-121', 'PIX 121', 121],
-].map(([id, identificador, total]) => ({
-  id, tipo: 'APELIDO', identificador, status: 'FECHADA', pontoVendaId: point.id,
-  diaOperacional: '2026-10-09', createdAt: '2026-10-09T23:30:00-03:00',
-  fechadaEm: '2026-10-10T03:00:00.000Z', subtotal: total, desconto: 0, total,
-  valorEmAberto: 0, cliente: null, pedidos: [],
-  pagamentos: [{ id: `${id}-payment`, forma: 'PIX', valor: total, valorRecebido: null, troco: null, pagoEm: '2026-10-10T03:00:00.000Z', sessaoCaixaId: openSession.id }],
-}));
-const avulsa = {
-  id: 'cash-ui-avulsa', tipo: 'AVULSA', identificador: 'Venda avulsa de teste', status: 'FECHADA',
-  pontoVendaId: point.id, diaOperacional: '2026-10-09', createdAt: '2026-10-10T00:15:00-03:00',
-  fechadaEm: '2026-10-10T03:15:00.000Z', subtotal: 20, desconto: 0, total: 20,
-  valorEmAberto: 0, cliente: null, pedidos: [],
-  pagamentos: [{ id: 'cash-ui-avulsa-payment', forma: 'PIX', valor: 20, valorRecebido: null, troco: null, pagoEm: '2026-10-10T03:15:00.000Z', sessaoCaixaId: openSession.id }],
-};
-
-const newSession = {
-  ...openSession, id: 'cash-overnight-session-next', diaOperacional: '2026-10-10',
-  abertoEm: '2026-10-10T13:00:00.000Z', gaveta: { esperadoDinheiro: 50 },
-  esperado: { totalVendas: 10, pix: 10, cartaoDebito: 0, cartaoCredito: 0 },
-};
-
-async function mockCashApi(page: Page, options: { failCommands?: boolean } = {}) {
-  let activeSession = openSession;
-  const openedBySession: Record<string, unknown[]> = {
-    [openSession.id]: [{
-      id: 'cash-ui-command', tipo: 'APELIDO', identificador: 'Mesa da noite', status: 'ABERTA',
-      pontoVendaId: point.id, diaOperacional: '2026-10-09', createdAt: '2026-10-09T23:20:00.000Z',
-      fechadaEm: null, subtotal: 25, desconto: 0, total: 25, valorEmAberto: 25,
-      cliente: null, pedidos: [], pagamentos: [],
-    }],
-    [newSession.id]: [{
-      id: 'cash-ui-new-command', tipo: 'APELIDO', identificador: 'Mesa do novo turno', status: 'ABERTA',
-      pontoVendaId: point.id, diaOperacional: '2026-10-10', createdAt: '2026-10-10T13:01:00.000Z',
-      fechadaEm: null, subtotal: 12, desconto: 0, total: 12, valorEmAberto: 12,
-      cliente: null, pedidos: [], pagamentos: [],
-    }],
-  };
-  const closedBySession: Record<string, unknown[]> = {
-    [openSession.id]: [...overnightClosedCommands, avulsa],
-    [newSession.id]: [],
-  };
-
-  await page.route('**/api/**', async (route) => {
-    const { pathname, searchParams } = new URL(route.request().url());
-    if (pathname === '/api/auth/me') return route.fulfill({ json: {
-      usuario: { id: 'cash-ui-owner', nome: 'Operador QA', email: 'owner@example.invalid', papel: 'DONO', permissoesOperacao: [] },
-      cervejaria: { id: 'cash-ui-company', nome: 'Empresa QA', slug: 'cash-ui' },
-    } });
-    if (pathname === '/api/operacao/contexto') return route.fulfill({ json: {
-      ativo: true, operationMode: 'CAIXA', cashRegisterEnabled: true, plannedOperationsEnabled: false,
-      operationalSettingsSource: 'LEGACY', pontosVenda: [point], quantidadeMesas: 0, usaCardapio: false,
-      controlaEstoque: false, temCozinha: false, tapsEnabled: false,
-    } });
-    if (pathname === '/api/onboarding/readiness') return route.fulfill({ json: {
-      mode: 'CAIXA', capacities: { controlaEstoque: false, temCozinha: false }, hasHistoricalSale: true,
-      firstSaleCompleted: true, operationReady: true, canConfigure: false,
-      modules: { operacao: { enabled: true, ready: true, missingSteps: [] }, cervejaria: { enabled: false, ready: true, missingSteps: [] } },
-    } });
-    if (pathname === '/api/operacao/caixa') {
-      return route.fulfill({ json: { sessao: activeSession, diaOperacional: activeSession.diaOperacional, comandasAbertas: 1 } });
-    }
-    if (pathname === '/api/operacao/comandas') {
-      if (options.failCommands && searchParams.get('sessaoCaixaId')) return route.fulfill({ status: 503, json: { error: 'offline' } });
-      if (searchParams.get('sessaoCaixaId') !== activeSession.id) return route.fulfill({ json: [] });
-      const rows = searchParams.get('status') === 'ABERTA'
-        ? openedBySession[activeSession.id]
-        : closedBySession[activeSession.id];
-      return route.fulfill({ json: rows ?? [] });
-    }
-    if (pathname === '/api/audit/events') return route.fulfill({ status: 204, body: '' });
-    if (pathname === '/api/trailers' || pathname === '/api/eventos/ativos') return route.fulfill({ json: [] });
-    return route.fulfill({ json: [] });
-  });
-  await page.routeWebSocket('**/socket.io/**', (socket) => socket.close());
-  return {
-    setSession: (session: typeof openSession) => { activeSession = session; },
-  };
+function linhas(respostas: Respostas, status: 'ABERTA' | 'FECHADA', itens: Array<{ nome: string; total: number; tipo?: string }>) {
+  const real = respostas.de<any[]>('GET', '/api/operacao/comandas', undefined, (lista) => lista.length > 0 && lista.every((c: any) => c.status === status) && (status === 'ABERTA' || lista.some((c: any) => c.pagamentos.length)))
+    .find((comanda) => status === 'ABERTA' || comanda.pagamentos.length);
+  return itens.map(({ nome, total, tipo = 'APELIDO' }, indice) => ({
+    ...real, id: `${status}-${indice}-${nome}`, tipo, identificador: nome, cliente: null, subtotal: total, desconto: 0, total,
+    valorEmAberto: status === 'ABERTA' ? total : 0, pedidos: [],
+    pagamentos: real.pagamentos.slice(0, 1).map((pagamento: any) => ({ ...pagamento, id: `pag-${nome}`, forma: 'PIX', valor: total })),
+  }));
 }
 
+async function simularTurnos(page: Page, respostas: Respostas, opcoes: { falharComandas?: boolean } = {}) {
+  let turno = NOITE;
+  const abertas: Record<string, unknown[]> = {
+    [NOITE.id]: linhas(respostas, 'ABERTA', [{ nome: 'Mesa da noite', total: 25 }]),
+    [SEGUINTE.id]: linhas(respostas, 'ABERTA', [{ nome: 'Mesa do novo turno', total: 12 }]),
+  };
+  const fechadas: Record<string, unknown[]> = {
+    [NOITE.id]: linhas(respostas, 'FECHADA', [
+      { nome: 'PIX 136', total: 136 }, { nome: 'PIX 111', total: 111 }, { nome: 'PIX 235', total: 235 }, { nome: 'PIX 121', total: 121 },
+      { nome: 'Venda avulsa de teste', total: 20, tipo: 'AVULSA' },
+    ]),
+    [SEGUINTE.id]: [],
+  };
+  await page.clock.install({ time: AGORA });
+  await entrarComo(page, respostas, 'DONO', { contexto: { quantidadeMesas: 0 } });
+  await page.route('**/api/operacao/caixa?*', (route) => route.fulfill({ json: respostas.caixaAberto({ diaOperacional: turno.diaOperacional, sessao: turno, comandasAbertas: 1 }) }));
+  await page.route('**/api/operacao/comandas?*', (route) => {
+    const filtros = new URL(route.request().url()).searchParams;
+    if (opcoes.falharComandas) return route.fulfill({ status: 503, json: { error: 'Serviço indisponível' } });
+    // Cada turno só responde com as comandas dele: se a tela pedir outro turno (ou nenhum), o teste acusa.
+    const doTurno = (filtros.get('status') === 'ABERTA' ? abertas : fechadas)[filtros.get('sessaoCaixaId') ?? ''];
+    expect(doTurno, `a lista precisa ser pedida por turno (veio ${filtros.get('sessaoCaixaId')})`).toBeDefined();
+    return route.fulfill({ json: doTurno });
+  });
+  return { passarParaOTurnoSeguinte: () => { turno = SEGUINTE; } };
+}
+
+const indicador = (page: Page, nome: string) => page.getByText(nome, { exact: true }).locator('xpath=..');
+
 for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }]) {
-  test(`turno noturno segue visível e comandas acessíveis em ${viewport.width}px`, async ({ page }) => {
+  test(`depois da meia-noite o turno aberto continua com suas comandas em ${viewport.width}px`, async ({ page, respostas }) => {
     await page.setViewportSize(viewport);
-    await mockCashApi(page);
+    await simularTurnos(page, respostas);
     await page.goto('/operacao/comandas');
     await expect(page.getByTestId('caixa-turno-anterior')).toContainText('Caixa aberto em 09/10');
     await expect(page.getByTestId('caixa-turno-anterior')).toContainText('turno ainda em andamento');
-    await expect(page.getByText('Mesa da noite')).toBeVisible();
     await expect(page.locator('[data-audit="operacao-caixa-abrir"]')).toHaveCount(0);
     await expect(page.getByRole('link', { name: /Nova comanda/ })).toHaveAttribute('aria-disabled', 'false');
-  });
-}
-
-for (const viewport of [{ width: 390, height: 844 }, { width: 768, height: 1024 }]) {
-  test(`comandas do turno ativo mantêm lista e contador após meia-noite em ${viewport.width}px`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await mockCashApi(page);
-    await page.goto('/operacao/comandas');
     await expect(page.getByRole('button', { name: 'Abertas (1)' })).toBeVisible();
     await expect(page.getByText('Mesa da noite')).toBeVisible();
+
     await page.getByTestId('comandas-fechadas-tab').click();
     await expect(page.getByRole('button', { name: 'Fechadas (4)' })).toBeVisible();
-    for (const label of ['PIX 136', 'PIX 111', 'PIX 235', 'PIX 121']) {
-      await expect(page.getByText(label)).toBeVisible();
-    }
-    await expect(page.getByText('Venda avulsa de teste')).toHaveCount(0);
-    await expect(page.locator('.metric-card').filter({ hasText: 'Comandas fechadas' })).toContainText('4');
-    await expect(page.locator('.metric-card').filter({ hasText: 'Vendas avulsas' })).toContainText('1');
-    await expect(page.getByText('R$ 603,00')).toBeVisible();
+    for (const nome of ['PIX 136', 'PIX 111', 'PIX 235', 'PIX 121']) await expect(page.getByText(nome)).toBeVisible();
+    await expect(page.getByText('Venda avulsa de teste'), 'venda avulsa não entra na lista').toHaveCount(0);
+    await expect(indicador(page, 'Comandas fechadas')).toContainText('4');
+    await expect(indicador(page, 'Vendas avulsas')).toContainText('1');
+    await expect(page.getByText(/R\$\s603,00/)).toBeVisible();
   });
 }
 
-test('session cache key changes open and closed lists when a new session becomes active', async ({ page }) => {
-  await page.clock.install();
+test('quando outro turno abre, as listas passam a ser as dele', async ({ page, respostas }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const api = await mockCashApi(page);
+  const turnos = await simularTurnos(page, respostas);
   await page.goto('/operacao/comandas');
   await expect(page.getByText('Mesa da noite')).toBeVisible();
-  api.setSession(newSession);
+  turnos.passarParaOTurnoSeguinte();
   await page.clock.fastForward(31_000);
   await expect(page.getByText('Mesa do novo turno')).toBeVisible();
   await expect(page.getByText('Mesa da noite')).toHaveCount(0);
@@ -140,11 +80,11 @@ test('session cache key changes open and closed lists when a new session becomes
   await expect(page.getByText('PIX 136')).toHaveCount(0);
 });
 
-test('erro de consulta de comandas mostra indisponibilidade e não lista vazia', async ({ page }) => {
+test('falha ao consultar as comandas aparece como falha, nunca como lista vazia', async ({ page, respostas }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await mockCashApi(page, { failCommands: true });
+  await simularTurnos(page, respostas, { falharComandas: true });
   await page.goto('/operacao/comandas');
-  await expect(page.getByRole('alert').filter({ hasText: 'lista e os contadores estao indisponiveis' })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'a lista e os contadores estao indisponiveis' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Fechadas (—)' })).toBeVisible();
   await expect(page.getByText('Nenhuma comanda aberta neste turno')).toHaveCount(0);
 });
