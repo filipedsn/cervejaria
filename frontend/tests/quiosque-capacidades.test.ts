@@ -76,3 +76,23 @@ test('TAP-182: Agenda some da nav quando temAgenda é false', () => {
   assert.equal(getOperacaoNavItems(base).some((item) => item.path === '/operacao/agenda'), true);
   assert.equal(getOperacaoNavItems({ ...base, temAgenda: false }).some((item) => item.path === '/operacao/agenda'), false);
 });
+
+test('TAP-234: Comandas e Clientes só aparecem no menu da operação para quem tem a permissão', () => {
+  const paths = (permissoesOperacao?: string[], isDono = false) =>
+    getOperacaoNavItems({ temCozinha: true, controlaEstoque: true, isDono, permissoesOperacao }).map((item) => item.path);
+  assert.deepEqual(paths(), []);
+  assert.deepEqual(paths([]), []);
+  assert.deepEqual(paths(['command.read']), ['/operacao/comandas']);
+  assert.deepEqual(paths(['clients.manage']), ['/clientes']);
+  assert.deepEqual(paths(['kitchen.read']), ['/operacao/cozinha']);
+  assert.deepEqual(paths(undefined, true).slice(0, 2), ['/operacao/comandas', '/clientes']);
+});
+
+test('TAP-234: quem só opera o caixa tem aba Caixa para voltar; quem vê Comandas não', () => {
+  const paths = (permissoesOperacao: string[], isDono = false) =>
+    getOperacaoNavItems({ temCozinha: false, controlaEstoque: false, isDono, permissoesOperacao }).map((item) => item.path);
+  assert.deepEqual(paths(['cash.open', 'clients.manage']), ['/operacao/caixa', '/clientes']);
+  assert.deepEqual(paths(['cash.values.read']), ['/operacao/caixa']);
+  assert.deepEqual(paths(['cash.open', 'command.read']), ['/operacao/comandas']);
+  assert.equal(paths([], true).includes('/operacao/caixa'), false);
+});

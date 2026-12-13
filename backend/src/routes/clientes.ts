@@ -484,7 +484,7 @@ export async function clientesRoutes(app: FastifyInstance) {
     }
   });
 
-  app.post('/find-or-create', async (request, reply) => {
+  app.post('/find-or-create', { preHandler: [requirePermissao(app, 'clients.manage')] }, async (request, reply) => {
     const user = getTenantUser(app, request);
     const body = createClienteSchema.parse(request.body);
 
