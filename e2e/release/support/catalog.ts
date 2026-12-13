@@ -74,7 +74,7 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   // EST
   ...['S01','S02','S03','S04','S05','X01','X02','X03','X04','X05','X06'].map((s) => ({ id: `EST-${s}`, priority: 'P1' as const, title: `estoque ${s}` })),
   // POR
-  ...['S01','S02','S03','S04','S05','X01','X02','X03','X04','X05'].map((s) => ({ id: `POR-${s}`, priority: 'P1' as const, title: `portal ${s}` })),
+  ...['S01','S02','S03','S04','S05','S06','S07','S08','S09','X01','X02','X03','X04','X05'].map((s) => ({ id: `POR-${s}`, priority: 'P1' as const, title: `portal ${s}` })),
   // AGD
   ...['S01','S02','S03','X01','X02','X03','X04'].map((s) => ({ id: `AGD-${s}`, priority: 'P1' as const, title: `agenda ${s}` })),
   // CLI

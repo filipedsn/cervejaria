@@ -55,6 +55,10 @@ const QUEBRAS = [
   ['defeito-comandas-carrega-para-sempre', 'pages/operacao/OperacaoComandasPage.tsx', 'if (caixaQuery.isLoading && !caixaSemResposta)', 'if (caixaQuery.isLoading)', 'TCX-X01'],
   ['defeito-esc-fecha-a-pergunta', 'components/operacao/AgendaOperacionalPanel.tsx', ' && !event.defaultPrevented', '', 'TAG-X01'],
   ['defeito-erro-vira-nenhuma-conta', 'pages/operacao/OperacaoContasPendentesPage.tsx', 'contasQuery.isSuccess && contas.length === 0', 'contas.length === 0', 'TDV-S04'],
+  ['portal-insiste-na-comanda-encerrada', 'lib/portal-comanda.ts', 'return error instanceof ApiError && error.status === 401;', 'return false && error instanceof ApiError;', 'POR-S06'],
+  ['portal-ressuscita-comanda-encerrada', 'pages/PortalPdvPage.tsx', "queryClient.setQueryData(['portal-pdv-sessao', slug, pontoVendaId], null);", '', 'POR-S06'],
+  ['portal-trava-na-mesma-comanda', 'pages/PortalPdvPage.tsx', "queryClient.removeQueries({ queryKey: ['portal-pdv-comanda'] });", '', 'POR-S08'],
+  ['portal-desiste-sem-rede', 'lib/portal-comanda.ts', 'error.status === 401', 'error.status !== 200', 'POR-S09'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));
