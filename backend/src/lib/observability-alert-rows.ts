@@ -105,8 +105,8 @@ const ROW_DETAILS: Record<string, RowFormatter> = {
   ],
   'bar-parado': (r) => [
     ...line('Empresa', bar(r)),
-    ...line('Última ação', horaBr(r.ultimo)),
-    ...line('Dias com movimento na última semana', num(r.dias)),
+    ...line('Última ação da equipe', dataHoraBr(r.ultimo)),
+    ...line('Ações na mesma noite da semana passada', num(r.acoes_semana_passada)),
   ],
   'cozinha-atrasada': (r) => [
     ...line('Empresa', bar(r)),
