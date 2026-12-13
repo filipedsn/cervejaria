@@ -1,5 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test';
 import { expect, test as base, type Evidence } from './fixtures';
 import { gotoAfterLogin } from '../../helpers/auth';
@@ -19,13 +20,14 @@ export const tenantB = seed.tenants[1]!;
 
 export type ApiResult<T = any> = { status: number; body: T; headers: Record<string, string> };
 
-export const ALL_PERMISSIONS = [
-  'cash.open', 'cash.close', 'cash.values.read', 'cash.movement.write', 'payment.receive', 'debt.receive',
-  'command.close', 'discount.apply', 'command.item.cancel', 'command.item.cancel.delivered', 'command.cancel',
-  'kitchen.cancel', 'sale.refund', 'dashboard.read', 'event.dashboard.read', 'reports.read', 'command.operate',
-  'command.read', 'kitchen.read', 'kitchen.operate', 'inventory.read', 'inventory.adjust', 'catalog.manage',
-  'catalog.shift.manage', 'clients.manage', 'taps.operate', 'agenda.manage', 'event.menu.manage',
-] as const;
+/** Lida do código do servidor: uma cópia aqui envelhece (parou em 28 quando o Bar somou mais três). */
+export const ALL_PERMISSIONS: readonly string[] = (() => {
+  const source = readFileSync(path.join(process.cwd(), 'backend/src/lib/operacao/permissoes.ts'), 'utf8');
+  const list = /export const PERMISSOES_OPERACAO = \[([\s\S]*?)\] as const/.exec(source)?.[1];
+  const keys = [...(list ?? '').matchAll(/'([a-z.]+)'/g)].map((match) => match[1]!);
+  if (keys.length < 31) throw new Error(`PERMISSOES_OPERACAO não foi lida por inteiro (${keys.length} chaves).`);
+  return keys;
+})();
 
 export const PERSONA_PERMISSIONS = {
   salao: ['command.read', 'command.operate'],

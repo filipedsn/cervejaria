@@ -56,7 +56,7 @@ export function GradeProdutos({
                 saldoEstoque !== null && saldoEstoque !== undefined
                   ? Math.max(0, saldoEstoque.quantidade - noCarrinho)
                   : saldoEstoque === undefined && controlaEstoque && produto.controlaEstoque ? 0 : null;
-              const esgotado = saldo !== null && saldo <= 0;
+              const esgotado = saldo === null ? Boolean(produto.esgotado) : saldo <= 0;
               const baixo = saldo !== null && saldo > 0 && saldoEstoque?.statusEstoque === 'LOW';
               const precoDisplay = produto.precoEfetivo ?? (parseFloat(produto.precoUnit) || 0);
               const chope = isChopeOperacao(produto);

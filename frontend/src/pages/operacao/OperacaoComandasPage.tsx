@@ -85,6 +85,8 @@ export function OperacaoComandasPage() {
     refetchInterval: pollMs,
   });
   const caixaData = caixaQuery.data;
+  // Uma nova tentativa volta a consulta para "carregando"; sem nenhuma resposta ainda, o aviso continua na tela.
+  const caixaSemResposta = caixaQuery.isError || (!caixaData && caixaQuery.errorUpdateCount > 0);
   const caixaAberto = caixaData?.sessao?.status === 'ABERTO';
   const sessaoCaixaId = caixaQuery.isSuccess && caixaAberto ? caixaData!.sessao!.id : null;
   const queryComandasTurno = (status: 'ABERTA' | 'FECHADA') => {
@@ -299,6 +301,7 @@ export function OperacaoComandasPage() {
   const handleGroupClose = () => {
     if (fecharGrupoEmAndamento.current) return;
     fecharGrupoEmAndamento.current = true;
+    setGroupError('');
     const pagamentos = paymentForm.map((p) => ({
       forma: toPaymentForma(p),
       valor: parseCurrencyInput(p.valor),
@@ -324,7 +327,7 @@ export function OperacaoComandasPage() {
     setSearchParams(nextParams, { replace: true });
   }, [abertasTurno, isAbertas, searchParams, setSearchParams]);
 
-  if (caixaQuery.isLoading) return <Loading />;
+  if (caixaQuery.isLoading && !caixaSemResposta) return <Loading />;
   if (abertasQuery.isLoading && sessaoCaixaId) return <Loading />;
   if (fechadasQuery.isLoading && sessaoCaixaId) return <Loading />;
 
@@ -612,9 +615,9 @@ export function OperacaoComandasPage() {
           })}
         </div>
 
-        {caixaQuery.isError && <div role="alert" className="alert-error">Nao foi possivel consultar o caixa. Tente novamente; isso nao confirma que o turno foi fechado.</div>}
+        {caixaSemResposta && <div role="alert" className="alert-error">Nao foi possivel consultar o caixa. Tente novamente; isso nao confirma que o turno foi fechado.</div>}
         {erroConsultaComandas && <div role="alert" className="alert-error">Nao foi possivel consultar as comandas deste turno. Tente novamente; a lista e os contadores estao indisponiveis.</div>}
-        {comandasFiltradas.length === 0 && !caixaQuery.isError && !erroConsultaComandas && (
+        {comandasFiltradas.length === 0 && !caixaSemResposta && !erroConsultaComandas && (
           <EmptyState
             icon={buscaComanda.trim() ? '🔍' : isAbertas ? '📋' : '✅'}
             title={
@@ -677,6 +680,7 @@ export function OperacaoComandasPage() {
         setPaymentForm={setPaymentForm}
         onConfirm={handleGroupClose}
         isPending={fecharGrupoMutation.isPending}
+        headerExtra={groupError ? <div role="alert" className="alert-error text-sm">{groupError}</div> : undefined}
       />
     </div>
   );

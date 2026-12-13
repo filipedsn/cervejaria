@@ -6,8 +6,9 @@ test('CMD-S21 propagates a corrected client name to open commands and preserves 
   await tenant.openCash(tenant.owner);
   await loginPage(page, tenant.ownerEmail, tenant.ownerPassword);
 
-  const originalName = `Wrongly typed ${uniqueSuffix()}`;
-  const correctedName = `Corrected client ${uniqueSuffix()}`;
+  // Nomes já no formato que o app grava (inicial maiúscula); a normalização é coberta pelo CMD-S01.
+  const originalName = `Wrongly Typed Q${uniqueSuffix()}`;
+  const correctedName = `Corrected Client Q${uniqueSuffix()}`;
   await page.goto('/operacao/comandas/nova', { waitUntil: 'networkidle' });
   await page.getByPlaceholder('(11) 9 9999-9999').fill(uniquePhone());
   await page.getByPlaceholder('Digite o nome...').fill(originalName);
@@ -52,7 +53,7 @@ test('CMD-S21 propagates a corrected client name to open commands and preserves 
     const customAlias = `Custom alias ${uniqueSuffix()}`;
     const custom = await tenant.openComanda(tenant.owner, [], { identificador: customAlias, clienteNome: correctedName, clienteId: clientId });
     expect(custom.identificador).toBe(customAlias);
-    const finalName = `Final client name ${uniqueSuffix()}`;
+    const finalName = `Final Client Name Q${uniqueSuffix()}`;
     await tenant.owner.expect(tenant.owner.patch(`/api/clientes/${clientId}`, { nome: finalName }), 200, 'second client correction');
     expect((await tenant.comanda(tenant.owner, custom.id)).identificador).toBe(customAlias);
     expect((await tenant.comanda(tenant.owner, commandId)).identificador).toBe(finalName);
@@ -77,7 +78,7 @@ test('CMD-S21 propagates a corrected client name to open commands and preserves 
     }), 201, 'foreign tenant client');
     await tenant.owner.expect(tenant.owner.patch(`/api/clientes/${foreign.id}`, { nome: 'Cross tenant attempt' }), 404, 'foreign client isolation');
 
-    const laterName = `Later client name ${uniqueSuffix()}`;
+    const laterName = `Later Client Name Q${uniqueSuffix()}`;
     await tenant.owner.expect(tenant.owner.patch(`/api/clientes/${clientId}`, { nome: laterName }), 200, 'third client correction');
     expect((await tenant.comanda(tenant.owner, mesa.id)).identificador).toBe('12');
     expect((await tenant.comanda(tenant.owner, ficha.id)).identificador).toBe('F-12');

@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  chaveLinhaCarrinho,
+  detalhesLinhaCarrinho,
   ordenarComandasParaOperacao,
   ordenarComandasAbertasOperacao,
   ultimoPedidoEm,
@@ -153,4 +155,18 @@ test('consolida produtos repetidos usando valores históricos e ignora pedidos c
     { chave: 'p1', nome: 'Churrasquinho', quantidade: 3, total: 32 },
   );
   assert.ok(Math.abs((resumo[0]?.precoMedio ?? 0) - 32 / 3) < 0.000001);
+});
+
+test('linhas do mesmo produto com escolhas diferentes têm identidade própria', () => {
+  const bacon = { opcionalId: 'bacon', nome: 'Bacon', precoAdicional: 5, quantidade: 1 };
+  const linhas = [{}, { opcionais: [bacon] }, { observacao: 'sem sal' }, { paraViagem: true }, { tapId: 't1', volumeMl: 300 }, { tapId: 't1', volumeMl: 500 }, { combo: { escolhas: [{ grupoId: 'g', opcaoIds: ['o'] }], resumo: ['Pilsen'] } }];
+  assert.equal(new Set(linhas.map((linha) => chaveLinhaCarrinho('porcao', linha))).size, linhas.length);
+  assert.equal(chaveLinhaCarrinho('porcao'), chaveLinhaCarrinho('porcao', { opcionais: [] }));
+  assert.notEqual(chaveLinhaCarrinho('porcao'), chaveLinhaCarrinho('lata'));
+});
+
+test('a linha do carrinho mostra o que a diferencia', () => {
+  const produto = { id: 'porcao', nome: 'Porção' } as never;
+  assert.equal(detalhesLinhaCarrinho({ produto, quantidade: 1 }), '');
+  assert.equal(detalhesLinhaCarrinho({ produto, quantidade: 1, paraViagem: true, observacao: 'sem sal', opcionais: [{ opcionalId: 'b', nome: 'Bacon', precoAdicional: 5, quantidade: 2 }] }), '2x Bacon · sem sal · Para viagem');
 });

@@ -1,114 +1,88 @@
-import { expect, test, type Page } from '@playwright/test';
+import { entrarComo, expect, test, type Page, type Respostas } from './support/telas';
 
-type Order = {
-  id: string; numero: number; status: string; estacao: 'COZINHA' | 'BAR'; createdAt: string; statusDesde: string; entregueEm: string | null;
-  observacao: string | null; comanda: { id: string; tipo: string; identificador: string; numero: number; cliente: null };
-  itens: Array<{ id: string; nome: string; quantidade: number; precoUnit: number; observacao: string | null; opcionais: []; cancelamentoPendente: boolean; paraViagem: boolean }>;
-};
+const pedido = (respostas: Respostas, estacao: 'cozinha' | 'bar', id: string, numero: number, nome: string) => respostas.pedidoCozinha({
+  id, numero, status: 'RECEBIDO', entregueEm: null, observacao: null,
+  comanda: { id: `comanda-${id}`, tipo: 'MESA', identificador: '4', numero: 4, cliente: null },
+  itens: [{ id: `item-${id}`, nome, quantidade: 2, observacao: null, opcionais: [], cancelamentoPendente: false, paraViagem: false }],
+}, estacao);
 
-const contexto = {
-  ativo: true, operationMode: 'CAIXA', plannedOperationsEnabled: false, cashRegisterEnabled: true, tapsEnabled: false,
-  operationalSettingsSource: 'CANONICAL_PDV', inventoryEnabled: false, kitchenEnabled: true, barEnabled: true,
-  kitchenItemsChargeAtLaunch: false, allowCloseComandaWithPendingKitchenOrders: false,
-  barItemsChargeAtLaunch: false, allowCloseComandaWithPendingBarOrders: false,
-  controlaEstoque: false, temCozinha: true, temBar: true, usaCardapio: true, quantidadeMesas: 0,
-  whatsappPedidoProntoEnabled: false, whatsappPedidoProntoNaCozinha: false, whatsappPedidoProntoNoBar: false,
-  pontosVenda: [{ id: 'pdv-test', nome: 'QA', ativo: true }],
-};
-
-function order(id: string, numero: number, estacao: 'COZINHA' | 'BAR', nome: string): Order {
-  const at = new Date(Date.UTC(2026, 10, 7, 20, 0, numero)).toISOString();
-  return {
-    id, numero, status: 'RECEBIDO', estacao, createdAt: at, statusDesde: at, entregueEm: null, observacao: null,
-    comanda: { id: `comanda-${id}`, tipo: 'MESA', identificador: '4', numero: 4, cliente: null },
-    itens: [{ id: `item-${id}`, nome, quantidade: 2, precoUnit: 25, observacao: null, opcionais: [], cancelamentoPendente: false, paraViagem: false }],
+async function simularEstacoes(page: Page, respostas: Respostas, pessoa: 'DONO' | string[] = 'DONO') {
+  const filas = {
+    cozinha: [pedido(respostas, 'cozinha', 'k1', 41, 'Batata frita')],
+    bar: [pedido(respostas, 'bar', 'b1', 42, 'Caipirinha')],
   };
-}
-
-async function stub(page: Page, permissoesOperacao: string[] = []) {
-  const queues = { cozinha: [order('k1', 41, 'COZINHA', 'Batata frita')], bar: [order('b1', 42, 'BAR', 'Caipirinha')] };
-  const statusCalls: string[] = [];
-  const productBodies: unknown[] = [];
-  await page.route('**/api/**', async (route) => {
-    const url = new URL(route.request().url());
-    const path = url.pathname;
-    if (path.endsWith('/api/auth/me')) {
-      await route.fulfill({ json: { usuario: { id: 'user-test', nome: 'QA', email: 'qa@example.test', papel: permissoesOperacao.length ? 'ATENDENTE' : 'DONO', permissoesOperacao }, cervejaria: { id: 'tenant-test', nome: 'Bar QA' } } });
-    } else if (path.endsWith('/api/operacao/contexto')) {
-      await route.fulfill({ json: contexto });
-    } else if (path.endsWith('/api/onboarding/readiness')) {
-      await route.fulfill({ json: { mode: 'CAIXA', capacities: { controlaEstoque: false, temCozinha: true }, hasHistoricalSale: true, firstSaleCompleted: true, operationReady: true, canConfigure: false, modules: { operacao: { enabled: true, ready: true, missingSteps: [] }, cervejaria: { enabled: false, ready: true, missingSteps: [] } } } });
-    } else if (path.endsWith('/api/operacao/cozinha') || path.endsWith('/api/operacao/bar')) {
-      await route.fulfill({ json: path.endsWith('/bar') ? queues.bar : queues.cozinha });
-    } else if (/\/api\/operacao\/(cozinha|bar)\/[^/]+\/status$/.test(path)) {
-      statusCalls.push(path);
-      const estacao = path.includes('/bar/') ? 'bar' : 'cozinha';
-      const id = path.split('/').at(-2)!;
+  const mudancas: string[] = [];
+  await entrarComo(page, respostas, pessoa);
+  for (const estacao of ['cozinha', 'bar'] as const) {
+    await page.route(new RegExp(`/api/operacao/${estacao}(\\?|$)`), (route) => route.fulfill({ json: filas[estacao] }));
+    await page.route(new RegExp(`/api/operacao/${estacao}/[^/]+/status$`), (route) => {
+      const id = new URL(route.request().url()).pathname.split('/').at(-2)!;
       const { status } = route.request().postDataJSON() as { status: string };
-      queues[estacao] = queues[estacao].map((o) => (o.id === id ? { ...o, status } : o));
-      await route.fulfill({ json: queues[estacao].find((o) => o.id === id) });
-    } else if (path.endsWith('/api/operacao/produtos/categorias')) {
-      await route.fulfill({ json: { categorias: ['Drinks', 'Porções'], categoriasPdv: [{ id: 'cat-drinks', nome: 'Drinks', gamificada: false }, { id: 'cat-porcoes', nome: 'Porções', gamificada: false }], catalogoCanonico: true } });
-    } else if (path.endsWith('/api/operacao/produtos') && route.request().method() === 'POST') {
-      productBodies.push(route.request().postDataJSON());
-      await route.fulfill({ status: 201, json: { id: 'novo' } });
-    } else if (path.includes('/api/operacao/produtos')) {
-      await route.fulfill({ json: [] });
-    } else if (path.endsWith('/api/audit/events')) {
-      await route.fulfill({ status: 204, body: '' });
-    } else {
-      await route.fulfill({ json: {} });
-    }
-  });
-  await page.route('**/socket.io/**', (route) => route.abort());
-  return { statusCalls, productBodies };
+      mudancas.push(`${estacao}/${id}/${status}`);
+      filas[estacao] = filas[estacao].map((atual) => (atual.id === id ? { ...atual, status } : atual));
+      return route.fulfill({ json: respostas.de('PATCH', `/api/operacao/${estacao}/pedido/status`, { id, status }) });
+    });
+  }
+  return { mudancas };
 }
 
-test('Bar TV shows only the bar queue with its own title and advances through the bar API', async ({ page }) => {
-  const calls = await stub(page);
+const tituloDaTv = (page: Page) => page.locator('.cozinha-tv-eyebrow');
+
+test('TV do bar mostra só a fila do bar e avança o pedido pela rota do bar', async ({ page, respostas }) => {
+  const { mudancas } = await simularEstacoes(page, respostas);
   await page.goto('/operacao/bar/tv');
-  await expect(page.locator('.qt-bar-tv .cozinha-tv-eyebrow')).toHaveText('Bar');
+  await expect(tituloDaTv(page)).toHaveText('Bar');
   await expect(page.getByText('Caipirinha')).toBeVisible();
   await expect(page.getByText('Batata frita')).toHaveCount(0);
-  await page.locator('[data-audit="operacao-cozinha-avancar"]').first().click();
-  await expect.poll(() => calls.statusCalls).toEqual(['/api/operacao/bar/b1/status']);
+  await page.getByRole('button', { name: 'Iniciar' }).click();
+  await expect.poll(() => mudancas).toEqual(['bar/b1/EM_PREPARO']);
 });
 
-test('Kitchen TV keeps showing only kitchen orders when the bar is enabled', async ({ page }) => {
-  await stub(page);
+test('TV da cozinha continua só com a cozinha quando o bar está ligado', async ({ page, respostas }) => {
+  await simularEstacoes(page, respostas);
   await page.goto('/operacao/cozinha/tv');
-  await expect(page.locator('.cozinha-tv-eyebrow')).toHaveText('Cozinha');
-  await expect(page.locator('.qt-bar-tv')).toHaveCount(0);
+  await expect(tituloDaTv(page)).toHaveText('Cozinha');
   await expect(page.getByText('Batata frita')).toBeVisible();
   await expect(page.getByText('Caipirinha')).toHaveCount(0);
 });
 
-test('Bar operational screen links to the Bar TV and appears in navigation', async ({ page }) => {
-  await stub(page);
+test('tela do bar está no menu e leva à TV do bar', async ({ page, respostas }) => {
+  await simularEstacoes(page, respostas);
   await page.goto('/operacao/bar');
   await expect(page.getByText('Caipirinha')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Bar' })).toBeVisible();
   await expect(page.locator('a[href="/operacao/bar/tv"]')).toBeVisible();
-  await expect(page.locator('a[href="/operacao/bar"]').first()).toBeVisible();
 });
 
-test('kitchen-only staff is redirected away from the bar screen', async ({ page }) => {
-  await stub(page, ['kitchen.read', 'kitchen.operate']);
+test('quem só trabalha na cozinha não entra na tela do bar', async ({ page, respostas }) => {
+  await simularEstacoes(page, respostas, ['kitchen.read', 'kitchen.operate']);
   await page.goto('/operacao/bar');
-  await expect(page).not.toHaveURL(/\/operacao\/bar$/);
+  await expect(page).toHaveURL(/\/operacao\/cozinha$/);
+  await expect(page.getByText('Batata frita')).toBeVisible();
   await expect(page.getByText('Caipirinha')).toHaveCount(0);
 });
 
-test('Bar visual settings and TV simulation are configured separately from the kitchen', async ({ page }) => {
-  await stub(page);
+test('simulação da TV do bar é identificada como simulação', async ({ page, respostas }) => {
+  await simularEstacoes(page, respostas);
   await page.goto('/operacao/bar/tv?demo=1&maxColunas=4&pedidos=3');
-  await expect(page.locator('.qt-bar-tv .cozinha-tv-eyebrow')).toHaveText('Bar · Simulação');
+  await expect(tituloDaTv(page)).toHaveText('Bar · Simulação');
 });
 
-test('catalog destination selector allows a single station: Balcão, Cozinha or Bar', async ({ page }) => {
-  const calls = await stub(page);
+test('cadastro do produto aceita uma estação só: Balcão, Cozinha ou Bar', async ({ page, respostas }) => {
+  await simularEstacoes(page, respostas);
+  // Categoria sem chope: numa categoria com chope a tela cadastra chope, que não tem estação de preparo.
+  const reais = respostas.de('GET', '/api/operacao/produtos/categorias');
+  const categoria = { ...reais.categoriasPdv[0], id: 'categoria-drinks', nome: 'Drinks da casa' };
+  await page.route('**/api/operacao/produtos/categorias', (route) => route.fulfill({ json: { ...reais, categorias: [...reais.categorias, categoria.nome], categoriasPdv: [...reais.categoriasPdv, categoria] } }));
+  const gravacoes: unknown[] = [];
+  await page.route('**/api/operacao/produtos', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    gravacoes.push(route.request().postDataJSON());
+    return route.fulfill({ status: 201, json: respostas.de('POST', '/api/operacao/produtos') });
+  });
   await page.goto('/operacao/catalogo');
   await page.getByRole('button', { name: '+ Produto' }).click();
-  await page.getByRole('button', { name: 'Drinks' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: categoria.nome, exact: true }).click();
   await page.getByLabel('Nome').fill('Gin tônica');
   await page.getByLabel('Preço').fill('3000');
 
@@ -117,7 +91,6 @@ test('catalog destination selector allows a single station: Balcão, Cozinha or 
   const bar = page.getByTestId('destino-preparo-bar');
   await expect(balcao).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByText('Preparar em pedido separado')).toHaveCount(0);
-
   await cozinha.click();
   await expect(cozinha).toHaveAttribute('aria-checked', 'true');
   await bar.click();
@@ -128,6 +101,6 @@ test('catalog destination selector allows a single station: Balcão, Cozinha or 
   await expect(page.getByText('Preparar em pedido separado')).toBeVisible();
 
   await page.getByRole('button', { name: /Salvar/ }).click();
-  await expect.poll(() => calls.productBodies.length).toBe(1);
-  expect(calls.productBodies[0]).toMatchObject({ exigePreparo: true, estacaoPreparo: 'BAR' });
+  await expect.poll(() => gravacoes.length).toBe(1);
+  expect(gravacoes[0]).toMatchObject({ nome: 'Gin tônica', precoUnit: 30, categoriaPdvId: categoria.id, exigePreparo: true, estacaoPreparo: 'BAR' });
 });

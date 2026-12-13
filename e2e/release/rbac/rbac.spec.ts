@@ -1,10 +1,9 @@
 import { expect, loginPage, PERSONA_PERMISSIONS, ALL_PERMISSIONS, randomUUID, strongPassword, test, uniqueSuffix } from '../support/ops';
 
-test('RBAC-S01 concede e revoga as 28 chaves sem novo login @api', async ({ ops }) => {
+test('RBAC-S01 concede e revoga cada permissão do sistema sem novo login @api', async ({ ops }) => {
   const tenant = await ops.tenant();
   const staff = await tenant.staff('Caixa', []);
   const failures: string[] = [];
-  expect(ALL_PERMISSIONS).toHaveLength(28);
   for (const permission of ALL_PERMISSIONS) {
     await tenant.owner.expect(tenant.owner.patch(`/api/usuarios/${staff.userId}/permissoes-operacao`, { permissoesOperacao: [permission] }), 200, `grant ${permission}`);
     const live = await staff.expect(staff.get('/api/auth/me'), 200, `me ${permission}`);
@@ -40,10 +39,8 @@ test('RBAC-X01 sem permissões recebe 403 e não vê menu', async ({ ops, page, 
   await loginPage(page, vazio.email, vazio.senha);
   await page.goto('/', { waitUntil: 'networkidle' });
   await expect(page.getByText('Seu usuário ainda não tem acesso à operação')).toBeVisible();
-  await expect(page.getByRole('link', { name: /^Cozinha$/ })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /^Estoque$/ })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: /^Catálogo$/ })).toHaveCount(0);
-  test.info().annotations.push({ type: 'product-decision', description: 'Com zero permissões a tela de "sem acesso" aparece; a barra inferior ainda mostra Comandas/Clientes (atalhos). Recomendação: ocultar esses atalhos sem permissão.' });
+  // TAP-234: sem permissão não há atalho nenhum, nem Comandas e Clientes.
+  await expect(page.locator('nav[aria-label="Navegação principal"] a')).toHaveCount(0);
   await evidence.screenshot('sem-permissao');
   await evidence.checkpoint();
   await evidence.assertNoDbChange();
@@ -146,11 +143,12 @@ test('RBAC-X07 chaves de evento no canônico', async ({ ops, page, evidence }) =
   expect(me.usuario.permissoesOperacao).toEqual(expect.arrayContaining(['event.dashboard.read', 'event.menu.manage']));
   await loginPage(page, tenant.ownerEmail, tenant.ownerPassword);
   await page.goto('/operacao/configuracoes/equipe', { waitUntil: 'networkidle' });
-  const eventKeysVisible = await page.getByText(/event\.dashboard\.read|event\.menu\.manage|Dashboard do evento|Cardápio do evento/i).count();
-  test.info().annotations.push({
-    type: 'product-decision',
-    description: `API persiste event.dashboard.read/event.menu.manage. Editor de equipe mostrou ${eventKeysVisible} menções a chaves de evento. Recomendação: remover essas chaves do editor no modelo canônico.`,
-  });
+  await page.getByRole('button', { name: /Gerenciar acessos de Caixa/ }).click();
+  const editor = page.getByRole('dialog', { name: 'Gerenciar acessos' });
+  for (const [grupo, permissao] of [['Catálogo', 'Configurar cardápio do evento'], ['Dashboard e relatórios', 'Visualizar painel do evento']] as const) {
+    await editor.locator('summary').filter({ hasText: grupo }).click();
+    await expect(editor.getByRole('checkbox', { name: permissao })).toBeChecked();
+  }
   await evidence.screenshot('rbac-event-keys');
   await evidence.checkpoint();
   await evidence.assertNoDbChange();

@@ -18,6 +18,8 @@ export interface ProdutoOperacao {
   estacaoPreparo?: EstacaoPreparo;
   prepararEmPedidoSeparado?: boolean;
   controlaEstoque: boolean;
+  /** Sem saldo no ponto de venda. Vem para todos, inclusive quem não pode consultar quantidades. */
+  esgotado?: boolean;
   ativo: boolean;
   ordem: number;
   /** Combo: o preço é a soma das escolhas; estoque e preparo seguem cada componente. */
@@ -335,6 +337,31 @@ export interface LinhaCarrinho {
   observacao?: string;
   opcionais?: Array<{ opcionalId: string; nome: string; precoAdicional: number; quantidade: number }>;
   combo?: { escolhas: Array<{ grupoId: string; opcaoIds: string[] }>; resumo: string[] };
+}
+
+/**
+ * Identidade de uma linha do carrinho: o mesmo produto com opcionais, observação, viagem,
+ * Tap, volume ou escolhas de combo diferentes ocupa outra linha.
+ */
+export function chaveLinhaCarrinho(
+  produtoId: string,
+  linha: Pick<LinhaCarrinho, 'tapId' | 'volumeMl' | 'paraViagem' | 'observacao' | 'opcionais' | 'combo'> = {},
+): string {
+  // `undefined` vira null dentro do array, então "não informado" continua diferente de `false`.
+  return JSON.stringify([
+    produtoId, linha.tapId, linha.volumeMl, linha.paraViagem, linha.observacao,
+    linha.opcionais ?? [], linha.combo?.escolhas ?? null,
+  ]);
+}
+
+/** O que diferencia esta linha de outra do mesmo produto. */
+export function detalhesLinhaCarrinho(linha: LinhaCarrinho): string {
+  return [
+    ...(linha.combo?.resumo ?? []),
+    ...(linha.opcionais ?? []).map((opcional) => opcional.quantidade > 1 ? `${opcional.quantidade}x ${opcional.nome}` : opcional.nome),
+    ...(linha.observacao ? [linha.observacao] : []),
+    ...(linha.paraViagem ? ['Para viagem'] : []),
+  ].join(' · ');
 }
 
 export function totalCarrinho(linhas: LinhaCarrinho[]): number {

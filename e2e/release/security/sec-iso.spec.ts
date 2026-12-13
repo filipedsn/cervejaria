@@ -1,28 +1,34 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { expect, loginPage, PERSONA_PERMISSIONS, randomUUID, seed, test } from '../support/ops';
+import { expect, loginPage, PERSONA_PERMISSIONS, randomUUID, seed, test, uniquePhone } from '../support/ops';
 
 test('SEC-X01 dono B não lê nem escreve dados da A @api', async ({ ops, evidence }) => {
   const a = await ops.tenant();
   await a.openCash();
   const comanda = await a.openComanda(a.owner, [a.item('agua')]);
+  const clienteA = await a.owner.expect(a.owner.post('/api/clientes', { nome: 'Cliente Da Empresa A', telefone: uniquePhone() }), 201, 'cliente da empresa A');
   const b = await ops.tenant();
   await evidence.checkpoint();
   await b.owner.expect(b.owner.get(`/api/operacao/comandas/${comanda.id}`), 404, 'ler comanda A');
   await b.owner.expect(b.owner.post(`/api/operacao/comandas/${comanda.id}/pedidos`, { itens: [a.item('agua')], idempotencyKey: randomUUID() }), 404, 'escrever comanda A');
-  await b.owner.expect(b.owner.get(`/api/clientes/${comanda.clienteId ?? 'inexistente'}`), 404, 'cliente A').catch(() => undefined);
+  await b.owner.expect(b.owner.get(`/api/clientes/${clienteA.id}`), 404, 'cliente A');
+  await b.owner.expect(b.owner.patch(`/api/clientes/${clienteA.id}`, { nome: 'Invasor Qa' }), 404, 'alterar cliente A');
   await evidence.assertNoDbChange();
 });
 
-test('SEC-X02 rotas legadas de evento bloqueiam escrita com 409 @api', async ({ ops, evidence }) => {
+test('SEC-X02 escritas de evento do modelo antigo não existem mais @api', async ({ ops, evidence }) => {
   const tenant = await ops.tenant();
   const caixa = await tenant.staff('Caixa', PERSONA_PERMISSIONS.caixa);
   await evidence.checkpoint();
   const eventoId = (seed.events as Record<string, string> | undefined)?.legacy
     ?? Object.values((seed.events as Record<string, string> | undefined) ?? {})[0]
     ?? 'inexistente';
-  const body = await caixa.expect(caixa.patch(`/api/eventos/${eventoId}/fechar`, {}), 409, 'fechar evento legado');
-  expect(body.code).toBe('CANONICAL_PDV_LEGACY_WRITE_BLOCKED');
+  for (const api of [caixa, tenant.owner]) {
+    for (const [method, url] of [['PATCH', `/api/eventos/${eventoId}/fechar`], ['POST', '/api/eventos']] as const) {
+      const body = await api.expect(api.call(method, url, {}), 404, `${method} ${url}`);
+      expect(body.error).toBe('Rota não encontrada');
+    }
+  }
   await evidence.assertNoDbChange();
 });
 
@@ -47,17 +53,25 @@ test('SEC-X04 write freeze dá 503 em escritas, exceto encerramento administrati
   const tenant = await ops.tenant();
   await tenant.seedCatalog();
   await evidence.checkpoint();
-  const status = await tenant.owner.get('/api/operacao/write-freeze-status');
-  if (status.status !== 200 || !status.body.blocked) {
-    test.info().annotations.push({ type: 'observed', description: `Write freeze não está ativo neste runner (blocked=${status.body?.blocked}). Caso documentado; o runner de release precisa setar QUIVER_WRITE_FREEZE_FILE para exercitar 503.` });
+  const freezeFile = process.env.QUIVER_WRITE_FREEZE_FILE;
+  if (!freezeFile) throw new Error('O runner descartável precisa definir QUIVER_WRITE_FREEZE_FILE.');
+  const abrir = () => tenant.owner.post('/api/operacao/caixa/abrir', { pontoVendaId: tenant.pointId, trocoInicial: 0, cardapioId: tenant.catalog!.cardapioId });
+  const status = () => tenant.owner.expect(tenant.owner.get('/api/operacao/write-freeze-status'), 200, 'situação do bloqueio');
+  expect(await status()).toMatchObject({ configured: true, blocked: false });
+  writeFileSync(freezeFile, 'qa');
+  try {
+    expect(await status()).toMatchObject({ configured: true, blocked: true });
+    const blocked = await tenant.owner.expect(abrir(), 503, 'abrir sob freeze');
+    expect(blocked.code).toBe('WRITE_FREEZE_ACTIVE');
+    // A exceção: o encerramento administrativo passa pelo bloqueio e é julgado pela própria regra.
+    const encerramento = await tenant.owner.post('/api/operacao/caixa/sessoes/inexistente/encerramento-administrativo', { motivo: 'Encerramento durante manutenção QA' });
+    expect(encerramento.status).not.toBe(503);
+    expect(encerramento.body?.code).not.toBe('WRITE_FREEZE_ACTIVE');
     await evidence.assertNoDbChange();
-    return;
+  } finally {
+    rmSync(freezeFile, { force: true });
   }
-  const blocked = await tenant.owner.expect(tenant.owner.post('/api/operacao/caixa/abrir', {
-    pontoVendaId: tenant.pointId, trocoInicial: 0, cardapioId: tenant.catalog!.cardapioId,
-  }), 503, 'abrir sob freeze');
-  expect(blocked.code).toBe('WRITE_FREEZE_ACTIVE');
-  await evidence.assertNoDbChange();
+  await tenant.owner.expect(abrir(), 201, 'abrir depois de liberar');
 });
 
 test('SEC-X05 cookie da sessão é HttpOnly', async ({ ops, evidence }) => {

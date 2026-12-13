@@ -30,6 +30,8 @@ import {
   isChopeOperacao,
   mapSaldosEstoque,
   normalizeCategoriaProduto,
+  chaveLinhaCarrinho,
+  detalhesLinhaCarrinho,
   podeIncrementarLinhaCarrinho,
   produtosOperacionaisUrl,
   totalCarrinho,
@@ -88,10 +90,12 @@ export function OperacaoVendaAvulsaPage() {
   });
   const caixaData = caixaQuery.data;
 
+  // Quantidades só com inventory.read; sem ela, vale o aviso de esgotado que vem no produto.
+  const acompanhaSaldo = controlaEstoque && canPermission('inventory.read');
   const { data: estoqueData } = useQuery({
     queryKey: ['operacao-estoque', pontoAtivo],
     queryFn: () => api.get<SaldoEstoque[]>(`/api/operacao/estoque?pontoVendaId=${pontoAtivo}`),
-    enabled: Boolean(pontoAtivo) && controlaEstoque,
+    enabled: Boolean(pontoAtivo) && acompanhaSaldo,
     refetchInterval: pollMs,
   });
 
@@ -114,29 +118,32 @@ export function OperacaoVendaAvulsaPage() {
 
   const adicionarNoModal = (produto: ProdutoOperacao, configuracao?: { quantidade?: number; tapId?: string; volumeMl?: number; precoUnit?: number; paraViagem?: boolean; observacao?: string; opcionais?: LinhaCarrinho['opcionais']; combo?: LinhaCarrinho['combo'] }) => {
     setItensModal((atual) => {
-      const existente = atual.find((linha) => linha.produto.id === produto.id && linha.tapId === configuracao?.tapId && linha.volumeMl === configuracao?.volumeMl && linha.paraViagem === configuracao?.paraViagem && linha.observacao === configuracao?.observacao && JSON.stringify(linha.opcionais ?? []) === JSON.stringify(configuracao?.opcionais ?? []) && JSON.stringify(linha.combo?.escolhas ?? null) === JSON.stringify(configuracao?.combo?.escolhas ?? null));
+      const chave = chaveLinhaCarrinho(produto.id, configuracao);
+      const existente = atual.find((linha) => chaveLinhaCarrinho(linha.produto.id, linha) === chave);
       const quantidadeCarrinho = carrinho.filter((linha) => linha.produto.id === produto.id).reduce((total, linha) => total + linha.quantidade, 0);
       const quantidadeAtual = quantidadeCarrinho + (existente?.quantidade ?? 0);
       const litrosJaNoCarrinho = [...carrinho, ...atual].filter((linha) => linha.produto.id === produto.id && isChopeOperacao(linha.produto)).reduce((total, linha) => total + ((linha.volumeMl ?? 0) * linha.quantidade) / 1000, 0);
       const consumoChope = isChopeOperacao(produto) && configuracao?.volumeMl
         ? { volumeMl: configuracao.volumeMl, quantidadeAdicionar: configuracao.quantidade ?? 1, litrosJaNoCarrinho }
         : undefined;
-      if (!podeIncrementarLinhaCarrinho(produto, quantidadeAtual, saldos, controlaEstoque, consumoChope)) {
+      if (!podeIncrementarLinhaCarrinho(produto, quantidadeAtual, saldos, acompanhaSaldo, consumoChope)) {
         return atual;
       }
       if (!existente) return [...atual, { produto, quantidade: configuracao?.quantidade ?? 1, tapId: configuracao?.tapId, volumeMl: configuracao?.volumeMl, precoUnit: configuracao?.precoUnit, paraViagem: configuracao?.paraViagem, observacao: configuracao?.observacao, opcionais: configuracao?.opcionais, combo: configuracao?.combo }];
       return atual.map((linha) =>
-        linha.produto.id === produto.id && linha.tapId === configuracao?.tapId && linha.volumeMl === configuracao?.volumeMl && linha.paraViagem === configuracao?.paraViagem && linha.observacao === configuracao?.observacao && JSON.stringify(linha.opcionais ?? []) === JSON.stringify(configuracao?.opcionais ?? []) && JSON.stringify(linha.combo?.escolhas ?? null) === JSON.stringify(configuracao?.combo?.escolhas ?? null) ? { ...linha, quantidade: linha.quantidade + (configuracao?.quantidade ?? 1) } : linha,
+        chaveLinhaCarrinho(linha.produto.id, linha) === chave ? { ...linha, quantidade: linha.quantidade + (configuracao?.quantidade ?? 1) } : linha,
       );
     });
     setErro('');
   };
 
-  const alterarQuantidadeModal = (produtoId: string, delta: number, tapId?: string, volumeMl?: number) => {
+  const alterarQuantidadeModal = (chave: string, delta: number) => {
     setItensModal((atual) =>
       atual
         .map((linha) => {
-          if (linha.produto.id !== produtoId || linha.tapId !== tapId || linha.volumeMl !== volumeMl) return linha;
+          if (chaveLinhaCarrinho(linha.produto.id, linha) !== chave) return linha;
+          const { volumeMl } = linha;
+          const produtoId = linha.produto.id;
           const quantidadeCarrinho = carrinho.filter((item) => item.produto.id === produtoId).reduce((total, item) => total + item.quantidade, 0);
           const litrosJaNoCarrinho = [...carrinho, ...atual].filter((item) => item.produto.id === produtoId && isChopeOperacao(item.produto)).reduce((total, item) => total + ((item.volumeMl ?? 0) * item.quantidade) / 1000, 0);
           if (
@@ -145,7 +152,7 @@ export function OperacaoVendaAvulsaPage() {
               linha.produto,
               quantidadeCarrinho + linha.quantidade,
               saldos,
-              controlaEstoque,
+              acompanhaSaldo,
               isChopeOperacao(linha.produto) && volumeMl ? { volumeMl, litrosJaNoCarrinho } : undefined,
             )
           ) {
@@ -161,7 +168,7 @@ export function OperacaoVendaAvulsaPage() {
     setCarrinho((atual) => {
       const next = [...atual];
       for (const linha of itensModal) {
-        const index = next.findIndex((item) => item.produto.id === linha.produto.id && item.tapId === linha.tapId && item.volumeMl === linha.volumeMl && item.paraViagem === linha.paraViagem && item.observacao === linha.observacao && JSON.stringify(item.opcionais ?? []) === JSON.stringify(linha.opcionais ?? []) && JSON.stringify(item.combo?.escolhas ?? null) === JSON.stringify(linha.combo?.escolhas ?? null));
+        const index = next.findIndex((item) => chaveLinhaCarrinho(item.produto.id, item) === chaveLinhaCarrinho(linha.produto.id, linha));
         if (index < 0) next.push(linha);
         else next[index] = { ...next[index], quantidade: next[index].quantidade + linha.quantidade };
       }
@@ -171,8 +178,8 @@ export function OperacaoVendaAvulsaPage() {
     setShowAddItem(false);
   };
 
-  const removerLinha = (produtoId: string) => {
-    setCarrinho((atual) => atual.filter((linha) => linha.produto.id !== produtoId));
+  const removerLinha = (chave: string) => {
+    setCarrinho((atual) => atual.filter((linha) => chaveLinhaCarrinho(linha.produto.id, linha) !== chave));
   };
 
   const cobrar = useMutation({
@@ -196,6 +203,7 @@ export function OperacaoVendaAvulsaPage() {
       queryClient.invalidateQueries({ queryKey: ['operacao-comandas'] });
       queryClient.invalidateQueries({ queryKey: ['operacao-caixa', pontoAtivo] });
       queryClient.invalidateQueries({ queryKey: ['operacao-estoque', pontoAtivo] });
+      if (controlaEstoque && !acompanhaSaldo) queryClient.invalidateQueries({ queryKey: ['operacao-produtos-operacionais', pontoAtivo] });
       invalidateOnboardingReadiness(queryClient);
       setCarrinho([]);
       setNomeCliente('');
@@ -321,9 +329,11 @@ export function OperacaoVendaAvulsaPage() {
       >
             {carrinho.map((linha) => {
               const precoUnit = linha.precoUnit ?? precoLinha(linha.produto);
+              const chave = chaveLinhaCarrinho(linha.produto.id, linha);
+              const detalhes = detalhesLinhaCarrinho(linha);
               return (
                 <div
-                  key={`${linha.produto.id}-${linha.tapId ?? 'unit'}-${linha.volumeMl ?? 0}`}
+                  key={chave}
                   className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface-lighter px-3 py-2.5"
                 >
                   <div className="min-w-0">
@@ -332,6 +342,7 @@ export function OperacaoVendaAvulsaPage() {
                       {normalizeCategoriaProduto(linha.produto.categoria)} · {linha.quantidade}x{' '}
                       {formatCurrency(precoUnit)}
                     </p>
+                    {detalhes && <p className="truncate text-xs text-ink-muted">{detalhes}</p>}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <span className="font-bold text-brand-600 tabular-nums">
@@ -341,7 +352,7 @@ export function OperacaoVendaAvulsaPage() {
                       type="button"
                       aria-label="Remover item"
                       className="min-h-10 min-w-10 rounded-lg text-ink-muted active:bg-surface"
-                      onClick={() => removerLinha(linha.produto.id)}
+                      onClick={() => removerLinha(chave)}
                     >
                       ×
                     </button>
@@ -389,7 +400,7 @@ export function OperacaoVendaAvulsaPage() {
         onConfirm={confirmarItensModal}
         isPending={false}
         saldos={saldos}
-        controlaEstoque={controlaEstoque}
+        controlaEstoque={acompanhaSaldo}
         confirmLabel="Adicionar à venda"
       />
 

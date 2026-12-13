@@ -12,6 +12,8 @@ assertTestProdWriteGuard({ apiBase: baseURL, context: 'release E2E runner' });
 export default defineConfig({
   globalSetup: '../release/support/global-setup.ts',
   testDir: '../release',
+  // Prova de telemetria: precisa de um Elasticsearch descartável, informado em TAP96_ES_URL.
+  testIgnore: process.env.TAP96_ES_URL ? [] : ['**/payment-observability.spec.ts'],
   fullyParallel: false,
   forbidOnly: true,
   retries: 0,
@@ -24,6 +26,8 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     { name: 'mobile', grepInvert: /@api/, use: { ...devices['Pixel 7'] } },
     { name: 'tablet', grepInvert: /@api/, use: { ...devices['Desktop Chrome'], viewport: { width: 1180, height: 820 } } },
+    // Telas com a API simulada; a simulação é conferida contra este mesmo servidor (e2e/current-model/support).
+    { name: 'telas', testDir: '../current-model', use: { ...devices['Desktop Chrome'], video: 'off', trace: 'retain-on-failure', screenshot: 'only-on-failure' } },
     { name: 'tv', grepInvert: /@api/, use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } } },
   ],
 });

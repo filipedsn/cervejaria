@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { request as playwrightRequest } from '@playwright/test';
 import { prismaClient } from '../support/fixtures';
-import { expect, loginPage, logoutPage, PERSONA_PERMISSIONS, seed, strongPassword, test, uniqueSuffix } from '../support/ops';
+import { baseURL, expect, loginPage, logoutPage, PERSONA_PERMISSIONS, seed, strongPassword, test, uniqueSuffix } from '../support/ops';
 
 test('AUT-S01 login e logout', async ({ ops, page, evidence }) => {
   const tenant = await ops.tenant();
@@ -65,17 +66,23 @@ test('AUT-X02 empresa inativa dá 403 @api', async ({ ops, evidence }) => {
 
 test('AUT-X03 rate limit de login @api', async ({ ops }) => {
   test.setTimeout(120_000);
-  const anon = await ops.anonymous();
-  let limited = false;
-  for (let i = 0; i < 30; i++) {
-    const result = await anon.post('/api/auth/login', { email: `flood-${i}@example.invalid`, senha: 'x' });
-    if (result.status === 429) {
-      limited = true;
-      expect(result.body.error).toMatch(/Rate limit|retry/i);
-      break;
+  // O limite é por cliente atrás do nginx (X-Real-IP). Um IP só deste teste não bloqueia o resto da suíte.
+  const max = Number(process.env.QA_RATE_LIMIT_LOGIN_MAX);
+  expect(max, 'o runner descartável define o limite').toBeGreaterThan(0);
+  const atacante = await playwrightRequest.newContext({ baseURL, extraHTTPHeaders: { 'X-Real-IP': '198.51.100.77' } });
+  try {
+    const tentar = () => atacante.post('/api/auth/login', { data: { email: 'flood@example.invalid', senha: 'x' }, failOnStatusCode: false });
+    for (let feitas = 0; feitas < max; feitas += 50) {
+      const status = await Promise.all(Array.from({ length: Math.min(50, max - feitas) }, async () => (await tentar()).status()));
+      expect(new Set(status), `tentativas até ${feitas + status.length}`).toEqual(new Set([401]));
     }
+    const barrada = await tentar();
+    expect(barrada.status(), `tentativa ${max + 1}`).toBe(429);
+  } finally {
+    await atacante.dispose();
   }
-  test.info().annotations.push({ type: 'observed', description: limited ? 'Rate limit 429 observado.' : 'QA_MODE eleva o limite; 429 não atingido em 30 tentativas (esperado em QA).' });
+  const outro = await ops.anonymous('outro-cliente');
+  expect((await outro.post('/api/auth/login', { email: 'outro@example.invalid', senha: 'x' })).status, 'outro cliente não é afetado').toBe(401);
 });
 
 test('AUT-X04 token adulterado leva ao login', async ({ ops, page, evidence }) => {

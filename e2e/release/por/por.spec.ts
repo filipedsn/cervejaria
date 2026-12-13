@@ -10,17 +10,35 @@ async function portalAberto(ops: Ops, settings?: Record<string, unknown>) {
 
 const portalBase = (tenant: Tenant) => `/api/public/cervejarias/${tenant.slug}/pontos-venda/${tenant.pointId}`;
 
+/** O cardápio do portal abre em "Chopes"; os demais produtos ficam na aba da categoria. */
 async function adicionarNoPortal(page: Page, nome: RegExp) {
-  await page.getByRole('button', { name: nome }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Adicionar ao pedido', exact: true }).click();
+  await page.getByRole('button', { name: /^Cardápio / }).click();
+  await page.locator('.portal-pdv-product').filter({ hasText: nome }).click();
+  const item = page.getByRole('dialog');
+  await item.getByRole('button', { name: 'Adicionar item' }).click();
+  await expect(item).toHaveCount(0);
 }
 
-async function abrirNoPortal(page: Page, tenant: Tenant, nome: string, telefone = uniquePhone()) {
+async function adicionarChopeNoPortal(page: Page, chope: RegExp, volume: RegExp) {
+  await page.getByRole('button', { name: 'Chopes', exact: true }).click();
+  await page.getByRole('button', { name: chope }).click();
+  await page.getByRole('button', { name: volume }).click();
+  await page.getByRole('button', { name: 'Adicionar ao pedido', exact: true }).click();
+}
+
+/** `conhecido`: telefone já cadastrado. O portal não pede nem mostra o nome de quem é dono do número. */
+async function abrirNoPortal(page: Page, tenant: Tenant, nome: string, telefone = uniquePhone(), conhecido = false) {
   await page.goto(`/c/${tenant.slug}/p/${tenant.pointId}`, { waitUntil: 'networkidle' });
   const busca = page.waitForResponse((response) => response.url().includes('/cliente-por-telefone'));
   await page.locator('#portal-pdv-telefone').fill(telefone);
-  await busca;
-  await page.locator('#portal-pdv-nome').fill(nome);
+  const resposta = await (await busca).text();
+  if (conhecido) {
+    await expect(page.getByText('Telefone já cadastrado. É só abrir a comanda.')).toBeVisible();
+    await expect(page.locator('#portal-pdv-nome')).toHaveCount(0);
+    expect(resposta, 'a busca por telefone não entrega o nome').not.toContain(nome);
+  } else {
+    await page.locator('#portal-pdv-nome').fill(nome);
+  }
   await page.getByRole('button', { name: 'Abrir comanda' }).click();
   await expect(page.getByText(/Comanda (aberta · senha \d+|já está aberta)\./)).toBeVisible();
 }
@@ -34,24 +52,24 @@ async function clientePortal(ops: Ops, tenant: Tenant, nome = 'Cliente Portal QA
 
 test('POR-S01 cliente abre a comanda no QR do PDV com telefone e nome', async ({ ops, page, evidence }) => {
   const tenant = await portalAberto(ops);
-  await abrirNoPortal(page, tenant, 'Cliente QR QA');
+  await abrirNoPortal(page, tenant, 'cliente qr QA');
   await expect(page.getByRole('button', { name: 'Pedidos (0)' })).toBeVisible();
   await evidence.screenshot('comanda-aberta');
   const lista = await tenant.owner.expect(tenant.owner.get(`/api/operacao/comandas?pontoVendaId=${tenant.pointId}`), 200, 'comandas da equipe');
   const comandas = (Array.isArray(lista) ? lista : lista.comandas ?? lista.items) as Array<{ identificador: string; cliente?: { telefone?: string } }>;
-  expect(comandas.find((c) => c.identificador === 'Cliente QR QA')).toBeTruthy();
+  expect(comandas.find((c) => c.identificador === 'Cliente Qr Qa'), 'nome gravado com inicial maiúscula').toBeTruthy();
 });
 
 test('POR-S02 cliente escolhe itens, limpa o carrinho e envia o pedido', async ({ ops, page, evidence }) => {
   const tenant = await portalAberto(ops);
-  await abrirNoPortal(page, tenant, 'Cliente Pedido QA');
+  await abrirNoPortal(page, tenant, 'Cliente Pedido Qa');
   await adicionarNoPortal(page, /Água QA/);
   await expect(page.getByRole('button', { name: 'Pedidos (1)' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancelar' }).click();
   await expect(page.getByRole('button', { name: 'Pedidos (0)' })).toBeVisible();
   await adicionarNoPortal(page, /Lata QA/);
   await page.getByRole('button', { name: 'Aumentar Lata QA' }).click();
-  await adicionarNoPortal(page, /Pilsen QA.*18,00/);
+  await adicionarChopeNoPortal(page, /^Selecionar Tap 01, Pilsen QA$/, /500 ml.*18,00/);
   await expect(page.getByRole('button', { name: 'Pedidos (2)' })).toBeVisible();
   await evidence.screenshot('carrinho');
   await page.getByRole('button', { name: 'Enviar pedido' }).click();
@@ -64,10 +82,10 @@ test('POR-S02 cliente escolhe itens, limpa o carrinho e envia o pedido', async (
   expect(saldo(tenant.catalog!.chope.id)).toBeCloseTo(49.5, 6);
   const lista = await tenant.owner.expect(tenant.owner.get(`/api/operacao/comandas?pontoVendaId=${tenant.pointId}`), 200, 'comandas da equipe');
   const comandas = (Array.isArray(lista) ? lista : lista.comandas ?? lista.items) as Array<{ identificador: string; total: number }>;
-  expect(comandas.find((c) => c.identificador === 'Cliente Pedido QA')?.total).toBe(34);
+  expect(comandas.find((c) => c.identificador === 'Cliente Pedido Qa')?.total).toBe(34);
 
   const comanda = await prismaClient().comanda.findFirst({
-    where: { pontoVendaId: tenant.pointId, identificador: 'Cliente Pedido QA' },
+    where: { pontoVendaId: tenant.pointId, identificador: 'Cliente Pedido Qa' },
     select: { id: true },
   });
   expect(comanda).toBeTruthy();
@@ -109,8 +127,8 @@ test('POR-S03 o status do pedido muda no portal sem recarregar', async ({ ops, p
   const pedido = (await tenant.kitchenOrders(tenant.owner))[0] as { id: string };
   await tenant.advanceKitchen(tenant.owner, pedido.id, ['EM_PREPARO']);
   const inicio = Date.now();
-  await expect(page.locator('.portal-pdv-summary article span').first()).toHaveText('EM_PREPARO', { timeout: 7_000 });
-  test.info().annotations.push({ type: 'observed', description: `status refletido em ${Date.now() - inicio} ms; o portal exibe o código bruto do status (EM_PREPARO)` });
+  await expect(page.locator('.portal-pdv-summary article span').first()).toHaveText('Preparando', { timeout: 7_000 });
+  expect(Date.now() - inicio, 'o portal consulta a cada 5 segundos').toBeLessThan(7_000);
   await evidence.screenshot('status');
 });
 
@@ -153,7 +171,13 @@ test('POR-X01 slug, PDV ou empresa inválidos não abrem o portal', async ({ ops
   await evidence.screenshot('link-invalido');
   await evidence.assertNoDbChange();
   const admin = await ops.admin();
-  await admin.expect(admin.patch(`/api/admin/cervejarias/${tenant.id}/ativo`, { ativo: false }), 200, 'desativar empresa');
+  const desativar = () => admin.patch(`/api/admin/cervejarias/${tenant.id}/ativo`, { ativo: false });
+  const recusa = await admin.expect(desativar(), 409, 'empresa com caixa aberto não é desativada');
+  expect(recusa.code).toBe('CASH_REGISTER_OPEN');
+  await anon.expect(anon.get(`${portalBase(tenant)}/info`), 200, 'o portal continua no ar depois da recusa');
+  await evidence.assertNoDbChange();
+  await tenant.closeCash();
+  await admin.expect(desativar(), 200, 'desativar empresa com o caixa fechado');
   await evidence.checkpoint();
   const inativa = await anon.expect(anon.get(`${portalBase(tenant)}/info`), 404, 'empresa inativa');
   expect(inativa.error).toBe('Link inválido');
@@ -164,7 +188,7 @@ test('POR-X02 cliente inativo não abre comanda nem envia pedidos pelo portal', 
   const tenant = await portalAberto(ops);
   const telefone = uniquePhone();
   const cliente = await tenant.owner.expect(tenant.owner.post('/api/clientes', {
-    nome: 'Cliente Inativo Original QA', telefone, email: 'cliente-inativo@example.invalid', optInMarketing: true,
+    nome: 'Cliente Inativo Original Qa', telefone, email: 'cliente-inativo@example.invalid', optInMarketing: true,
   }), 201, 'criar cliente ativo pela equipe');
   const visitante = await ops.anonymous('portal-cliente-inativo');
   const aberta = await visitante.expect(visitante.post(`${portalBase(tenant)}/comandas`, { nome: cliente.nome, telefone }), 201, 'controle positivo: cliente ativo abre comanda');
@@ -189,7 +213,7 @@ test('POR-X02 cliente inativo não abre comanda nem envia pedidos pelo portal', 
   await visitante.expect(visitante.post(`${portalBase(tenant)}/comanda/pedidos`, { itens: [tenant.item('lata', 2)] }), 201, 'pedido existente antes da desativação');
   const estoqueAoDesativar = await tenant.stock();
 
-  await abrirNoPortal(page, tenant, cliente.nome, telefone);
+  await abrirNoPortal(page, tenant, cliente.nome, telefone, true);
   await adicionarNoPortal(page, /Água QA/);
   await tenant.owner.expect(tenant.owner.patch(`/api/clientes/${cliente.id}`, { ativo: false }), 200, 'desativar pelo fluxo administrativo');
   await evidence.checkpoint();
@@ -233,7 +257,8 @@ test('POR-X02 cliente inativo não abre comanda nem envia pedidos pelo portal', 
   await expect(page.getByRole('button', { name: 'Pedidos (1)' })).toBeVisible();
 
   const estado = await prismaClient().cliente.findFirst({ where: { id: cliente.id }, select: { nome: true, email: true, ativo: true, optInMarketing: true } });
-  expect(estado).toEqual({ nome: 'Cliente Inativo Original QA', email: 'cliente-inativo@example.invalid', ativo: false, optInMarketing: false });
+  // O portal não mexe em cadastro existente: nem no nome, nem no consentimento que o cliente deu à equipe.
+  expect(estado).toEqual({ nome: 'Cliente Inativo Original Qa', email: 'cliente-inativo@example.invalid', ativo: false, optInMarketing: true });
   expect(await prismaClient().comanda.count({ where: { clienteId: cliente.id, pontoVendaId: tenant.pointId, status: 'ABERTA' } })).toBe(1);
   expect(await prismaClient().pedidoOperacao.count({ where: { comandaId: aberta.comanda.id } })).toBe(1);
   expect(await prismaClient().pagamento.count({ where: { comandaId: aberta.comanda.id } })).toBe(0);
@@ -251,7 +276,7 @@ test('POR-X02 cliente inativo não abre comanda nem envia pedidos pelo portal', 
   const novo = await ops.anonymous('portal-cliente-novo');
   expect((await novo.post(`${portalBase(tenant)}/comandas`, { nome: 'Cliente Novo QA', telefone: novoTelefone })).status).toBe(201);
   const mesmoNome = await tenant.owner.expect(tenant.owner.post('/api/clientes', {
-    nome: 'Cliente Inativo Original QA', telefone: uniquePhone(),
+    nome: 'Cliente Inativo Original Qa', telefone: uniquePhone(),
   }), 201, 'clientes homônimos com telefones distintos são permitidos');
   expect(mesmoNome.id).not.toBe(cliente.id);
 
