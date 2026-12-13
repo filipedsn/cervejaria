@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { resolveAlertCopy } from '../../src/lib/observability-alert-copy.js';
-import { ALERT_EVENTS_INDEX, HEARTBEAT_RULE, RETIRED_RULES, alertRules, hasExplicitAlertCopy, type Ns } from './kibana-alerts.js';
+import { ALERT_EVENTS_INDEX, HEARTBEAT_RULE, RETIRED_RULES, alertRules, barParadoEsql, hasExplicitAlertCopy, type Ns } from './kibana-alerts.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 const NS: Ns[] = ['dev', 'prd'];
@@ -91,6 +91,21 @@ describe('catálogo de alertas do Kibana', () => {
     const prd = new Set(alertRules('prd', root, 'c').map((r) => r.body.name));
     for (const base of ['api-ready-down', 'public-ready-down', 'cpu-alta', 'memoria-alta', 'rede-alta', 'disk-high', 'acao-5xx', 'recusa-em-serie', 'ui-error-surge', 'caixa-movimento', 'caixa-esquecido', 'caixa-divergencia', 'backup-uploads-missing', 'backup-elastic-missing', 'backup-elastic-failed']) {
       assert.ok(prd.has(`quiver-tap-${base}-prd`), base);
+    }
+  });
+
+  it('bar-parado: só a equipe conta como movimento, e bar com o caixa fechado não avisa', () => {
+    const esql = barParadoEsql('logs-functional.otel-prd').replace(/\s+/g, ' ');
+    // 12/12/2026: consulta recusada no portal rearmou o alerta de um bar fechado (5 avisos falsos no sábado).
+    assert.match(esql, /http\.response\.status_code < 400 AND NOT STARTS_WITH\(app\.action\.name, "portal\."\)/);
+    // Compara com a mesma faixa da noite, não com qualquer registro do dia.
+    assert.match(esql, /acoes_semana_passada = COUNT\(\*\) WHERE escrita AND semana_passada AND minuto >= 1125 AND minuto <= 1320/);
+    assert.match(esql, /NOT \(caixas_fechados > 0 AND caixas_fechados >= caixas_em_uso\)/);
+    // Conta pendente traz a sessão de outro dia: não pode contar como caixa em uso.
+    assert.match(esql, /caixas_em_uso = COUNT_DISTINCT\(app\.entity\.caixa_sessao\) WHERE @timestamp >= turno AND app\.action\.name IN \("caixa\.abrir", "caixa\.fechar", "comanda\.abrir"\)/);
+    for (const ns of NS) {
+      const rule = alertRules(ns, root, 'c').find((r) => r.body.name === `quiver-tap-bar-parado-${ns}`);
+      assert.match(String(rule?.body.params.esqlQuery?.esql), /EVAL agora = NOW\(\)/, ns);
     }
   });
 

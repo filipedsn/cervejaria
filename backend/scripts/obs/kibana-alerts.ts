@@ -121,6 +121,33 @@ const CAIXA_FIELDS = (t: string) => [
   { index: t, field: 'attributes.app.caixa.sem_contagem', type: 'boolean' },
 ];
 
+/** Ações da equipe na mesma noite da semana passada para o bar contar como "costuma operar hoje". */
+const BAR_PARADO_MIN_ACOES = 20;
+
+/**
+ * Bar parado: sem nenhuma ação da equipe há 45 min, entre 18h45 e 22h (horário de Brasília), num dia da
+ * semana em que a equipe trabalhou nessa mesma faixa 7 dias antes e sem o caixa já fechado hoje.
+ *
+ * - Só conta ação aceita da equipe. O portal do cliente não prova que o bar está operando: em 12/12/2026
+ *   uma consulta recusada no portal rearmou o alerta de um bar fechado.
+ * - "Hoje" começa às 5h: o fechamento depois da meia-noite é do turno anterior.
+ * - Caixa fechado = toda sessão em uso hoje foi fechada (o caixa é por ponto de venda). Receber conta
+ *   pendente traz a sessão de outro dia, por isso só abrir caixa e abrir comanda contam como uso.
+ *
+ * `agora` existe para testar a consulta num instante passado.
+ */
+export function barParadoEsql(index: string, agora = 'NOW()'): string {
+  return `SET time_zone = "America/Sao_Paulo";
+    FROM ${index}
+    | WHERE empresa.name IS NOT NULL AND http.response.status_code < 400 AND NOT STARTS_WITH(app.action.name, "portal.")
+    | EVAL agora = ${agora}
+    | EVAL escrita = http.request.method != "GET", minuto = DATE_EXTRACT("hour_of_day", @timestamp) * 60 + DATE_EXTRACT("minute_of_hour", @timestamp), turno = DATE_TRUNC(1 day, agora) + 5 hours, semana_passada = DATE_TRUNC(1 day, @timestamp) == DATE_TRUNC(1 day, agora - 7 days)
+    | STATS recentes = COUNT(*) WHERE @timestamp >= agora - 45 minutes, acoes_semana_passada = COUNT(*) WHERE escrita AND semana_passada AND minuto >= 1125 AND minuto <= 1320, caixas_em_uso = COUNT_DISTINCT(app.entity.caixa_sessao) WHERE @timestamp >= turno AND app.action.name IN ("caixa.abrir", "caixa.fechar", "comanda.abrir"), caixas_fechados = COUNT_DISTINCT(app.entity.caixa_sessao) WHERE @timestamp >= turno AND app.action.name == "caixa.fechar", ultimo = MAX(@timestamp), agora = MAX(agora) BY bar = empresa.name
+    | EVAL minuto_agora = DATE_EXTRACT("hour_of_day", agora) * 60 + DATE_EXTRACT("minute_of_hour", agora)
+    | WHERE minuto_agora >= 1125 AND minuto_agora <= 1320 AND recentes == 0 AND acoes_semana_passada >= ${BAR_PARADO_MIN_ACOES} AND NOT (caixas_fechados > 0 AND caixas_fechados >= caixas_em_uso)
+    | KEEP bar, acoes_semana_passada, ultimo`;
+}
+
 type EsqlOpts = { name: string; ns: Ns; tags: string[]; every: string; window: [number, 'm' | 'h' | 'd']; esql: string; perRow?: boolean; size?: number };
 
 /** ES|QL: dispara quando a consulta devolve linhas. `perRow` cria um alerta por linha (bar, ação…). */
@@ -307,19 +334,7 @@ export function generatedRules(ns: Ns): AlertRule[] {
   }));
 
   // --- Operação dos bares ---
-  add(esqlRule({
-    name: 'bar-parado', ns, tags: ['business'], every: '5m', window: [8, 'd'], perRow: true,
-    // Bar que operou ≥5 dos últimos 7 dias e no mesmo dia da semana passada, sem nenhuma ação
-    // há 45 min, entre 18h45 e 22h (horário de Brasília).
-    esql: `SET time_zone = "America/Sao_Paulo";
-      FROM ${t}
-      | WHERE empresa.name IS NOT NULL
-      | EVAL dia = DATE_TRUNC(1 day, @timestamp), recente = CASE(@timestamp >= NOW() - 45 minutes, 1, 0), semana_passada = CASE(DATE_TRUNC(1 day, @timestamp) == DATE_TRUNC(1 day, NOW() - 7 days), 1, 0)
-      | STATS dias = COUNT_DISTINCT(dia), recentes = SUM(recente), semana_passada = SUM(semana_passada), ultimo = MAX(@timestamp) BY bar = empresa.name
-      | EVAL agora = DATE_EXTRACT("hour_of_day", NOW()) * 60 + DATE_EXTRACT("minute_of_hour", NOW())
-      | WHERE dias >= 5 AND recentes == 0 AND semana_passada > 0 AND agora >= 1125 AND agora <= 1320
-      | KEEP bar, dias, ultimo`,
-  }));
+  add(esqlRule({ name: 'bar-parado', ns, tags: ['business'], every: '5m', window: [8, 'd'], perRow: true, esql: barParadoEsql(t) }));
   add(esqlRule({
     name: 'cozinha-atrasada', ns, tags: ['business'], every: '5m', window: [30, 'm'], perRow: true,
     // TO_DOUBLE: índices antigos podem ter o campo com outro tipo numérico (mapeamento dinâmico antes do

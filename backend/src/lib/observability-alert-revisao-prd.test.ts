@@ -80,3 +80,14 @@ describe('mensagem operacional sem linhas repetidas', () => {
     assert.ok((text.match(/Estado:/g) ?? []).length <= 1, text);
   });
 });
+
+describe('bar parado', () => {
+  it('diz quando a equipe agiu pela última vez e o movimento da mesma noite da semana passada', () => {
+    const text = rowDetailLines('quiver-tap-bar-parado-prd', [
+      { bar: 'Bar A', acoes_semana_passada: 256, ultimo: '2026-12-11T22:29:58.936Z' },
+    ]).join('\n');
+    assert.match(text, /Empresa: Bar A/);
+    assert.match(text, /Última ação da equipe: .*19:29/);
+    assert.match(text, /Ações na mesma noite da semana passada: 256/);
+  });
+});

@@ -471,7 +471,7 @@ const RULE_COPY: Record<string, AlertCopy> = {
     severity: 'high',
     category: 'business',
     kind: 'event',
-    summary: 'Um bar que costuma operar neste dia não registrou nenhuma ação nos últimos 45 minutos (entre 18h45 e 22h).',
+    summary: 'Um bar que trabalhou nesta mesma noite da semana passada está sem nenhuma ação da equipe há 45 minutos (entre 18h45 e 22h), e o caixa não foi fechado hoje.',
     impact: 'Pode ser internet do bar, app travado ou o bar fechado hoje.',
     actions: [
       'Ligue ou mande mensagem para o bar e pergunte se o sistema está funcionando.',
