@@ -10,6 +10,7 @@ import { Loading } from '../components/Loading';
 import { PortalBackground } from '../components/PortalBackground';
 import { Modal } from '../components/Modal';
 import { IconChefHat, IconClipboard, IconPackage, IconPlus } from '../components/NavIcons';
+import { usePortalAppProprio } from '../hooks/usePortalAppProprio';
 import {
   CATEGORIAS_PRODUTO_OPERACAO,
   normalizeCategoriaProduto,
@@ -202,6 +203,7 @@ export function PortalPdvPage() {
     refetchOnWindowFocus: true,
     refetchInterval: (query) => (query.state.data?.disponivel ? false : 15_000),
   });
+  usePortalAppProprio(info.data?.cervejaria.nome);
 
   // O cookie mantém a sessão do cliente mesmo se o navegador suspender ou
   // recriar a página ao minimizar o portal. O estado React, sozinho, não é
