@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, assetUrl, formatCurrency } from '../lib/api';
 import { createCorrelationId } from '../lib/correlation-id';
 import { avisoEmbalagem, estacaoQueEmbala, type EstacaoPreparo } from '../lib/estacao';
 import { formatPhone } from '../lib/phone';
+import { acompanhamentoComanda, isComandaEncerrada, isSessaoPortalRecusada } from '../lib/portal-comanda';
 import { formatPersonNameInput } from '../lib/person-name';
 import { Loading } from '../components/Loading';
 import { PortalBackground } from '../components/PortalBackground';
@@ -173,8 +174,41 @@ function PortalFechadoCard({ nomeEstabelecimento }: { nomeEstabelecimento: strin
   );
 }
 
+function PortalSessaoRecusadaCard({ comandaEncerrada, itensNaoEnviados, nomeEstabelecimento, onIdentificar }: {
+  comandaEncerrada: boolean;
+  itensNaoEnviados: boolean;
+  nomeEstabelecimento: string;
+  onIdentificar: () => void;
+}) {
+  return (
+    <div className="portal-login-card text-center space-y-3" role="alert">
+      <div className="portal-login-heading justify-center">
+        <ReceiptIcon />
+        <div>
+          <h1>{comandaEncerrada ? 'Sua comanda foi encerrada' : 'Sua sessão expirou'}</h1>
+          <p>
+            {comandaEncerrada
+              ? 'Para pedir de novo, identifique-se e abra outra comanda.'
+              : 'Identifique-se para voltar à sua comanda.'}
+          </p>
+        </div>
+      </div>
+      {itensNaoEnviados && (
+        <p className="portal-pdv-muted leading-relaxed">Os itens que você ainda não tinha enviado não foram pedidos.</p>
+      )}
+      <p className="portal-pdv-muted leading-relaxed">
+        Dúvidas sobre a conta? Fale com a equipe de {nomeEstabelecimento}.
+      </p>
+      <button type="button" className="portal-login-submit" onClick={onIdentificar}>
+        Identificar-se novamente
+      </button>
+    </div>
+  );
+}
+
 export function PortalPdvPage() {
   const { slug, pontoVendaId } = useParams<{ slug: string; pontoVendaId: string }>();
+  const queryClient = useQueryClient();
   const [nome, setNome] = useState('');
   const [telefone, setTelefone] = useState('');
   // TAP-212: a consulta só diz se o telefone já tem cadastro. Cliente conhecido não digita nome.
@@ -240,26 +274,31 @@ export function PortalPdvPage() {
 
   const caixaFechado = forceClosed || info.data?.disponivel === false;
 
+  const comandaQuery = useQuery({
+    ...acompanhamentoComanda,
+    queryKey: ['portal-pdv-comanda', result?.comanda.id],
+    queryFn: () => api.get<PdvComanda>(`/api/public/cervejarias/${slug}/pontos-venda/${pontoVendaId}/comanda`),
+    enabled: (query) => Boolean(result) && acompanhamentoComanda.enabled(query),
+  });
+  const recusaSessao = isSessaoPortalRecusada(comandaQuery.error) ? comandaQuery.error : null;
+
   const cardapio = useQuery({
     queryKey: ['portal-pdv-cardapio', result?.comanda.id],
     queryFn: () => api.get<PdvCardapioResponse>(`/api/public/cervejarias/${slug}/pontos-venda/${pontoVendaId}/cardapio`),
-    enabled: Boolean(result),
+    enabled: Boolean(result) && !recusaSessao,
   });
 
   const categoriasCardapio = useQuery({
     queryKey: ['portal-pdv-cardapio-categorias', result?.comanda.id],
     queryFn: () => api.get<{ ordemCategorias: string[]; catalogoCanonico?: boolean }>(`/api/public/cervejarias/${slug}/pontos-venda/${pontoVendaId}/cardapio/categorias`),
-    enabled: Boolean(result),
+    enabled: Boolean(result) && !recusaSessao,
     retry: false,
   });
 
-  const comandaQuery = useQuery({
-    queryKey: ['portal-pdv-comanda', result?.comanda.id],
-    queryFn: () => api.get<PdvComanda>(`/api/public/cervejarias/${slug}/pontos-venda/${pontoVendaId}/comanda`),
-    enabled: Boolean(result),
-    refetchInterval: 5_000,
-    refetchIntervalInBackground: false,
-  });
+  // Ação recusada por 401: confere a comanda já, em vez de esperar a próxima consulta.
+  const conferirSessao = (error: Error) => {
+    if (isSessaoPortalRecusada(error)) void comandaQuery.refetch();
+  };
 
   const enviarPedido = useMutation({
     mutationFn: (itens: PdvCartItem[]) => api.post<PdvComanda>(
@@ -284,11 +323,13 @@ export function PortalPdvPage() {
       setResult((prev) => prev ? { ...prev, comanda: data } : prev);
       void comandaQuery.refetch();
     },
+    onError: conferirSessao,
   });
 
   const solicitarPagamento = useMutation({
     mutationFn: () => api.post<{ pendente: boolean }>(`/api/public/cervejarias/${slug}/pontos-venda/${pontoVendaId}/comanda/solicitar-pagamento`, {}),
     onSuccess: () => void comandaQuery.refetch(),
+    onError: conferirSessao,
   });
 
   const displayedComanda = comandaQuery.data ?? result?.comanda;
@@ -302,6 +343,19 @@ export function PortalPdvPage() {
     setParaViagem(false);
     setObservacao('');
     setOpcionais({});
+  };
+  const identificarNovamente = () => {
+    // Sem isto, o useEffect da sessão traria a comanda encerrada de volta pelo cache.
+    queryClient.setQueryData(['portal-pdv-sessao', slug, pontoVendaId], null);
+    // A equipe pode reabrir a mesma comanda: a recusa guardada travaria a consulta dela.
+    queryClient.removeQueries({ queryKey: ['portal-pdv-comanda'] });
+    setResult(null);
+    setCart([]);
+    pedidoKey.current = null;
+    setMenuTab('pedidos');
+    closeProductModal();
+    enviarPedido.reset();
+    solicitarPagamento.reset();
   };
   const addProduct = (product: PdvProduct) => {
     setProdutoSelecionado(product);
@@ -465,6 +519,13 @@ export function PortalPdvPage() {
 
         {caixaFechado ? (
           <PortalFechadoCard nomeEstabelecimento={info.data.cervejaria.nome} />
+        ) : recusaSessao ? (
+          <PortalSessaoRecusadaCard
+            comandaEncerrada={isComandaEncerrada(recusaSessao)}
+            itensNaoEnviados={cart.length > 0}
+            nomeEstabelecimento={info.data.cervejaria.nome}
+            onIdentificar={identificarNovamente}
+          />
         ) : result ? (
           <section className={`portal-pdv-workspace${cartDockVisible ? ' portal-pdv-workspace--with-cart' : ''}`}>
             <div className="portal-pdv-account">
@@ -768,7 +829,7 @@ export function PortalPdvPage() {
         )}
       </div>
       <Modal
-        open={Boolean(produtoSelecionado)}
+        open={Boolean(produtoSelecionado) && !recusaSessao}
         onClose={closeProductModal}
         title=""
         hideHeaderClose
