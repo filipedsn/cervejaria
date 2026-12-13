@@ -129,12 +129,14 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
   const trailerDoTurno = agendaCanonica ? '' : trailerId || (trailers.length === 1 ? trailers[0]?.id ?? '' : '');
   const precisaSelecionarTrailer = !agendaCanonica && contexto.tapsEnabled && trailers.length > 1 && !trailerDoTurno;
 
-  const { data, isLoading: caixaLoading, isFetching: caixaFetching, isError: caixaErro, refetch: consultarCaixa } = useQuery({
+  const { data, isLoading: caixaLoading, isFetching: caixaFetching, isError: caixaUltimaFalhou, errorUpdateCount: caixaFalhas, refetch: consultarCaixa } = useQuery({
     queryKey: ['operacao-caixa', pontoVendaId],
     queryFn: () => api.get<CaixaResposta>(`/api/operacao/caixa?pontoVendaId=${pontoVendaId}`),
     enabled: Boolean(pontoVendaId),
     refetchInterval: pollMs,
   });
+  // Enquanto nenhuma consulta respondeu, tentar de novo não apaga o aviso nem sugere caixa fechado.
+  const caixaErro = caixaUltimaFalhou || (!data && caixaFalhas > 0);
 
   const diaOperacional = data?.diaOperacional ?? '';
   const contextoAgendamento = JSON.stringify([cervejaria?.id ?? '', pontoVendaId, diaOperacional]);

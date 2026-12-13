@@ -74,7 +74,7 @@ export function AdicionarItensOperacaoModal({
   produtos: ProdutoOperacao[];
   linhas: LinhaCarrinho[];
   onSelecionar: (produto: ProdutoOperacao, configuracao?: Config) => void;
-  onAlterar: (produtoId: string, delta: number, tapId?: string, volumeMl?: number) => void;
+  onAlterar: (chave: string, delta: number) => void;
   onConfirm: () => void;
   onLaunchTapItem?: (produto: ProdutoOperacao, configuracao: Config) => void;
   totalComandaAtual?: number;
@@ -218,6 +218,7 @@ export function AdicionarItensOperacaoModal({
   const precoVolumeSelecionado = volumesDoTap.find((item) => item.volumeMl === volumeMl)?.preco ?? 0;
   const podeAdicionarChope = Boolean(
     tapSelecionado && produtoDoTap && volumeMl && volumesDoTap.some((item) => item.volumeMl === volumeMl && item.preco > 0)
+      && (controlaEstoque || !produtoDoTap.esgotado)
       && (!controlaEstoque || !produtoDoTap.controlaEstoque || !saldos
         || (saldoChope !== undefined && litrosNoCarrinhoChope + volumeMl * quantidade / 1000 <= saldoChope.quantidade + 1e-9)),
   );
@@ -473,6 +474,7 @@ export function AdicionarItensOperacaoModal({
                 </div>
                 <p className="mt-2 border-t border-line pt-2 text-xs text-ink-faint">Novo total da comanda: {formatCurrency(totalComandaAtual + (onLaunchTapItem ? 0 : totalCarrinho(linhas)) + precoVolumeSelecionado * quantidade)}</p>
               </div>}
+              {!controlaEstoque && produtoDoTap?.esgotado && <p role="status" className="text-sm font-semibold text-red-600">Esgotado</p>}
               {saldoChope && <p className="text-xs text-ink-faint">Disponível: {Math.max(0, saldoChope.quantidade - litrosNoCarrinhoChope).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} L</p>}
               {!onLaunchTapItem && <button type="button" className="touch-btn-secondary w-full" disabled={!podeAdicionarChope} onClick={adicionarChopeNaLista}>Adicionar chope à lista</button>}
             </>}

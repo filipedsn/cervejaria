@@ -1,7 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Prisma } from '@prisma/client';
-import { baixarEstoqueDoPedido, classificarEstoque, estornarEstoqueItemPedido } from './estoque.js';
+import { baixarEstoqueDoPedido, classificarEstoque, estornarEstoqueItemPedido, marcarEsgotados } from './estoque.js';
+
+describe('marcarEsgotados', () => {
+  it('marca só o que está sem saldo e não revela quantidade', () => {
+    const produtos = [{ id: 'lata' }, { id: 'porcao' }, { id: 'agua' }];
+    const saldos = [{ produtoId: 'lata', quantidade: 4 }, { produtoId: 'porcao', quantidade: 0 }];
+    assert.deepEqual(marcarEsgotados(produtos, saldos), [{ id: 'lata' }, { id: 'porcao', esgotado: true }, { id: 'agua' }]);
+    assert.deepEqual(marcarEsgotados(produtos, []), produtos);
+  });
+});
 
 describe('classificarEstoque', () => {
   it('mantém normal sem mínimo configurado', () => {

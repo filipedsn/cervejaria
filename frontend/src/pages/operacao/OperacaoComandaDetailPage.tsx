@@ -52,6 +52,7 @@ import {
   podeAlterarQuantidadeItemComanda,
   podeRemoverItemComanda,
   podeIncrementarItemComanda,
+  chaveLinhaCarrinho,
   podeIncrementarLinhaCarrinho,
   produtosOperacionaisUrl,
   rotuloComanda,
@@ -174,10 +175,12 @@ export function OperacaoComandaDetailPage() {
   const podeCancelarItemEntregue = podeCancelarItem && canPermission('command.item.cancel.delivered');
   const podeFecharComanda = canPermission('command.close');
 
+  // Quantidades só com inventory.read; sem ela, vale o aviso de esgotado que vem no produto.
+  const acompanhaSaldo = controlaEstoque && canPermission('inventory.read');
   const { data: estoqueData } = useQuery({
     queryKey: ['operacao-estoque', comanda?.pontoVendaId],
     queryFn: () => api.get<SaldoEstoque[]>(`/api/operacao/estoque?pontoVendaId=${comanda!.pontoVendaId}`),
-    enabled: Boolean(comanda?.pontoVendaId) && controlaEstoque && (showAddItem || comanda?.status === 'ABERTA'),
+    enabled: Boolean(comanda?.pontoVendaId) && acompanhaSaldo && (showAddItem || comanda?.status === 'ABERTA'),
     refetchInterval: showAddItem ? poll15 : false,
   });
 
@@ -315,27 +318,28 @@ export function OperacaoComandaDetailPage() {
 
   const adicionar = (produto: ProdutoOperacao, configuracao?: { quantidade?: number; tapId?: string; volumeMl?: number; precoUnit?: number; paraViagem?: boolean; observacao?: string; opcionais?: LinhaCarrinho['opcionais']; combo?: LinhaCarrinho['combo'] }) => {
     setCarrinho((atual) => {
-      const existente = atual.find((linha) => linha.produto.id === produto.id && linha.tapId === configuracao?.tapId && linha.volumeMl === configuracao?.volumeMl && linha.paraViagem === configuracao?.paraViagem && linha.observacao === configuracao?.observacao && JSON.stringify(linha.opcionais ?? []) === JSON.stringify(configuracao?.opcionais ?? []) && JSON.stringify(linha.combo?.escolhas ?? null) === JSON.stringify(configuracao?.combo?.escolhas ?? null));
+      const chave = chaveLinhaCarrinho(produto.id, configuracao);
+      const existente = atual.find((linha) => chaveLinhaCarrinho(linha.produto.id, linha) === chave);
       const quantidadeAtual = existente?.quantidade ?? 0;
       const litrosJaNoCarrinho = atual.filter((linha) => linha.produto.id === produto.id && isChopeOperacao(linha.produto)).reduce((total, linha) => total + ((linha.volumeMl ?? 0) * linha.quantidade) / 1000, 0);
       const consumoChope = isChopeOperacao(produto) && configuracao?.volumeMl
         ? { volumeMl: configuracao.volumeMl, quantidadeAdicionar: configuracao.quantidade ?? 1, litrosJaNoCarrinho }
         : undefined;
-      if (!podeIncrementarLinhaCarrinho(produto, quantidadeAtual, saldos, controlaEstoque, consumoChope)) {
+      if (!podeIncrementarLinhaCarrinho(produto, quantidadeAtual, saldos, acompanhaSaldo, consumoChope)) {
         return atual;
       }
       if (!existente) return [...atual, { produto, quantidade: configuracao?.quantidade ?? 1, tapId: configuracao?.tapId, volumeMl: configuracao?.volumeMl, precoUnit: configuracao?.precoUnit, paraViagem: configuracao?.paraViagem, observacao: configuracao?.observacao, opcionais: configuracao?.opcionais, combo: configuracao?.combo }];
       return atual.map((linha) =>
-        linha.produto.id === produto.id && linha.tapId === configuracao?.tapId && linha.volumeMl === configuracao?.volumeMl && linha.paraViagem === configuracao?.paraViagem && linha.observacao === configuracao?.observacao && JSON.stringify(linha.opcionais ?? []) === JSON.stringify(configuracao?.opcionais ?? []) && JSON.stringify(linha.combo?.escolhas ?? null) === JSON.stringify(configuracao?.combo?.escolhas ?? null) ? { ...linha, quantidade: linha.quantidade + (configuracao?.quantidade ?? 1) } : linha,
+        chaveLinhaCarrinho(linha.produto.id, linha) === chave ? { ...linha, quantidade: linha.quantidade + (configuracao?.quantidade ?? 1) } : linha,
       );
     });
   };
 
-  const alterarQuantidade = (produtoId: string, delta: number, tapId?: string, volumeMl?: number) => {
+  const alterarQuantidade = (chave: string, delta: number) => {
     setCarrinho((atual) =>
       atual
         .map((linha) => {
-          if (linha.produto.id !== produtoId || linha.tapId !== tapId || linha.volumeMl !== volumeMl) return linha;
+          if (chaveLinhaCarrinho(linha.produto.id, linha) !== chave) return linha;
           const novaQuantidade = linha.quantidade + delta;
           if (
             delta > 0 &&
@@ -343,9 +347,9 @@ export function OperacaoComandaDetailPage() {
               linha.produto,
               linha.quantidade,
               saldos,
-              controlaEstoque,
-              isChopeOperacao(linha.produto) && volumeMl
-                ? { volumeMl, litrosJaNoCarrinho: atual.filter((item) => item.produto.id === produtoId && isChopeOperacao(item.produto)).reduce((total, item) => total + ((item.volumeMl ?? 0) * item.quantidade) / 1000, 0) }
+              acompanhaSaldo,
+              isChopeOperacao(linha.produto) && linha.volumeMl
+                ? { volumeMl: linha.volumeMl, litrosJaNoCarrinho: atual.filter((item) => item.produto.id === linha.produto.id && isChopeOperacao(item.produto)).reduce((total, item) => total + ((item.volumeMl ?? 0) * item.quantidade) / 1000, 0) }
                 : undefined,
             )
           ) {
@@ -355,6 +359,11 @@ export function OperacaoComandaDetailPage() {
         })
         .filter((linha) => linha.quantidade > 0),
     );
+  };
+
+  const atualizarDisponibilidade = (pontoVendaId: string) => {
+    queryClient.invalidateQueries({ queryKey: ['operacao-estoque', pontoVendaId] });
+    if (controlaEstoque && !acompanhaSaldo) queryClient.invalidateQueries({ queryKey: ['operacao-produtos-operacionais', pontoVendaId] });
   };
 
   const lancarItens = useMutation({
@@ -383,7 +392,7 @@ export function OperacaoComandaDetailPage() {
       window.sessionStorage.removeItem(`quiver:comanda-launch:${id}:${fingerprint}`);
       invalidar();
       if (comanda?.pontoVendaId) {
-        queryClient.invalidateQueries({ queryKey: ['operacao-estoque', comanda.pontoVendaId] });
+        atualizarDisponibilidade(comanda.pontoVendaId);
       }
       if (variaveis.limparCarrinho) setCarrinho([]);
       setErro('');
@@ -397,7 +406,7 @@ export function OperacaoComandaDetailPage() {
       }
       setItensAdicionadosMessage('');
       if (comanda?.pontoVendaId) {
-        queryClient.invalidateQueries({ queryKey: ['operacao-estoque', comanda.pontoVendaId] });
+        atualizarDisponibilidade(comanda.pontoVendaId);
       }
       setErro(err instanceof ApiError ? err.message : 'Não foi possível lançar os itens');
     },
@@ -931,7 +940,7 @@ export function OperacaoComandaDetailPage() {
                 : podeCancelarItem && podeRemoverItemComanda(comanda, pedido, item));
               const itemConfirmado = itemConfirmadoNaComanda(pedido, item);
               const produto = produtoPorId.get(item.produtoId);
-              const podeIncrementar = podeIncrementarItemComanda(produto, saldos, controlaEstoque, item.volumeMl);
+              const podeIncrementar = podeIncrementarItemComanda(produto, saldos, acompanhaSaldo, item.volumeMl);
               const alterandoEsteItem =
                 (removerItem.isPending && removerItem.variables?.itemId === item.id) ||
                 (alterarQuantidadeItem.isPending && alterarQuantidadeItem.variables?.itemId === item.id);
@@ -1276,7 +1285,7 @@ export function OperacaoComandaDetailPage() {
         error={showAddItem ? erro : undefined}
         successMessage={showAddItem ? itensAdicionadosMessage : undefined}
         saldos={saldos}
-        controlaEstoque={controlaEstoque}
+        controlaEstoque={acompanhaSaldo}
         confirmLabel="Lançar na comanda"
       />
 

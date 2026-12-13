@@ -156,7 +156,6 @@ test('TDR-S06 pagar juntas: preparo pendente barra e comanda vazia é encerrada'
   await marcarEPagar(/Fogo/);
   expect((await recusa).ok()).toBe(false);
   await expect.poll(() => envios.length).toBe(1);
-  // Hoje o motivo só aparece na lista, depois de fechar a janela (TDR-X01).
   await expect(page.getByRole('button', { name: /^Efetuar pagamento/ }), 'resposta chegou').toBeEnabled();
   await page.keyboard.press('Escape');
   await expect(page.getByText(/preparo|cozinha/i).filter({ hasText: /comanda/i }).first()).toBeVisible();
@@ -481,9 +480,7 @@ test('TDR-S17 as abas de itens seguem a ordem que a empresa salvou', async ({ op
   }
 });
 
-// Defeito conhecido (13/12/2026): a recusa do servidor não aparece dentro da janela de pagamento em grupo;
-// a pessoa toca em "Efetuar pagamento" e nada acontece. Quando for corrigido, a marca test.fail sai.
-test.fail('TDR-X01 pagar juntas recusado explica o motivo na própria janela', async ({ ops, page, evidence }) => {
+test('TDR-X01 pagar juntas recusado explica o motivo na própria janela', async ({ ops, page, evidence }) => {
   let primeira = '';
   await donoNaOperacao(ops, page, { antes: async (t) => {
     primeira = (await t.openComanda(t.owner, [t.item('lata')], { identificador: 'Cheia' })).id;

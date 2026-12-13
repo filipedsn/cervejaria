@@ -205,15 +205,19 @@ test('TCX-S07 encerramento administrativo exige motivo e o resumo volta ao quadr
   await expect(page).toHaveURL(new RegExp(`/operacao/dashboard\\?${filtro}`));
 });
 
-// Defeito conhecido: sem resposta já na primeira consulta, a tela repete o pedido sem parar e fica em "Carregando...".
-test.fail('TCX-X01 caixa fora do ar ao abrir Comandas mostra o aviso em vez de carregar para sempre', async ({ ops, page, evidence }) => {
+test('TCX-X01 caixa fora do ar ao abrir Comandas mostra o aviso em vez de carregar para sempre', async ({ ops, page, evidence }) => {
   await donoNaOperacao(ops, page);
   await evidence.checkpoint();
-  await derrubar(page, /\/api\/operacao\/caixa\?pontoVendaId=/);
+  const religar = await derrubar(page, /\/api\/operacao\/caixa\?pontoVendaId=/);
   await page.goto('/operacao/comandas');
   await expect(page.getByText(/Nao foi possivel consultar o caixa/).first()).toBeVisible({ timeout: 12_000 });
   await page.waitForTimeout(1_000);
   await expect(page.getByText(/Nao foi possivel consultar o caixa/).first()).toBeVisible({ timeout: 500 });
+  await expect(page.getByText('Nenhuma comanda aberta neste turno'), 'falha não é "nenhuma comanda"').toHaveCount(0);
+  await religar();
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(page.getByText('Nenhuma comanda aberta neste turno')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/Nao foi possivel consultar o caixa/)).toHaveCount(0);
 });
 
 test('TCX-S08 rede que cai no meio do uso avisa sem dizer que o caixa fechou', async ({ ops, page }) => {

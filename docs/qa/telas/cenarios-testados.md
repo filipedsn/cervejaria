@@ -1,8 +1,8 @@
 # Cenários testados
 
-Resultado da rodada completa de 13/12/2026: **536 execuções passaram, 0 falharam, 1 pulada**, em 357 cenários. Os cenários de tela rodam no computador e no celular; os que só conversam com o servidor rodam uma vez.
+Resultado da rodada completa de 13/12/2026, já com a correção dos defeitos das telas: **542 execuções passaram, 0 falharam, 1 pulada**, em 360 cenários. Os cenários de tela rodam no computador e no celular; os que só conversam com o servidor rodam uma vez.
 
-Legenda: ✔ passou · ⚠ defeito conhecido do aplicativo, marcado de propósito (o teste avisa quando for corrigido) · – não se aplica · pulado = desligado no próprio teste.
+Legenda: ✔ passou · – não se aplica · pulado = desligado no próprio teste.
 
 Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, e como rodar está em [e2e/README.md](../../../e2e/README.md).
 
@@ -270,7 +270,7 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | RBAC-S07 | vendedor sem acesso ao catálogo conclui a venda avulsa sem editar preço | ✔ | ✔ | `telas-por-permissao.spec.ts` |
 | RBAC-S08 | quem cuida do catálogo muda o preço do produto pela tela | ✔ | ✔ | `telas-por-permissao.spec.ts` |
 | RBAC-S09 | o menu só mostra as telas que a pessoa pode abrir | ✔ | ✔ | `telas-por-permissao.spec.ts` |
-| RBAC-X11 | vender sem acesso ao estoque não gera pedido recusado | ⚠ | ⚠ | `telas-por-permissao.spec.ts` |
+| RBAC-X11 | vender sem acesso ao estoque: só o que acabou aparece esgotado, sem pedido recusado | ✔ | ✔ | `telas-por-permissao.spec.ts` |
 
 ## Segurança e separação entre empresas (6)
 
@@ -293,7 +293,7 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | SMK-S04 | login leva cada persona à tela operacional correta | ✔ | ✔ | `smk.spec.ts` |
 | SMK-X01 | login inválido e tenant inativo são distinguidos sem alterar o banco | ✔ | – | `smk.spec.ts` |
 
-## Regras das telas (101)
+## Regras das telas (104)
 
 | Código | Cenário | Computador | Celular | Arquivo |
 |---|---|---|---|---|
@@ -304,7 +304,8 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | TAG-S03 | cancelar e restaurar o mesmo agendamento pela tela | ✔ | ✔ | `agenda.spec.ts` |
 | TAG-S04 | repetição: com alteração não salva não deixa pausar; pausar mantém as datas | ✔ | ✔ | `agenda.spec.ts` |
 | TAG-S05 | mês e lista, navegação e falha de consulta não gravam nada | ✔ | ✔ | `agenda.spec.ts` |
-| TAG-X01 | Esc com rascunho pergunta se quer descartar | ⚠ | ⚠ | `agenda.spec.ts` |
+| TAG-X01 | Esc com rascunho pergunta se quer descartar | ✔ | ✔ | `agenda.spec.ts` |
+| TAG-S07 | repetição sem data no período explica o motivo com acentos | ✔ | ✔ | `agenda.spec.ts` |
 | TAG-S06 | data já usada por um caixa mostra o motivo e não deixa editar nem cancelar | ✔ | ✔ | `agenda.spec.ts` |
 | TAJ-S01 | rascunho dos ajustes resiste a fechar o grupo, e o erro ao salvar aparece | ✔ | ✔ | `ajustes.spec.ts` |
 | TAJ-S02 | cada recurso grava só a própria chave, e desligar Taps esconde as torneiras | ✔ | ✔ | `ajustes.spec.ts` |
@@ -322,7 +323,7 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | TCX-S05 | contas pendentes e valores do caixa seguem a permissão | ✔ | ✔ | `caixa.spec.ts` |
 | TCX-S06 | cardápio do turno: salvar só com mudança, preços travados até salvar | ✔ | ✔ | `caixa.spec.ts` |
 | TCX-S07 | encerramento administrativo exige motivo e o resumo volta ao quadro com o filtro | ✔ | ✔ | `caixa.spec.ts` |
-| TCX-X01 | caixa fora do ar ao abrir Comandas mostra o aviso em vez de carregar para sempre | ⚠ | ⚠ | `caixa.spec.ts` |
+| TCX-X01 | caixa fora do ar ao abrir Comandas mostra o aviso em vez de carregar para sempre | ✔ | ✔ | `caixa.spec.ts` |
 | TCX-S08 | rede que cai no meio do uso avisa sem dizer que o caixa fechou | ✔ | ✔ | `caixa.spec.ts` |
 | TCT-S01 | selos, preço por volume e ações seguem o produto e a permissão | ✔ | ✔ | `cardapio.spec.ts` |
 | TCT-S02 | não mostra o cardápio sem saber a configuração do PDV | ✔ | ✔ | `cardapio.spec.ts` |
@@ -351,6 +352,7 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | TDV-S02 | recebe uma parte, avisa o saldo e o dinheiro entra no turno aberto | ✔ | ✔ | `contas-e-estoque.spec.ts` |
 | TDV-S03 | conta com três dias aparece em Atrasadas | ✔ | ✔ | `contas-e-estoque.spec.ts` |
 | TDV-S04 | falha ao carregar avisa que não foi possível | ✔ | ✔ | `contas-e-estoque.spec.ts` |
+| TDV-X01 | recebimento recusado explica o motivo na própria janela | ✔ | ✔ | `contas-e-estoque.spec.ts` |
 | TES-S01 | estoque: ordem por urgência, busca com sugestões e teclado | ✔ | ✔ | `contas-e-estoque.spec.ts` |
 | TES-S02 | repor, dar saída e ajustar pela tela; o botão trava durante o envio | ✔ | ✔ | `contas-e-estoque.spec.ts` |
 | TES-S03 | o mínimo é do dono; sem produtos com estoque há texto próprio | ✔ | ✔ | `contas-e-estoque.spec.ts` |
@@ -377,7 +379,7 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | TDR-S15 | ordem da lista: a servir primeiro, depois a mais recente; com mesas, a ordem do salão | ✔ | ✔ | `demais-regras.spec.ts` |
 | TDR-S16 | a linha única acompanha o desconto; a dividida não muda sozinha | ✔ | ✔ | `demais-regras.spec.ts` |
 | TDR-S17 | as abas de itens seguem a ordem que a empresa salvou | ✔ | ✔ | `demais-regras.spec.ts` |
-| TDR-X01 | pagar juntas recusado explica o motivo na própria janela | ⚠ | ⚠ | `demais-regras.spec.ts` |
+| TDR-X01 | pagar juntas recusado explica o motivo na própria janela | ✔ | ✔ | `demais-regras.spec.ts` |
 | TEA-S01 | o menu marca a tela certa, inclusive nas telas de dentro | ✔ | ✔ | `estrutura.spec.ts` |
 | TEA-S02 | atalhos do topo de Comandas: cada um com a sua regra | ✔ | ✔ | `estrutura.spec.ts` |
 | TEA-S03 | o aviso "Servir" chega mesmo com outra tela aberta | ✔ | ✔ | `estrutura.spec.ts` |
@@ -397,7 +399,8 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | TPG-S10 | venda avulsa: lista, desconto, recibo com senha e estoque que limita | ✔ | ✔ | `pagamento.spec.ts` |
 | TPG-S11 | sem produtos a venda avulsa leva ao catálogo | ✔ | ✔ | `pagamento.spec.ts` |
 | TPG-S12 | janela prende o foco, fecha com Esc e devolve o foco | ✔ | ✔ | `pagamento.spec.ts` |
-| TPG-X01 | mudar a quantidade de uma linha não mexe na outra do mesmo produto | ⚠ | ⚠ | `pagamento.spec.ts` |
+| TPG-X01 | mudar a quantidade de uma linha não mexe na outra do mesmo produto | ✔ | ✔ | `pagamento.spec.ts` |
+| TPG-X02 | venda avulsa: remover uma linha não tira a outra do mesmo produto | ✔ | ✔ | `pagamento.spec.ts` |
 
 ## Telas com respostas simuladas (55)
 

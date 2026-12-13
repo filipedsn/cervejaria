@@ -71,6 +71,7 @@ test('TAG-S03 cancelar e restaurar o mesmo agendamento pela tela', async ({ ops,
   await janela(page, 'Cancelar agendamento?').getByRole('button', botao('Cancelar agendamento')).click();
   await expect.poll(() => envios.length).toBe(1);
   await expect(detalhe).toHaveCount(0);
+  await expect(page.getByText('Agendamento cancelado.', { exact: true })).toBeVisible();
   const cancelado = page.getByRole('button', { name: /Forró/ });
   await expect(cancelado, 'cancelado sai da lista').toHaveCount(0);
   await page.getByRole('button', botao('Mostrar histórico cancelado/arquivado (1)')).click();
@@ -135,8 +136,7 @@ test('TAG-S05 mês e lista, navegação e falha de consulta não gravam nada', a
   expect(envios).toHaveLength(0);
 });
 
-// Defeito conhecido: a tecla Esc abre e fecha a pergunta no mesmo toque, porque duas partes da tela a tratam.
-test.fail('TAG-X01 Esc com rascunho pergunta se quer descartar', async ({ ops, page, evidence }) => {
+test('TAG-X01 Esc com rascunho pergunta se quer descartar', async ({ ops, page, evidence }) => {
   await donoNaOperacao(ops, page, { caixa: false });
   await evidence.checkpoint();
   await page.goto('/operacao/agenda');
@@ -144,6 +144,27 @@ test.fail('TAG-X01 Esc com rascunho pergunta se quer descartar', async ({ ops, p
   await janela(page, 'Novo agendamento').getByLabel('Nome').fill('Rascunho');
   await page.keyboard.press('Escape');
   await expect(janela(page, 'Descartar alterações?')).toBeVisible({ timeout: 3_000 });
+  await page.keyboard.press('Escape');
+  await expect(janela(page, 'Descartar alterações?'), 'Esc na pergunta volta ao rascunho').toHaveCount(0);
+  await expect(janela(page, 'Novo agendamento').getByLabel('Nome')).toHaveValue('Rascunho');
+});
+
+test('TAG-S07 repetição sem data no período explica o motivo com acentos', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page, { caixa: false });
+  const data = todayIso(1);
+  const outroDia = (new Date(`${data}T00:00:00.000Z`).getUTCDay() + 1) % 7;
+  await page.goto('/operacao/agenda');
+  await page.getByRole('button', botao('+ Novo agendamento')).click();
+  const novo = janela(page, 'Novo agendamento');
+  await novo.getByLabel('Nome').fill('Forró');
+  await novo.getByLabel('Repetir semanalmente').check();
+  await novo.getByLabel('Primeira data para iniciar a geração').fill(data);
+  await novo.getByLabel('Dia da semana').selectOption(String(outroDia));
+  await novo.getByLabel('Horário de término').fill('22:00');
+  await novo.getByLabel('Sem data de término').uncheck();
+  await novo.getByLabel('Última data inclusiva').fill(data);
+  await novo.getByRole('button', botao('Salvar alterações')).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Regra salva.' })).toHaveText('Regra salva. 0 nova(s) data(s) criada(s). Não havia datas do dia da semana dentro do período.');
 });
 
 test('TAG-S06 data já usada por um caixa mostra o motivo e não deixa editar nem cancelar', async ({ ops, page }) => {

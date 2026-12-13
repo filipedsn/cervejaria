@@ -48,6 +48,13 @@ const QUEBRAS = [
   ['abas-fora-da-ordem', 'components/operacao/AdicionarItensOperacaoModal.tsx', 'return aIndex - bIndex || a.label', 'return a.label', 'TDR-S17'],
   ['busca-ignora-telefone', 'lib/contas-pendentes-busca.ts', "    conta.cliente.telefone ?? '',\n", '', 'TDV-S01'],
   ['convite-aparece-sempre', 'lib/pwa-display.ts', "const DISMISS_KEY = 'quiver-tap-pwa-safari-hint';", "const DISMISS_KEY = 'x' + Math.random();", 'TEA-S04'],
+  ['defeito-linhas-do-carrinho-juntas', 'lib/operacao.ts', '    linha.opcionais ?? [], linha.combo?.escolhas ?? null,', '    linha.combo?.escolhas ?? null,', 'TPG-X0'],
+  ['defeito-pede-estoque-sem-permissao', DETALHE, "const acompanhaSaldo = controlaEstoque && canPermission('inventory.read');", 'const acompanhaSaldo = controlaEstoque;', 'RBAC-X11'],
+  ['defeito-esgotado-nao-aparece', 'components/operacao/GradeProdutos.tsx', 'saldo === null ? Boolean(produto.esgotado) : saldo <= 0', 'saldo !== null && saldo <= 0', 'RBAC-X11'],
+  ['defeito-recusa-some-ao-pagar-juntas', 'pages/operacao/OperacaoComandasPage.tsx', 'headerExtra={groupError ?', 'headerExtra={false ?', 'TDR-X01'],
+  ['defeito-comandas-carrega-para-sempre', 'pages/operacao/OperacaoComandasPage.tsx', 'if (caixaQuery.isLoading && !caixaSemResposta)', 'if (caixaQuery.isLoading)', 'TCX-X01'],
+  ['defeito-esc-fecha-a-pergunta', 'components/operacao/AgendaOperacionalPanel.tsx', ' && !event.defaultPrevented', '', 'TAG-X01'],
+  ['defeito-erro-vira-nenhuma-conta', 'pages/operacao/OperacaoContasPendentesPage.tsx', 'contasQuery.isSuccess && contas.length === 0', 'contas.length === 0', 'TDV-S04'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

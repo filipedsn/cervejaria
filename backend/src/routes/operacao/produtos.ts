@@ -8,6 +8,7 @@ import {
   persistirOrdemCategoriasCanonicas,
 } from '../../lib/operacao/categorias.js';
 import { diaOperacional } from '../../lib/operacao/venda.js';
+import { listarSaldos, marcarEsgotados } from '../../lib/operacao/estoque.js';
 import { listProdutosOperacionaisTurno } from '../../lib/operacao/sessao-cardapio.js';
 import { listarOpcionaisProduto, substituirOpcionaisProduto } from '../../lib/produto-opcionais.js';
 import { requirePermissaoOuDono } from '../../lib/operacao/permissoes.js';
@@ -295,7 +296,11 @@ export async function produtosOperacaoRoutes(app: FastifyInstance) {
     }
 
     if (query.pontoVendaId) {
-      return listProdutosOperacionaisTurno(cervejariaId, query.pontoVendaId, diaOperacional(), request.operacao.tapsEnabled, query.incluirTodosChopes);
+      const [produtos, saldos] = await Promise.all([
+        listProdutosOperacionaisTurno(cervejariaId, query.pontoVendaId, diaOperacional(), request.operacao.tapsEnabled, query.incluirTodosChopes),
+        request.operacao.controlaEstoque ? listarSaldos(cervejariaId, query.pontoVendaId) : [],
+      ]);
+      return marcarEsgotados(produtos, saldos);
     }
 
     const produtos = await prisma.produto.findMany({

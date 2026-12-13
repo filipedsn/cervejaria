@@ -87,6 +87,18 @@ test('TDV-S04 falha ao carregar avisa que não foi possível', async ({ ops, pag
   await derrubar(page, /\/api\/operacao\/contas-pendentes$/);
   await page.goto('/operacao/contas-pendentes');
   await expect(page.getByText('Não foi possível carregar as contas pendentes.')).toBeVisible({ timeout: 25_000 });
+  await expect(page.getByText('Nenhuma conta pendente'), 'erro não é "não há contas"').toHaveCount(0);
+});
+
+test('TDV-X01 recebimento recusado explica o motivo na própria janela', async ({ ops, page, evidence }) => {
+  await donoNaOperacao(ops, page, { antes: (t) => fiado(t, 'Eva Sol', '11987650046', [t.item('agua')]) });
+  await evidence.checkpoint();
+  await page.route(/\/contas-pendentes\/[^/]+\/pagamentos$/, (rota) => rota.fulfill({ status: 409, json: { error: 'Esta conta já foi quitada' } }));
+  await page.goto('/operacao/contas-pendentes');
+  await page.getByRole('button', { name: 'Receber pagamento' }).click();
+  await page.getByRole('button', { name: /^Revisar recebimento/ }).click();
+  await page.getByRole('button', { name: /^Registrar recebimento/ }).click();
+  await expect(page.getByRole('dialog').getByText('Esta conta já foi quitada')).toBeVisible();
 });
 
 test('TES-S01 estoque: ordem por urgência, busca com sugestões e teclado', async ({ ops, page }) => {

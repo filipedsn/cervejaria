@@ -72,12 +72,13 @@ export function AgendaOperacionalPanel() {
           const outside = response.foraDoPeriodo ?? []; if (outside.length) setNotice((current) => `${current} ${outside.length} ocorrência(s) futura(s) fora do término foram preservadas; trate-as em ação explícita.`);
         }
         else if (operation.method === 'PATCH') { const outside = response.foraDoPeriodo ?? []; const paused = (result as { ativa?: boolean }).ativa === false; setNotice(`${ruleName}: alterações salvas.${paused ? ' A repetição continua pausada.' : ' A repetição continua ativa; as mudanças valem para novas ocorrências.'}` + (outside.length ? ` ${outside.length} ocorrência(s) futura(s) fora do período foram preservadas para tratamento explícito.` : '')); }
+        else if (operation.path.endsWith('/cancelar')) setNotice('Agendamento cancelado.');
         else {
           const created = response.criadas ?? 0;
-          const reason = response.motivo === 'DEFINICAO_SALVA_SEM_AGENDAR' ? ' Defini??o salva sem agendar novas datas.' : response.motivo === 'SEM_DATA_NO_DIA_DA_REPETICAO' ? ' N?o havia datas do dia da semana dentro do per?odo.' : response.motivo === 'DATAS_JA_EXISTIAM' ? ' As datas correspondentes j? existiam.' : '';
+          const reason = response.motivo === 'DEFINICAO_SALVA_SEM_AGENDAR' ? ' Definição salva sem agendar novas datas.' : response.motivo === 'SEM_DATA_NO_DIA_DA_REPETICAO' ? ' Não havia datas do dia da semana dentro do período.' : response.motivo === 'DATAS_JA_EXISTIAM' ? ' As datas correspondentes já existiam.' : '';
           const outside = response.foraDoPeriodo ?? [];
-          const outsideText = outside.length ? ' ' + outside.length + ' ocorr?ncia(s) futura(s) fora do per?odo foram mantidas: ' + outside.map((item) => item.data + ' (' + item.status + (item.possuiHistorico ? ', com hist?rico' : '') + ')').join(', ') + '. Trate-as em a??o expl?cita separada.' : '';
-          setNotice((response.reativada ? 'Repeti??o retomada.' : 'Regra salva.') + ' ' + created + ' nova(s) data(s) criada(s).' + reason + outsideText);
+          const outsideText = outside.length ? ' ' + outside.length + ' ocorrência(s) futura(s) fora do período foram mantidas: ' + outside.map((item) => item.data + ' (' + item.status + (item.possuiHistorico ? ', com histórico' : '') + ')').join(', ') + '. Trate-as em ação explícita separada.' : '';
+          setNotice((response.reativada ? 'Repetição retomada.' : 'Regra salva.') + ' ' + created + ' nova(s) data(s) criada(s).' + reason + outsideText);
         }
         setDraft(null); setDetail(null);
       }
@@ -173,7 +174,8 @@ export function AgendaOperacionalPanel() {
   useEffect(() => {
     if (!modalOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !mutation.isPending) { if (confirmation) refuseConfirmation(); else if (restoreDraft) closeRestoreDraft(); else if (draft) closeDraft(); else { setDetail(null); setRulesOpen(false); setError(''); } }
+      // A janela aberta (Modal) já trata o Esc; aqui só quando nenhuma tratou, senão a pergunta abre e fecha no mesmo toque.
+      if (event.key === 'Escape' && !event.defaultPrevented && !mutation.isPending) { if (confirmation) refuseConfirmation(); else if (restoreDraft) closeRestoreDraft(); else if (draft) closeDraft(); else { setDetail(null); setRulesOpen(false); setError(''); } }
       if (event.key === 'Tab') {
         const nodes = [...document.querySelectorAll<HTMLElement>('[role="dialog"] button:not(:disabled), [role="dialog"] input:not(:disabled), [role="dialog"] select:not(:disabled), [role="dialog"] summary')];
         if (!document.activeElement?.closest('[role="dialog"]')) { event.preventDefault(); nodes[0]?.focus(); }
