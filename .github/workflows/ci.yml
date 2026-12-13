@@ -96,6 +96,9 @@ jobs:
       - name: Backend unit tests
         run: npm run test:unit --prefix backend
 
+      - name: Frontend unit tests
+        run: npm run test:unit --prefix frontend
+
       - name: Trilha funcional — cobertura de rotas (nome, tela, emissão, frase, inventário)
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/cervejaria?schema=public

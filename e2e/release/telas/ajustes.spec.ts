@@ -1,0 +1,146 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from '../support/ops';
+import { donoNaOperacao, escritas, janela } from './apoio';
+
+const CONFIG = '/api/cervejaria/configuracao-operacional';
+const grupo = (page: Page, titulo: string) => page.locator('details').filter({ has: page.locator('summary', { hasText: titulo }) });
+async function abrirGrupo(page: Page, titulo: string) {
+  const alvo = grupo(page, titulo);
+  if (!(await alvo.evaluate((el) => (el as HTMLDetailsElement).open))) await alvo.locator('summary').first().click();
+  return alvo;
+}
+
+test('TAJ-S01 rascunho dos ajustes resiste a fechar o grupo, e o erro ao salvar aparece', async ({ ops, page, evidence }) => {
+  const tenant = await donoNaOperacao(ops, page, { caixa: false });
+  evidence.allowConsole(/Failed to load resource/);
+  await page.goto('/operacao/configuracoes/pdv', { waitUntil: 'networkidle' });
+  const pagamentos = await abrirGrupo(page, 'Pagamentos e notificações');
+  const chave = pagamentos.getByLabel('Chave PIX da empresa');
+  await chave.fill('pix@qa.test');
+  await pagamentos.locator('summary').first().click();
+  await expect(chave).toBeHidden();
+  await abrirGrupo(page, 'Pagamentos e notificações');
+  await expect(chave).toHaveValue('pix@qa.test');
+  await page.route('**/api/cervejaria/chave-pix', (rota) => rota.abort('failed'));
+  await pagamentos.getByRole('button', { name: 'Salvar chave PIX' }).click();
+  await expect(pagamentos.getByRole('alert').first()).toBeVisible();
+  await expect(chave, 'o que foi digitado continua').toHaveValue('pix@qa.test');
+  await page.unroute('**/api/cervejaria/chave-pix');
+  await pagamentos.getByRole('button', { name: 'Salvar chave PIX' }).click();
+  await expect.poll(async () => (await tenant.owner.expect(tenant.owner.get('/api/auth/me'), 200, 'eu')).cervejaria?.chavePix).toBe('pix@qa.test');
+});
+
+test('TAJ-S02 cada recurso grava só a própria chave, e desligar Taps esconde as torneiras', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page, { caixa: false });
+  const envios = escritas(page, CONFIG);
+  const consultasTaps: string[] = [];
+  await page.goto('/operacao/configuracoes/pdv', { waitUntil: 'networkidle' });
+  await expect(grupo(page, 'Torneiras')).toHaveCount(1);
+  const recursos = await abrirGrupo(page, 'Recursos do PDV');
+  const interruptores = recursos.getByRole('button', { name: /^Desativar/ });
+  const nomes = await interruptores.evaluateAll((botoes) => botoes.map((botao) => botao.getAttribute('aria-label')!));
+  const taps = nomes.find((nome) => /tap|torneira|chope/i.test(nome))!;
+  page.on('request', (pedido) => { if (new URL(pedido.url()).pathname === '/api/taps') consultasTaps.push(pedido.url()); });
+  await recursos.getByRole('button', { name: taps }).click();
+  await expect(grupo(page, 'Torneiras')).toHaveCount(0);
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(grupo(page, 'Torneiras')).toHaveCount(0);
+  expect(consultasTaps, 'sem torneiras não consulta torneiras').toEqual([]);
+  expect(envios.map((envio) => [envio.metodo, envio.corpo])).toEqual([['PATCH', { tapsEnabled: false }]]);
+  const salvo = await tenant.owner.expect(tenant.owner.get(CONFIG), 200, 'config');
+  expect(salvo.enablements.kitchen).toBe(true);
+  expect(salvo.enablements.inventory).toBe(true);
+});
+
+test('TAJ-S03 cobrança ao lançar e fechamento com pendência: regras separadas por estação', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page, { caixa: false, antes: async (t) => { await t.configure({ barEnabled: true, kitchenItemsChargeAtLaunch: false, barItemsChargeAtLaunch: false }); } });
+  const envios = escritas(page, CONFIG);
+  await page.goto('/operacao/configuracoes/pdv', { waitUntil: 'networkidle' });
+  const atendimento = await abrirGrupo(page, 'Atendimento e comandas');
+  await expect(atendimento.getByText('Permitir fechar comanda com pedido pendente', { exact: false }), 'só aparece com a cobrança ao lançar').toHaveCount(0);
+  await atendimento.getByRole('button', { name: 'Ativar cobrança ao lançar itens da cozinha' }).click();
+  await atendimento.getByRole('button', { name: 'Ativar fechamento com pedido pendente na cozinha' }).click();
+  await expect(atendimento.getByRole('button', { name: 'Desativar fechamento com pedido pendente na cozinha' })).toBeVisible();
+  await expect(atendimento.getByRole('button', { name: 'Ativar cobrança ao lançar itens do bar' })).toBeVisible();
+  expect(envios.map((envio) => envio.corpo)).toEqual([{ kitchenItemsChargeAtLaunch: true }, { allowCloseComandaWithPendingKitchenOrders: true }]);
+  const salvo = await tenant.owner.expect(tenant.owner.get(CONFIG), 200, 'config');
+  expect(salvo.configuration).toMatchObject({ kitchenItemsChargeAtLaunch: true, allowCloseComandaWithPendingKitchenOrders: true, barItemsChargeAtLaunch: false });
+});
+
+const PNG = (largura: number, altura: number) => ({ largura, altura });
+async function imagem(page: Page, { largura, altura }: { largura: number; altura: number }) {
+  const base64 = await page.evaluate(([l, a]) => {
+    const tela = document.createElement('canvas'); tela.width = l!; tela.height = a!;
+    const ctx = tela.getContext('2d')!; ctx.fillStyle = '#336699'; ctx.fillRect(0, 0, l!, a!);
+    return tela.toDataURL('image/png').split(',')[1]!;
+  }, [largura, altura]);
+  return { name: 'fundo.png', mimeType: 'image/png', buffer: Buffer.from(base64, 'base64') };
+}
+
+test('TAJ-S04 fundo do portal: envia, aparece inteiro para o cliente e pode ser removido', async ({ ops, page, browser }) => {
+  const tenant = await donoNaOperacao(ops, page, { caixa: false });
+  await page.goto('/operacao/configuracoes/aparencia');
+  const previa = page.getByLabel('Prévia do portal em celular');
+  await expect(previa.getByText('Fundo padrão do portal')).toBeVisible();
+  await page.getByLabel('Enviar imagem').setInputFiles(await imagem(page, PNG(300, 600)));
+  await expect(page.getByRole('button', { name: 'Remover fundo' })).toBeVisible();
+  await expect(previa.getByText('Fundo padrão do portal')).toHaveCount(0);
+
+  const cliente = await (await browser.newContext({ serviceWorkers: 'block' })).newPage();
+  const portal = new URL(`/c/${tenant.slug}/p/${tenant.pointId}`, page.url()).toString();
+  await cliente.goto(portal);
+  const fundo = cliente.locator('img[src*="portal-background"], .portal-background img').first();
+  await expect.poll(() => fundo.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBe(300);
+  const medida = await fundo.evaluate((el) => { const caixa = el.getBoundingClientRect(); return caixa.width / caixa.height; });
+  expect(medida, 'a imagem não é cortada nem esticada').toBeCloseTo(0.5, 1);
+
+  await page.getByRole('button', { name: 'Remover fundo' }).click();
+  await expect(previa.getByText('Fundo padrão do portal')).toBeVisible();
+  await cliente.reload({ waitUntil: 'networkidle' });
+  await expect(fundo).toHaveCount(0);
+  await cliente.context().close();
+});
+
+test('TAJ-S05 prévia do portal: celular ou tablet, em pé ou deitado', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page, { caixa: false });
+  await page.goto('/operacao/configuracoes/aparencia');
+  const proporcao = (aparelho: string) => page.getByLabel(`Prévia do portal em ${aparelho}`).evaluate((el) => { const caixa = el.getBoundingClientRect(); return caixa.width / caixa.height; });
+  const celular = await proporcao('celular');
+  expect(celular).toBeLessThan(1);
+  await page.getByRole('button', { name: 'Tablet', exact: true }).click();
+  const tablet = await proporcao('tablet');
+  expect(tablet).toBeGreaterThan(celular);
+  expect(tablet).toBeLessThan(1);
+  await page.getByRole('button', { name: 'Orientação vertical' }).click();
+  await expect(page.getByRole('button', { name: 'Orientação horizontal' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await proporcao('tablet')).toBeGreaterThan(1);
+});
+
+test('TAJ-S06 link do portal pelo WhatsApp abre uma conversa por toque', async ({ ops, page }) => {
+  await page.addInitScript(() => {
+    const alvo = window as unknown as { __conversas: string[] };
+    alvo.__conversas = [];
+    window.open = ((url: string) => { alvo.__conversas.push(String(url)); return { opener: null } as Window; }) as typeof window.open;
+  });
+  const conversas = () => page.evaluate(() => (window as unknown as { __conversas: string[] }).__conversas);
+  const tenant = await donoNaOperacao(ops, page, { antes: async (t) => {
+    for (const [nome, telefone] of [['Ana Um', '11987650091'], ['Bia Dois', '11987650092'], ['Caio Sem', '']]) {
+      if (telefone) await t.owner.expect(t.owner.post('/api/clientes', { nome, telefone }), 201, nome!);
+    }
+  } });
+  await page.goto('/operacao/comandas');
+  await page.getByRole('button', { name: 'Abrir QR Code para comandas' }).click();
+  await page.getByRole('button', { name: 'Enviar link por WhatsApp' }).click();
+  const envio = janela(page, 'Enviar link por WhatsApp');
+  await envio.getByRole('button', { name: 'Selecionar carregados' }).click();
+  await expect(envio.getByText('2 selecionado(s)')).toBeVisible();
+  await envio.getByRole('button', { name: 'Abrir WhatsApp (2)' }).click();
+  expect(await conversas(), 'uma conversa por vez').toHaveLength(1);
+  await expect(envio.getByText('1 de 2 conversas abertas.')).toBeVisible();
+  await envio.getByRole('button', { name: 'Próximo: Bia Dois' }).click();
+  await expect(envio.getByText('2 de 2 conversas abertas.')).toBeVisible();
+  const links = (await conversas()).map((link) => decodeURIComponent(link));
+  expect(links[0]).toContain('wa.me/5511987650091');
+  expect(links[1]).toContain('wa.me/5511987650092');
+  for (const link of links) expect(link).toContain(`/c/${tenant.slug}/p/${tenant.pointId}`);
+});

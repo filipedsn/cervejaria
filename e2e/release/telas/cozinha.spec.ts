@@ -1,0 +1,126 @@
+import { expect, test } from '../support/ops';
+import { contarToques, donoNaOperacao, escritas } from './apoio';
+
+test('TCZ-S01 pedido anda pelas etapas na tela e some da fila ao ser entregue', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page);
+  await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1)], { identificador: 'Mesa Um' });
+  const envios = escritas(page, '/operacao/cozinha/');
+  await page.goto('/operacao/cozinha');
+  const cartao = page.getByRole('article').filter({ hasText: 'Mesa Um', visible: true }).first();
+  await expect(page.getByRole('button', { name: 'Na fila (1)' })).toBeVisible();
+  await cartao.getByRole('button', { name: 'Iniciar preparo', exact: true }).click();
+  await cartao.getByRole('button', { name: 'Voltar', exact: true }).click();
+  await cartao.getByRole('button', { name: 'Iniciar preparo', exact: true }).click();
+  await cartao.getByRole('button', { name: 'Pronto', exact: true }).click();
+  await cartao.getByRole('button', { name: 'Entregue', exact: true }).click();
+  await expect(page.getByText('Nenhum pedido na cozinha')).toBeVisible();
+  expect(envios.map((envio) => [envio.corpo.expectedStatus, envio.corpo.status])).toEqual([
+    ['RECEBIDO', 'EM_PREPARO'], ['EM_PREPARO', 'RECEBIDO'], ['RECEBIDO', 'EM_PREPARO'], ['EM_PREPARO', 'PRONTO'], ['PRONTO', 'ENTREGUE'],
+  ]);
+  await page.getByRole('button', { name: 'Entregues hoje' }).click();
+  await expect(page.getByRole('article').filter({ hasText: 'Mesa Um', visible: true }).first()).toBeVisible();
+});
+
+test('TCZ-S02 som por aparelho e estação: um aviso por pedido novo, nenhum para os que já estavam', async ({ ops, page }) => {
+  const toques = await contarToques(page);
+  await page.addInitScript(() => {
+    const alvo = window as unknown as { __tela: string[] };
+    alvo.__tela = [];
+    const trava = { released: false, addEventListener() {}, removeEventListener() {}, async release() { alvo.__tela.push('solta'); } };
+    Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { async request(tipo: string) { alvo.__tela.push(tipo); return trava; } } });
+  });
+  const tela = () => page.evaluate(() => (window as unknown as { __tela: string[] }).__tela);
+  const tenant = await donoNaOperacao(ops, page);
+  await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1)], { identificador: 'Antiga' });
+  await page.goto('/operacao/cozinha', { waitUntil: 'networkidle' });
+  const ligar = page.getByRole('button', { name: 'Ativar som de novos pedidos' });
+  await expect(ligar, 'nasce desligado').toHaveAttribute('aria-pressed', 'false');
+  expect(await tela()).toEqual([]);
+  await ligar.click();
+  const desligar = page.getByRole('button', { name: 'Desativar som de novos pedidos' });
+  await expect(desligar).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(tela, { message: 'a tela fica acesa' }).toContain('screen');
+  const inicial = await toques();
+  await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1)], { identificador: 'Nova' });
+  await expect(page.getByText('Nova', { exact: true }).filter({ visible: true }).first()).toBeVisible();
+  await expect.poll(toques).toBeGreaterThan(inicial);
+  await page.waitForTimeout(1_500);
+  const umAviso = (await toques()) - inicial;
+  await page.waitForTimeout(3_000);
+  expect((await toques()) - inicial, 'não repete para o mesmo pedido').toBe(umAviso);
+  expect(await page.evaluate(() => [localStorage.getItem('quiver:cozinha-alerta'), localStorage.getItem('quiver:bar-alerta')]), 'o bar é outra escolha').toEqual(['1', null]);
+  // Reabrir não apita para quem já estava na fila.
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForTimeout(1_500);
+  expect(await toques()).toBe(0);
+  const sino = page.getByRole('button', { name: /(Desativar|Liberar) som de novos pedidos/ });
+  if ((await sino.getAttribute('aria-label'))!.startsWith('Liberar')) await sino.click();
+  await desligar.click();
+  await expect(ligar).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem('quiver:cozinha-alerta'))).toBeNull();
+});
+
+test('TCZ-S03 som travado pelo navegador mostra "Liberar som"', async ({ ops, page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('quiver:cozinha-alerta', '1');
+    Object.defineProperty(AudioContext.prototype, 'state', { configurable: true, get: () => 'suspended' });
+    AudioContext.prototype.resume = async () => undefined;
+  });
+  await donoNaOperacao(ops, page);
+  await page.goto('/operacao/cozinha');
+  await expect(page.getByRole('button', { name: 'Liberar som de novos pedidos' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Toque na campainha para liberar o som depois que a tela dormiu.')).toBeVisible();
+});
+
+test('TCZ-S04 na TV, pedido novo e cancelamento pedido se distinguem dos demais', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page);
+  const novo = await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1)], { identificador: 'Novo' });
+  const preparo = await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1)], { identificador: 'Preparo' });
+  const cancelar = await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1)], { identificador: 'Cancelar' });
+  await tenant.owner.expect(tenant.owner.patch(`/api/operacao/cozinha/${preparo.pedidos[0].id}/status`, { status: 'EM_PREPARO', expectedStatus: 'RECEBIDO' }), 200, 'preparo');
+  await tenant.owner.expect(tenant.owner.patch(`/api/operacao/cozinha/${cancelar.pedidos[0].id}/status`, { status: 'CANCELAMENTO_PENDENTE', expectedStatus: 'RECEBIDO' }), 200, 'pedir cancelamento');
+  await page.goto('/operacao/cozinha/tv');
+  const estilo = (nome: string) => page.locator('article').filter({ hasText: nome, visible: true }).first()
+    .evaluate((el) => { const css = getComputedStyle(el); return { animado: css.animationName !== 'none' && Number.parseFloat(css.animationDuration) > 0, borda: css.borderTopColor }; });
+  await expect(page.locator('article').filter({ hasText: 'Cancelamento solicitado', visible: true }).first()).toBeVisible();
+  expect((await estilo('Novo')).animado, 'o novo pulsa').toBe(true);
+  expect((await estilo('Preparo')).animado).toBe(false);
+  expect((await estilo('Cancelar')).borda).not.toBe((await estilo('Preparo')).borda);
+  expect(novo.id).toBeTruthy();
+});
+
+test('TCZ-S05 mudança na cozinha chega ao estoque e à comanda sem recarregar', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page);
+  const comanda = await tenant.openComanda(tenant.owner, [tenant.porcaoItem(2)], { identificador: 'Devolver' });
+  await page.goto('/operacao/comandas');
+  await expect(page.getByText('Devolver').first()).toBeVisible();
+  const menu = page.getByRole('navigation', { name: 'Navegação principal' });
+  await menu.getByRole('link', { name: 'Cozinha' }).click();
+  const cartao = page.getByRole('article').filter({ hasText: 'Devolver', visible: true }).first();
+  await cartao.getByRole('button', { name: 'Cancelar pedido' }).click();
+  await page.getByRole('button', { name: 'Solicitar cancelamento', exact: true }).click();
+  await cartao.getByRole('button', { name: 'Confirmar cancelamento' }).click();
+  await expect(cartao).toHaveCount(0);
+  await menu.getByRole('link', { name: 'Comandas' }).click();
+  await page.getByText('Devolver').first().click();
+  await expect(page).toHaveURL(new RegExp(comanda.id));
+  await expect(page.getByText(/R\$\s0,00/).first()).toBeVisible();
+});
+
+test('TCZ-S06 no tablet deitado, o máximo de colunas escolhido no aparelho vale na TV da cozinha', async ({ ops, page }) => {
+  // Regra atual: o teto só entra no layout de tablet (até 1366 px ou toque); em tela maior o app o ignora.
+  await page.setViewportSize({ width: 1360, height: 800 });
+  const tenant = await donoNaOperacao(ops, page);
+  for (let i = 1; i <= 4; i += 1) await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1)], { identificador: `Pedido ${i}` });
+  await page.goto('/operacao/configuracoes/pdv');
+  const cozinha = page.locator('section[aria-labelledby="cozinha-visual-title"]');
+  const colunas = cozinha.getByLabel(/^Máximo de pedidos por linha/);
+  await page.waitForLoadState('networkidle');
+  if (!(await colunas.isVisible())) await page.locator('summary').filter({ hasText: /^\s*Cozinha/ }).first().click();
+  await colunas.selectOption('2');
+  await page.goto('/operacao/cozinha/tv');
+  const pedidos = page.locator('article').filter({ hasText: /Pedido \d/, visible: true });
+  await expect(pedidos).toHaveCount(4);
+  const colunasNaTela = () => pedidos.evaluateAll((cartoes) => new Set(cartoes.map((cartao) => Math.round(cartao.getBoundingClientRect().left))).size);
+  await expect.poll(colunasNaTela, { message: 'no máximo duas colunas, mesmo com espaço para mais' }).toBe(2);
+});

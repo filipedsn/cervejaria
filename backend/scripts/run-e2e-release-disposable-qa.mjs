@@ -63,6 +63,8 @@ function cleanEnvironment() {
     LOG_LEVEL: process.argv.some((arg) => arg.includes('payment-observability.spec.ts')) ? 'info' : 'silent',
     FRONTEND_DIST: frontendDist, JWT_SECRET: randomBytes(48).toString('base64url'),
     UPLOADS_DIR: path.join(tempRoot, 'uploads'),
+    // SEC-X04 cria e apaga este arquivo para exercitar o bloqueio de escritas de verdade.
+    QUIVER_WRITE_FREEZE_FILE: path.join(tempRoot, 'write-freeze'),
   });
   if (env.PDV_CANONICAL_CONFIG_QA !== undefined || env.PDV_INDIVIDUAL_PERMISSIONS_ENABLED !== undefined || Object.keys(env).some((key) => /^PROD/i.test(key))) throw new Error('QA environment contains a forbidden production/canonical override.');
   return env;
@@ -123,7 +125,9 @@ try {
 
   command(process.execPath, ['node_modules/prisma/build/index.js', 'migrate', 'deploy', `--schema=${bundle.schemaPath}`], { cwd: backendRoot, env, stdio: 'inherit' });
   command(process.execPath, ['--import', '../scripts/node24-tsx-host.mjs', '--import', 'tsx', 'qa/release/seed-release.ts'], { cwd: backendRoot, env, stdio: 'inherit' });
-  command(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', frontendDist, '--emptyOutDir'], { cwd: frontendRoot, env, stdio: 'inherit' });
+  // QA_MUTACAO: scripts/qa/provar-rede.mjs estraga uma regra só na memória da montagem.
+  // Mesmo pacote do site: com NODE_ENV=test o Vite gera a versão de desenvolvimento, sem o service worker.
+  command(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', frontendDist, '--emptyOutDir', ...(process.env.QA_MUTACAO ? ['--config', 'vite.mutacao.config.ts'] : [])], { cwd: frontendRoot, env: { ...env, NODE_ENV: 'production' }, stdio: 'inherit' });
 
   Object.assign(process.env, env);
   // The route proof can preload the same EDOT distribution as the runtime

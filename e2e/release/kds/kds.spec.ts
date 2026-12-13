@@ -38,7 +38,7 @@ test('KDS-S02 cancelamento pendente confirmado pela Cozinha-Líder devolve estoq
   await lider.expect(lider.patch(`/api/operacao/cozinha/${pedido.id}/itens/${item.id}/confirmar-cancelamento`), 200, 'confirmar cancelamento');
   const final = await tenant.comanda(tenant.owner, comanda.id);
   const itemFinal = final.pedidos.flatMap((p: { itens: Array<{ id: string; canceladoEm: string | null }> }) => p.itens).find((i: { id: string }) => i.id === item.id);
-  expect(itemFinal?.canceladoEm ?? 'removido').toBeTruthy();
+  expect(itemFinal?.canceladoEm, 'o item fica na comanda, marcado como cancelado').toBeTruthy();
   expect(final.total).toBe(5);
   expect((await tenant.stock())(tenant.catalog!.porcao.id)).toBe(20);
 });
@@ -131,10 +131,16 @@ test('KDS-S04 TV da cozinha e modo demonstração renderizam', async ({ ops, pag
   await expect(cappedGrid).toHaveAttribute('data-max-columns', '2');
   await expect(cappedGrid).toHaveAttribute('data-kitchen-columns', '2');
   await expect(cappedGrid.locator('article')).toHaveCount(4);
-  const cappedRows = await cappedGrid.locator('article').evaluateAll((elements) =>
-    new Set(elements.map((element) => Math.round(element.getBoundingClientRect().top))).size,
-  );
-  expect(cappedRows).toBe(2);
+  // Cada coluna empilha os seus cartões com a própria altura: conta-se coluna, não linha alinhada.
+  const cardsPorColuna = await cappedGrid.locator('article').evaluateAll((elements) => {
+    const porEsquerda = new Map<number, number>();
+    for (const element of elements) {
+      const left = Math.round(element.getBoundingClientRect().left);
+      porEsquerda.set(left, (porEsquerda.get(left) ?? 0) + 1);
+    }
+    return [...porEsquerda.entries()].sort(([a], [b]) => a - b).map(([, total]) => total);
+  });
+  expect(cardsPorColuna).toEqual([2, 2]);
 
   const browser = page.context().browser();
   if (!browser) throw new Error('Browser unavailable for touch tablet layout check');
@@ -185,7 +191,7 @@ test('KDS-S05 pedido novo aparece na cozinha sem recarregar', async ({ ops, page
 test('KDS-S06 cozinha avisa pedido pronto pelo WhatsApp', async ({ ops, page, evidence }) => {
   const tenant = await cozinhaPronta(ops, { kitchenItemsChargeAtLaunch: true, whatsappPedidoProntoEnabled: true, whatsappPedidoProntoNaCozinha: true });
   const telefone = uniquePhone();
-  const comanda = await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1)], { identificador: 'Zap Cozinha QA', clienteNome: 'Cliente Pronto QA', clienteTelefone: telefone });
+  const comanda = await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1)], { identificador: 'Zap Cozinha QA', clienteNome: 'Cliente Pronto Qa', clienteTelefone: telefone });
   const pedido = pedidoDaPorcao(comanda, tenant.catalog!.porcao.id);
   await tenant.advanceKitchen(tenant.owner, pedido.id, ['EM_PREPARO', 'PRONTO']);
   const cozinha = await tenant.staff('Cozinha', PERSONA_PERMISSIONS.cozinha);
@@ -201,7 +207,7 @@ test('KDS-S06 cozinha avisa pedido pronto pelo WhatsApp', async ({ ops, page, ev
   expect(opened).toHaveLength(1);
   expect(opened[0]!.startsWith(`https://wa.me/55${telefone}?text=`)).toBe(true);
   const texto = decodeURIComponent(opened[0]!.split('?text=')[1]!);
-  expect(texto).toMatch(/^Olá, Cliente Pronto QA! Seu pedido \(senha \d+\) está pronto para retirada/);
+  expect(texto).toMatch(/^Olá, Cliente Pronto Qa! Seu pedido \(senha \d+\) está pronto para retirada/);
 });
 
 test('KDS-X01 transição inválida é recusada com código @api', async ({ ops, evidence }) => {

@@ -82,7 +82,7 @@ test('DSH-S03 dashboard leva ao resumo do turno com os mesmos números', async (
   await evidence.screenshot('turno');
 });
 
-test('DSH-S04 dashboard legado no modelo canônico', async ({ ops, page, evidence }) => {
+test('DSH-S04 endereço antigo /dashboard abre o dashboard atual com os mesmos números', async ({ ops, page, evidence }) => {
   const { tenant } = await massaConhecida(ops);
   const operacional = await tenant.owner.expect(tenant.owner.get('/api/operacao/dashboard'), 200, 'dashboard operacional');
   const legado = await tenant.owner.get('/api/cervejaria/dashboard');
@@ -90,8 +90,9 @@ test('DSH-S04 dashboard legado no modelo canônico', async ({ ops, page, evidenc
   await page.goto('/dashboard', { waitUntil: 'networkidle' });
   const destino = new URL(page.url()).pathname;
   await evidence.screenshot('dashboard-legado');
-  test.info().annotations.push({ type: 'product-decision', description: `/dashboard abriu ${destino}; GET /api/cervejaria/dashboard respondeu ${legado.status} (receitaTotal ${legado.body?.resumo?.receitaTotal}). Recomendação: redirecionar /dashboard para /operacao/dashboard.` });
-  if (destino === '/dashboard' && legado.status === 200) expect(legado.body.resumo.receitaTotal).toBe(operacional.resumo.receitaTotal);
+  expect(destino, 'o endereço antigo leva ao dashboard atual').toBe('/operacao/dashboard');
+  expect(legado.status).toBe(200);
+  expect(legado.body.resumo.receitaTotal, 'os dois dashboards mostram a mesma receita').toBe(operacional.resumo.receitaTotal);
 });
 
 test('DSH-S05 ranking acessível por PDV e ocorrência, com regras e isolamento empresarial', async ({ ops, page, evidence }) => {
@@ -109,27 +110,27 @@ test('DSH-S05 ranking acessível por PDV e ocorrência, com regras e isolamento 
     pontoVendaId: tenant.pointId, trocoInicial: 0, cardapioId: catalog.cardapioId, ocorrenciaId: occurrence.id,
   }), 201, 'abrir caixa vinculado à ocorrência');
   const comanda = await tenant.openComanda(tenant.owner, [tenant.chopeItem(500, 2)], {
-    clienteNome: 'Cliente Ranking QA', clienteTelefone: uniquePhone(),
+    clienteNome: 'Cliente Ranking Qa', clienteTelefone: uniquePhone(),
   });
   const prisma = prismaClient();
   const commandDb = await prisma.comanda.findFirst({ where: { id: comanda.id, pontoVendaId: tenant.pointId }, select: { origem: true, tipo: true, status: true, ocorrenciaId: true, clienteId: true, cliente: { select: { nome: true } }, itens: { select: { volumeMl: true, quantidade: true, precoUnit: true, canceladoEm: true, cancelamentoPendenteEm: true, produto: { select: { tipo: true, formato: true } } } } } });
   expect(commandDb?.ocorrenciaId).toBe(occurrence.id);
   expect(commandDb?.clienteId).toBeTruthy();
-  expect(commandDb).toMatchObject({ origem: 'CAIXA', tipo: 'APELIDO', cliente: { nome: 'Cliente Ranking QA' }, itens: [expect.objectContaining({ volumeMl: 500, quantidade: 2, produto: { tipo: 'BEBIDA', formato: 'CHOPE' } })] });
+  expect(commandDb).toMatchObject({ origem: 'CAIXA', tipo: 'APELIDO', cliente: { nome: 'Cliente Ranking Qa' }, itens: [expect.objectContaining({ volumeMl: 500, quantidade: 2, produto: { tipo: 'BEBIDA', formato: 'CHOPE' } })] });
   const linked = await tenant.owner.expect(tenant.owner.get(`/api/operacao/caixa?pontoVendaId=${tenant.pointId}`), 200, 'caixa com ocorrência');
   expect(linked.sessao.ocorrenciaId).toBe(occurrence.id);
   const byDay = await tenant.owner.expect(tenant.owner.get(`/api/ranking/pdv/${tenant.pointId}?dia=${todayIso()}&ocorrenciaId=${occurrence.id}`), 200, 'ranking por ocorrência');
   test.info().annotations.push({ type: 'observed', description: `comanda=${JSON.stringify(commandDb)}; ranking=${JSON.stringify(byDay.ranking)}` });
-  expect(byDay.ranking).toEqual(expect.arrayContaining([expect.objectContaining({ nome: 'Cliente Ranking QA', totalMl: 1000, pedidos: 2 })]));
+  expect(byDay.ranking).toEqual(expect.arrayContaining([expect.objectContaining({ nome: 'Cliente Ranking Qa', totalMl: 1000, pedidos: 2 })]));
   const monthly = await tenant.owner.expect(tenant.owner.get(`/api/ranking/pdv/${tenant.pointId}/periodo?agendaId=${agenda.id}&mes=${todayIso().slice(0, 7)}`), 200, 'ranking mensal do PDV');
-  expect(monthly.entries).toEqual(expect.arrayContaining([expect.objectContaining({ nome: 'Cliente Ranking QA', totalMl: 1000 })]));
+  expect(monthly.entries).toEqual(expect.arrayContaining([expect.objectContaining({ nome: 'Cliente Ranking Qa', totalMl: 1000 })]));
   const general = await tenant.owner.expect(tenant.owner.get(`/api/ranking/pdv/${tenant.pointId}/periodo?agendaId=${agenda.id}`), 200, 'ranking geral do PDV');
-  expect(general.entries).toEqual(expect.arrayContaining([expect.objectContaining({ nome: 'Cliente Ranking QA', totalMl: 1000 })]));
+  expect(general.entries).toEqual(expect.arrayContaining([expect.objectContaining({ nome: 'Cliente Ranking Qa', totalMl: 1000 })]));
   await other.seedCatalog();
   await other.openCash();
-  const otherComanda = await other.openComanda(other.owner, [other.chopeItem(300)], { clienteNome: 'Cliente Outro Tenant QA', clienteTelefone: uniquePhone() });
+  const otherComanda = await other.openComanda(other.owner, [other.chopeItem(300)], { clienteNome: 'Cliente Outro Tenant Qa', clienteTelefone: uniquePhone() });
   const isolated = await tenant.owner.expect(tenant.owner.get(`/api/ranking/pdv/${tenant.pointId}?dia=${todayIso()}&ocorrenciaId=${occurrence.id}`), 200, 'ranking isolado');
-  expect(isolated.ranking.map((entry: { nome: string }) => entry.nome)).not.toContain('Cliente Outro Tenant QA');
+  expect(isolated.ranking.map((entry: { nome: string }) => entry.nome)).not.toContain('Cliente Outro Tenant Qa');
   const crossTenant = await tenant.owner.get(`/api/ranking/pdv/${other.pointId}?dia=${todayIso()}`);
   expect(crossTenant.status).toBe(404);
   const unauthorized = await tenant.staff('Ranking', []).then((user) => user.get(`/api/ranking/pdv/${tenant.pointId}?dia=${todayIso()}`));
@@ -139,13 +140,13 @@ test('DSH-S05 ranking acessível por PDV e ocorrência, com regras e isolamento 
   await page.goto(`/operacao/comandas?pontoVendaId=${tenant.pointId}`, { waitUntil: 'networkidle' });
   await expect(page.getByRole('link', { name: /Ranking de chope/ })).toBeVisible();
   await page.getByRole('link', { name: /Ranking de chope/ }).click();
-  await expect(page).toHaveURL(new RegExp(`/operacao/ranking\\?pontoVendaId=${tenant.pointId}.*ocorrenciaId=${occurrence.id}`));
+  await expect(page).toHaveURL(new RegExp(`/operacao/ranking/tv\\?.*pontoVendaId=${tenant.pointId}.*ocorrenciaId=${occurrence.id}`));
   await expect(page.getByRole('heading', { name: 'Ranking de chope' })).toBeVisible();
-  await expect(page.getByText('Cliente Ranking QA')).toBeVisible();
+  await expect(page.getByText('Cliente Ranking Qa')).toBeVisible();
   await page.getByRole('button', { name: 'Mensal' }).click();
-  await expect(page.getByText('Cliente Ranking QA')).toBeVisible();
+  await expect(page.getByText('Cliente Ranking Qa')).toBeVisible();
   await page.getByRole('button', { name: 'Geral' }).click();
-  await expect(page.getByText('Cliente Ranking QA')).toBeVisible();
+  await expect(page.getByText('Cliente Ranking Qa')).toBeVisible();
   await evidence.screenshot('ranking');
   const db = await prisma.comanda.findFirst({ where: { id: comanda.id, pontoVendaId: tenant.pointId }, select: { ocorrenciaId: true, sessaoCaixaRealizacaoId: true, origem: true } });
   expect(db).toMatchObject({ ocorrenciaId: occurrence.id, origem: 'CAIXA' });
@@ -198,8 +199,8 @@ test('DSH-S06 ocorrência ao abrir caixa e montagem de chope compacta com permis
 
   await loginPage(page, authorized.email, authorized.senha);
   await page.goto(`/operacao/comandas?pontoVendaId=${tenant.pointId}`, { waitUntil: 'networkidle' });
-  await expect(page.getByRole('button', { name: 'Montar chope nas Taps' })).toBeVisible();
-  await page.getByRole('button', { name: 'Montar chope nas Taps' }).click();
+  await expect(page.getByRole('button', { name: 'Montagem de chope nas Taps' })).toBeVisible();
+  await page.getByRole('button', { name: 'Montagem de chope nas Taps' }).click();
   await expect(page.getByRole('heading', { name: 'Taps do turno' })).toBeVisible();
   await expect(page.getByText('Tap 1')).toBeVisible();
   await evidence.screenshot('montagem-compacta');
@@ -207,7 +208,7 @@ test('DSH-S06 ocorrência ao abrir caixa e montagem de chope compacta com permis
   await tenant.owner.expect(tenant.owner.put(`/api/operacao/produtos/${catalog.chope.id}`, { ativo: false }), 200, 'desativar chope sintético');
   await loginPage(page, tenant.ownerEmail, tenant.ownerPassword);
   await page.goto(`/operacao/comandas?pontoVendaId=${tenant.pointId}`, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: 'Montar chope nas Taps' }).click();
+  await page.getByRole('button', { name: 'Montagem de chope nas Taps' }).click();
   await expect(page.getByText('Nenhum chope está disponível para montar neste PDV.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Abrir Catálogo' })).toHaveAttribute('href', '/operacao/catalogo');
 

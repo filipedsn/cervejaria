@@ -1,40 +1,27 @@
-import { expect, test, type Page, type Route } from '@playwright/test';
+import { entrarComo, expect, test, type Page, type Respostas } from './support/telas';
+import type { Route } from '@playwright/test';
 
-type Customer = { id: string; nome: string; telefone?: string | null; email?: string | null };
-const client = (id: string, nome: string): Customer => ({ id, nome, telefone: '11999990000', email: `${id}@qa.test` });
+type Customer = { id: string; nome: string };
+const client = (id: string, nome: string): Customer => ({ id, nome });
+let modelo: any;
+/** Página da lista no formato do servidor, com os clientes do teste. */
 const response = (items: Customer[], page = 1, pages = 1, total = items.length) => ({
-  items: items.map((item) => ({
-    ...item,
-    valorPendente: 0,
-    totalGasto: 0,
-    estatisticas: { totalComandasFechadas: 0, totalGasto: 0, totalMlChope: 0, ultimaVisitaEm: null },
-    podeExcluir: false,
-  })),
-  pagination: { page, limit: 20, total, pages },
+  ...modelo,
+  items: items.map((item) => ({ ...modelo.items[0], ...item, telefone: '11999990000', email: `${item.id}@qa.test` })),
+  pagination: { ...modelo.pagination, page, limit: 20, total, pages },
 });
 
-async function openCustomers(page: Page, handler: (route: Route) => Promise<void>) {
-  await page.route('**/api/**', (route) => route.abort());
-  await page.routeWebSocket('**/socket.io/**', (socket) => socket.close());
-  await page.route('**/api/auth/me', (route) => route.fulfill({ json: {
-    usuario: { id: 'qa-owner', nome: 'QA', email: 'owner@qa.test', papel: 'DONO', permissoesOperacao: [] },
-    cervejaria: { id: 'qa-tenant', nome: 'QA', slug: 'qa' },
-  } }));
-  await page.route('**/api/operacao/contexto', (route) => route.fulfill({ json: {
-    ativo: true, operationMode: 'EVENTO', operationalSettingsSource: 'CANONICAL_PDV', plannedOperationsEnabled: false, cashRegisterEnabled: false,
-    tapsEnabled: true, inventoryEnabled: false, kitchenEnabled: false, controlaEstoque: false,
-    temCozinha: false, usaCardapio: false, quantidadeMesas: 0, whatsappPedidoProntoEnabled: false,
-    whatsappPedidoProntoNaCozinha: false, kitchenItemsChargeAtLaunch: false,
-    allowCloseComandaWithPendingKitchenOrders: false, pontosVenda: [],
-  } }));
+async function openCustomers(page: Page, respostas: Respostas, handler: (route: Route) => Promise<void>) {
+  modelo = respostas.de('GET', '/api/clientes');
+  await entrarComo(page, respostas, 'DONO');
   await page.route('**/api/clientes?*', handler);
   await page.goto('/clientes');
   await expect(page.getByRole('heading', { name: 'Clientes' })).toBeVisible();
 }
 
-test('busca automaticamente nomes além da página inicial, mantém foco e restaura a lista ao limpar', async ({ page }) => {
+test('busca automaticamente nomes além da página inicial, mantém foco e restaura a lista ao limpar', async ({ page, respostas }) => {
   const requests: URL[] = [];
-  await openCustomers(page, async (route) => {
+  await openCustomers(page, respostas, async (route) => {
     const url = new URL(route.request().url());
     requests.push(url);
     const q = url.searchParams.get('q') ?? '';
@@ -55,8 +42,8 @@ test('busca automaticamente nomes além da página inicial, mantém foco e resta
   expect(requests.at(-1)?.searchParams.get('q')).toBe('');
 });
 
-test('digitação rápida deixa visível apenas o resultado do último termo', async ({ page }) => {
-  await openCustomers(page, async (route) => {
+test('digitação rápida deixa visível apenas o resultado do último termo', async ({ page, respostas }) => {
+  await openCustomers(page, respostas, async (route) => {
     const q = new URL(route.request().url()).searchParams.get('q') ?? '';
     if (q === 'Al') {
       await new Promise((resolve) => setTimeout(resolve, 450));
@@ -75,9 +62,9 @@ test('digitação rápida deixa visível apenas o resultado do último termo', a
   await expect(page.getByText('Resultado atual Alice')).toBeVisible();
 });
 
-test('reinicia em página um e mantém ordenação e paginação no filtro', async ({ page }) => {
+test('reinicia em página um e mantém ordenação e paginação no filtro', async ({ page, respostas }) => {
   const requests: URL[] = [];
-  await openCustomers(page, async (route) => {
+  await openCustomers(page, respostas, async (route) => {
     const url = new URL(route.request().url());
     requests.push(url);
     const requestedPage = Number(url.searchParams.get('page') ?? '1');
@@ -103,9 +90,9 @@ test('reinicia em página um e mantém ordenação e paginação no filtro', asy
   expect(requests.at(-1)?.searchParams.get('page')).toBe('2');
 });
 
-test('separa vazio, carregamento e erro de consulta', async ({ page }) => {
+test('separa vazio, carregamento e erro de consulta', async ({ page, respostas }) => {
   let fail = false;
-  await openCustomers(page, async (route) => {
+  await openCustomers(page, respostas, async (route) => {
     const q = new URL(route.request().url()).searchParams.get('q') ?? '';
     if (fail) {
       await route.fulfill({ status: 503, json: { error: 'Falha sintética da API' } });
@@ -126,9 +113,9 @@ test('separa vazio, carregamento e erro de consulta', async ({ page }) => {
 
 test.describe('layout responsivo de busca', () => {
   for (const viewport of [{ width: 768, height: 1024 }, { width: 390, height: 844 }]) {
-    test(`${viewport.width}px mantém campo utilizável e focado`, async ({ page }) => {
+    test(`${viewport.width}px mantém campo utilizável e focado`, async ({ page, respostas }) => {
       await page.setViewportSize(viewport);
-      await openCustomers(page, async (route) => {
+      await openCustomers(page, respostas, async (route) => {
         const q = new URL(route.request().url()).searchParams.get('q') ?? '';
         await route.fulfill({ json: response(q ? [client('mobile', 'Cliente responsivo')]: []) });
       });

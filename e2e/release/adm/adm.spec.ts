@@ -25,23 +25,29 @@ test('ADM-S02 empresa provisionada pelo Admin nasce canônica @api', async ({ op
   const owner = await ops.login(email, senha, 'dono-provisionado');
   const config = await owner.expect(owner.get('/api/cervejaria/configuracao-operacional'), 200, 'config');
   expect(config.configurationSource).toBe('CANONICAL_PDV');
-  expect(config.enablements?.cashMode ?? true).toBeTruthy();
+  expect(config.enablements).toMatchObject({ cashMode: true, plannedOperations: false });
 });
 
-test('ADM-S03 SMTP de teste @api', async ({ ops }) => {
+test('ADM-S03 teste de e-mail sem SMTP configurado explica o que falta @api', async ({ ops }) => {
   const admin = await ops.admin();
   const result = await admin.post('/api/admin/settings/smtp/test', { email: seed.admin.email });
-  expect([200, 400]).toContain(result.status);
-  test.info().annotations.push({ type: 'observed', description: `SMTP test HTTP ${result.status}: ${JSON.stringify(result.body).slice(0, 200)}` });
+  // O ambiente descartável não tem SMTP: a resposta precisa dizer isso, e nenhum e-mail sai.
+  expect(result.status).toBe(400);
+  expect(result.body.error).toBe('SMTP não configurado. Preencha host, usuário e senha.');
 });
 
-test('ADM-S04 backup listar e executar @api', async ({ ops }) => {
+// Não chamar `POST /settings/backups/run` daqui: runDatabaseBackup copia o banco do container fixo
+// `cervejaria-db` (não o banco descartável), grava em backend/data/backups e apaga cópias antigas.
+test('ADM-S04 lista de backups é só do administrador @api', async ({ ops }) => {
   const admin = await ops.admin();
   const lista = await admin.expect(admin.get('/api/admin/settings/backups'), 200, 'listar backups');
   expect(lista).toHaveProperty('files');
-  const run = await admin.post('/api/admin/settings/backups/run', {});
-  expect([200, 500]).toContain(run.status);
-  test.info().annotations.push({ type: 'observed', description: `Backup run HTTP ${run.status}` });
+  expect(Array.isArray(lista.files)).toBe(true);
+  expect(lista.backup).toMatchObject({ retentionDays: expect.any(Number) });
+  const tenant = await ops.tenant();
+  await tenant.owner.expect(tenant.owner.get('/api/admin/settings/backups'), 403, 'dono de empresa não lista backups');
+  const anonimo = await ops.anonymous();
+  await anonimo.expect(anonimo.get('/api/admin/settings/backups'), 401, 'sem sessão não lista backups');
 });
 
 test('ADM-S05 reextrair branding @api', async ({ ops }) => {

@@ -1,0 +1,80 @@
+/**
+ * Prova que os testes pegam quebras: estraga uma regra da tela por vez e confere se algum teste reprova.
+ * A troca acontece só na memória da montagem (frontend/vite.mutacao.config.ts); nenhum arquivo é alterado.
+ *
+ *   node scripts/qa/provar-rede.mjs --conferir     confere só se os trechos ainda existem
+ *   node scripts/qa/provar-rede.mjs                roda todas (cerca de 1 minuto cada)
+ *   node scripts/qa/provar-rede.mjs --so=fechar    roda as que têm o texto no nome
+ */
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+
+const DETALHE = 'pages/operacao/OperacaoComandaDetailPage.tsx';
+const CAIXA = 'components/operacao/PainelCaixaOperacao.tsx';
+const QUEBRAS = [
+  ['lancar-sem-permissao', DETALHE, '{aberta && podeOperarComanda && (', '{aberta && (', 'RBAC-S10'],
+  ['fechar-sem-permissao', DETALHE, 'disabled={!podeFecharComanda || !podeReceber ||', 'disabled={!podeReceber ||', 'RBAC-S12'],
+  ['retirar-item-sem-permissao', DETALHE, 'disabled={itemEmEdicao || !podeCancelarItem}', 'disabled={itemEmEdicao}', 'RBAC-S13'],
+  ['desconto-sem-permissao', DETALHE, "  const hasActionBar = aberta || !aberta;\n  const podeAplicarDesconto = canPermission('discount.apply') && podeDarDescontoOperacao;", '  const hasActionBar = aberta || !aberta;\n  const podeAplicarDesconto = true;', 'RBAC-S20'],
+  ['pendente-sem-telefone', DETALHE, 'deferDisabled={!clienteElegivelParaPendente || totalAPagar <= 0 || cobrarPendencias}', 'deferDisabled={false}', 'TPG-S06'],
+  ['pagamento-fecha-ao-tocar-fora', 'components/PaymentFormModal.tsx', 'closeOnBackdrop={false}', 'closeOnBackdrop', 'TPG-S04'],
+  ['janela-nao-fecha-com-esc', 'components/Modal.tsx', "'Escape'", "'F9'", 'TPG-S12'],
+  ['soma-errada-pagar-juntas', 'pages/operacao/OperacaoComandasPage.tsx', 'selectedComandas.reduce((sum, c) => sum + faltaPagarComanda(c), 0)', 'selectedComandas.reduce((sum, c) => sum + c.total, 0)', 'TCM-S06'],
+  ['comandas-param-de-atualizar', 'pages/operacao/OperacaoComandasPage.tsx', 'const pollMs = usePollInterval(30_000);', 'const pollMs = false as const;', 'TAT-S01'],
+  ['caixa-movimento-sem-permissao', CAIXA, "            {canPermission('cash.movement.write') && <>\n              {canPermission('cash.movement.write') && <button", '            {<>\n              {<button', 'TCX-S05'],
+  ['caixa-encerra-sem-motivo', CAIXA, 'if (motivoEncerramentoAdministrativo.trim().length < 8) {', 'if (motivoEncerramentoAdministrativo.trim().length < 0) {', 'TCX-S07'],
+  ['caixa-contagem-trocada', CAIXA, "contadoPix: parseCurrencyInput(contado.pix ?? '0')", "contadoPix: parseCurrencyInput(contado.debito ?? '0')", 'TCX-S03'],
+  ['cozinha-prepara-sem-permissao', 'pages/operacao/OperacaoCozinhaPage.tsx', 'onAvancar={podeAvancarPreparo ? (', 'onAvancar={true ? (', 'RBAC-S15'],
+  ['cozinha-apita-ao-abrir', 'hooks/useOperacaoCozinha.ts', '      pedidosConhecidos.current = idsAtuais;\n      alerta.ignorar([...idsAtuais]);\n      return;\n', '      pedidosConhecidos.current = new Set();\n', 'TCZ-S02'],
+  ['cozinha-aviso-de-menos', 'hooks/useCozinhaAlerta.ts', '      void playAlertaAgora();\n    },\n    [ativo],', '    },\n    [ativo],', 'TCZ-S02'],
+  ['som-do-bar-igual-ao-da-cozinha', 'hooks/useCozinhaAlerta.ts', "const STORAGE_KEY_COZINHA = 'quiver:cozinha-alerta';", "const STORAGE_KEY_COZINHA = 'quiver:bar-alerta';", 'TCZ-S02'],
+  ['caixa-suprimento-sem-permissao', CAIXA, "sm:grid-cols-4\">\n              {canPermission('cash.movement.write') && <button", 'sm:grid-cols-4">\n              {<button', 'TCX-S05'],
+  ['servir-so-em-comandas', 'components/Layout.tsx', '  useAtendimentoBalcao();\n', '', 'TEA-S03'],
+  ['montagem-sem-permissao', 'components/OperacaoMontagemChopeHeaderButton.tsx', " && canPermission('taps.operate')", '', 'TEA-S02'],
+  ['atrasada-conta-errado', 'pages/operacao/OperacaoContasPendentesPage.tsx', 'diasEmAbertoDesde(conta.createdAt) >= 3;', 'diasEmAbertoDesde(conta.createdAt) > 3;', 'TDV-S03'],
+  ['estoque-sem-urgencia', 'pages/operacao/OperacaoEstoquePage.tsx', 'return prioridade[a.statusEstoque] - prioridade[b.statusEstoque];', 'return prioridade[b.statusEstoque] - prioridade[a.statusEstoque];', 'TES-S01'],
+  ['agenda-perde-rascunho', 'components/operacao/AgendaOperacionalPanel.tsx', 'const blocker = useBlocker(dirty);', 'const blocker = useBlocker(false);', 'TAG-S02'],
+  ['whatsapp-sem-ddi', 'components/PdvPortalQrButton.tsx', "telefone.startsWith('55') ? telefone : '55' + telefone", 'telefone', 'TAJ-S06'],
+  ['mes-a-mes-no-periodo', 'pages/operacao/OperacaoDashboardPage.tsx', "      {modo === 'mes' && (\n", '      {true && (\n', 'TQD-S02'],
+  ['menu-sem-permissao', 'components/NavIcons.tsx', "(!('permissionOnly' in item && item.permissionOnly) || pode(item.permissionOnly)) &&", 'true &&', 'RBAC-S09'],
+  ['cobra-divida-sem-somar', DETALHE, 'Math.max(0, totalComDesconto - pagoParcial) + pendenciaNoFechamento', 'Math.max(0, totalComDesconto - pagoParcial)', 'TDR-S02'],
+  ['combo-incompleto', 'components/operacao/AdicionarItensOperacaoModal.tsx', 'const comboCompleto = Boolean(composicao && escolhasCompletas(composicao.grupos, escolhasCombo));', 'const comboCompleto = Boolean(composicao);', 'TDR-S03'],
+  ['some-resolver-solicitacao', DETALHE, '{aberta && comanda.solicitacaoPagamentoEm && <div', '{false && comanda.solicitacaoPagamentoEm && <div', 'TDR-S01'],
+  ['atualiza-no-meio-da-venda', 'hooks/useTrabalhoEmAndamento.ts', 'if (!ativo) return;', 'if (ativo || !ativo) return;', 'TDR-S13'],
+  ['janela-sem-marca-de-janela', 'components/Modal.tsx', '        aria-modal\n', '', 'TDR-S13'],
+  ['resumo-conta-cancelado', 'lib/operacao.ts', '      if (item.cancelamentoPendenteEm || item.canceladoEm) continue;\n      if (!itemCobradoAoLancar', '      if (!itemCobradoAoLancar', 'TDR-S14'],
+  ['servir-fora-do-topo', 'lib/operacao.ts', 'if (pendenteA !== pendenteB) return pendenteB - pendenteA;', '', 'TDR-S15'],
+  ['mesa-acima-do-limite-some', 'lib/operacao.ts', 'return [...mesasConfiguradas, ...mesasOcupadasForaDoLimite];', 'return mesasConfiguradas;', 'TDR-S15'],
+  ['abas-fora-da-ordem', 'components/operacao/AdicionarItensOperacaoModal.tsx', 'return aIndex - bIndex || a.label', 'return a.label', 'TDR-S17'],
+  ['busca-ignora-telefone', 'lib/contas-pendentes-busca.ts', "    conta.cliente.telefone ?? '',\n", '', 'TDV-S01'],
+  ['convite-aparece-sempre', 'lib/pwa-display.ts', "const DISMISS_KEY = 'quiver-tap-pwa-safari-hint';", "const DISMISS_KEY = 'x' + Math.random();", 'TEA-S04'],
+];
+
+const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));
+const filtro = arg('so=')?.slice(5);
+const lista = QUEBRAS.filter(([nome]) => !filtro || nome.includes(filtro));
+
+const invalidas = lista.filter(([, arquivo, de]) => readFileSync(`frontend/src/${arquivo}`, 'utf8').replace(/\r\n/g, '\n').split(de).length !== 2);
+if (invalidas.length) {
+  console.error('Trecho não encontrado (ou repetido):', invalidas.map(([nome]) => nome).join(', '));
+  process.exit(2);
+}
+console.log(`${lista.length} quebras com trecho válido.`);
+if (arg('conferir')) process.exit(0);
+
+const resultados = [];
+for (const [nome, arquivo, de, para, teste] of lista) {
+  const rodada = spawnSync(`npm run qa:release-e2e -- --project=desktop --grep "${teste}"`, {
+    shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, QA_MUTACAO: JSON.stringify({ arquivo, de, para }) },
+  });
+  const saida = `${rodada.stdout}\n${rodada.stderr}`;
+  const reprovou = /^\s*\d+ failed/m.test(saida);
+  const passou = /^\s*\d+ passed/m.test(saida);
+  const motivo = saida.match(/^\s*Error: .*$/m)?.[0].trim() ?? '';
+  const situacao = reprovou ? 'PEGA' : passou ? 'ESCAPOU' : 'NÃO RODOU';
+  resultados.push({ nome, teste, situacao });
+  console.log(`${situacao.padEnd(10)} ${nome} (${teste}) ${motivo.slice(0, 140)}`);
+}
+const ruins = resultados.filter((item) => item.situacao !== 'PEGA');
+console.log(`${resultados.length - ruins.length} de ${resultados.length} quebras pegas pelos testes.`);
+process.exit(ruins.length ? 1 : 0);

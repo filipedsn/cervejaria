@@ -1,3 +1,4 @@
+import { prismaClient } from '../support/fixtures';
 import { expect, loginPage, logoutPage, test } from '../support/ops';
 
 test('PWA-S01 manifest publicado contém nome e ícones @api', async ({ ops }) => {
@@ -43,22 +44,38 @@ test('PWA-S03 logout e troca de usuário com sessão limpa', async ({ ops, page,
   await evidence.screenshot('sessao-limpa');
 });
 
-test('PWA-S04 inscrição de push responde @api', async ({ ops }) => {
+test('PWA-S04 inscrição de push é gravada e removida @api', async ({ ops }) => {
   const tenant = await ops.tenant();
   const vapid = await tenant.owner.expect(tenant.owner.get('/api/push/vapid-public-key'), 200, 'vapid');
-  expect(vapid).toHaveProperty('enabled');
-  if (vapid.enabled) {
-    await tenant.owner.expect(tenant.owner.post('/api/push/subscribe', {
-      endpoint: 'https://example.invalid/push',
-      keys: { p256dh: 'BQA', auth: 'auth' },
-    }), 200, 'subscribe').catch(async (err) => {
-      test.info().annotations.push({ type: 'observed', description: `Subscribe retornou erro esperado com chaves fake: ${String(err)}` });
-    });
-  } else {
-    test.info().annotations.push({ type: 'observed', description: 'Push desabilitado neste ambiente (vapid.enabled=false).' });
-  }
+  // Sem chave configurada o servidor responde desligado, e a tela não oferece o aviso.
+  expect(vapid).toEqual({ enabled: false, publicKey: null });
+  const me = await tenant.owner.expect(tenant.owner.get('/api/auth/me'), 200, 'me');
+  const endpoint = `https://example.invalid/push/${me.usuario.id}`;
+  const gravadas = () => prismaClient().pushSubscription.count({ where: { usuarioId: me.usuario.id, endpoint } });
+  const assinatura = { endpoint, keys: { p256dh: 'BQA', auth: 'auth' } };
+  await tenant.owner.expect(tenant.owner.post('/api/push/subscribe', assinatura), 200, 'inscrever');
+  await tenant.owner.expect(tenant.owner.post('/api/push/subscribe', assinatura), 200, 'inscrever de novo não duplica');
+  expect(await gravadas()).toBe(1);
+  await tenant.owner.expect(tenant.owner.delete('/api/push/subscribe', { endpoint }), 200, 'remover');
+  expect(await gravadas()).toBe(0);
 });
 
-test.fixme('PWA-S05 aviso de nova versão', async () => {
-  test.info().annotations.push({ type: 'product-gap', description: 'Não há aviso de nova versão; o service worker recarrega silenciosamente em controllerchange.' });
+test.describe('com o service worker ligado', () => {
+test.use({ serviceWorkers: 'allow' });
+// Hoje só o endereço inicial (o do atalho) abre sem rede; recarregar uma tela interna cai no erro do navegador.
+test('PWA-S06 sem internet o app abre pelo atalho com o que está guardado no aparelho', async ({ page, context, evidence }) => {
+  evidence.allowConsole(/Failed to load resource|ERR_INTERNET_DISCONNECTED/);
+  await page.goto('/login');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect.poll(async () => {
+    await page.reload({ waitUntil: 'domcontentloaded' }).catch(() => undefined);
+    return page.evaluate(() => Boolean(navigator.serviceWorker.controller)).catch(() => false);
+  }, { timeout: 30_000 }).toBe(true);
+  await context.setOffline(true);
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#email')).toBeVisible({ timeout: 15_000 });
+  await page.locator('#email').fill('offline@example.invalid');
+  await expect(page.locator('#email')).toHaveValue('offline@example.invalid');
+  await context.setOffline(false);
+});
 });

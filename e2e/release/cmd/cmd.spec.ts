@@ -55,9 +55,10 @@ test('CMD-S01 abre comanda de mesa com cliente, chope por volume e porção com 
   const comanda = await tenant.openComanda(salao, [
     tenant.chopeItem(300), tenant.chopeItem(500), tenant.chopeItem(700),
     tenant.porcaoItem(1, { observacao: 'Sem cebola', opcionais: [{ opcionalId: tenant.catalog!.opcional.id, quantidade: 1 }] }),
-  ], { tipo: 'MESA', identificador: '7', clienteNome: 'Cliente Mesa QA', clienteTelefone: telefone });
+  ], { tipo: 'MESA', identificador: '7', clienteNome: 'cliente  mesa QA', clienteTelefone: telefone });
   expect(comanda).toMatchObject({ tipo: 'MESA', identificador: '7', status: 'ABERTA', subtotal: 89, total: 89 });
-  expect(comanda.cliente).toMatchObject({ nome: 'Cliente Mesa QA' });
+  // Regra atual: nome de pessoa é gravado com a inicial maiúscula e sem espaço sobrando.
+  expect(comanda.cliente).toMatchObject({ nome: 'Cliente Mesa Qa' });
   const porcao = itemDe(comanda, tenant.catalog!.porcao.id);
   expect(porcao).toMatchObject({ observacao: 'Sem cebola', opcionais: [{ nome: 'Bacon QA', precoAdicional: 5, quantidade: 1 }] });
   expect(itens(comanda).filter((item) => item.produtoId === tenant.catalog!.chope.id).map((item) => item.precoUnit).sort((a, b) => a - b)).toEqual([12, 18, 24]);
@@ -289,7 +290,11 @@ test('CMD-S11 dois navegadores veem a comanda atualizar em tempo real', async ({
     await segunda.context().setOffline(false);
     await segunda.reload({ waitUntil: 'networkidle' });
     await expect(segunda.getByText('Cancelamento de reconexão QA')).toBeVisible({ timeout: 10_000 });
-    expect((await tenant.comanda(tenant.owner, comanda.id)).pedidos[0].status).toBe('ENTREGUE');
+    // Balcão e cozinha viram pedidos separados: a regra vale para o pedido da porção, não para o primeiro da lista.
+    const final = await tenant.comanda(tenant.owner, comanda.id);
+    const pedidoDaPorcao = final.pedidos.find((p: { itens: Item[] }) => p.itens.some((item) => item.id === porcao.id));
+    expect(pedidoDaPorcao.status).toBe('ENTREGUE');
+    expect(final.total).toBe(13);
     await evidence.screenshot('tempo-real');
   } finally {
     await outro.close();
@@ -429,18 +434,26 @@ test('CMD-X08 fechar com cozinha pendente é bloqueado e passa com as duas flags
   await tenant.owner.expect(tenant.pay(tenant.owner, comanda.id, [{ forma: 'PIX', valor: 30 }]), 200, 'com as duas flags');
 });
 
-test('CMD-X09 cancelar item entregue em comanda com pagamento é recusado @api', async ({ ops, evidence }) => {
+test('CMD-X09 item já pago com a comanda aberta não pode ser cancelado; o que falta pagar pode @api', async ({ ops, evidence }) => {
   const tenant = await vendaPronta(ops);
   const aberta = await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1), tenant.item('agua')]);
   const entregue = await entregarPorcao(tenant, aberta.id);
-  await prismaClient().pagamento.create({ data: { comandaId: aberta.id, forma: 'PIX', valor: 5 } });
-  await evidence.checkpoint();
   const porcao = itemDe(entregue, tenant.catalog!.porcao.id);
-  const body = await tenant.owner.expect(tenant.owner.delete(`/api/operacao/comandas/${aberta.id}/itens/${porcao.id}`, {
+  const agua = itemDe(entregue, tenant.catalog!.agua.id);
+  // TAP-232: pagamento feito pela rota real, escolhendo os itens.
+  const parcial = await tenant.owner.expect(tenant.owner.post(`/api/operacao/comandas/${aberta.id}/pagar-itens`, {
+    itens: [{ itemId: porcao.id, quantidade: 1 }], pagamentos: [{ forma: 'PIX', valor: 30 }], idempotencyKey: randomUUID(),
+  }), 200, 'pagar só a porção');
+  expect(parcial).toMatchObject({ status: 'ABERTA', total: 35, falta: 5 });
+  await evidence.checkpoint();
+  const cancelar = (itemId: string) => tenant.owner.delete(`/api/operacao/comandas/${aberta.id}/itens/${itemId}`, {
     quantidade: 1, quantidadeEsperada: 1, motivo: 'Cliente devolveu', tratamentoEstoque: 'ERRO_LANCAMENTO', idempotencyKey: randomUUID(),
-  }), 409, 'cancelar com pagamento');
-  expect(body.error).toBe('Esta comanda possui pagamentos. Use o fluxo próprio de correção ou estorno.');
+  });
+  const body = await tenant.owner.expect(cancelar(porcao.id), 409, 'cancelar item pago');
+  expect(body.error).toBe('Porção QA já foi pago e não pode ser cancelado nem alterado');
   await evidence.assertNoDbChange();
+  await tenant.owner.expect(cancelar(agua.id), 200, 'cancelar o item que não foi pago');
+  expect(await tenant.comanda(tenant.owner, aberta.id)).toMatchObject({ status: 'ABERTA', total: 30, falta: 0 });
 });
 
 test('CMD-X16 cancelamento entregue recusa comanda fechada e acesso de outro tenant @api', async ({ ops, evidence }) => {

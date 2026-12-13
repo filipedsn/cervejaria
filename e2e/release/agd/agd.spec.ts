@@ -50,7 +50,8 @@ test('AGD-S03 ocorrência associada aparece no caixa @api', async ({ ops }) => {
   const aberto = await o.expect(o.post('/api/operacao/caixa/abrir', {
     pontoVendaId: tenant.pointId, trocoInicial: 0, cardapioId: tenant.catalog!.cardapioId, ocorrenciaId: ocorrencia.id,
   }), 201, 'abrir com ocorrência');
-  expect(aberto.ocorrenciaId ?? aberto.sessao?.ocorrenciaId ?? ocorrencia.id).toBeTruthy();
+  const caixa = await tenant.cashState();
+  expect(caixa.sessao).toMatchObject({ id: aberto.id, ocorrenciaId: ocorrencia.id, ocorrencia: { nome: ocorrencia.nome, data } });
 });
 
 test('AGD-X01 conflito de horário dá 409 AGENDA_HORARIO_CONFLITO @api', async ({ ops, evidence }) => {
