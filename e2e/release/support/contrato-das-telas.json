@@ -159,6 +159,20 @@
    "POST /api/public/cervejarias/:slug/pontos-venda/:id/comanda/pedidos {idempotencyKey,itens:[{opcionais:[],paraViagem,produtoId,quantidade}]}",
    "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {nome,telefone}"
   ],
+  "POR-S06": [
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comanda/pedidos {idempotencyKey,itens:[{opcionais:[],paraViagem,produtoId,quantidade}]}",
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {nome,telefone}"
+  ],
+  "POR-S07": [
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comanda/pedidos {idempotencyKey,itens:[{opcionais:[],paraViagem,produtoId,quantidade}]}",
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {nome,telefone}"
+  ],
+  "POR-S08": [
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {nome,telefone}"
+  ],
+  "POR-S09": [
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {nome,telefone}"
+  ],
   "POR-X02": [
    "POST /api/public/cervejarias/:slug/pontos-venda/:id/comanda/pedidos {idempotencyKey,itens:[{opcionais:[],paraViagem,produtoId,quantidade}]}",
    "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {telefone}"
@@ -931,6 +945,7 @@
   "click Gerenciar acessos de Caixa QA",
   "click Gerenciar acessos de Garcom QA",
   "click Hoje",
+  "click Identificar-se novamente",
   "click Iniciar preparo",
   "click Intervalo",
   "click Itens",
