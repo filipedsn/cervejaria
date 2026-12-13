@@ -306,8 +306,8 @@ type OperacaoNavContext = {
 
 /** Abas do operacao na barra inferior — mesmo padrao mobile da cervejaria. */
 export const CAIXA_NAV_ITEMS: NavItem[] = [
-  { path: '/operacao/comandas', label: 'Comandas', shortLabel: 'Comandas', Icon: IconClipboard },
-  { path: '/clientes', label: 'Clientes', shortLabel: 'Clientes', Icon: IconUsers },
+  { path: '/operacao/comandas', label: 'Comandas', shortLabel: 'Comandas', Icon: IconClipboard, permissionOnly: 'command.read' as const },
+  { path: '/clientes', label: 'Clientes', shortLabel: 'Clientes', Icon: IconUsers, permissionOnly: 'clients.manage' as const },
   {
     path: '/operacao/cozinha',
     label: 'Cozinha',
@@ -357,18 +357,24 @@ export const CAIXA_NAV_ITEMS: NavItem[] = [
   },
 ];
 
+/** O caixa fica dentro de Comandas; a aba própria é só para quem opera o caixa e não vê comandas. */
+const CAIXA_SEM_COMANDAS_NAV_ITEM: NavItem = { path: '/operacao/caixa', label: 'Caixa', shortLabel: 'Caixa', Icon: IconCashRegister };
+
 type OperacaoNavFilterContext = OperacaoNavContext & { isDono: boolean; permissoesOperacao?: string[]; operationMode?: 'CAIXA' | 'EVENTO' | null };
 
 export function getOperacaoNavItems(contexto: OperacaoNavFilterContext) {
-  return CAIXA_NAV_ITEMS.filter(
+  const pode = (permissao: string) => contexto.isDono || contexto.permissoesOperacao?.includes(permissao) === true;
+  const soCaixa = !pode('command.read') && (pode('cash.open') || pode('cash.values.read'));
+  const items = CAIXA_NAV_ITEMS.filter(
     (item) =>
       (!('donoOnly' in item && item.donoOnly) || contexto.isDono) &&
-      (!('permissionOnly' in item && item.permissionOnly) || contexto.isDono || contexto.permissoesOperacao?.includes(item.permissionOnly) === true) &&
+      (!('permissionOnly' in item && item.permissionOnly) || pode(item.permissionOnly)) &&
       (!('somenteCozinha' in item && item.somenteCozinha) || contexto.temCozinha) &&
       (!('somenteBar' in item && item.somenteBar) || contexto.temBar === true) &&
       (!('somenteEstoque' in item && item.somenteEstoque) || contexto.controlaEstoque) &&
       (!('somenteAgenda' in item && item.somenteAgenda) || contexto.temAgenda !== false),
   );
+  return soCaixa ? [CAIXA_SEM_COMANDAS_NAV_ITEM, ...items] : items;
 }
 
 export function getComplementaryNavItems(contexto: OperacaoNavContext & { isDono: boolean; permissoesOperacao?: string[] }) {

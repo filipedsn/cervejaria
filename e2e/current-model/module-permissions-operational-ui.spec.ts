@@ -129,3 +129,29 @@ test('catalog.manage habilita edição de produto pela tela de manutenção', as
   await expect.poll(() => catalogWrites).toHaveLength(1);
   expect(catalogWrites[0]).toMatchObject({ categoria: 'Outros', precoUnit: 15 });
 });
+
+test('menu só mostra Comandas e Clientes para quem tem a permissão', async ({ page }) => {
+  const abas = page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link');
+
+  await mockOperationalProfile(page, ['kitchen.read']);
+  await page.goto('/operacao/cozinha');
+  await expect(abas).toHaveText(['Cozinha']);
+
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
+  await mockOperationalProfile(page, ['command.read', 'clients.manage']);
+  await page.goto('/operacao/comandas');
+  await expect(abas).toHaveText(['Comandas', 'Clientes']);
+});
+
+test('quem só opera o caixa volta de Clientes pela aba Caixa', async ({ page }) => {
+  const abas = page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link');
+  await mockOperationalProfile(page, ['cash.open', 'clients.manage']);
+  await page.route('**/api/operacao/caixa?*', (route) => route.fulfill({ json: { sessao: null, diaOperacional: '2026-10-07', comandasAbertas: 0 } }));
+  await page.route('**/api/clientes?*', (route) => route.fulfill({ json: { items: [], pagination: { page: 1, limit: 20, total: 0, pages: 1 } } }));
+  await page.goto('/operacao/caixa');
+  await expect(abas).toHaveText(['Caixa', 'Clientes']);
+  await abas.filter({ hasText: 'Clientes' }).click();
+  await expect(page).toHaveURL(/\/clientes$/);
+  await abas.filter({ hasText: 'Caixa' }).click();
+  await expect(page).toHaveURL(/\/operacao\/caixa$/);
+});
