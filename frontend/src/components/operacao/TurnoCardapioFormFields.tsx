@@ -72,7 +72,7 @@ export function TurnoCardapioFormFields({
             key={modo}
             type="button"
             className={`min-h-12 rounded-xl border px-2.5 text-xs font-semibold leading-tight transition sm:min-h-[4.25rem] sm:text-sm ${
-              form.cardapioModo === modo ? 'border-brand-400 bg-brand-600 text-on-brand shadow-lg shadow-brand-600/20 ring-1 ring-brand-300/30' : 'border-line bg-surface text-ink-muted hover:border-brand-500/40 hover:text-ink'
+              form.cardapioModo === modo ? 'opcao-escolhida' : 'border-line bg-surface text-ink-muted hover:border-brand-500/40 hover:text-ink'
             }`}
             onClick={() => {
               setForm({ ...form, cardapioModo: modo });

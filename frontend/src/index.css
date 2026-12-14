@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./paleta.css";
+@import "./pecas.css";
 /* "dark:" segue o tema escolhido no app, não o do celular. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 

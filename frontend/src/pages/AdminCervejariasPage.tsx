@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, type FormEvent } from 'react';
+import { avisar, confirmar } from '../lib/confirmar';
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, formatCurrency, assetUrl } from '../lib/api';
 import {
@@ -371,22 +372,22 @@ export function AdminCervejariasPage() {
     onMutate: ({ id }) => setTogglingId(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['admin-cervejarias'] }),
     onError: (err) => {
-      alert(err instanceof ApiError ? err.message : 'Não foi possível alterar o status da empresa');
+      void avisar('Não foi possível alterar o status da empresa', err instanceof ApiError ? err.message : undefined);
       queryClient.invalidateQueries({ queryKey: ['admin-cervejarias'] });
     },
     onSettled: () => setTogglingId(null),
   });
 
-  const handleToggle = (c: CervejariaAdmin) => {
+  const handleToggle = async (c: CervejariaAdmin) => {
     if (c.ativo && c.caixasAbertos.length > 0) {
       const locais = c.caixasAbertos.map((caixa) => caixa.local).join(', ');
-      alert(`"${c.nome}" está com caixa aberto (${locais}). Feche o caixa antes de desativar a empresa.`);
+      void avisar(`"${c.nome}" está com caixa aberto (${locais}).`, 'Feche o caixa antes de desativar a empresa.');
       return;
     }
-    const msg = c.ativo
-      ? `Desativar "${c.nome}"? Dono e atendentes serão desconectados e não poderão fazer login nem abrir caixa. Nenhum dado será apagado.`
-      : `Reativar "${c.nome}"? Usuários vinculados poderão fazer login novamente.`;
-    if (confirm(msg)) {
+    const ok = await confirmar(c.ativo
+      ? { titulo: `Desativar "${c.nome}"?`, mensagem: 'Dono e atendentes serão desconectados e não poderão fazer login nem abrir caixa. Nenhum dado será apagado.', acao: 'Desativar', voltar: 'Voltar', tipo: 'perigo' }
+      : { titulo: `Reativar "${c.nome}"?`, mensagem: 'Usuários vinculados poderão fazer login novamente.', acao: 'Reativar', voltar: 'Voltar', tipo: 'info' });
+    if (ok) {
       toggleMutation.mutate({ id: c.id, ativo: !c.ativo });
     }
   };

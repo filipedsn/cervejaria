@@ -458,3 +458,29 @@ test('TPG-S15 resposta perdida ao deixar pendente: pagar em seguida não finge q
   await expect(page.getByText('Esta comanda já foi fechada').first()).toBeVisible();
   expect((await tenant.comanda(tenant.owner, id)).contaPendente).toMatchObject({ saldo: 8 });
 });
+
+test('TPG-S16 toque duplo em "Revisar pagamento" não paga sem conferir', async ({ ops, page }) => {
+  let id = '';
+  await donoNaOperacao(ops, page, { antes: async (t) => { id = (await t.openComanda(t.owner, [t.item('lata')], { identificador: 'Nina' })).id; } });
+  const envios = escritas(page, '/pagamentos');
+  await page.goto(`/operacao/comandas/${id}`);
+  await page.getByRole('button', { name: /^Fechar Comanda/ }).click();
+  const revisar = page.getByRole('button', { name: /^Revisar pagamento/ });
+  const pagar = janela(page, 'Confirmar pagamento?').getByRole('button', { name: /^Efetuar pagamento/ });
+  await revisar.click();
+  await page.waitForTimeout(600);
+  const area = (await pagar.boundingBox())!;
+  await page.getByRole('dialog').getByRole('button', { name: 'Voltar' }).click();
+  // O que o dedo encontra no lugar de "Efetuar pagamento" logo depois da janela mudar, e depois da espera.
+  const encontrado = await revisar.evaluate(async (botao, { x, y }) => {
+    const noPonto = () => document.elementFromPoint(x, y)?.closest('button')?.textContent?.trim() ?? '';
+    (botao as HTMLButtonElement).click();
+    await new Promise((pronto) => requestAnimationFrame(() => requestAnimationFrame(pronto)));
+    const logo = noPonto();
+    await new Promise((pronto) => setTimeout(pronto, 600));
+    return { logo, depois: noPonto() };
+  }, { x: area.x + area.width / 2, y: area.y + area.height / 2 });
+  expect(encontrado.logo, 'o segundo toque não acerta o botão').toBe('');
+  expect(encontrado.depois, 'passada a espera, o botão funciona').toContain('Efetuar pagamento');
+  expect(envios).toHaveLength(0);
+});

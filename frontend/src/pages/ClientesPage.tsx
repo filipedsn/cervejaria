@@ -269,6 +269,7 @@ export function ClientesPage() {
         open={!!deleteError}
         onClose={() => setDeleteError('')}
         title="Não foi possível excluir"
+        aviso="atencao"
         footer={
           <button
             type="button"

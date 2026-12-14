@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
+import { avisar } from '../lib/confirmar';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bar,
@@ -115,7 +116,7 @@ export function ResumoExecutivoPage() {
         `resumo-${data.evento.nome.replace(/\s+/g, '-').slice(0, 40)}.csv`,
       );
     } catch {
-      alert('Erro ao exportar CSV');
+      void avisar('Erro ao exportar CSV');
     }
   };
 

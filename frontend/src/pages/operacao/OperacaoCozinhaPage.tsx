@@ -138,10 +138,10 @@ export function OperacaoCozinhaPage({ estacao = 'cozinha' }: { estacao?: Estacao
         </p>
       )}
 
-      {erroStatus && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-danger/40 bg-surface px-4 py-3 text-sm font-semibold text-danger shadow-xl">Falha no pedido {erroStatus.numero}: {erroStatus.mensagem}</div>}
-      {erroPedidoCancelamento && pedidoParaCancelar?.id !== erroPedidoCancelamento.pedidoId && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-danger/40 bg-surface px-4 py-3 text-sm font-semibold text-danger shadow-xl">Falha ao cancelar o pedido {pedidoComErro?.numero ?? ''}: {erroPedidoCancelamento.mensagem}</div>}
-      {erroItemCancelamento && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-danger/40 bg-surface px-4 py-3 text-sm font-semibold text-danger shadow-xl">Falha ao confirmar cancelamento de {itemComErro?.nome ?? 'item'}: {erroItemCancelamento.mensagem}</div>}
-      {avisoSincronizacao && <div role="status" aria-live="polite" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-success/40 bg-surface px-4 py-3 text-sm font-semibold text-success shadow-xl">{avisoSincronizacao}</div>}
+      {erroStatus && <div role="alert" aria-live="assertive" className="aviso-rapido aviso-rapido-erro">Falha no pedido {erroStatus.numero}: {erroStatus.mensagem}</div>}
+      {erroPedidoCancelamento && pedidoParaCancelar?.id !== erroPedidoCancelamento.pedidoId && <div role="alert" aria-live="assertive" className="aviso-rapido aviso-rapido-erro">Falha ao cancelar o pedido {pedidoComErro?.numero ?? ''}: {erroPedidoCancelamento.mensagem}</div>}
+      {erroItemCancelamento && <div role="alert" aria-live="assertive" className="aviso-rapido aviso-rapido-erro">Falha ao confirmar cancelamento de {itemComErro?.nome ?? 'item'}: {erroItemCancelamento.mensagem}</div>}
+      {avisoSincronizacao && <div role="status" aria-live="polite" className="aviso-rapido">{avisoSincronizacao}</div>}
       {!podeAvancarPreparo && <p className="rounded-lg border border-line bg-surface-lighter px-3 py-2 text-sm text-ink-muted">Você pode consultar a fila, mas precisa da permissão “Avançar preparo e entrega” para alterar pedidos.</p>}
 
       {lista.length === 0 && (

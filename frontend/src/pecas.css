@@ -1,0 +1,289 @@
+/*
+ * Peças do app: botões, campos, janelas e avisos (forma e tamanho; as cores ficam em paleta.css).
+ * Mesmo alcance da paleta: TV, portal do cliente e login não mudam.
+ */
+
+@keyframes aviso-surge {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+:root:not(:has(.qt-tv, .portal-shell, .login-shell)) {
+  --cor-aviso: #0b1726;
+  --cor-aviso-texto: #eef3f8;
+
+  /* ---------- Botões ---------- */
+  & :is(.touch-btn-primary, .touch-btn-soft, .touch-btn-orange, .touch-btn-secondary, .touch-btn-danger) {
+    border-radius: 0.875rem;
+  }
+
+  /* O botão que decide a tela ou a janela é maior. */
+  & .janela .w-full:is(.touch-btn-primary, .touch-btn-soft, .touch-btn-orange, .touch-btn-secondary, .touch-btn-danger),
+  & .mobile-action-bar .w-full:is(.touch-btn-primary, .touch-btn-soft, .touch-btn-orange, .touch-btn-secondary, .touch-btn-danger) {
+    min-height: 3.375rem;
+    border-radius: 1rem;
+  }
+
+  /* Desligado é cinza e legível, não uma versão apagada do botão. */
+  & :is(.touch-btn-primary, .touch-btn-soft, .touch-btn-orange, .touch-btn-danger):disabled {
+    background: var(--color-surface-lighter);
+    color: var(--color-ink-faint);
+    opacity: 1;
+  }
+
+  & .touch-btn-secondary:disabled {
+    color: var(--color-ink-faint);
+    opacity: 1;
+  }
+
+  /* Na janela, "Voltar" é só texto: não disputa atenção com a ação. */
+  & .janela .touch-btn-orange:not(:disabled) {
+    background: transparent;
+    color: var(--color-brand-600);
+  }
+
+  & .janela .touch-btn-orange:hover:not(:disabled),
+  & .janela .touch-btn-orange:active:not(:disabled) {
+    background: var(--color-brand-50);
+  }
+
+  & .janela .touch-btn-danger:not(:disabled) {
+    background: var(--color-danger);
+    color: var(--color-surface);
+  }
+
+  & .janela .touch-btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-danger) 88%, var(--color-ink));
+  }
+
+  & :is(.icon-btn, .icon-btn-ghost, .icon-btn-danger) {
+    border-radius: 0.875rem;
+  }
+
+  /* ---------- Opções ---------- */
+  & :is(.segmented-control, .chip-picker) {
+    border-radius: 0.875rem;
+  }
+
+  & :is(.segmented-control-btn, .chip-picker-btn) {
+    border-radius: 0.625rem;
+  }
+
+  /* Opção escolhida: fundo suave e borda azul. Aba aberta: "levantada" sobre o trilho. */
+  & :is(.segmented-control-btn-active, .opcao-escolhida) {
+    background: var(--color-brand-50);
+    border: 1px solid var(--color-brand-600);
+    color: var(--color-brand-700);
+  }
+
+  & :is(.segmented-control > .segmented-control-btn-active, .aba-aberta) {
+    background: var(--color-surface);
+    border-color: transparent;
+    color: var(--color-ink);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  }
+
+  /* ---------- Campos ---------- */
+  & .input {
+    min-height: 3.125rem;
+    border-radius: 0.875rem;
+  }
+
+  /* Borda de 2px sem empurrar o conteúdo. */
+  & .input:focus {
+    border-color: var(--color-brand-600);
+    box-shadow: inset 0 0 0 1px var(--color-brand-600);
+  }
+
+  & .input[aria-invalid="true"] {
+    border-color: var(--color-danger);
+    box-shadow: inset 0 0 0 1px var(--color-danger);
+  }
+
+  & .label {
+    font-weight: 600;
+  }
+
+  & input:is([type="checkbox"], [type="radio"]) {
+    accent-color: var(--color-brand-600);
+  }
+
+  /* ---------- Janelas ---------- */
+  & .janela {
+    border-radius: 1.75rem 1.75rem 0 0;
+  }
+
+  & .janela-alca {
+    height: 0.3125rem;
+    background: var(--color-line);
+  }
+
+  & .janela-titulo {
+    font-size: 1.375rem;
+    line-height: 1.25;
+  }
+
+  & .janela-fechar {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    border-radius: 999px;
+    background: var(--color-surface-lighter);
+    color: var(--color-ink-soft);
+    font-size: 1.375rem;
+    line-height: 1;
+  }
+
+  & .janela-icone {
+    display: flex;
+  }
+
+  /* Pergunta ou resultado: cartão no meio da tela, também no celular. */
+  & .janela-aviso {
+    align-self: center;
+    width: calc(100% - 2.5rem);
+    max-width: 26rem;
+    border-radius: 1.625rem;
+    text-align: center;
+    animation: aviso-surge 0.18s ease-out;
+  }
+
+  & .janela-aviso .janela-alca {
+    display: none;
+  }
+
+  & .janela-aviso .janela-cabecalho {
+    justify-content: center;
+  }
+
+  & .janela-aviso .janela-fechar {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+  }
+
+  & .janela-aviso .janela-rodape {
+    border-top: 0;
+    padding-bottom: 1.25rem;
+  }
+
+  & .janela-aviso .grid:has(> .touch-btn-orange) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  /* A ação vem primeiro e "Voltar" embaixo, onde os botões ficam empilhados. */
+  & .janela-aviso .grid > .touch-btn-orange:first-child {
+    order: 1;
+  }
+
+  @media (width < 40rem) {
+    & .janela .grid-cols-1 > .touch-btn-orange:first-child {
+      order: 1;
+    }
+  }
+
+  @media (width >= 40rem) {
+    & .janela:not(.janela-aviso) {
+      border-radius: 1.5rem;
+    }
+  }
+
+  /* ---------- Avisos ---------- */
+  & :is(.alert-error, .alert-success) {
+    border-radius: 0.875rem;
+    font-weight: 500;
+  }
+
+  & .aviso-conexao {
+    animation: aviso-surge 0.2s 0.7s ease-out both;
+  }
+
+  & .aviso-versao {
+    top: 0.5rem;
+    margin: 0.5rem 0.75rem;
+    border: 0;
+    border-radius: 1.125rem;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    background: var(--cor-aviso);
+    color: var(--cor-aviso-texto);
+    box-shadow: var(--sombra-janela);
+  }
+
+  & .empty-state-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 4.5rem;
+    height: 4.5rem;
+    margin-inline: auto;
+    border-radius: 999px;
+    background: var(--color-surface-lighter);
+    color: var(--color-ink-muted);
+    font-size: 1.75rem;
+    line-height: 1;
+  }
+
+  & .empty-state-text {
+    color: var(--color-ink);
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+}
+
+:root[data-theme="dark"]:not(:has(.qt-tv, .portal-shell, .login-shell)) {
+  --cor-aviso: #eef3f8;
+  --cor-aviso-texto: #0b1726;
+
+  & .janela .touch-btn-orange:not(:disabled) {
+    color: var(--color-brand-400);
+  }
+
+  & :is(.segmented-control > .segmented-control-btn-active, .aba-aberta) {
+    background: var(--color-line);
+  }
+}
+
+/* Ícone da janela de aviso: só aparece onde as peças novas valem. */
+.janela-icone {
+  display: none;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin: 0 auto 0.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+}
+
+/* Aviso rápido, no topo da tela. */
+.aviso-rapido {
+  position: fixed;
+  z-index: 100;
+  top: calc(env(safe-area-inset-top) + 0.75rem);
+  right: 1rem;
+  left: 1rem;
+  margin-left: auto;
+  max-width: 24rem;
+  padding: 0.875rem 1rem;
+  border-radius: 1.125rem;
+  background: var(--cor-aviso);
+  color: var(--cor-aviso-texto);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  box-shadow: var(--sombra-janela);
+  animation: aviso-surge 0.18s ease-out;
+}
+
+.aviso-rapido-erro {
+  background: var(--color-danger);
+  color: var(--color-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .janela,
+  .aviso-rapido,
+  .aviso-conexao {
+    animation: none !important;
+  }
+}

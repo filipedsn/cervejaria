@@ -453,7 +453,7 @@ export function AdicionarItensOperacaoModal({
               <section className="space-y-2">
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-faint">Volume</h3>
                 {volumesDoTap.length === 0 || !volumesDoTap.some((item) => item.preco > 0) ? <div role="status" className="space-y-2 text-sm text-ink-muted"><p>{produtoDoTap.nome} está no cardápio do turno, mas não tem volume com preço positivo disponível.</p>{canPermission('catalog.shift.manage') ? <a className="font-semibold text-brand-600 underline" href="/operacao/caixa">Revisar volumes e preços do turno</a> : <p>Peça à pessoa responsável pelo cardápio do turno para revisar os volumes e preços.</p>}</div> : <div className="grid grid-cols-3 gap-2">
-                  {volumesDoTap.filter((opcao) => opcao.preco > 0).map((opcao) => <button key={opcao.volumeMl} type="button" aria-pressed={volumeMl === opcao.volumeMl} className={`rounded-xl border px-3 py-3 text-center ${volumeMl === opcao.volumeMl ? 'border-brand-500 bg-brand-600 text-on-brand' : 'border-line bg-surface text-ink-muted'}`} onClick={() => { setVolumeMl(opcao.volumeMl); setMontagemAlterada(false); }}>
+                  {volumesDoTap.filter((opcao) => opcao.preco > 0).map((opcao) => <button key={opcao.volumeMl} type="button" aria-pressed={volumeMl === opcao.volumeMl} className={`rounded-xl border px-3 py-3 text-center ${volumeMl === opcao.volumeMl ? 'opcao-escolhida' : 'border-line bg-surface text-ink-muted'}`} onClick={() => { setVolumeMl(opcao.volumeMl); setMontagemAlterada(false); }}>
                     <span className="block font-semibold">{opcao.volumeMl} ml</span><span className="text-xs">{formatCurrency(opcao.preco)}</span>
                   </button>)}
                 </div>}

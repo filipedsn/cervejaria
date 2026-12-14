@@ -1,3 +1,4 @@
+import { Modal } from '../../components/Modal';
 import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, formatCurrency } from '../../lib/api';
@@ -346,24 +347,19 @@ export function OperacaoContasPendentesPage() {
       )}
       {contasQuery.isSuccess && contas.length === 0 && <EmptyState icon="✓" title="Nenhuma conta pendente" description="As contas deixadas para pagamento futuro aparecerão aqui." />}
 
-      {contaItensAbertos && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-(--cor-fundo-janela) p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setContaItensAbertos(null); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="conta-itens-titulo" className="max-h-[85vh] w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
-            <header className="flex items-start justify-between gap-4 border-b border-line p-5">
-              <div className="min-w-0"><h2 id="conta-itens-titulo" className="text-lg font-bold text-ink">Itens da comanda</h2><p className="mt-1 truncate text-sm text-ink-muted">{contaItensAbertos.cliente.nome} · {rotuloConta(contaItensAbertos)}</p></div>
-              <button type="button" className="touch-btn-orange min-h-10 px-3 text-sm" onClick={() => setContaItensAbertos(null)}>Fechar</button>
-            </header>
-            <div className="max-h-[calc(85vh-86px)] space-y-2 overflow-y-auto p-5">
-              {contaItensAbertos.comanda.itens.map((item, index) => (
-                <div key={contaItensAbertos.id + '-modal-item-' + index} className="flex items-start gap-3 rounded-xl border border-line bg-surface-lighter p-3">
-                  <span className="min-w-10 rounded-lg bg-brand-600/15 px-2 py-1 text-center text-sm font-bold text-brand-600">{item.quantidade}×</span>
-                  <div className="min-w-0"><p className="font-medium text-ink">{item.nome ?? 'Item'}</p>{item.observacao?.trim() && <p className="mt-1 text-sm text-ink-muted">Obs: {item.observacao.trim()}</p>}</div>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      )}
+      <Modal open={Boolean(contaItensAbertos)} onClose={() => setContaItensAbertos(null)} title="Itens da comanda">
+        {contaItensAbertos && (
+          <div className="space-y-2">
+            <p className="truncate text-sm text-ink-muted">{contaItensAbertos.cliente.nome} · {rotuloConta(contaItensAbertos)}</p>
+            {contaItensAbertos.comanda.itens.map((item, index) => (
+              <div key={contaItensAbertos.id + '-modal-item-' + index} className="flex items-start gap-3 rounded-xl border border-line bg-surface-lighter p-3">
+                <span className="min-w-10 rounded-lg bg-brand-600/15 px-2 py-1 text-center text-sm font-bold text-brand-600">{item.quantidade}×</span>
+                <div className="min-w-0"><p className="font-medium text-ink">{item.nome ?? 'Item'}</p>{item.observacao?.trim() && <p className="mt-1 text-sm text-ink-muted">Obs: {item.observacao.trim()}</p>}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
 
       <PaymentFormModal
         open={Boolean(contaSelecionada) && podeReceberConta}

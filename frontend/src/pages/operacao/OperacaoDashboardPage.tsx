@@ -273,7 +273,7 @@ export function OperacaoDashboardPage() {
           aria-selected={aba === 'visao'}
           onClick={() => setAba('visao')}
           className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-            aba === 'visao' ? 'bg-brand-600 text-on-brand shadow-sm' : 'text-ink-muted hover:text-ink'
+            aba === 'visao' ? 'aba-aberta' : 'text-ink-muted hover:text-ink'
           }`}
         >
           Visão
@@ -284,7 +284,7 @@ export function OperacaoDashboardPage() {
           aria-selected={aba === 'produtos'}
           onClick={() => setAba('produtos')}
           className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-            aba === 'produtos' ? 'bg-brand-600 text-on-brand shadow-sm' : 'text-ink-muted hover:text-ink'
+            aba === 'produtos' ? 'aba-aberta' : 'text-ink-muted hover:text-ink'
           }`}
         >
           Produtos
@@ -306,7 +306,7 @@ export function OperacaoDashboardPage() {
                 aria-selected={modo === 'mes'}
                 onClick={setModoMes}
                 className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-                  modo === 'mes' ? 'bg-brand-600 text-on-brand shadow-sm' : 'text-ink-muted hover:text-ink'
+                  modo === 'mes' ? 'aba-aberta' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 Mês
@@ -317,7 +317,7 @@ export function OperacaoDashboardPage() {
                 aria-selected={modo === 'periodo'}
                 onClick={setModoPeriodo}
                 className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-                  modo === 'periodo' ? 'bg-brand-600 text-on-brand shadow-sm' : 'text-ink-muted hover:text-ink'
+                  modo === 'periodo' ? 'aba-aberta' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 Intervalo

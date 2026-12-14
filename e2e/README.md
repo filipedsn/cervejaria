@@ -9,7 +9,7 @@ Nenhum usa o banco do DEV nem contas fixas.
 | `npm run qa:release-e2e -- --project=mobile --grep "TCX-"` | Só uma parte |
 | `npm run qa:contrato` | Depois do `test:e2e`: o que as telas pedem ao servidor e informam à observabilidade continua igual? |
 | `npm run qa:provar-rede` | Estraga uma regra da tela por vez (só na memória da montagem) e confere se algum teste reprova |
-| `npm run qa:galeria` | Fotografa 60 telas e janelas nos dois temas (celular e computador) e lista todo texto abaixo do contraste mínimo. Grava em `artifacts/galeria/atual`; com `GALERIA_PASTA=antes` guarda o estado anterior para comparar |
+| `npm run qa:galeria` | Fotografa cerca de 50 telas e janelas nos dois temas (celular e computador) e lista todo texto abaixo do contraste mínimo. Grava em `artifacts/galeria/atual`; com `GALERIA_PASTA=antes` guarda o estado anterior para comparar |
 | `npm run test:e2e:smoke-ci` | O caminho do dinheiro, usado pelo GitHub Actions |
 
 Não rode dois ao mesmo tempo.

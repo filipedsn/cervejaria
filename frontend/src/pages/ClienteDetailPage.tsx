@@ -473,6 +473,7 @@ export function ClienteDetailPage() {
         open={!!deleteError}
         onClose={() => setDeleteError('')}
         title="Não foi possível excluir"
+        aviso="atencao"
         footer={
           <button
             type="button"
@@ -490,6 +491,7 @@ export function ClienteDetailPage() {
         open={!!anonimizarError}
         onClose={() => setAnonimizarError('')}
         title="Não foi possível anonimizar"
+        aviso="atencao"
         footer={
           <button
             type="button"

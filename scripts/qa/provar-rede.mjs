@@ -64,6 +64,9 @@ const QUEBRAS = [
   ['envio-itens-diferentes-mesma-chave', DETALHE, 'chaveDoEnvio(envio.pagarItens, JSON.stringify(input))', "chaveDoEnvio(envio.pagarItens, 'fixa')", 'TPG-S14'],
   ['envio-pendente-e-receber-mesma-chave', DETALHE, "chaveDoEnvio(envio.cobrar, deixarPendente ? 'pendente' : 'receber')", "chaveDoEnvio(envio.cobrar, 'fixa')", 'TPG-S15'],
   ['envio-contagem-em-branco-vira-zero', CAIXA, 'if (contagensFaltando.length > 0) {', 'if (false) {', 'TCX-S03'],
+  ['etapa2-toque-duplo-paga', 'lib/segurar-toques.ts', "parte.style.pointerEvents = 'none';", "parte.style.pointerEvents = '';", 'TPG-S16'],
+  ['etapa2-atualiza-sem-perguntar', 'components/PwaUpdateBanner.tsx', '      if (!ok) return;', '', 'TDR-S13'],
+  ['etapa2-desativa-empresa-sem-confirmar', 'pages/AdminCervejariasPage.tsx', '    if (ok) {', '    if (ok || !ok) {', 'TAD-S01'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { confirmar } from '../lib/confirmar';
 import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../lib/api';
@@ -68,10 +69,10 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
     setEditor(null);
     setEditorError('');
   };
-  const closeEditor = () => {
+  const closeEditor = async () => {
     if (saving.current) return;
     const dirty = editor && (editor.draft.length !== editor.original.length || editor.draft.some(key => !editor.original.includes(key)));
-    if (!dirty || window.confirm('Descartar as alterações de acessos?')) discardEditor();
+    if (!dirty || await confirmar({ titulo: 'Descartar as alterações de acessos?', acao: 'Descartar', voltar: 'Continuar editando', tipo: 'perigo' })) discardEditor();
   };
   const discardCreate = () => {
     if (saving.current) return;
@@ -79,10 +80,10 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
     setForm({ nome: '', email: '', senha: '', senhaConfirm: '', permissoesOperacao: [] });
     setError('');
   };
-  const closeCreate = () => {
+  const closeCreate = async () => {
     if (saving.current) return;
     const dirty = form.nome || form.email || form.senha || form.senhaConfirm || form.permissoesOperacao.length;
-    if (!dirty || window.confirm('Descartar as alterações do cadastro?')) discardCreate();
+    if (!dirty || await confirmar({ titulo: 'Descartar as alterações do cadastro?', acao: 'Descartar', voltar: 'Continuar editando', tipo: 'perigo' })) discardCreate();
   };
   const savePermissions = () => {
     if (!editor || saving.current) return;

@@ -34,8 +34,13 @@ test('TAD-S01 administrador cadastra a empresa pela tela, edita o nome e a desat
   await expect(edicao).toHaveCount(0);
   await expect.poll(async () => (await empresa()).nome).toBe(`${nome} Nova`);
 
-  page.on('dialog', (dialogo) => void dialogo.accept());
+  const pergunta = page.getByRole('alertdialog', { name: /^Desativar/ });
   await bloco.getByRole('button', { name: 'Desativar empresa' }).click();
+  await pergunta.getByRole('button', { name: 'Voltar' }).click();
+  await expect(pergunta).toHaveCount(0);
+  expect((await empresa()).ativo, 'desistiu: continua ativa').toBe(true);
+  await bloco.getByRole('button', { name: 'Desativar empresa' }).click();
+  await pergunta.getByRole('button', { name: 'Desativar' }).click();
   await expect.poll(async () => (await empresa()).ativo).toBe(false);
 });
 

@@ -246,7 +246,7 @@ export function OperacaoTurnoCardapioPanel({
                 key={value}
                 type="button"
                 className={`min-h-11 rounded-xl text-xs font-semibold px-2 leading-tight ${
-                  modo === value ? 'bg-brand-600 text-on-brand' : 'bg-surface-lighter text-ink-muted'
+                  modo === value ? 'opcao-escolhida' : 'bg-surface-lighter text-ink-muted'
                 }`}
                 onClick={() => {
                   setModo(value);

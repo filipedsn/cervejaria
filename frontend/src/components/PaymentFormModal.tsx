@@ -160,6 +160,7 @@ export function PaymentFormModal({
       open={open}
       onClose={handleClose}
       title={modalTitle}
+      aviso={step === 'form' ? undefined : step === 'defer-confirm' ? 'atencao' : 'pagamento'}
       hideHeaderClose
       closeOnBackdrop={false}
       footer={
@@ -222,7 +223,7 @@ export function PaymentFormModal({
             ) : null}
             <button
               type="button"
-              className="touch-btn-secondary w-full min-h-14"
+              className="touch-btn-orange w-full min-h-14"
               disabled={isPending}
               onClick={handleClose}
             >
@@ -307,7 +308,7 @@ export function PaymentFormModal({
                       }
                       className={`min-h-11 rounded-xl text-sm font-semibold transition-colors ${
                         row.forma === forma
-                          ? 'bg-brand-600 text-on-brand'
+                          ? 'opcao-escolhida'
                           : 'bg-surface border border-line text-ink-muted'
                       }`}
                     >
@@ -325,7 +326,7 @@ export function PaymentFormModal({
                         onClick={() => updateRow(i, { tipoCartao: tipo })}
                         className={`min-h-11 rounded-xl text-sm font-semibold transition-colors ${
                           row.tipoCartao === tipo
-                            ? 'bg-brand-600 text-on-brand'
+                            ? 'opcao-escolhida'
                             : 'bg-surface border border-line text-ink-muted'
                         }`}
                       >

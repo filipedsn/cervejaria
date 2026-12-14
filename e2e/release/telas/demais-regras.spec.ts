@@ -362,13 +362,17 @@ test('TDR-S13 versão nova: aplica sozinha em tela livre e nunca no meio de uma 
   await page.getByRole('button', { name: /Adicionar à venda/ }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await ficou('carrinho com item segura, mesmo sem janela aberta');
-  let pergunta = '';
-  page.once('dialog', async (caixa) => { pergunta = caixa.message(); await caixa.dismiss(); });
+  const pergunta = page.getByRole('alertdialog', { name: 'Atualizar agora?' });
   await aviso.getByRole('button', { name: 'Atualizar agora' }).click();
-  expect(pergunta).toContain('descarta o que não foi salvo');
+  await expect(pergunta).toContainText('descarta o que não foi salvo');
+  await page.keyboard.press('Escape');
+  await expect(pergunta).toHaveCount(0);
+  expect(await mesmaPagina(), 'Esc desiste: nada se perde').toBe(true);
+  await aviso.getByRole('button', { name: 'Atualizar agora' }).click();
+  await pergunta.getByRole('button', { name: 'Terminar antes' }).click();
   expect(await mesmaPagina(), 'recusou: nada se perde').toBe(true);
-  page.once('dialog', (caixa) => caixa.accept());
   await aviso.getByRole('button', { name: 'Atualizar agora' }).click();
+  await pergunta.getByRole('button', { name: 'Atualizar mesmo assim' }).click();
   await expect.poll(() => mesmaPagina().catch(() => true), { message: 'aceitou: atualiza' }).toBe(false);
 });
 

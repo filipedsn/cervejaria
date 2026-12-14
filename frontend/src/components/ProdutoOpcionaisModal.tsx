@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { confirmar } from '../lib/confirmar';
 import { api, ApiError, formatCurrency } from '../lib/api';
 import { formatCurrencyInput, formatCurrencyInputFromNumber, parseCurrencyInput } from '../lib/currency';
 import { Modal } from './Modal';
@@ -135,7 +136,7 @@ export function ProdutoOpcionaisModal({
   };
 
   const excluir = async (opcional: Opcional) => {
-    if (!window.confirm(`Excluir o opcional "${opcional.nome}"?`)) return;
+    if (!await confirmar({ titulo: `Excluir o opcional "${opcional.nome}"?`, acao: 'Excluir', voltar: 'Voltar', tipo: 'perigo' })) return;
     try {
       await api.delete(`${baseUrl}/opcionais/${opcional.id}`);
       setCatalogo((atual) => atual.filter((item) => item.id !== opcional.id));

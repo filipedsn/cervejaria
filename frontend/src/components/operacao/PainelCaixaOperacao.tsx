@@ -805,10 +805,11 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
         }}
         closeOnBackdrop={!abrir.isPending}
         title="Confirmar abertura do caixa"
+        aviso="info"
       >
         <div className="space-y-4 py-2" data-testid="confirmar-abertura-caixa">
           {erro && <div role="alert" className="alert-error">{erro}</div>}
-          <dl className="divide-y divide-line rounded-xl border border-line bg-surface-lighter/40 px-4">
+          <dl className="divide-y divide-line rounded-xl border border-line bg-surface-lighter/40 px-4 text-left">
             <div className="grid gap-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4">
               <dt className="text-sm text-ink-muted">Agendamento</dt>
               <dd className="font-semibold text-ink">
@@ -840,7 +841,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
             </div>
           )}
           <div className="grid gap-2 pt-2 sm:grid-cols-2">
-            <button type="button" className="touch-btn-secondary min-h-12 w-full" disabled={abrir.isPending} onClick={() => { setAberturaPendente(null); setDialogo('nenhum'); }}>Voltar</button>
+            <button type="button" className="touch-btn-orange min-h-12 w-full" disabled={abrir.isPending} onClick={() => { setAberturaPendente(null); setDialogo('nenhum'); }}>Voltar</button>
             <button type="button" className="touch-btn-primary min-h-12 w-full" disabled={abrir.isPending || !aberturaConfirmacaoValida} data-audit="operacao-caixa-abrir-confirmar" onClick={() => abrir.mutate()}>
               {abrir.isPending ? 'Abrindo caixa…' : 'Confirmar e abrir caixa'}
             </button>
@@ -952,7 +953,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
             <button
               type="button"
-              className="touch-btn-secondary w-full min-h-[4.5rem] border-brand-500/25 bg-surface-lighter text-xl sm:min-h-[5.75rem] sm:text-2xl"
+              className="touch-btn-orange w-full min-h-[4.5rem] text-xl sm:min-h-[5.75rem] sm:text-2xl"
               disabled={fechar.isPending}
               onClick={() => {
                 setDialogo('nenhum');

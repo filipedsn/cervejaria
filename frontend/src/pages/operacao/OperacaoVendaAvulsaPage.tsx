@@ -425,10 +425,10 @@ export function OperacaoVendaAvulsaPage() {
           navigate('/operacao/comandas');
         }}
         title="Venda concluída"
+        aviso="ok"
       >
         {closedVenda && (
           <div className="space-y-4 text-center">
-            <div className="text-4xl">✅</div>
             <p className="text-xl font-bold">Venda avulsa</p>
             <p className="text-3xl font-bold text-brand-600">{formatCurrency(closedVenda.total)}</p>
             {closedVenda.desconto > 0 && (

@@ -17,7 +17,11 @@ const pasta = path.resolve(opcao('pasta') ?? path.join('artifacts/release-e2e', 
 const limpar = (texto) => texto
   .replace(/(?<![\p{L}\d#])[\da-f]{10,}(?![\p{L}\d#])/gu, ':x')
   .replace(/(?<![\p{L}\d#])(?=[#a-f]*#)(?=[#a-f]*[a-f])[#a-f]+(?![\p{L}\d#])/gu, ':x')
+  // Nome sorteado que saiu só com algarismos.
+  .replace(/Cardápio #(?= |$)/gu, 'Cardápio :x')
   .replace(/\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\./g, ':mês');
+// Este botão recarrega a página na hora: o envio nem sempre é capturado. O nome dele é conferido em nomesNoCodigo.
+const INSTAVEIS = new Set(['click error-boundary-reload']);
 const ordenar = (itens) => [...new Set(itens)].sort();
 
 const gravacoes = {};
@@ -25,7 +29,7 @@ const leituras = [], cliques = [], paginas = [];
 for (const arquivo of await readdir(pasta)) {
   const dado = JSON.parse(await readFile(path.join(pasta, arquivo), 'utf8'));
   if (dado.gravacoes.length) gravacoes[dado.id] = ordenar([...(gravacoes[dado.id] ?? []), ...dado.gravacoes.map(limpar)]);
-  leituras.push(...dado.leituras.map(limpar)); cliques.push(...dado.cliques.map(limpar)); paginas.push(...dado.paginas.map(limpar));
+  leituras.push(...dado.leituras.map(limpar)); cliques.push(...dado.cliques.map(limpar).filter((nome) => !INSTAVEIS.has(nome))); paginas.push(...dado.paginas.map(limpar));
 }
 async function* fontes(dir) {
   for (const item of await readdir(dir, { withFileTypes: true })) {

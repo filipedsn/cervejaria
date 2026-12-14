@@ -37,6 +37,7 @@ import { LOGIN_THEME_COLOR } from './lib/app-theme';
 import { AuditTracker } from './components/AuditTracker';
 import { AuditErrorBoundary } from './components/AuditErrorBoundary';
 import { OnboardingProvider } from './contexts/OnboardingContext';
+import { JanelaConfirmacao } from './components/JanelaConfirmacao';
 import { OnboardingSurface } from './components/OnboardingSurface';
 import { OnboardingChecklist } from './components/OnboardingChecklist';
 import { OperationalSetupWizard } from './components/OperationalSetupWizard';
@@ -57,6 +58,7 @@ function RootLayout() {
     <AuditErrorBoundary>
       {!hideInstallBanner && <InstallAppBanner />}
       <PwaUpdateBanner />
+      <JanelaConfirmacao />
       <AuditTracker />
       {/* TAP-224: telas lazy sem casca própria (TV, portal, admin) mostram o Loading enquanto o chunk chega. */}
       <Suspense fallback={<Loading fullScreen />}>

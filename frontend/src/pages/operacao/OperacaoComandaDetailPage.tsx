@@ -1339,10 +1339,10 @@ export function OperacaoComandaDetailPage() {
           navigate('/operacao/comandas');
         }}
         title="Comanda Fechada"
+        aviso="ok"
       >
         {closedComanda && (
           <div className="space-y-4 text-center">
-            <div className="text-4xl">✅</div>
             <p className="text-xl font-bold">{rotuloComanda(closedComanda)}</p>
             <p className="text-3xl font-bold text-brand-600 tabular-nums">{formatCurrency(closedComanda.total)}</p>
             <div className="space-y-1">

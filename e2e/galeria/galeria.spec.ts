@@ -100,6 +100,19 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
   await passo('46 QR Code', async () => { await ir('/operacao/comandas'); await botao(/QR/i); });
   await passo('47 espelho', async () => { await ir(`/operacao/turnos/${turno}`); await botao('Ver detalhes'); });
   await passo('48 produtos do quadro', async () => { await ir('/operacao/dashboard'); await page.getByRole('tab', { name: 'Produtos' }).click({ timeout: 5_000 }); });
+  await passo('50 novo atendente', async () => { await ir('/operacao/configuracoes/equipe'); await botao('+ Novo Atendente'); });
+  await passo('51 descartar cadastro', async () => {
+    await janela(page, 'Novo Atendente').getByLabel('Nome', { exact: true }).fill('Bia');
+    await page.keyboard.press('Escape');
+    await page.getByRole('alertdialog').waitFor({ timeout: 5_000 });
+  });
+  await passo('52 versão nova', async () => {
+    await ir(`/operacao/comandas/${cobravel}`);
+    await botao(/^Fechar Comanda/);
+    await page.evaluate(() => { for (let i = 0; i < 2; i += 1) navigator.serviceWorker.dispatchEvent(new Event('controllerchange')); });
+    await page.getByTestId('pwa-update-banner').waitFor({ timeout: 5_000 });
+    await page.getByRole('dialog').getByRole('button', { name: 'Fechar', exact: true }).click({ timeout: 5_000 });
+  });
   await passo('49 sem internet', async () => { await ir('/operacao/comandas'); await page.context().setOffline(true); });
   await page.context().setOffline(false);
 
