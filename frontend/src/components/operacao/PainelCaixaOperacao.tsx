@@ -514,7 +514,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
       )}
 
       {sessao && (
-        <div className="rounded-xl border border-line bg-surface-lighter/40 px-3 py-2 text-sm" data-testid="caixa-contexto-ocorrencia">
+        <div className={compacto ? 'text-xs' : 'rounded-xl border border-line bg-surface-lighter/40 px-3 py-2 text-sm'} data-testid="caixa-contexto-ocorrencia">
           <span className="text-ink-faint">Ocorrência persistida: </span>
           {sessao.ocorrencia ? <strong>{sessao.ocorrencia.nome} · {dataCalendarioPt(sessao.ocorrencia.data)}{sessao.ocorrencia.agenda ? ` · semanal (${diaSemanaPt(sessao.ocorrencia.agenda.diaSemana)})` : ' · avulsa'}</strong> : <strong>Sem ocorrência</strong>}
         </div>
@@ -543,8 +543,8 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
       )}
 
       {sessao?.status === 'ABERTO' && exibeValoresCaixa && compacto && painelSuprimido && (
-        <div className="card flex min-h-14 items-center justify-between gap-3 border-brand-600/30 px-4 py-2">
-          <span className="text-sm font-semibold text-ink">Caixa aberto <span className="font-normal text-ink-muted">· Em operação</span></span>
+        <div className="flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-2 rounded-full bg-success-soft px-3 py-1.5 text-sm font-semibold text-success"><span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden />Caixa aberto desde {new Date(sessao.abertoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
           <button
             type="button"
             className="icon-btn-ghost"

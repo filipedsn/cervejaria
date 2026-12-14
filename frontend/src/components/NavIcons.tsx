@@ -28,6 +28,31 @@ export function IconClipboard({ className = 'w-6 h-6', strokeWidth = 1.75 }: Ico
   );
 }
 
+export function IconSearch({ className = 'w-5 h-5', strokeWidth = 2 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.8-3.8" />
+    </svg>
+  );
+}
+
+export function IconChevronLeft({ className = 'w-5 h-5', strokeWidth = 2 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m15 5-7 7 7 7" />
+    </svg>
+  );
+}
+
+export function IconChevronRight({ className = 'w-5 h-5', strokeWidth = 2 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m9 5 7 7-7 7" />
+    </svg>
+  );
+}
+
 export function IconBarChart({ className = 'w-6 h-6', strokeWidth = 1.75 }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>

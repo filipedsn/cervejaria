@@ -70,6 +70,9 @@ const QUEBRAS = [
   ['etapa3-mais-perde-uma-tela', 'components/NavIcons.tsx', 'demais: itens.slice(MAXIMO_NA_BARRA - 1)', 'demais: itens.slice(MAXIMO_NA_BARRA)', 'TEA-S08', 'mobile'],
   ['etapa3-mais-nao-fecha', 'components/BarraNavegacao.tsx', '                onClick={fecharMais}\n', '', 'TEA-S08', 'mobile'],
   ['etapa3-mais-nao-marca-a-tela', 'components/BarraNavegacao.tsx', 'classesDoItem(demais.some(estaAtivo))', 'classesDoItem(false)', 'TEA-S01', 'mobile'],
+  ['etapa4-botao-cobre-ultimo-cartao', 'pages/operacao/OperacaoComandasPage.tsx', "botaoFlutuante ? 'pb-20 md:pb-2' : 'pb-2'", "'pb-2'", 'TCM-S11'],
+  ['etapa4-clique-fora-do-nome', 'pages/operacao/OperacaoComandasPage.tsx', 'className="comanda-card-abrir flex', 'className="flex', 'TCM-S11'],
+  ['etapa4-some-mais-itens', DETALHE, '{aberta && podeOperarComanda && (', '{aberta && !temItens && podeOperarComanda && (', 'TPG-S02'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

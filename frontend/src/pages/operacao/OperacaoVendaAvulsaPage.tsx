@@ -16,6 +16,7 @@ import {
   type PaymentFormRow,
 } from '../../components/PaymentFormModal';
 import { AdicionarItensOperacaoModal } from '../../components/operacao/AdicionarItensOperacaoModal';
+import { IconTrash } from '../../components/NavIcons';
 import { CheckoutItemsCard } from '../../components/checkout/CheckoutItemsCard';
 import { PaymentDiscountFields } from '../../components/checkout/PaymentDiscountFields';
 import { formatCurrencyInputFromNumber, parseCurrencyInput } from '../../lib/currency';
@@ -275,12 +276,8 @@ export function OperacaoVendaAvulsaPage() {
   );
 
   return (
-    <div className={`space-y-4 ${carrinho.length > 0 ? 'page-with-action-bar' : 'pb-2'}`}>
-      <PageHeader title="Venda avulsa" backTo="/operacao/comandas" backLabel="Comandas" />
-
-      <p className="text-sm text-ink-muted leading-relaxed">
-        Venda rápida sem abrir comanda. Não entra no ranking nem na fidelização.
-      </p>
+    <div className="page-with-action-bar space-y-4">
+      <PageHeader title="Venda avulsa" subtitle="Venda rápida sem abrir comanda. Não entra no ranking nem na fidelização." backTo="/operacao/comandas" backLabel="Comandas" />
 
       {caixaQuery.isError && <div role="alert" className="alert-error">Nao foi possivel consultar o caixa. Volte a tela de comandas e tente novamente.</div>}
       {!caixaAberto && !caixaQuery.isError && pontoAtivo && (
@@ -334,7 +331,7 @@ export function OperacaoVendaAvulsaPage() {
               return (
                 <div
                   key={chave}
-                  className="flex items-start justify-between gap-3 rounded-xl border border-line bg-surface-lighter px-3 py-2.5"
+                  className="flex items-center justify-between gap-3 py-2.5"
                 >
                   <div className="min-w-0">
                     <p className="font-semibold text-ink truncate">{linha.produto.nome}{linha.volumeMl ? ` · ${linha.volumeMl} ml` : ''}</p>
@@ -345,16 +342,16 @@ export function OperacaoVendaAvulsaPage() {
                     {detalhes && <p className="truncate text-xs text-ink-muted">{detalhes}</p>}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-bold text-brand-600 tabular-nums">
+                    <span className="font-bold tabular-nums">
                       {formatCurrency(precoUnit * linha.quantidade)}
                     </span>
                     <button
                       type="button"
                       aria-label="Remover item"
-                      className="min-h-10 min-w-10 rounded-lg text-ink-muted active:bg-surface"
+                      className="icon-btn-danger"
                       onClick={() => removerLinha(chave)}
                     >
-                      ×
+                      <IconTrash />
                     </button>
                   </div>
                 </div>
@@ -362,27 +359,26 @@ export function OperacaoVendaAvulsaPage() {
             })}
       </CheckoutItemsCard>
 
-      <button
-        type="button"
-        className="touch-btn-secondary w-full"
-        onClick={() => navigate('/operacao/comandas')}
-      >
-        Cancelar
-      </button>
-
-      {podeReceber && carrinho.length > 0 && (
-        <MobileActionBar>
+      <MobileActionBar className="flex gap-2 !space-y-0">
+        <button
+          type="button"
+          className={`touch-btn-secondary ${podeReceber && carrinho.length > 0 ? 'shrink-0' : 'flex-1'}`}
+          onClick={() => navigate('/operacao/comandas')}
+        >
+          Cancelar
+        </button>
+        {podeReceber && carrinho.length > 0 && (
           <button
             type="button"
-            className="touch-btn-primary w-full"
+            className="touch-btn-primary min-w-0 flex-1"
             disabled={!caixaAberto || caixaQuery.isError || !podeReceber}
             onClick={openPayment}
             data-audit="venda-avulsa-pagar"
           >
             Pagar · {formatCurrency(total)}
           </button>
-        </MobileActionBar>
-      )}
+        )}
+      </MobileActionBar>
 
       <AdicionarItensOperacaoModal
         open={showAddItem}

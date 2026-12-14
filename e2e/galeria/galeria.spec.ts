@@ -140,6 +140,42 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
   await passo('37 fechar caixa', async () => { await ir('/operacao/caixa'); await botao('Fechar caixa'); });
   await passo('38 fechar caixa sem contar', () => botao('Confirmar fechamento'));
 
+  // Comandas em situações que o começo da galeria não tem; ficam por último porque deixam comandas abertas.
+  const alerta = await tenant.owner.expect(tenant.owner.get('/api/cervejaria/configuracao-portal-alerta-balcao'), 200, 'categorias do aviso');
+  await tenant.owner.put('/api/cervejaria/configuracao-portal-alerta-balcao', { categoriasAlertaBalcao: alerta.categorias });
+  const visitante = await ops.anonymous('cliente');
+  const portal = `/api/public/cervejarias/${tenant.slug}/pontos-venda/${tenant.pointId}`;
+  await visitante.expect(visitante.post(`${portal}/comandas`, { nome: 'Carla do Portal', telefone: '11987650016' }), 201, 'abrir no portal');
+  await visitante.expect(visitante.post(`${portal}/comanda/pedidos`, { itens: [tenant.item('agua', 2)] }), 201, 'pedir no portal');
+  await visitante.expect(visitante.post(`${portal}/comanda/solicitar-pagamento`), 200, 'pedir a conta');
+  const parcial = await tenant.openComanda(tenant.owner, [tenant.item('agua', 3), tenant.porcaoItem(1)], { tipo: 'MESA', identificador: '2', clienteNome: 'Grupo da Ana Beatriz Cavalcanti', clienteTelefone: '11987650017' });
+  const [agua] = parcial.pedidos.flatMap((pedido: any) => pedido.itens).filter((item: any) => item.quantidade === 3);
+  await tenant.owner.post(`/api/operacao/comandas/${parcial.id}/pagar-itens`, { itens: [{ itemId: agua.id, quantidade: 1 }], pagamentos: [{ forma: 'PIX', valor: 5 }], idempotencyKey: crypto.randomUUID() });
+  const longa = await tenant.openComanda(tenant.owner, [tenant.item('agua', 250)], { identificador: 'Aniversário da turma do escritório' });
+  await passo('55 comandas a servir', () => ir('/operacao/comandas'));
+  await passo('56 fim da lista', () => page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight)));
+  await passo('57 comanda do portal', async () => { await ir('/operacao/comandas'); await page.getByRole('heading', { level: 3, name: /Carla/ }).click({ timeout: 5_000 }); });
+  await passo('58 comanda paga em parte', () => ir(`/operacao/comandas/${parcial.id}`));
+  await passo('59 comanda pronta para fechar', () => ir(`/operacao/comandas/${longa.id}`));
+  await passo('59 resumo da conta', () => botao('Resumo da conta'));
+  await passo('59 comanda fechada', () => ir(`/operacao/comandas/${mesa}`));
+  await passo('59 comandas fechadas', async () => { await ir('/operacao/comandas'); await botao(/^Fechadas/); });
+  await passo('59 busca sem resultado', async () => { await ir('/operacao/comandas'); await page.getByPlaceholder(/Buscar nº/).fill('Mesa 19'); });
+  await passo('59 nova comanda com cliente', async () => { await ir('/operacao/comandas/nova'); await page.getByPlaceholder('(11) 9 9999-9999').fill('11987650014'); await page.getByText('Cliente cadastrado').waitFor({ timeout: 5_000 }); });
+  await passo('59 produtos escolhidos', async () => {
+    await ir('/operacao/comandas/venda-avulsa');
+    await botao('+ Item');
+    for (const nome of [/^Água QA/, /^Lata QA/]) { await janela(page, 'Adicionar item').getByRole('button', { name: nome }).click({ timeout: 5_000 }); await botao('Adicionar item'); }
+  });
+  await passo('59 venda avulsa com itens', () => botao('Adicionar à venda'));
+  await tenant.configure({ quantidadeMesas: 5 });
+  await passo('59 mesas', () => ir('/operacao/comandas'));
+  await tenant.owner.patch('/api/cervejaria/operacao', { comandasColunaUnica: false });
+  await passo('59 mesas em duas colunas', () => ir('/operacao/comandas'));
+  await tenant.configure({ quantidadeMesas: 0 });
+  await passo('59 duas colunas', () => ir('/operacao/comandas'));
+  await tenant.owner.patch('/api/cervejaria/operacao', { comandasColunaUnica: true });
+
   await writeFile(path.join(pasta, 'contraste.json'), JSON.stringify(fracos, null, 1));
   await writeFile(path.join(pasta, 'isoladas.json'), JSON.stringify(isoladas, null, 1));
   const total = Object.values(fracos).flat().length;

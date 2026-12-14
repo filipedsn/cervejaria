@@ -40,14 +40,14 @@ test('CMD-S21 propagates a corrected client name to open commands and preserves 
 
     await expect(secondPage.getByText(correctedName, { exact: true })).toBeVisible({ timeout: 5_000 });
     await page.goto(`/operacao/comandas/${commandId}`, { waitUntil: 'networkidle' });
-    await expect(page.locator('h2').filter({ hasText: correctedName })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: correctedName })).toBeVisible();
     await secondPage.goto(`/operacao/comandas/${commandId}`, { waitUntil: 'networkidle' });
-    await expect(secondPage.locator('h2').filter({ hasText: correctedName })).toBeVisible();
+    await expect(secondPage.getByRole('heading', { level: 1, name: correctedName })).toBeVisible();
 
     const refreshed = await tenant.owner.expect(tenant.owner.get(`/api/operacao/comandas/${commandId}`), 200, 'command after client correction');
     expect(refreshed).toMatchObject({ identificador: correctedName, cliente: { id: clientId, nome: correctedName } });
     await page.reload({ waitUntil: 'networkidle' });
-    await expect(page.locator('h2').filter({ hasText: correctedName })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: correctedName })).toBeVisible();
     await evidence.recordApi({ actor: 'owner-api', method: 'GET', url: `/api/operacao/comandas/${commandId}`, status: 200, before: { identificador: created.identificador, clienteNome: created.cliente.nome }, after: { identificador: refreshed.identificador, clienteNome: refreshed.cliente.nome } });
 
     const customAlias = `Custom alias ${uniqueSuffix()}`;

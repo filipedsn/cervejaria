@@ -18,20 +18,20 @@ export function CheckoutItemsCard({
 }) {
   return (
     <div className="card space-y-3">
-      <h2 className="section-label mb-0">Itens</h2>
+      <h2 className="font-bold">Itens</h2>
       {canAdd && onAdd && (
-        <button type="button" className="touch-btn-primary w-full" onClick={onAdd}>
+        <button type="button" className={`${empty ? 'touch-btn-primary' : 'touch-btn-soft'} w-full`} onClick={onAdd}>
           {addLabel}
         </button>
       )}
       {empty ? (
-        <p className="text-sm text-ink-faint text-center py-2">Adicione itens para vender</p>
+        <p className="py-4 text-center text-sm text-ink-muted">Adicione itens para vender</p>
       ) : (
-        <div className="space-y-2">{children}</div>
+        <div className="divide-y divide-line">{children}</div>
       )}
       <div className="flex items-center justify-between border-t border-line pt-3">
         <span className="text-sm font-medium text-ink-muted">Total</span>
-        <span className="text-2xl font-bold text-brand-600 tabular-nums">{formatCurrency(total)}</span>
+        <span className="text-2xl font-bold tabular-nums">{formatCurrency(total)}</span>
       </div>
     </div>
   );

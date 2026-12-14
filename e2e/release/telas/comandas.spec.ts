@@ -165,7 +165,7 @@ test('TCM-S08 o som de atendimento repete no intervalo e pode ser desligado', as
   const pedirNoPortal = () => cliente.expect(cliente.post(`${portal}/comanda/pedidos`, { itens: [tenant.item('agua')] }), 201, 'pedir no portal');
   await cliente.expect(cliente.post(`${portal}/comandas`, { nome: 'Cliente Portal', telefone: '11987650002' }), 201, 'abrir no portal');
   await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
-  await page.getByRole('heading', { name: 'Ações rápidas' }).click();
+  await page.getByRole('heading', { name: 'Comandas', level: 1 }).click();
   expect(await toques(), 'nada a atender, nada de som').toBe(0);
   await pedirNoPortal();
   await expect(page.getByText('Servir', { exact: true }).first()).toBeVisible();
@@ -174,7 +174,7 @@ test('TCM-S08 o som de atendimento repete no intervalo e pode ser desligado', as
   await expect.poll(toques, { timeout: 10_000, message: 'toca de novo sem ninguém mexer' }).toBeGreaterThan(primeiro);
   await tenant.owner.expect(tenant.owner.patch('/api/cervejaria/operacao', { comandasAlarmeAtivo: false }), 200, 'desligar som');
   await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
-  await page.getByRole('heading', { name: 'Ações rápidas' }).click();
+  await page.getByRole('heading', { name: 'Comandas', level: 1 }).click();
   await pedirNoPortal();
   await expect(page.getByText('Servir', { exact: true }).first()).toBeVisible();
   await page.waitForTimeout(6_000);
@@ -226,4 +226,29 @@ test('TCM-S10 mudança feita em outro aparelho aparece na lista sem recarregar',
   await expect(page.getByRole('heading', { level: 3, name: /Veio De Fora|Veio de fora/i })).toBeVisible({ timeout: 10_000 });
   await tenant.owner.expect(tenant.owner.post(`/api/operacao/comandas/${comanda.id}/pedidos`, { itens: [tenant.item('lata')], idempotencyKey: randomUUID() }), 201, 'novo pedido');
   await expect(cartao(page, /Veio de fora/i)).toContainText(reais(13), { timeout: 10_000 });
+});
+
+test('TCM-S11 no celular o botão Nova comanda não cobre o último cartão, e tocar no detalhe vale como tocar no nome', async ({ ops, page }) => {
+  let primeira = '';
+  await donoNaOperacao(ops, page, { antes: async (t) => {
+    primeira = (await t.openComanda(t.owner, [t.item('agua')], { identificador: 'Varanda', clienteNome: 'Carla Souza', clienteTelefone: '11987650021' })).id;
+    for (let i = 0; i < 6; i += 1) await t.openComanda(t.owner, [t.item('agua', 2)], contar(`Grupo ${i}`));
+  } });
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
+  const nova = page.getByRole('link', { name: 'Nova comanda' });
+  await expect(nova, 'fica à vista sem rolar').toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const ultimo = cartao(page, 'Varanda');
+  const [caixaNova, caixaUltimo] = [(await nova.boundingBox())!, (await ultimo.boundingBox())!];
+  expect(caixaUltimo.y + caixaUltimo.height, 'no fim da lista o último cartão fica livre').toBeLessThanOrEqual(caixaNova.y);
+  const detalhe = page.getByText('Carla Souza', { exact: true });
+  const alvo = await detalhe.evaluate((texto) => {
+    const { x, y, width, height } = texto.getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2)?.closest('button')?.innerText.replace(/\s+/g, ' ');
+  });
+  expect(alvo, 'o clique continua registrado com o nome da comanda').toMatch(/^\d+ — Varanda$/);
+  const { x, y } = (await detalhe.boundingBox())!;
+  await page.mouse.click(x + 5, y + 5);
+  await expect(page).toHaveURL(new RegExp(`/operacao/comandas/${primeira}$`));
 });

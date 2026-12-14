@@ -445,6 +445,10 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TCM-S11": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TCT-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -873,9 +877,11 @@
   "click # de :mês · #:# – #:# R$ #,# vendas do turno # comandas atendidas R$ #,#",
   "click # ml R$ #,#",
   "click # — Bruno",
+  "click # — Carla",
   "click # — Devolver",
   "click # — Fogo",
   "click # — Nina Portal Servir Solicitou pagamento",
+  "click # — Varanda",
   "click # — Vazia",
   "click #:# Forró Cancelada ›",
   "click #:# Forró Programada ›",
