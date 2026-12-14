@@ -327,6 +327,10 @@ export async function clientesRoutes(app: FastifyInstance) {
     let telefone = existing.telefone;
     if (body.telefone !== undefined) {
       telefone = normalizePhone(body.telefone);
+      // Campo vazio remove o telefone; número incompleto não pode remover calado.
+      if (!telefone && body.telefone?.trim()) {
+        return reply.status(400).send({ error: 'Telefone inválido. Informe DDD + número (10 ou 11 dígitos).' });
+      }
       if (telefone) {
         const conflict = await prisma.cliente.findFirst({
           where: { cervejariaId: user.cervejariaId, telefone, NOT: { id } },

@@ -50,6 +50,21 @@ export async function derrubar(page: Page, endereco: RegExp) {
 }
 
 /**
+ * O servidor recebe e grava, mas a resposta não chega à tela: é quando "tentar de novo" pode repetir
+ * dinheiro ou estoque. Devolve a função que religa.
+ */
+export async function perderResposta(page: Page, endereco: RegExp) {
+  let perdidas = 0;
+  await page.route(endereco, async (rota) => {
+    if (rota.request().method() !== 'POST') return rota.fallback();
+    await rota.fetch();
+    perdidas += 1;
+    return rota.abort('failed');
+  });
+  return { religar: () => page.unroute(endereco), perdidas: () => perdidas };
+}
+
+/**
  * Janela pelo título visível. As janelas do app repetem o mesmo id de título; quando uma abre
  * por cima da outra, o nome acessível da segunda sai errado (defeito relatado).
  */

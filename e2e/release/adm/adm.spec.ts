@@ -91,6 +91,8 @@ test('ADM-X02 slug duplicado não quebra o provisionamento @api', async ({ ops }
 });
 
 test('ADM-X03 textos admin sem acentuação corrompida', async ({ ops, page, evidence }) => {
+  // A lista tem todas as empresas criadas pela bateria; no celular, a captura da página inteira passa de 30 s.
+  test.slow();
   await loginPage(page, seed.admin.email, seed.admin.password);
   await page.goto('/admin/cervejarias', { waitUntil: 'networkidle' });
   const text = await page.locator('body').innerText();

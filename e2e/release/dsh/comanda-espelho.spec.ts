@@ -112,7 +112,9 @@ test('DSH-S10 espelho de comanda preserva histórico, pagamentos e contexto do t
   await expect(trigger).toBeVisible();
   const requestMethods: string[] = [];
   page.on('request', (request) => {
-    if (new URL(request.url()).pathname.startsWith('/api/')) requestMethods.push(request.method());
+    const { pathname } = new URL(request.url());
+    // O registro de uso sai a cada 5 s em qualquer tela; aqui importa que o espelho só leia.
+    if (pathname.startsWith('/api/') && pathname !== '/api/audit/events') requestMethods.push(request.method());
   });
   await trigger.click();
   const dialog = page.getByRole('dialog');

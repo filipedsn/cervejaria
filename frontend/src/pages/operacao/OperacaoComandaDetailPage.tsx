@@ -19,6 +19,7 @@ import {
   toPaymentForma,
   type PaymentFormRow,
 } from '../../components/PaymentFormModal';
+import { chaveDoEnvio, concluirEnvio, envioFicouEmDuvida, recomecarEnvios } from '../../lib/chaves-de-envio';
 import { formatCurrencyInputFromNumber, parseCurrencyInput } from '../../lib/currency';
 import { PAYMENT_LABELS } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
@@ -114,13 +115,9 @@ export function OperacaoComandaDetailPage() {
     window.sessionStorage.getItem(avisoWhatsAppStorageKey),
   );
   const removalRequests = useRef(new Set<string>());
-  const launchRequestKeys = useRef(new Map<string, string>());
-  // TAP-213: a mesma cobrança reenviada usa a mesma chave; a API devolve a comanda já fechada em vez de 409.
-  const chaveCobranca = useRef<string | null>(null);
-  /** TAP-232: chave do pagamento de itens; reenvio (clique duplo) não cobra de novo. */
-  const chavePagarItens = useRef<string | null>(null);
+  /** TAP-213 e TAP-232: reenviar o mesmo lançamento ou a mesma cobrança não grava de novo. */
+  const envio = { lancar: `comanda:${id}:lancar`, cobrar: `comanda:${id}:cobrar`, pagarItens: `comanda:${id}:pagar-itens` };
   const [showPagarItens, setShowPagarItens] = useState(false);
-  useEffect(() => { chaveCobranca.current = null; }, [id]);
   const poll30 = usePollInterval(30_000);
   const poll15 = usePollInterval(15_000);
 
@@ -387,9 +384,7 @@ export function OperacaoComandaDetailPage() {
       intent: ({ itens, idempotencyKey }) => ({ ...intentLancarItens(itens), idempotencyKey }),
     }),
     onSuccess: (_resultado, variaveis) => {
-      const fingerprint = fingerprintItensLancamento(variaveis.itens);
-      launchRequestKeys.current.delete(fingerprint);
-      window.sessionStorage.removeItem(`quiver:comanda-launch:${id}:${fingerprint}`);
+      concluirEnvio(envio.lancar, fingerprintItensLancamento(variaveis.itens));
       invalidar();
       if (comanda?.pontoVendaId) {
         atualizarDisponibilidade(comanda.pontoVendaId);
@@ -399,11 +394,8 @@ export function OperacaoComandaDetailPage() {
       setItensAdicionadosMessage('Itens lançados. Selecione os próximos itens.');
     },
     onError: (err, variaveis) => {
-      if (err instanceof ApiError && err.status < 500) {
-        const fingerprint = fingerprintItensLancamento(variaveis.itens);
-        launchRequestKeys.current.delete(fingerprint);
-        window.sessionStorage.removeItem(`quiver:comanda-launch:${id}:${fingerprint}`);
-      }
+      // Pode ter gravado: a comanda atualizada mostra se os itens entraram.
+      if (envioFicouEmDuvida(envio.lancar, fingerprintItensLancamento(variaveis.itens), err)) invalidar();
       setItensAdicionadosMessage('');
       if (comanda?.pontoVendaId) {
         atualizarDisponibilidade(comanda.pontoVendaId);
@@ -413,11 +405,7 @@ export function OperacaoComandaDetailPage() {
   });
 
   const lancarItensComChave = (itens: LinhaCarrinho[], limparCarrinho = false) => {
-    const fingerprint = fingerprintItensLancamento(itens);
-    const storageKey = `quiver:comanda-launch:${id}:${fingerprint}`;
-    const idempotencyKey = launchRequestKeys.current.get(fingerprint) ?? window.sessionStorage.getItem(storageKey) ?? crypto.randomUUID();
-    launchRequestKeys.current.set(fingerprint, idempotencyKey);
-    window.sessionStorage.setItem(storageKey, idempotencyKey);
+    const idempotencyKey = chaveDoEnvio(envio.lancar, fingerprintItensLancamento(itens));
     lancarItens.mutate({ itens, idempotencyKey, limparCarrinho });
   };
 
@@ -536,7 +524,8 @@ export function OperacaoComandaDetailPage() {
       if (aplicarDesconto && desconto !== descontoAnterior) {
         await api.patch<ComandaOperacao>(`/api/operacao/comandas/${id}/desconto`, { desconto });
       }
-      const idempotencyKey = (chaveCobranca.current ??= crypto.randomUUID());
+      // Receber e deixar pendente são pedidos diferentes: um não pode ser respondido como repetição do outro.
+      const idempotencyKey = chaveDoEnvio(envio.cobrar, deixarPendente ? 'pendente' : 'receber');
       return api.post<ComandaOperacao>(`/api/operacao/comandas/${id}/pagamentos`, {
         pagamentos,
         deixarPendente,
@@ -550,19 +539,22 @@ export function OperacaoComandaDetailPage() {
       intent: (params) => intentFecharComanda(params),
     }),
     onSuccess: (data, variables) => {
-      chaveCobranca.current = null;
+      concluirEnvio(envio.cobrar, variables.deixarPendente ? 'pendente' : 'receber');
       setShowPayment(false);
       setPendenciaRecebida(variables.pendenciaCobrada ?? 0);
       setClosedComanda(data);
       setShowReceipt(true);
       invalidar();
     },
-    onError: (err) => setErro(err instanceof ApiError ? err.message : 'Não foi possível fechar a comanda'),
+    onError: (err, variables) => {
+      envioFicouEmDuvida(envio.cobrar, variables.deixarPendente ? 'pendente' : 'receber', err);
+      setErro(err instanceof ApiError ? err.message : 'Não foi possível fechar a comanda');
+    },
   });
 
   const pagarItens = useMutation({
     mutationFn: (input: PagamentoItensInput) => {
-      const idempotencyKey = (chavePagarItens.current ??= crypto.randomUUID());
+      const idempotencyKey = chaveDoEnvio(envio.pagarItens, JSON.stringify(input));
       return api.post<ComandaOperacao>(`/api/operacao/comandas/${id}/pagar-itens`, { ...input, idempotencyKey });
     },
     meta: auditMutationMeta<PagamentoItensInput>({
@@ -572,13 +564,17 @@ export function OperacaoComandaDetailPage() {
         summary: `Pagar ${input.itens.reduce((soma, item) => soma + item.quantidade, 0)} item(ns) · ${formatCurrency(input.pagamentos.reduce((soma, p) => soma + p.valor, 0))}`,
       }),
     }),
-    onSuccess: () => {
-      chavePagarItens.current = null;
+    onSuccess: (_comanda, input) => {
+      concluirEnvio(envio.pagarItens, JSON.stringify(input));
       setShowPagarItens(false);
       setErro('');
       invalidar();
     },
-    onError: (err) => setErro(err instanceof ApiError ? err.message : 'Não foi possível registrar o pagamento dos itens'),
+    onError: (err, input) => {
+      // Pode ter gravado: a lista atualizada mostra o que já está pago.
+      if (envioFicouEmDuvida(envio.pagarItens, JSON.stringify(input), err)) invalidar();
+      setErro(err instanceof ApiError ? err.message : 'Não foi possível registrar o pagamento dos itens');
+    },
   });
 
   const cancelar = useMutation({
@@ -635,6 +631,7 @@ export function OperacaoComandaDetailPage() {
     setCobrarPendencias(false);
     const total = faltaPagarComanda(comanda);
     setPaymentForm(createDefaultPaymentForm(total));
+    recomecarEnvios(envio.cobrar, comandaAtualizadaEm);
     setShowPayment(true);
     setErro('');
   };
@@ -842,6 +839,7 @@ export function OperacaoComandaDetailPage() {
             onClick={() => {
               setErro('');
               setItensAdicionadosMessage('');
+              recomecarEnvios(envio.lancar, comandaAtualizadaEm);
               setShowAddItem(true);
             }}
           >
@@ -1188,7 +1186,7 @@ export function OperacaoComandaDetailPage() {
           <button
             type="button"
             className="touch-btn-secondary"
-            onClick={() => { setErro(''); setShowPagarItens(true); }}
+            onClick={() => { setErro(''); recomecarEnvios(envio.pagarItens, comandaAtualizadaEm); setShowPagarItens(true); }}
             data-audit="operacao-comanda-pagar-itens"
           >
             Pagar itens

@@ -1,6 +1,6 @@
 # Cenários testados
 
-Resultado da rodada completa de 13/12/2026, já com a correção dos defeitos das telas: **542 execuções passaram, 0 falharam, 1 pulada**, em 360 cenários. Os cenários de tela rodam no computador e no celular; os que só conversam com o servidor rodam uma vez.
+Resultado da rodada completa de 13/12/2026, já com a proteção contra resposta perdida, contagem em branco e telefone incompleto: **558 execuções passaram e 1 foi pulada**, em 368 cenários. Na rodada completa, 3 execuções (DSH-S10 no computador e no celular, ADM-X03 no celular) reprovaram por lentidão da máquina; os dois testes foram ajustados e passaram ao repetir. Os cenários de tela rodam no computador e no celular; os que só conversam com o servidor rodam uma vez.
 
 Legenda: ✔ passou · – não se aplica · pulado = desligado no próprio teste.
 
@@ -210,7 +210,7 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | ONB-S02 | wizard não mostra escolha de modo | ✔ | ✔ | `onb.spec.ts` |
 | ONB-X01 | cada passo do "Como começar" aponta para um botão que existe na tela | ✔ | ✔ | `onb.spec.ts` |
 
-## Portal do cliente (10)
+## Portal do cliente (14)
 
 | Código | Cenário | Computador | Celular | Arquivo |
 |---|---|---|---|---|
@@ -219,6 +219,10 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | POR-S03 | o status do pedido muda no portal sem recarregar | ✔ | ✔ | `por.spec.ts` |
 | POR-S04 | resumo do portal bate com a comanda da equipe | ✔ | – | `por.spec.ts` |
 | POR-S05 | pedido do portal entra no caixa e no fechamento | ✔ | – | `por.spec.ts` |
+| POR-S06 | equipe recebe e fecha: o portal avisa, para de consultar e não aceita pedido na comanda antiga | ✔ | ✔ | `comanda-encerrada.spec.ts` |
+| POR-S07 | equipe cancela: o pedido recusado mostra o aviso na hora e recarregar não traz a comanda de volta | ✔ | ✔ | `comanda-encerrada.spec.ts` |
+| POR-S08 | sessão expira com a comanda aberta: o cliente se identifica e volta para a mesma comanda | ✔ | ✔ | `comanda-encerrada.spec.ts` |
+| POR-S09 | queda de rede: o portal continua tentando, não diz que a comanda foi encerrada e se atualiza na volta | ✔ | ✔ | `comanda-encerrada.spec.ts` |
 | POR-X01 | slug, PDV ou empresa inválidos não abrem o portal | ✔ | ✔ | `por.spec.ts` |
 | POR-X02 | cliente inativo não abre comanda nem envia pedidos pelo portal | ✔ | ✔ | `por.spec.ts` |
 | POR-X03 | sessão ausente, adulterada ou de comanda encerrada é recusada | ✔ | – | `por.spec.ts` |
@@ -293,7 +297,7 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | SMK-S04 | login leva cada persona à tela operacional correta | ✔ | ✔ | `smk.spec.ts` |
 | SMK-X01 | login inválido e tenant inativo são distinguidos sem alterar o banco | ✔ | – | `smk.spec.ts` |
 
-## Regras das telas (104)
+## Regras das telas (108)
 
 | Código | Cenário | Computador | Celular | Arquivo |
 |---|---|---|---|---|
@@ -318,7 +322,7 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | TAT-S03 | durante a renovação do caixa os valores somem e o que foi digitado fica | ✔ | ✔ | `atualizacao.spec.ts` |
 | TCX-S01 | abrir o caixa pela tela: cardápio obrigatório, confirmação e lista atualizada | ✔ | ✔ | `caixa.spec.ts` |
 | TCX-S02 | falha ao consultar nunca vira "caixa fechado", e falha na agenda barra a abertura | ✔ | ✔ | `caixa.spec.ts` |
-| TCX-S03 | fechar: contagem começa em branco, branco vale zero, pendente não entra | ✔ | ✔ | `caixa.spec.ts` |
+| TCX-S03 | fechar: contagem começa em branco, branco só vale zero onde nada era esperado, pendente não entra | ✔ | ✔ | `caixa.spec.ts` |
 | TCX-S04 | sangria, suprimento e correção pela tela chegam à gaveta | ✔ | ✔ | `caixa.spec.ts` |
 | TCX-S05 | contas pendentes e valores do caixa seguem a permissão | ✔ | ✔ | `caixa.spec.ts` |
 | TCX-S06 | cardápio do turno: salvar só com mudança, preços travados até salvar | ✔ | ✔ | `caixa.spec.ts` |
@@ -334,6 +338,7 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | TCT-X01 | funcionário sem acesso ao cardápio não vê manutenção | ✔ | ✔ | `cardapio.spec.ts` |
 | TCL-S01 | tocar no cliente abre a ficha; o lápis abre já em edição | ✔ | ✔ | `clientes-e-quadro.spec.ts` |
 | TCL-S02 | unir clientes: telefone diferente barra; depois informa quantas comandas mudaram | ✔ | ✔ | `clientes-e-quadro.spec.ts` |
+| TCL-S03 | telefone incompleto é recusado com explicação e o número salvo continua | ✔ | ✔ | `clientes-e-quadro.spec.ts` |
 | TQD-S01 | o quadro atualiza na hora quando uma comanda é paga | ✔ | ✔ | `clientes-e-quadro.spec.ts` |
 | TQD-S02 | "mês a mês" só no modo mês; período só vale depois de aplicar | ✔ | ✔ | `clientes-e-quadro.spec.ts` |
 | TQD-S03 | turno aberto e fechado sem movimento não conta no quadro | ✔ | ✔ | `clientes-e-quadro.spec.ts` |
@@ -399,6 +404,9 @@ Este é o retrato desta data. A lista viva é `e2e/release/support/catalog.ts`, 
 | TPG-S10 | venda avulsa: lista, desconto, recibo com senha e estoque que limita | ✔ | ✔ | `pagamento.spec.ts` |
 | TPG-S11 | sem produtos a venda avulsa leva ao catálogo | ✔ | ✔ | `pagamento.spec.ts` |
 | TPG-S12 | janela prende o foco, fecha com Esc e devolve o foco | ✔ | ✔ | `pagamento.spec.ts` |
+| TPG-S13 | resposta perdida ao lançar: tentar de novo não lança em dobro, e a rodada seguinte igual é lançada | ✔ | ✔ | `pagamento.spec.ts` |
+| TPG-S14 | resposta perdida ao pagar itens: outra escolha é registrada e a mesma não cobra de novo | ✔ | ✔ | `pagamento.spec.ts` |
+| TPG-S15 | resposta perdida ao deixar pendente: pagar em seguida não finge que recebeu | ✔ | ✔ | `pagamento.spec.ts` |
 | TPG-X01 | mudar a quantidade de uma linha não mexe na outra do mesmo produto | ✔ | ✔ | `pagamento.spec.ts` |
 | TPG-X02 | venda avulsa: remover uma linha não tira a outra do mesmo produto | ✔ | ✔ | `pagamento.spec.ts` |
 

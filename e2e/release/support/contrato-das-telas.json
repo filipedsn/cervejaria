@@ -396,6 +396,11 @@
    "POST /api/auth/logout",
    "POST /api/clientes/:id/unir {fonteId}"
   ],
+  "TCL-S03": [
+   "PATCH /api/clientes/:id {email,nome,observacoes,optInMarketing,telefone}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TCM-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -759,6 +764,22 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TPG-S13": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pedidos {idempotencyKey,itens:[{opcionais:[],paraViagem,produtoId,quantidade}]}"
+  ],
+  "TPG-S14": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pagar-itens {idempotencyKey,itens:[{itemId,quantidade}],pagamentos:[{forma,valor}]}"
+  ],
+  "TPG-S15": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/operacao/comandas/:id/pagamentos {deixarPendente,idempotencyKey,pagamentos:[]}",
+   "POST /api/operacao/comandas/:id/pagamentos {deixarPendente,idempotencyKey,pagamentos:[{forma,valor}]}"
+  ],
   "TPG-X01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -890,6 +911,7 @@
   "click Cancelar",
   "click Cancelar agendamento",
   "click Cancelar item já entregue",
+  "click Cardápio #",
   "click Cardápio :x",
   "click Cardápio QA :x # itens ✓",
   "click Cardápio salvo",
@@ -925,6 +947,7 @@
   "click Editar Lia Ramos",
   "click Editar Lia Rocha",
   "click Editar Odete Antiga",
+  "click Editar Rosa Lima",
   "click Editar repetição Quinta do Chope",
   "click Efetuar pagamento · R$ #,#",
   "click Entregue",
@@ -977,6 +1000,7 @@
   "click Orientação vertical",
   "click Pagamentos e notificações ⌄",
   "click Pagar juntas (#) · R$ #,#",
+  "click Pagar mais uma unidade de Lata QA",
   "click Pagar mais uma unidade de Água QA",
   "click Pausar repetição",
   "click Pedidos (#)",
@@ -1046,6 +1070,7 @@
   "click Ver detalhes",
   "click Voltar",
   "click Voltar ao dashboard",
+  "click error-boundary-reload",
   "click operacao-caixa-abrir",
   "click operacao-caixa-abrir-confirmar",
   "click operacao-caixa-corrigir",
