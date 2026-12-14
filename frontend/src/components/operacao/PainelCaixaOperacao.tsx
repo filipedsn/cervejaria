@@ -97,6 +97,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
   const [autorizadorSenha, setAutorizadorSenha] = useState('');
   const [historicoAberto, setHistoricoAberto] = useState<string | null>(null);
   const [contado, setContado] = useState<Record<string, string>>({});
+  const [cobrarContagem, setCobrarContagem] = useState(false);
   const [obsFechamento, setObsFechamento] = useState('');
   const [fechadoEmData, setFechadoEmData] = useState('');
   const [fechadoEmHora, setFechadoEmHora] = useState('');
@@ -221,6 +222,14 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
   const cardapioResumo = cardapioForm.cardapioModo === 'salvo'
     ? cardapiosAberturaQuery.data?.find((cardapio) => cardapio.id === cardapioForm.cardapioId)?.nome ?? 'Cardápio salvo'
     : cardapioForm.cardapioModo === 'montar' ? `Cardápio montado · ${cardapioForm.produtoIds.length} produto(s)` : 'Não selecionado';
+  // Em branco só vale zero onde nada era esperado; no resto, quem fecha precisa dizer que é zero.
+  // Sem cash.values.read o servidor não manda os valores (e essa pessoa não fecha o caixa).
+  const contagensFaltando = !sessao || data?.valoresRestritos ? [] : ([
+    ['dinheiro', sessao.gaveta.esperadoDinheiro],
+    ['pix', sessao.esperado.pix],
+    ['debito', sessao.esperado.cartaoDebito],
+    ['credito', sessao.esperado.cartaoCredito],
+  ] as const).filter(([chave, esperado]) => !contado[chave] && esperado !== 0).map(([chave]) => chave as string);
   const diferencaFechamento = exibeValoresCaixa && sessao ?
     parseCurrencyInput(contado.dinheiro ?? '') - sessao.gaveta.esperadoDinheiro
     + parseCurrencyInput(contado.pix ?? '') - sessao.esperado.pix
@@ -346,6 +355,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
     // The operator must count what's physically present; pre-filling expected
     // values can silently conceal a cash/card reconciliation discrepancy.
     setContado({ dinheiro: '', pix: '', debito: '', credito: '' });
+    setCobrarContagem(false);
     setObsFechamento('');
     const agoraLocal = toDatetimeLocalSaoPaulo();
     const [dataAgora, horaAgora] = agoraLocal.split('T');
@@ -968,6 +978,11 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
           className="space-y-7 py-4 sm:space-y-9 sm:py-6"
           onSubmit={(e) => {
             e.preventDefault();
+            if (contagensFaltando.length > 0) {
+              setCobrarContagem(true);
+              e.currentTarget.querySelector<HTMLInputElement>(`[data-contagem="${contagensFaltando[0]}"]`)?.focus();
+              return;
+            }
             fechar.mutate();
           }}
         >
@@ -993,6 +1008,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
               if (esperado === undefined) return null;
               const valorConferido = parseCurrencyInput(contado[chave] ?? '');
               const diferenca = valorConferido - esperado;
+              const falta = cobrarContagem && contagensFaltando.includes(chave);
               const rotulo = forma.valor === 'DINHEIRO' ? 'Contado' : 'Conferido';
               const rotuloEsperado = forma.valor === 'DINHEIRO' ? 'Esperado na gaveta' : 'Esperado neste caixa';
               return (
@@ -1006,8 +1022,9 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
                   </div>
                   <div className="relative">
                     <span className="absolute inset-y-0 left-0 flex w-16 items-center justify-center border-r border-line text-brand-300 sm:w-24"><IconeFechamento tipo={forma.valor} /></span>
-                    <CurrencyInput aria-label={`${rotulo} — ${forma.label}`} className="input min-h-16 text-lg sm:min-h-24 sm:text-3xl" style={{ paddingLeft: '6.25rem' }} value={contado[chave] ?? ''} onChange={(valor) => setContado((atual) => ({ ...atual, [chave]: valor }))} />
+                    <CurrencyInput data-contagem={chave} aria-invalid={falta || undefined} aria-label={`${rotulo} — ${forma.label}`} className="input min-h-16 text-lg sm:min-h-24 sm:text-3xl" style={{ paddingLeft: '6.25rem' }} value={contado[chave] ?? ''} onChange={(valor) => setContado((atual) => ({ ...atual, [chave]: valor }))} />
                   </div>
+                  {falta && <p role="alert" className="mt-2 text-sm font-semibold text-red-500">Falta preencher. Se não há nada, digite 0.</p>}
                 </div>
               );
             })}

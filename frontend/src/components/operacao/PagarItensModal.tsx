@@ -37,14 +37,19 @@ export function PagarItensModal({
   isPending: boolean;
   onConfirm: (input: PagamentoItensInput) => void;
 }) {
-  const [selecao, setSelecao] = useState<Record<string, number>>({});
+  const [marcados, setMarcados] = useState<Record<string, number>>({});
   const [paymentForm, setPaymentForm] = useState<PaymentFormRow[]>([]);
+  // A lista pode mudar com a janela aberta (outro aparelho, ou pagamento cuja resposta se perdeu):
+  // o que já foi pago deixa de contar na escolha.
+  const selecao = useMemo(() => Object.fromEntries(itens
+    .map((item) => [item.id, Math.min(item.disponivel, marcados[item.id] ?? 0)] as const)
+    .filter(([, quantidade]) => quantidade > 0)), [itens, marcados]);
   const total = useMemo(() => valorSelecaoPagamento(selecao, itens), [selecao, itens]);
   const passaDoQueFalta = Math.round(total * 100) > Math.round(falta * 100);
 
   useEffect(() => {
     if (!open) return;
-    setSelecao({});
+    setMarcados({});
     setPaymentForm(createDefaultPaymentForm(0));
   }, [open]);
 
@@ -53,11 +58,8 @@ export function PagarItensModal({
   }, [total]);
 
   const mudar = (item: ItemPagavel, delta: number) => {
-    setSelecao((atual) => {
-      const proxima = Math.min(item.disponivel, Math.max(0, (atual[item.id] ?? 0) + delta));
-      const { [item.id]: _removido, ...resto } = atual;
-      return proxima > 0 ? { ...resto, [item.id]: proxima } : resto;
-    });
+    const proxima = Math.min(item.disponivel, Math.max(0, (selecao[item.id] ?? 0) + delta));
+    setMarcados((atual) => ({ ...atual, [item.id]: proxima }));
   };
 
   const escolhidos = Object.values(selecao).reduce((soma, quantidade) => soma + quantidade, 0);

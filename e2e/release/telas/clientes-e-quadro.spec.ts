@@ -14,6 +14,22 @@ test('TCL-S01 tocar no cliente abre a ficha; o lápis abre já em edição', asy
   await expect(page.locator('main input').first()).toHaveValue('Lia Rocha');
 });
 
+test('TCL-S03 telefone incompleto é recusado com explicação e o número salvo continua', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page, { caixa: false, antes: async (t) => { await t.owner.expect(t.owner.post('/api/clientes', { nome: 'Rosa Lima', telefone: '11987650073' }), 201, 'cliente'); } });
+  const salvo = async () => (await prismaClient().cliente.findFirstOrThrow({ where: { cervejariaId: tenant.id, nome: 'Rosa Lima' } })).telefone as string | null;
+  await page.goto('/clientes');
+  await page.getByRole('button', { name: 'Editar Rosa Lima' }).click();
+  const telefone = page.locator('form input').nth(1);
+  await telefone.fill('1198765');
+  await page.getByRole('button', { name: /^Salvar/ }).click();
+  await expect(page.getByText(/Telefone inválido\. Informe DDD \+ número/)).toBeVisible();
+  await expect(telefone, 'o que foi digitado fica para corrigir').toHaveValue('(11) 9876-5');
+  expect(await salvo()).toBe('11987650073');
+  await telefone.fill('11987650074');
+  await page.getByRole('button', { name: /^Salvar/ }).click();
+  await expect.poll(salvo).toBe('11987650074');
+});
+
 test('TCL-S02 unir clientes: telefone diferente barra; depois informa quantas comandas mudaram', async ({ ops, page }) => {
   let manter = { id: '' };
   const tenant = await donoNaOperacao(ops, page, { antes: async (t) => {

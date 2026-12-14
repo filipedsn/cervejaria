@@ -59,6 +59,11 @@ const QUEBRAS = [
   ['portal-ressuscita-comanda-encerrada', 'pages/PortalPdvPage.tsx', "queryClient.setQueryData(['portal-pdv-sessao', slug, pontoVendaId], null);", '', 'POR-S06'],
   ['portal-trava-na-mesma-comanda', 'pages/PortalPdvPage.tsx', "queryClient.removeQueries({ queryKey: ['portal-pdv-comanda'] });", '', 'POR-S08'],
   ['portal-desiste-sem-rede', 'lib/portal-comanda.ts', 'error.status === 401', 'error.status !== 200', 'POR-S09'],
+  ['envio-perde-a-chave-sem-resposta', 'lib/chaves-de-envio.ts', 'status >= 400 && status < 500', 'status < 500', 'TPG-S13'],
+  ['envio-rodada-nova-vira-repeticao', 'lib/chaves-de-envio.ts', 'envio.em >= telaAtualizadaEm', 'true', 'TPG-S13'],
+  ['envio-itens-diferentes-mesma-chave', DETALHE, 'chaveDoEnvio(envio.pagarItens, JSON.stringify(input))', "chaveDoEnvio(envio.pagarItens, 'fixa')", 'TPG-S14'],
+  ['envio-pendente-e-receber-mesma-chave', DETALHE, "chaveDoEnvio(envio.cobrar, deixarPendente ? 'pendente' : 'receber')", "chaveDoEnvio(envio.cobrar, 'fixa')", 'TPG-S15'],
+  ['envio-contagem-em-branco-vira-zero', CAIXA, 'if (contagensFaltando.length > 0) {', 'if (false) {', 'TCX-S03'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

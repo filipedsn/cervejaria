@@ -60,7 +60,7 @@ test('TCX-S02 falha ao consultar nunca vira "caixa fechado", e falha na agenda b
   await expect(page.locator('[data-audit="operacao-caixa-abrir"]')).toBeEnabled();
 });
 
-test('TCX-S03 fechar: contagem começa em branco, branco vale zero, pendente não entra', async ({ ops, page }) => {
+test('TCX-S03 fechar: contagem começa em branco, branco só vale zero onde nada era esperado, pendente não entra', async ({ ops, page }) => {
   const tenant = await donoNaOperacao(ops, page, { antes: async (t) => {
     const paga = await t.openComanda(t.owner, [t.item('lata')], { identificador: 'Paga' });
     await t.owner.expect(t.pay(t.owner, paga.id, [{ forma: 'PIX', valor: 8 }]), 200, 'pagar');
@@ -87,11 +87,17 @@ test('TCX-S03 fechar: contagem começa em branco, branco vale zero, pendente nã
   await expect(janela.getByText('Diferença', { exact: true }).locator('xpath=..'), 'sobra só o PIX não digitado').toContainText(/-\s?R\$\s8,00|R\$\s-8,00/);
   // Um valor diferente em cada forma: trocar um campo pelo outro precisa aparecer no envio.
   await janela.getByRole('textbox', { name: /débito/i }).fill('2,00');
-  await janela.getByRole('textbox', { name: /crédito/i }).fill('1,00');
+  await janela.getByRole('button', { name: 'Confirmar fechamento' }).click();
+  await expect(janela.getByRole('alert'), 'havia PIX esperado: em branco não vira zero calado').toHaveText(/Falta preencher/);
+  const pix = janela.getByRole('textbox', { name: /pix/i });
+  await expect(pix).toBeFocused();
+  expect(envios, 'nada foi enviado').toHaveLength(0);
+  await pix.fill('0');
+  await expect(janela.getByRole('alert')).toHaveCount(0);
   await janela.getByRole('button', { name: 'Confirmar fechamento' }).click();
   await expect(page.getByRole('heading', { name: 'Caixa do dia' }), 'pronto para abrir outro turno').toBeVisible();
   expect(envios).toHaveLength(1);
-  expect(envios[0]!.corpo).toMatchObject({ contadoDinheiro: 100, contadoPix: 0, contadoCartaoDebito: 2, contadoCartaoCredito: 1 });
+  expect(envios[0]!.corpo).toMatchObject({ contadoDinheiro: 100, contadoPix: 0, contadoCartaoDebito: 2, contadoCartaoCredito: 0 });
   expect(envios[0]!.corpo, 'observação vazia não é enviada').not.toHaveProperty('observacaoFechamento');
   expect(envios[0]!.corpo.fechadoEm).toContain(new Date().getUTCFullYear().toString());
 });

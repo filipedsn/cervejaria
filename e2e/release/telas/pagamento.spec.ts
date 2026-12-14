@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../support/ops';
-import { donoNaOperacao, escritas, indicador, pagarPelaTela, reais } from './apoio';
+import { donoNaOperacao, escritas, indicador, pagarPelaTela, perderResposta, reais } from './apoio';
 
 const janela = (page: Page, nome: string | RegExp) => page.getByRole('dialog', { name: nome });
 
@@ -360,4 +360,101 @@ test('TPG-X02 venda avulsa: remover uma linha não tira a outra do mesmo produto
   await expect(remover).toHaveCount(2);
   await remover.first().click();
   await expect(remover, 'a outra porção fica na venda').toHaveCount(1);
+});
+
+test('TPG-S13 resposta perdida ao lançar: tentar de novo não lança em dobro, e a rodada seguinte igual é lançada', async ({ ops, page }) => {
+  let id = '';
+  const tenant = await donoNaOperacao(ops, page, { antes: async (t) => { id = (await t.openComanda(t.owner, [], { identificador: 'Nilo' })).id; } });
+  const latas = async () => (await tenant.comanda(tenant.owner, id)).total / 8;
+  await page.goto(`/operacao/comandas/${id}`);
+  const itens = janela(page, 'Adicionar item');
+  const escolher = async () => {
+    await page.getByRole('button', { name: '+ Itens' }).click();
+    await itens.getByRole('button', { name: /^Cardápio/ }).click();
+    await itens.getByRole('button', { name: /^Lata QA/ }).click();
+    await page.getByRole('dialog').last().getByRole('button', { name: /^Adicionar/ }).click();
+  };
+  const lancar = itens.getByRole('button', { name: 'Lançar na comanda' });
+  const rede = await perderResposta(page, /\/pedidos$/);
+  await escolher();
+  await lancar.click();
+  await expect(itens.getByText(/Não foi possível falar com o servidor/)).toBeVisible();
+  expect(rede.perdidas()).toBe(1);
+  expect(await latas(), 'o servidor gravou').toBe(1);
+  await rede.religar();
+  await lancar.click();
+  await expect(itens.getByText('Itens lançados. Selecione os próximos itens.')).toBeVisible();
+  expect(await latas(), 'a repetição não lança de novo').toBe(1);
+
+  // Outra perda, mas agora a pessoa fecha a janela, vê o item na comanda e pede outra rodada igual.
+  const outra = await perderResposta(page, /\/pedidos$/);
+  await itens.getByRole('button', { name: 'Fechar' }).click();
+  await escolher();
+  await lancar.click();
+  await expect(itens.getByText(/Não foi possível falar com o servidor/)).toBeVisible();
+  await outra.religar();
+  await itens.getByRole('button', { name: 'Fechar' }).click();
+  await expect(page.getByRole('button', { name: /^Fechar Comanda/ }), 'a comanda se atualiza depois da falha').toContainText(reais(16));
+  await escolher();
+  await lancar.click();
+  await expect(itens.getByText('Itens lançados. Selecione os próximos itens.')).toBeVisible();
+  expect(await latas(), 'a rodada nova não é confundida com repetição').toBe(3);
+});
+
+test('TPG-S14 resposta perdida ao pagar itens: outra escolha é registrada e a mesma não cobra de novo', async ({ ops, page }) => {
+  let id = '';
+  const tenant = await donoNaOperacao(ops, page, { antes: async (t) => { id = (await t.openComanda(t.owner, [t.item('agua', 2), t.item('lata')], { identificador: 'Grupo' })).id; } });
+  const pago = async () => (await tenant.comanda(tenant.owner, id)).pago;
+  await page.goto(`/operacao/comandas/${id}`);
+  await page.getByRole('button', { name: 'Pagar itens', exact: true }).click();
+  const cobrar = page.getByRole('dialog');
+  const mais = (nome: string) => cobrar.getByRole('button', { name: `Pagar mais uma unidade de ${nome}` });
+  const rede = await perderResposta(page, /\/pagar-itens$/);
+  await mais('Água QA').click();
+  await pagarPelaTela(page);
+  await expect(cobrar.getByText(/Não foi possível falar com o servidor/)).toBeVisible();
+  expect(await pago(), 'o servidor gravou a primeira água').toBe(5);
+  await rede.religar();
+  await expect(cobrar.getByText(/1 já pago/), 'a janela mostra o que já foi pago').toBeVisible();
+
+  // A mesma escolha é repetição: não cobra a segunda água.
+  const efetuar = page.getByRole('button', { name: /^Efetuar pagamento/ });
+  if (await efetuar.isVisible()) await efetuar.click(); else await pagarPelaTela(page);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await pago()).toBe(5);
+
+  // Agora a resposta se perde e a pessoa muda a escolha: as duas precisam ficar registradas.
+  const outra = await perderResposta(page, /\/pagar-itens$/);
+  await page.getByRole('button', { name: 'Pagar itens', exact: true }).click();
+  await mais('Água QA').click();
+  await pagarPelaTela(page);
+  await expect(cobrar.getByText(/Não foi possível falar com o servidor/)).toBeVisible();
+  await outra.religar();
+  await expect(mais('Água QA'), 'a água paga sai da lista').toHaveCount(0);
+  const voltar = cobrar.getByRole('button', { name: 'Voltar' });
+  if (await voltar.isVisible()) await voltar.click();
+  await mais('Lata QA').click();
+  await pagarPelaTela(page);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await pago(), 'a lata também foi registrada').toBe(18);
+  expect((await tenant.cashState()).sessao.esperado.totalVendas).toBe(18);
+});
+
+test('TPG-S15 resposta perdida ao deixar pendente: pagar em seguida não finge que recebeu', async ({ ops, page }) => {
+  let id = '';
+  const tenant = await donoNaOperacao(ops, page, { antes: async (t) => { id = (await t.openComanda(t.owner, [t.item('lata')], { clienteNome: 'Paula Reis', clienteTelefone: '11987650012' })).id; } });
+  await page.goto(`/operacao/comandas/${id}`);
+  await page.getByRole('button', { name: /^Fechar Comanda/ }).click();
+  const rede = await perderResposta(page, /\/pagamentos$/);
+  await page.getByRole('button', { name: 'Deixar pendente' }).click();
+  await janela(page, 'Confirmar conta pendente').getByRole('button', { name: 'Confirmar pendência' }).click();
+  await expect.poll(rede.perdidas).toBe(1);
+  await rede.religar();
+  const corpo = page.waitForResponse((resposta) => resposta.url().endsWith('/pagamentos') && resposta.request().method() === 'POST');
+  const voltar = page.getByRole('dialog').getByRole('button', { name: 'Voltar' });
+  if (await voltar.isVisible()) await voltar.click();
+  await pagarPelaTela(page);
+  expect((await corpo).status(), 'a conta já está pendente: o servidor recusa em vez de dizer que recebeu').toBe(409);
+  await expect(page.getByText('Esta comanda já foi fechada').first()).toBeVisible();
+  expect((await tenant.comanda(tenant.owner, id)).contaPendente).toMatchObject({ saldo: 8 });
 });
