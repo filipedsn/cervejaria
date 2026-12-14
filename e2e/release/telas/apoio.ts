@@ -19,6 +19,18 @@ export const cartao = (page: Page, nome: string | RegExp) => page.getByRole('hea
 /** Bloco que junta um rótulo curto e o seu número (indicadores). */
 export const indicador = (page: Page, rotulo: string) => page.getByText(rotulo, { exact: true }).locator('xpath=..');
 
+export const menu = (page: Page) => page.getByRole('navigation', { name: 'Navegação principal' });
+
+/** Abre uma tela pelo menu; no celular, as que não cabem na barra ficam em "Mais". */
+export async function irPeloMenu(page: Page, nome: string) {
+  const naBarra = menu(page).getByRole('link', { name: nome, exact: true });
+  const mais = menu(page).getByRole('button', { name: 'Mais telas' });
+  await expect(naBarra.or(mais).first()).toBeVisible();
+  if (await naBarra.isVisible()) return naBarra.click();
+  await mais.click();
+  await page.getByRole('dialog', { name: 'Mais' }).locator('a').filter({ hasText: nome }).click();
+}
+
 /** Conta chamadas de escrita feitas pela tela, com o corpo, sem interferir nelas. */
 export function escritas(page: Page, parte: string) {
   const lista: Array<{ metodo: string; caminho: string; corpo: any }> = [];

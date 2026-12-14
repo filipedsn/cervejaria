@@ -136,7 +136,7 @@
     box-shadow: none;
   }
 
-  & .app-bottom-nav a:not(.text-brand-600) {
+  & .app-bottom-nav :is(a, button):not(.text-brand-600) {
     color: var(--color-ink-muted);
   }
 
@@ -347,7 +347,7 @@
   /* No escuro o azul do texto é um tom mais claro que o do botão. */
   & .text-brand-600:not(.bg-brand-600),
   & .text-link,
-  & .app-bottom-nav a.text-brand-600 {
+  & .app-bottom-nav :is(a, button).text-brand-600 {
     color: var(--color-brand-400);
   }
 

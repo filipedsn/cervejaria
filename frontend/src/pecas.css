@@ -190,6 +190,20 @@
     }
   }
 
+  /* ---------- Menu inferior ---------- */
+  & .barra-icone {
+    display: flex;
+    width: 3.5rem;
+    height: 1.875rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+  }
+
+  & .barra-item.text-brand-600 .barra-icone {
+    background: var(--color-brand-50);
+  }
+
   /* ---------- Avisos ---------- */
   & :is(.alert-error, .alert-success) {
     border-radius: 0.875rem;

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, todayIso } from '../support/ops';
-import { derrubar, donoNaOperacao, escritas, janela } from './apoio';
+import { derrubar, donoNaOperacao, escritas, irPeloMenu, janela } from './apoio';
 
 const botao = (nome: string) => ({ name: nome, exact: true });
 
@@ -34,7 +34,7 @@ test('TAG-S02 sair da página com rascunho pergunta antes; recusar mantém tudo'
   await donoNaOperacao(ops, page, { caixa: false });
   const envios = escritas(page, '/operacao/agenda/');
   await page.goto('/operacao/comandas');
-  await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Agenda' }).click();
+  await irPeloMenu(page, 'Agenda');
   await page.getByRole('button', botao('+ Novo agendamento')).click();
   const novo = janela(page, 'Novo agendamento');
   await novo.getByLabel('Nome').fill('Jazz');

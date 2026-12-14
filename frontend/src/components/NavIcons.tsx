@@ -225,6 +225,17 @@ export function IconListMenu({ className = 'w-6 h-6', strokeWidth = 1.75 }: Icon
   );
 }
 
+export function IconGrid({ className = 'w-6 h-6', strokeWidth = 1.75 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="4" y="4" width="7" height="7" rx="1.5" />
+      <rect x="13" y="4" width="7" height="7" rx="1.5" />
+      <rect x="4" y="13" width="7" height="7" rx="1.5" />
+      <rect x="13" y="13" width="7" height="7" rx="1.5" />
+    </svg>
+  );
+}
+
 export type NavItem = {
   path: string;
   label: string;
@@ -304,10 +315,9 @@ type OperacaoNavContext = {
   controlaEstoque: boolean;
 };
 
-/** Abas do operacao na barra inferior — mesmo padrao mobile da cervejaria. */
+/** Abas da operação, da mais usada no atendimento para a menos: no celular só as primeiras ficam na barra. */
 export const CAIXA_NAV_ITEMS: NavItem[] = [
   { path: '/operacao/comandas', label: 'Comandas', shortLabel: 'Comandas', Icon: IconClipboard, permissionOnly: 'command.read' as const },
-  { path: '/clientes', label: 'Clientes', shortLabel: 'Clientes', Icon: IconUsers, permissionOnly: 'clients.manage' as const },
   {
     path: '/operacao/cozinha',
     label: 'Cozinha',
@@ -316,6 +326,8 @@ export const CAIXA_NAV_ITEMS: NavItem[] = [
     permissionOnly: 'kitchen.read' as const,
     somenteCozinha: true as const,
   },
+  { path: '/operacao/catalogo', label: 'Cardápio', shortLabel: 'Cardápio', Icon: IconListMenu, permissionOnly: 'catalog.manage' as const },
+  { path: '/clientes', label: 'Clientes', shortLabel: 'Clientes', Icon: IconUsers, permissionOnly: 'clients.manage' as const },
   {
     path: '/operacao/bar',
     label: 'Bar',
@@ -339,7 +351,6 @@ export const CAIXA_NAV_ITEMS: NavItem[] = [
     Icon: IconBarChart,
     permissionOnly: 'dashboard.read' as const,
   },
-  { path: '/operacao/catalogo', label: 'Cardápio', shortLabel: 'Cardápio', Icon: IconListMenu, permissionOnly: 'catalog.manage' as const },
   {
     path: '/operacao/agenda',
     label: 'Agenda',
@@ -356,6 +367,14 @@ export const CAIXA_NAV_ITEMS: NavItem[] = [
     donoOnly: true as const,
   },
 ];
+
+const MAXIMO_NA_BARRA = 5;
+
+/** No celular cabem até 5: todos, ou os 4 primeiros e o botão "Mais" com o restante. */
+export function dividirMenu(itens: NavItem[]): { principais: NavItem[]; demais: NavItem[] } {
+  if (itens.length <= MAXIMO_NA_BARRA) return { principais: itens, demais: [] };
+  return { principais: itens.slice(0, MAXIMO_NA_BARRA - 1), demais: itens.slice(MAXIMO_NA_BARRA - 1) };
+}
 
 /** O caixa fica dentro de Comandas; a aba própria é só para quem opera o caixa e não vê comandas. */
 const CAIXA_SEM_COMANDAS_NAV_ITEM: NavItem = { path: '/operacao/caixa', label: 'Caixa', shortLabel: 'Caixa', Icon: IconCashRegister };

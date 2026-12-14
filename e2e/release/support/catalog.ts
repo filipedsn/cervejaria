@@ -212,6 +212,7 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TEA-S05', priority: 'P1', title: 'lista de seleção pelo teclado: abre, anda, busca por letra, escolhe e cancela' },
   { id: 'TEA-S06', priority: 'P1', title: 'tela que não carrega mostra o aviso com Recarregar, que recupera' },
   { id: 'TEA-S07', priority: 'P1', title: 'tema claro ou escuro fica no aparelho e não grava no servidor' },
+  { id: 'TEA-S08', priority: 'P1', title: 'menu do celular: quatro telas na barra e o resto em "Mais", sem perder nenhuma' },
   { id: 'TES-S01', priority: 'P1', title: 'estoque: ordem por urgência, busca com sugestões e teclado' },
   { id: 'TES-S02', priority: 'P1', title: 'repor, dar saída e ajustar pela tela; o botão trava durante o envio' },
   { id: 'TES-S03', priority: 'P1', title: 'o mínimo é do dono; sem produtos com estoque há texto próprio' },

@@ -67,6 +67,9 @@ const QUEBRAS = [
   ['etapa2-toque-duplo-paga', 'lib/segurar-toques.ts', "parte.style.pointerEvents = 'none';", "parte.style.pointerEvents = '';", 'TPG-S16'],
   ['etapa2-atualiza-sem-perguntar', 'components/PwaUpdateBanner.tsx', '      if (!ok) return;', '', 'TDR-S13'],
   ['etapa2-desativa-empresa-sem-confirmar', 'pages/AdminCervejariasPage.tsx', '    if (ok) {', '    if (ok || !ok) {', 'TAD-S01'],
+  ['etapa3-mais-perde-uma-tela', 'components/NavIcons.tsx', 'demais: itens.slice(MAXIMO_NA_BARRA - 1)', 'demais: itens.slice(MAXIMO_NA_BARRA)', 'TEA-S08', 'mobile'],
+  ['etapa3-mais-nao-fecha', 'components/BarraNavegacao.tsx', '                onClick={fecharMais}\n', '', 'TEA-S08', 'mobile'],
+  ['etapa3-mais-nao-marca-a-tela', 'components/BarraNavegacao.tsx', 'classesDoItem(demais.some(estaAtivo))', 'classesDoItem(false)', 'TEA-S01', 'mobile'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));
@@ -82,8 +85,8 @@ console.log(`${lista.length} quebras com trecho válido.`);
 if (arg('conferir')) process.exit(0);
 
 const resultados = [];
-for (const [nome, arquivo, de, para, teste] of lista) {
-  const rodada = spawnSync(`npm run qa:release-e2e -- --project=desktop --grep "${teste}"`, {
+for (const [nome, arquivo, de, para, teste, projeto = 'desktop'] of lista) {
+  const rodada = spawnSync(`npm run qa:release-e2e -- --project=${projeto} --grep "${teste}"`, {
     shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, env: { ...process.env, QA_MUTACAO: JSON.stringify({ arquivo, de, para }) },
   });
   const saida = `${rodada.stdout}\n${rodada.stderr}`;

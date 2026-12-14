@@ -1,5 +1,5 @@
 import { expect, test } from '../support/ops';
-import { contarToques, donoNaOperacao, escritas } from './apoio';
+import { contarToques, donoNaOperacao, escritas, irPeloMenu } from './apoio';
 
 test('TCZ-S01 pedido anda pelas etapas na tela e some da fila ao ser entregue', async ({ ops, page }) => {
   const tenant = await donoNaOperacao(ops, page);
@@ -94,14 +94,13 @@ test('TCZ-S05 mudança na cozinha chega ao estoque e à comanda sem recarregar',
   const comanda = await tenant.openComanda(tenant.owner, [tenant.porcaoItem(2)], { identificador: 'Devolver' });
   await page.goto('/operacao/comandas');
   await expect(page.getByText('Devolver').first()).toBeVisible();
-  const menu = page.getByRole('navigation', { name: 'Navegação principal' });
-  await menu.getByRole('link', { name: 'Cozinha' }).click();
+  await irPeloMenu(page, 'Cozinha');
   const cartao = page.getByRole('article').filter({ hasText: 'Devolver', visible: true }).first();
   await cartao.getByRole('button', { name: 'Cancelar pedido' }).click();
   await page.getByRole('button', { name: 'Solicitar cancelamento', exact: true }).click();
   await cartao.getByRole('button', { name: 'Confirmar cancelamento' }).click();
   await expect(cartao).toHaveCount(0);
-  await menu.getByRole('link', { name: 'Comandas' }).click();
+  await irPeloMenu(page, 'Comandas');
   await page.getByText('Devolver').first().click();
   await expect(page).toHaveURL(new RegExp(comanda.id));
   await expect(page.getByText(/R\$\s0,00/).first()).toBeVisible();

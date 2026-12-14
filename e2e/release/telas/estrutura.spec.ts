@@ -1,15 +1,16 @@
 import type { Page } from '@playwright/test';
 import { expect, loginPage, test, todayIso } from '../support/ops';
-import { contarToques, donoNaOperacao, escritas } from './apoio';
+import { contarToques, donoNaOperacao, escritas, irPeloMenu, menu } from './apoio';
 
-const menu = (page: Page) => page.getByRole('navigation', { name: 'Navegação principal' });
-
-/** O item ativo é o único com aparência diferente dos outros, seja qual for a paleta. */
+/** O item ativo é o único com aparência diferente dos outros, seja qual for a paleta. Escondidos não contam. */
 async function itemAtivo(page: Page) {
-  const itens = await menu(page).getByRole('link').evaluateAll((links) => links.map((link) => ({ nome: link.textContent!.trim(), cor: getComputedStyle(link).color })));
+  const itens = await menu(page).getByRole('link').or(menu(page).getByRole('button')).evaluateAll((links) => links.map((link) => ({ nome: link.textContent!.trim(), cor: getComputedStyle(link).color })));
   const diferentes = itens.filter((item) => itens.filter((outro) => outro.cor === item.cor).length === 1);
   return diferentes.map((item) => item.nome);
 }
+
+const NA_BARRA = ['Comandas', 'Cozinha', 'Cardápio', 'Clientes'];
+const noCelular = (page: Page) => page.viewportSize()!.width < 768;
 
 test('TEA-S01 o menu marca a tela certa, inclusive nas telas de dentro', async ({ ops, page }) => {
   const tenant = await donoNaOperacao(ops, page);
@@ -20,7 +21,8 @@ test('TEA-S01 o menu marca a tela certa, inclusive nas telas de dentro', async (
     ['/operacao/dashboard', 'Quadro'], ['/operacao/configuracoes/equipe', 'Config.'], ['/clientes', 'Clientes'],
   ] as const) {
     await page.goto(endereco);
-    await expect.poll(() => itemAtivo(page), { message: endereco }).toEqual([nome]);
+    const esperado = noCelular(page) && !NA_BARRA.includes(nome) ? 'Mais' : nome;
+    await expect.poll(() => itemAtivo(page), { message: endereco }).toEqual([esperado]);
   }
 });
 
@@ -32,7 +34,7 @@ test('TEA-S02 atalhos do topo de Comandas: cada um com a sua regra', async ({ op
   const ranking = topo.getByRole('link', { name: 'Ranking de chope' });
   await page.goto('/operacao/comandas');
   for (const atalho of [qr, taps, ranking]) await expect(atalho).toBeVisible();
-  await menu(page).getByRole('link', { name: 'Estoque' }).click();
+  await irPeloMenu(page, 'Estoque');
   await expect(page).toHaveURL(/estoque/);
   for (const atalho of [qr, taps, ranking]) await expect(atalho, 'só em Comandas').toHaveCount(0);
   // A montagem também depende da permissão de operar as Taps.
@@ -70,7 +72,7 @@ test('TEA-S03 o aviso "Servir" chega mesmo com outra tela aberta', async ({ ops,
   expect(await toques()).toBe(0);
   await cliente.expect(cliente.post(`${portal}/comanda/pedidos`, { itens: [tenant.item('agua')] }), 201, 'pedir');
   await expect.poll(toques, { message: 'toca na tela de Estoque' }).toBeGreaterThan(0);
-  await menu(page).getByRole('link', { name: 'Comandas' }).click();
+  await irPeloMenu(page, 'Comandas');
   await expect(page.getByText('Servir', { exact: true }).first()).toBeVisible();
 });
 
@@ -118,7 +120,7 @@ test('TEA-S06 tela que não carrega mostra o aviso com Recarregar, que recupera'
   evidence.allowConsole(/dynamically imported module|error boundary|Importing a module script failed/i);
   await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
   await page.context().route(/\/assets\/OperacaoAgendaPage-[^/]+\.js/, (rota) => rota.abort('failed'));
-  await menu(page).getByRole('link', { name: 'Agenda' }).click();
+  await irPeloMenu(page, 'Agenda');
   await expect(page.getByText('Algo deu errado nesta tela.')).toBeVisible({ timeout: 15_000 });
   await page.context().unroute(/\/assets\/OperacaoAgendaPage-[^/]+\.js/);
   await page.getByRole('button', { name: 'Recarregar' }).click();
@@ -141,4 +143,35 @@ test('TEA-S07 tema claro ou escuro fica no aparelho e não grava no servidor', a
   expect(await outro.evaluate(() => localStorage.length >= 0 && document.documentElement.dataset.theme), 'outro aparelho não muda').not.toBe('dark');
   await outro.context().close();
   expect(envios.filter((envio) => !/observab|audit|telemetr/.test(envio.caminho))).toHaveLength(0);
+});
+
+test('TEA-S08 menu do celular: quatro telas na barra e o resto em "Mais", sem perder nenhuma', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page, { antes: (t) => t.configure({ barEnabled: true }) });
+  const barra = menu(page).getByRole('link');
+  const mais = menu(page).getByRole('button', { name: 'Mais telas' });
+  const painel = page.getByRole('dialog', { name: 'Mais' });
+  const resto = ['Bar', 'Estoque', 'Quadro', 'Agenda', 'Configurações'];
+  await page.goto('/operacao/comandas');
+  if (!noCelular(page)) {
+    await expect(barra).toHaveText([...NA_BARRA, 'Bar', 'Estoque', 'Quadro', 'Agenda', 'Config.']);
+    await expect(mais, 'em tela larga tudo cabe').toHaveCount(0);
+    return;
+  }
+  await expect(barra).toHaveText(NA_BARRA);
+  await mais.click();
+  await expect(painel.getByRole('link')).toHaveText(resto);
+  await page.keyboard.press('Escape');
+  await expect(painel).toHaveCount(0);
+  await expect(page, 'fechar não muda de tela').toHaveURL(/\/operacao\/comandas$/);
+  for (const [nome, endereco] of [['Bar', /\/operacao\/bar$/], ['Estoque', /\/estoque$/], ['Quadro', /\/dashboard/], ['Agenda', /\/agenda$/], ['Configurações', /\/configuracoes\/equipe$/]] as const) {
+    await irPeloMenu(page, nome);
+    await expect(page).toHaveURL(endereco);
+    await expect(painel, 'fecha ao escolher').toHaveCount(0);
+  }
+  // Com até cinco telas liberadas, todas ficam na barra.
+  const pessoa = await tenant.staff('cinco', ['command.read', 'kitchen.read', 'clients.manage', 'bar.read', 'agenda.manage']);
+  await loginPage(page, pessoa.email, pessoa.senha);
+  await page.goto('/operacao/comandas');
+  await expect(barra).toHaveText(['Comandas', 'Cozinha', 'Clientes', 'Bar', 'Agenda']);
+  await expect(mais).toHaveCount(0);
 });

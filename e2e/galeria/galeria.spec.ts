@@ -95,6 +95,10 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
   await passo('41 categorias', async () => { await ir('/operacao/catalogo'); await botao(/categorias/i); });
   await passo('42 novo agendamento', async () => { await ir('/operacao/agenda'); await botao('+ Novo agendamento'); });
   await passo('43 conta', async () => { await ir('/operacao/comandas'); await botao('Abrir conta'); });
+  if (page.viewportSize()!.width < 768) {
+    await passo('53 mais telas', async () => { await ir('/operacao/comandas'); await botao('Mais telas'); });
+    await passo('54 mais telas no estoque', async () => { await ir('/operacao/estoque'); await botao('Mais telas'); });
+  }
   await passo('44 repor estoque', async () => { await ir('/operacao/estoque'); await botao(/entrada|repor/i); });
   await passo('45 excluir cliente', async () => { await ir(`/clientes/${avulso}`); await botao('Excluir'); });
   await passo('46 QR Code', async () => { await ir('/operacao/comandas'); await botao(/QR/i); });

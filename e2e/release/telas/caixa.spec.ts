@@ -1,6 +1,6 @@
 import { prismaClient } from '../support/fixtures';
 import { expect, loginPage, test, todayIso } from '../support/ops';
-import { derrubar, donoNaOperacao, escritas, indicador, reais } from './apoio';
+import { derrubar, donoNaOperacao, escritas, indicador, irPeloMenu, reais } from './apoio';
 
 test('TCX-S01 abrir o caixa pela tela: cardápio obrigatório, confirmação e lista atualizada', async ({ ops, page, evidence }) => {
   // Defeito conhecido, sem efeito para quem usa: grupos de "Montar agora" desenhados sem chave.
@@ -232,10 +232,10 @@ test('TCX-S08 rede que cai no meio do uso avisa sem dizer que o caixa fechou', a
   await page.goto('/operacao/comandas');
   await expect(page.getByRole('button', { name: 'Abertas (0)' })).toBeVisible();
   const religar = await derrubar(page, /\/api\/operacao\/caixa\?pontoVendaId=/);
-  await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Quadro' }).click();
+  await irPeloMenu(page, 'Quadro');
   await expect(page).toHaveURL(/dashboard/);
   await page.waitForTimeout(5_500); // passa da validade do dado guardado (5 s), para consultar de novo
-  await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Comandas' }).click();
+  await irPeloMenu(page, 'Comandas');
   await expect(page.getByText(/Nao foi possivel consultar o caixa/).first()).toBeVisible({ timeout: 12_000 });
   await expect(page.getByText('Abra o caixa para iniciar um novo turno.')).toHaveCount(0);
   await religar();
