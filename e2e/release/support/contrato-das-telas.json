@@ -780,6 +780,10 @@
    "POST /api/operacao/comandas/:id/pagamentos {deixarPendente,idempotencyKey,pagamentos:[]}",
    "POST /api/operacao/comandas/:id/pagamentos {deixarPendente,idempotencyKey,pagamentos:[{forma,valor}]}"
   ],
+  "TPG-S16": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TPG-X01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -898,6 +902,7 @@
   "click Ativar fechamento com pedido pendente na cozinha",
   "click Ativar som de novos pedidos",
   "click Atrasadas",
+  "click Atualizar mesmo assim",
   "click Aumentar Lata QA",
   "click Aumentar quantidade",
   "click Avisar",
@@ -936,6 +941,7 @@
   "click Crédito",
   "click Dashboard e relatórios (#/#)",
   "click Deixar pendente",
+  "click Desativar",
   "click Desativar Torneiras de chope",
   "click Desativar empresa",
   "click Desativar som de novos pedidos",
@@ -1058,6 +1064,7 @@
   "click Tela cheia do navegador",
   "click Tela de comandas ⌄",
   "click Tentar novamente",
+  "click Terminar antes",
   "click Tirar uma unidade de Água QA",
   "click Todas",
   "click Transformar",
@@ -1069,6 +1076,7 @@
   "click Ver detalhes",
   "click Voltar",
   "click Voltar ao dashboard",
+  "click error-boundary-reload",
   "click operacao-caixa-abrir",
   "click operacao-caixa-abrir-confirmar",
   "click operacao-caixa-corrigir",
