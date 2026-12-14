@@ -187,8 +187,8 @@ export function OperacaoContasPendentesPage() {
       )}
       {caixaQuery.isError && <div role="alert" className="alert-error">Nao foi possivel consultar o caixa. O recebimento pode estar vinculado a um turno ativo; tente novamente antes de concluir.</div>}
       {caixaQuery.isFetched && !caixaQuery.isError && !caixaAberto && (
-        <div className="flex items-center gap-3 rounded-xl border border-orange/40 bg-orange/10 px-4 py-3 text-sm font-medium text-orange-dark">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange/10 text-lg" aria-hidden="true">!</span>
+        <div className="flex items-center gap-3 rounded-xl border border-orange/40 bg-orange-soft px-4 py-3 text-sm font-medium text-orange-dark">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-soft text-lg" aria-hidden="true">!</span>
           <span>Caixa fechado: o recebimento será registrado como <strong>Pendurado</strong> e não entrará no fechamento do turno.</span>
         </div>
       )}
@@ -207,7 +207,7 @@ export function OperacaoContasPendentesPage() {
             <label className="relative min-w-0 flex-1">
               <Icon nome="busca" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-faint" />
               <input
-                className="input pl-12"
+                className="input !pl-12"
                 value={busca}
                 onChange={(event) => setBusca(event.target.value)}
                 placeholder="Buscar cliente, telefone ou comanda..."
@@ -288,7 +288,7 @@ export function OperacaoContasPendentesPage() {
                                   </div>
                                   {observacoes.length > 0 && <p className="mt-2 text-xs text-ink-muted">Obs: {observacoes.join(' · ')}</p>}
                                   <div className="mt-2 flex flex-wrap gap-2">
-                                    <button type="button" className="touch-btn-orange inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs" onClick={() => setContaItensAbertos(conta)}>
+                                    <button type="button" className="touch-btn-secondary inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs" onClick={() => setContaItensAbertos(conta)}>
                                       <Icon nome="itens" className="h-3.5 w-3.5 shrink-0" />
                                       Itens
                                     </button>
@@ -319,7 +319,7 @@ export function OperacaoContasPendentesPage() {
                               </div>
                             </div>
                             <div className="grid grid-cols-2 gap-2 sm:flex">
-                              <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-500" onClick={() => enviarCobranca(grupo)}>
+                              <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success/40 bg-success px-3 text-sm font-semibold text-surface transition-colors hover:bg-success/90" onClick={() => enviarCobranca(grupo)}>
                                 <Icon nome="whatsapp" className="h-4 w-4" /><span>Enviar cobrança</span>
                               </button>
                               {podeReceberConta && (
@@ -347,7 +347,7 @@ export function OperacaoContasPendentesPage() {
       {contasQuery.isSuccess && contas.length === 0 && <EmptyState icon="✓" title="Nenhuma conta pendente" description="As contas deixadas para pagamento futuro aparecerão aqui." />}
 
       {contaItensAbertos && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setContaItensAbertos(null); }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-(--cor-fundo-janela) p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setContaItensAbertos(null); }}>
           <section role="dialog" aria-modal="true" aria-labelledby="conta-itens-titulo" className="max-h-[85vh] w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
             <header className="flex items-start justify-between gap-4 border-b border-line p-5">
               <div className="min-w-0"><h2 id="conta-itens-titulo" className="text-lg font-bold text-ink">Itens da comanda</h2><p className="mt-1 truncate text-sm text-ink-muted">{contaItensAbertos.cliente.nome} · {rotuloConta(contaItensAbertos)}</p></div>
@@ -390,11 +390,11 @@ export function OperacaoContasPendentesPage() {
 }
 
 function ResumoCard({ icon, label, value, detail, tone }: { icon: 'pessoa' | 'moeda' | 'tendencia'; label: string; value: string; detail: string; tone: 'blue' | 'orange' | 'green' }) {
-  const colors = { blue: 'text-sky-400 bg-sky-400/10', orange: 'text-orange-400 bg-orange-400/10', green: 'text-emerald-400 bg-emerald-400/10' }[tone];
+  const colors = { blue: 'text-brand-600 bg-brand-50', orange: 'text-orange-dark bg-orange-soft', green: 'text-success bg-success-soft' }[tone];
   return (
-    <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-[#1c3548] bg-gradient-to-br from-[#102638] to-[#0b1a27] p-2.5 sm:gap-4 sm:p-5">
+    <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-line bg-surface p-2.5 sm:gap-4 sm:p-5">
       <span className={'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-14 sm:w-14 ' + colors}><Icon nome={icon} className="h-5 w-5 sm:h-7 sm:w-7" /></span>
-      <div className="min-w-0"><p className="text-[10px] leading-tight text-sky-100/75 sm:text-sm">{label}</p><p className={'truncate text-sm font-bold tabular-nums sm:text-2xl ' + colors.split(' ')[0]}>{value}</p><p className="hidden text-xs text-sky-100/60 sm:block">{detail}</p></div>
+      <div className="min-w-0"><p className="text-[10px] leading-tight text-ink-muted sm:text-sm">{label}</p><p className={'truncate text-sm font-bold tabular-nums sm:text-2xl ' + colors.split(' ')[0]}>{value}</p><p className="hidden text-xs text-ink-muted sm:block">{detail}</p></div>
     </div>
   );
 }
@@ -408,5 +408,5 @@ function FiltroButton({ active, icon, onClick, children }: { active: boolean; ic
 }
 
 function StatusPill({ children, overdue = false }: { children: React.ReactNode; overdue?: boolean }) {
-  return <span className={'inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ' + (overdue ? 'border-danger/30 bg-danger/10 text-danger' : 'border-orange/30 bg-orange/10 text-orange-dark')}>{children}</span>;
+  return <span className={'inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ' + (overdue ? 'border-danger/30 bg-danger/10 text-danger' : 'border-orange/30 bg-orange-soft text-orange-dark')}>{children}</span>;
 }

@@ -1,0 +1,357 @@
+/*
+ * Paleta "Quiver Noite": as cores do app, no claro e no escuro.
+ *
+ * Vale para tudo, menos TV, portal do cliente e login, que têm cores próprias e continuam com as
+ * do index.css, sem nenhuma mudança.
+ *
+ * Tela nova usa as cores pelo nome (text-ink, bg-brand-600 + text-on-brand, text-danger...),
+ * nunca uma cor fixa da Tailwind: só assim ela acompanha os dois temas.
+ */
+
+:root:not(:has(.qt-tv, .portal-shell, .login-shell)) {
+  --color-brand-50: #e3edfb;
+  --color-brand-100: #cfe0f8;
+  --color-brand-200: #a9c8f2;
+  --color-brand-300: #6fa3e8;
+  --color-brand-400: #2f7de0;
+  --color-brand-500: #0a57b5;
+  --color-brand-600: #0b63ce;
+  --color-brand-700: #0a4fa6;
+  --color-brand-800: #0b3f84;
+  --color-brand-900: #0b2f61;
+  --color-on-brand: #ffffff;
+
+  --color-canvas: #f2f5f9;
+  --color-surface: #ffffff;
+  --color-surface-light: #ffffff;
+  --color-surface-lighter: #e8edf4;
+  --color-card: #ffffff;
+  --color-card-hover: #f7f9fc;
+  --color-input: #ffffff;
+  --color-nav: #ffffff;
+  --color-line: #d8e0ea;
+  --color-line-soft: #e8edf4;
+
+  --color-ink: #0b1726;
+  --color-ink-soft: #3f4d60;
+  --color-ink-muted: #5a6779;
+  --color-ink-faint: #5a6779;
+
+  /* Laranja quer dizer atenção; não é mais cor de botão. */
+  --color-orange: #b45309;
+  --color-orange-dark: #a34a08;
+  --color-orange-soft: #fff4e6;
+  --color-success: #14753a;
+  --color-success-soft: #dcfce7;
+  --color-danger: #b91c1c;
+  --color-danger-soft: #fee7e7;
+  --color-purple: #6d28d9;
+  --color-purple-soft: #f1ebfe;
+
+  --cor-fundo-janela: rgba(11, 23, 38, 0.45);
+  --sombra-cartao: 0 1px 2px rgba(11, 23, 38, 0.05), 0 4px 14px rgba(11, 23, 38, 0.04);
+  --sombra-janela: 0 24px 64px rgba(11, 23, 38, 0.24);
+}
+
+:root[data-theme="dark"]:not(:has(.qt-tv, .portal-shell, .login-shell)) {
+  --color-brand-50: #0e2c40;
+  --color-brand-100: #123a54;
+  --color-brand-200: #1f5570;
+  --color-brand-300: #2f86a8;
+  --color-brand-400: #5ed4f5;
+  --color-brand-500: #5ed4f5;
+  --color-brand-600: #3cc8f0;
+  --color-brand-700: #8de1f8;
+  --color-brand-800: #b5ecfb;
+  --color-brand-900: #d6f5fd;
+  --color-on-brand: #04121c;
+
+  --color-canvas: #0a111b;
+  --color-surface: #111b28;
+  --color-surface-light: #111b28;
+  --color-surface-lighter: #182435;
+  --color-card: #111b28;
+  --color-card-hover: #152131;
+  --color-input: #0d1622;
+  --color-nav: #0d1622;
+  --color-modal: #111b28;
+  --color-elevated-border: #243246;
+  --color-depth-shadow: transparent;
+  --color-line: #243246;
+  --color-line-soft: #1b2738;
+
+  --color-ink: #eef3f8;
+  --color-ink-soft: #c0cbda;
+  --color-ink-muted: #9aa8bb;
+  --color-ink-faint: #8f9db1;
+
+  --color-orange: #f7a23b;
+  --color-orange-dark: #f7a23b;
+  --color-orange-soft: #33230f;
+  --color-success: #4ade80;
+  --color-success-soft: #112a1b;
+  --color-danger: #f87171;
+  --color-danger-soft: #3a1818;
+  --color-purple: #c4b5fd;
+  --color-purple-soft: #2a2050;
+
+  --cor-fundo-janela: rgba(2, 6, 12, 0.65);
+  --sombra-cartao: none;
+  --sombra-janela: 0 24px 64px rgba(0, 0, 0, 0.5);
+}
+
+/* Botão de destaque suave: a ação é importante, mas não é a principal da tela. */
+.touch-btn-soft {
+  @apply min-h-[3rem] px-5 py-3 rounded-xl font-semibold text-base transition-all active:scale-[0.97] disabled:opacity-50 disabled:active:scale-100;
+}
+
+:root:not(:has(.qt-tv, .portal-shell, .login-shell)) {
+  --alert-warn-bg: var(--color-orange-soft);
+  --alert-warn-border: color-mix(in srgb, var(--color-orange) 40%, transparent);
+  --alert-warn-text: var(--color-orange-dark);
+  --alert-active-bg: var(--color-brand-50);
+  --alert-active-border: var(--color-brand-200);
+  --alert-active-text: var(--color-brand-700);
+  --pedido-pulse-border: color-mix(in srgb, var(--color-orange) 45%, transparent);
+  --pedido-pulse-bg: var(--color-surface);
+  --pedido-pulse-border-mid: var(--color-orange);
+  --pedido-pulse-bg-mid: var(--color-orange-soft);
+  --color-chart-primary: var(--color-brand-600);
+  --color-chart-primary-active: var(--color-brand-500);
+
+  & body {
+    background: var(--color-canvas);
+  }
+
+  & .app-shell-header {
+    background: color-mix(in srgb, var(--color-canvas) 92%, transparent);
+    border-color: var(--color-line);
+    box-shadow: none;
+  }
+
+  & .app-bottom-nav,
+  & .mobile-action-bar {
+    background: var(--color-nav);
+    border-color: var(--color-line);
+    box-shadow: none;
+  }
+
+  & .app-bottom-nav a:not(.text-brand-600) {
+    color: var(--color-ink-muted);
+  }
+
+  & .overlay-backdrop {
+    background: var(--cor-fundo-janela);
+  }
+
+  & .card,
+  & .card-touch,
+  & .settings-card,
+  & .metric-card,
+  & .dashboard-kpi-card {
+    box-shadow: var(--sombra-cartao);
+  }
+
+  & [role="dialog"] {
+    box-shadow: var(--sombra-janela);
+  }
+
+  /* Botões: um principal por tela; "Voltar" e "Fechar" ficam neutros. */
+  & .touch-btn-primary {
+    background: var(--color-brand-600);
+    border: 1px solid transparent;
+    color: var(--color-on-brand);
+    box-shadow: none;
+  }
+
+  & .touch-btn-primary:hover:not(:disabled),
+  & .touch-btn-primary:active:not(:disabled) {
+    background: var(--color-brand-500);
+  }
+
+  & .touch-btn-soft {
+    background: var(--color-brand-50);
+    border: 1px solid transparent;
+    color: var(--color-brand-700);
+  }
+
+  & .touch-btn-soft:hover:not(:disabled),
+  & .touch-btn-soft:active:not(:disabled) {
+    background: var(--color-brand-100);
+  }
+
+  & .touch-btn-orange {
+    background: var(--color-surface-lighter);
+    border: 1px solid transparent;
+    color: var(--color-ink);
+    box-shadow: none;
+  }
+
+  & .touch-btn-orange:hover:not(:disabled),
+  & .touch-btn-orange:active:not(:disabled) {
+    background: var(--color-line);
+  }
+
+  & .touch-btn-secondary {
+    background: var(--color-surface);
+    border-color: var(--color-line);
+    color: var(--color-ink);
+  }
+
+  & .touch-btn-secondary:hover:not(:disabled) {
+    background: var(--color-surface-lighter);
+    border-color: var(--color-line);
+  }
+
+  /* Vermelho cheio só na janela que confirma; na tela, ao lado do botão principal, ele é suave. */
+  & .touch-btn-danger {
+    background: var(--color-danger-soft);
+    border: 1px solid transparent;
+    color: var(--color-danger);
+    box-shadow: none;
+  }
+
+  & .touch-btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-danger) 18%, var(--color-danger-soft));
+  }
+
+  & [role="dialog"] .touch-btn-danger {
+    background: var(--color-danger);
+    color: var(--color-surface);
+  }
+
+  & [role="dialog"] .touch-btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--color-danger) 88%, var(--color-ink));
+  }
+
+  & .icon-btn-danger {
+    background: var(--color-surface);
+    border-color: var(--color-line);
+    color: var(--color-ink-muted);
+  }
+
+  & .icon-btn-danger:hover:not(:disabled) {
+    background: var(--color-danger-soft);
+    border-color: color-mix(in srgb, var(--color-danger) 40%, transparent);
+    color: var(--color-danger);
+  }
+
+  & button[title="Editar"].icon-btn {
+    border-color: var(--color-brand-200);
+    background: var(--color-brand-50);
+    color: var(--color-brand-700);
+  }
+
+  & button[title="Ativar"].icon-btn,
+  & button[title="Desativar"].icon-btn {
+    border-color: var(--alert-warn-border);
+    background: var(--color-orange-soft);
+    color: var(--color-orange-dark);
+  }
+
+  & button[title="Excluir"].icon-btn-danger {
+    color: var(--color-danger);
+  }
+
+  & .input {
+    background-color: var(--color-input);
+    border-color: var(--color-line);
+    box-shadow: none;
+  }
+
+  & .input:focus {
+    border-color: var(--color-brand-600);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-brand-600) 25%, transparent);
+  }
+
+  & .chip-picker,
+  & .segmented-control {
+    background: var(--color-surface-lighter);
+    border: 1px solid transparent;
+  }
+
+  & .segmented-control-btn-active {
+    background: var(--color-brand-600);
+    border: 1px solid transparent;
+    color: var(--color-on-brand);
+    box-shadow: none;
+  }
+
+  & .segmented-control-btn-inactive,
+  & .segmented-control-btn-inactive:hover {
+    background: transparent;
+    color: var(--color-ink-soft);
+  }
+
+  & .page-eyebrow,
+  & .section-label {
+    color: var(--color-ink-muted);
+  }
+
+  & .metric-value,
+  & .dashboard-kpi-value {
+    color: var(--color-ink);
+  }
+
+  & .badge-warning {
+    background: var(--color-orange-soft);
+    color: var(--color-orange-dark);
+  }
+
+  & .badge-brand {
+    background: var(--color-brand-50);
+    color: var(--color-brand-700);
+  }
+
+  & .btn-outline-light {
+    background: var(--color-surface);
+    border-color: var(--color-line);
+    color: var(--color-ink-soft);
+  }
+
+  /* Prévia do portal na tela Aparência: o fundo do portal é sempre escuro, nos dois temas. */
+  & .portal-preview-frame {
+    --color-ink: #f4f7fa;
+    --color-ink-soft: #c6d0da;
+    --color-ink-muted: #c6d0da;
+    --color-ink-faint: #a9b7c5;
+    color: var(--color-ink);
+  }
+
+  & .chart-bar-fill {
+    background: var(--color-brand-600);
+  }
+
+  & .text-link {
+    color: var(--color-brand-600);
+  }
+
+  & .text-link:hover {
+    color: var(--color-brand-500);
+  }
+}
+
+:root[data-theme="dark"]:not(:has(.qt-tv, .portal-shell, .login-shell)) {
+  & .card,
+  & .card-touch,
+  & .settings-card,
+  & .metric-card,
+  & .dashboard-kpi-card {
+    border-color: var(--color-line);
+  }
+
+  & .bg-brand-600 {
+    color: var(--color-on-brand);
+  }
+
+  /* No escuro o azul do texto é um tom mais claro que o do botão. */
+  & .text-brand-600:not(.bg-brand-600),
+  & .text-link,
+  & .app-bottom-nav a.text-brand-600 {
+    color: var(--color-brand-400);
+  }
+
+  & .text-link:hover {
+    color: var(--color-brand-700);
+  }
+}

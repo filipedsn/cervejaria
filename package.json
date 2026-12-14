@@ -67,6 +67,7 @@
     "certify:dev": "node scripts/certification/certify-dev-v3.mjs",
     "test:e2e": "npm run qa:release-e2e -- --project=desktop --project=mobile --project=telas",
     "qa:contrato": "node scripts/qa/contrato-das-telas.mjs",
+    "qa:galeria": "npm run qa:release-e2e -- --project=galeria-celular --project=galeria-computador",
     "qa:provar-rede": "node scripts/qa/provar-rede.mjs",
     "test:e2e:smoke-ci": "playwright test --config=e2e/config/playwright.smoke-ci.config.ts",
     "test:e2e:install": "playwright install chromium",

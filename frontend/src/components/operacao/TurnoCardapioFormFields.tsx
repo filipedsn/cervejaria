@@ -47,7 +47,7 @@ export function TurnoCardapioFormFields({
 
   return (
     <div className="grid gap-4 rounded-2xl border border-line bg-surface-lighter/50 p-3 sm:p-4 lg:grid-cols-[minmax(190px,.65fr)_minmax(0,1.7fr)] lg:items-center">
-      <div className="flex items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-500/25 bg-brand-500/10 text-brand-400"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 3v7M4.5 3v4a2.5 2.5 0 0 0 5 0V3M7 9v12M16 3c-2 2-3 4-3 7v2h3v9M16 3v9"/></svg></span><span><strong className="block text-sm font-semibold sm:text-base">Cardápio do turno</strong><span className="mt-0.5 block text-xs leading-relaxed text-ink-muted">Itens disponíveis para venda enquanto o caixa estiver aberto.</span></span></div>
+      <div className="flex items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-500/25 bg-brand-500/10 text-brand-600"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 3v7M4.5 3v4a2.5 2.5 0 0 0 5 0V3M7 9v12M16 3c-2 2-3 4-3 7v2h3v9M16 3v9"/></svg></span><span><strong className="block text-sm font-semibold sm:text-base">Cardápio do turno</strong><span className="mt-0.5 block text-xs leading-relaxed text-ink-muted">Itens disponíveis para venda enquanto o caixa estiver aberto.</span></span></div>
 
       {form.cardapioModo === 'salvo' && (
         <input
@@ -72,7 +72,7 @@ export function TurnoCardapioFormFields({
             key={modo}
             type="button"
             className={`min-h-12 rounded-xl border px-2.5 text-xs font-semibold leading-tight transition sm:min-h-[4.25rem] sm:text-sm ${
-              form.cardapioModo === modo ? 'border-brand-400 bg-brand-600 text-white shadow-lg shadow-brand-600/20 ring-1 ring-brand-300/30' : 'border-line bg-surface text-ink-muted hover:border-brand-500/40 hover:text-ink'
+              form.cardapioModo === modo ? 'border-brand-400 bg-brand-600 text-on-brand shadow-lg shadow-brand-600/20 ring-1 ring-brand-300/30' : 'border-line bg-surface text-ink-muted hover:border-brand-500/40 hover:text-ink'
             }`}
             onClick={() => {
               setForm({ ...form, cardapioModo: modo });
@@ -97,7 +97,7 @@ export function TurnoCardapioFormFields({
       )}
 
       {form.cardapioModo === 'salvo' && !form.cardapioId && (
-        <p className="text-sm text-amber-600 lg:col-start-2">
+        <p className="text-sm text-orange-dark lg:col-start-2">
           Selecione um cardápio salvo para continuar.
         </p>
       )}
@@ -111,7 +111,7 @@ export function TurnoCardapioFormFields({
       )}
 
       {form.cardapioModo === 'montar' && form.produtoIds.length === 0 && (
-        <p className="text-sm text-amber-600 lg:col-start-2">
+        <p className="text-sm text-orange-dark lg:col-start-2">
           Selecione pelo menos um produto para abrir o caixa com esse cardápio.
         </p>
       )}

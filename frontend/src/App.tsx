@@ -33,6 +33,7 @@ import { Loading } from './components/Loading';
 import { EmptyState } from './components/EmptyState';
 import { ensureAppShellBranding } from './lib/app-branding';
 import { resetBreweryTheme } from './lib/theme';
+import { LOGIN_THEME_COLOR } from './lib/app-theme';
 import { AuditTracker } from './components/AuditTracker';
 import { AuditErrorBoundary } from './components/AuditErrorBoundary';
 import { OnboardingProvider } from './contexts/OnboardingContext';
@@ -71,7 +72,7 @@ function PublicAuthShell() {
     ensureAppShellBranding();
 
     const themeMeta = document.querySelector('meta[name="theme-color"]');
-    themeMeta?.setAttribute('content', '#040a12');
+    themeMeta?.setAttribute('content', LOGIN_THEME_COLOR);
     document.body.classList.add('auth-screen');
 
     return () => {

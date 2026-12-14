@@ -368,15 +368,15 @@ export function OperacaoComandasPage() {
         <section className="space-y-2.5" aria-label="Ações rápidas">
           <header><h2 className="text-xl font-bold">Ações rápidas</h2><p className="text-sm text-ink-muted">Acesso rápido às principais funcionalidades do seu dia a dia.</p></header>
           <div className="grid grid-cols-2 gap-2">
-            {podeAbrirComanda && <Link to="/operacao/comandas/nova" className={`group flex min-h-16 min-w-0 w-full items-center justify-center gap-1.5 rounded-2xl border border-sky-300/40 bg-gradient-to-br from-sky-500 to-blue-700 px-1.5 py-2 text-left text-white shadow-lg shadow-sky-500/20 transition hover:brightness-110 sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3 ${!caixaAberto ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={!caixaAberto} tabIndex={caixaAberto ? undefined : -1}>
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/30 bg-white/15 text-xl font-light leading-none sm:h-10 sm:w-10 sm:rounded-xl sm:text-3xl">+</span>
+            {podeAbrirComanda && <Link to="/operacao/comandas/nova" className={`group flex min-h-16 min-w-0 w-full items-center justify-center gap-1.5 rounded-2xl border border-brand-600 bg-brand-600 px-1.5 py-2 text-left text-on-brand transition hover:bg-brand-500 sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3 ${!caixaAberto ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={!caixaAberto} tabIndex={caixaAberto ? undefined : -1}>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-current/30 bg-current/5 text-xl font-light leading-none sm:h-10 sm:w-10 sm:rounded-xl sm:text-3xl">+</span>
               <span className="min-w-0"><strong className="block whitespace-nowrap text-[clamp(0.68rem,3.6vw,1rem)] font-bold leading-tight">Nova comanda</strong></span>
-              <span className="shrink-0 text-base text-white/90 transition-transform group-hover:translate-x-1 sm:text-xl" aria-hidden="true">›</span>
+              <span className="shrink-0 text-base transition-transform group-hover:translate-x-1 sm:text-xl" aria-hidden="true">›</span>
             </Link>}
-            {podeAbrirComanda && <Link to="/operacao/comandas/venda-avulsa" data-onboarding-target="operacao-start-sale" className={`group flex min-h-16 min-w-0 w-full items-center justify-center gap-1.5 rounded-2xl border border-orange-300/50 bg-gradient-to-br from-orange-500 to-orange-700 px-1.5 py-2 text-left text-white shadow-lg shadow-orange-500/20 transition hover:brightness-110 sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3 ${!caixaAberto ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={!caixaAberto} tabIndex={caixaAberto ? undefined : -1}>
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/30 bg-white/15 sm:h-10 sm:w-10 sm:rounded-xl"><svg viewBox="0 0 24 24" className="h-4 w-4 fill-current sm:h-6 sm:w-6" aria-hidden="true"><path d="M13.2 1.8 4.9 13a1 1 0 0 0 .8 1.6h5l-.8 7.6 9.2-12a1 1 0 0 0-.8-1.6h-5.1l1-6a1 1 0 0 0-1.8-.8Z" /></svg></span>
+            {podeAbrirComanda && <Link to="/operacao/comandas/venda-avulsa" data-onboarding-target="operacao-start-sale" className={`group flex min-h-16 min-w-0 w-full items-center justify-center gap-1.5 rounded-2xl border border-brand-200 bg-brand-50 px-1.5 py-2 text-left text-brand-700 transition hover:bg-brand-100 sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3 ${!caixaAberto ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={!caixaAberto} tabIndex={caixaAberto ? undefined : -1}>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-current/30 bg-current/10 sm:h-10 sm:w-10 sm:rounded-xl"><svg viewBox="0 0 24 24" className="h-4 w-4 fill-current sm:h-6 sm:w-6" aria-hidden="true"><path d="M13.2 1.8 4.9 13a1 1 0 0 0 .8 1.6h5l-.8 7.6 9.2-12a1 1 0 0 0-.8-1.6h-5.1l1-6a1 1 0 0 0-1.8-.8Z" /></svg></span>
               <span className="min-w-0"><strong className="block whitespace-nowrap text-[clamp(0.68rem,3.6vw,1rem)] font-bold leading-tight">Venda avulsa</strong></span>
-              <span className="shrink-0 text-base text-white/90 transition-transform group-hover:translate-x-1 sm:text-xl" aria-hidden="true">›</span>
+              <span className="shrink-0 text-base transition-transform group-hover:translate-x-1 sm:text-xl" aria-hidden="true">›</span>
             </Link>}
           </div>
         </section>
@@ -403,7 +403,7 @@ export function OperacaoComandasPage() {
             onClick={exitSelectMode}
             className="touch-btn-secondary flex w-full items-center gap-3 min-h-[3.75rem] rounded-2xl px-4 py-3 active:scale-[0.98] transition-transform"
           >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-2xl leading-none">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-current/10 text-2xl leading-none">
               ×
             </span>
             <span className="flex min-w-0 flex-col items-start text-left">
@@ -422,14 +422,14 @@ export function OperacaoComandasPage() {
               setSelectMode(true);
               setGroupError('');
             }}
-            className="flex w-full items-center gap-3 min-h-[3.75rem] rounded-2xl bg-brand-600 text-white px-4 py-3 shadow-lg shadow-brand-600/25 ring-2 ring-brand-200/50 active:scale-[0.98] transition-transform"
+            className="flex w-full items-center gap-3 min-h-[3.75rem] rounded-2xl bg-brand-600 text-on-brand px-4 py-3 shadow-lg shadow-brand-600/25 ring-2 ring-brand-200/50 active:scale-[0.98] transition-transform"
           >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-xl leading-none">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-current/5 text-xl leading-none">
               ✓
             </span>
             <span className="flex min-w-0 flex-col items-start text-left">
               <span className="text-base font-bold leading-tight">Selecionar comandas</span>
-              <span className="text-sm font-normal text-white/85 leading-snug">
+              <span className="text-sm font-normal leading-snug">
                 Pague 2 ou mais comandas juntas em um único pagamento
               </span>
             </span>
@@ -437,7 +437,7 @@ export function OperacaoComandasPage() {
         )
       )}
 
-      <section className="space-y-3 rounded-2xl border border-brand-600/20 bg-gradient-to-br from-surface via-surface to-brand-900/10 p-3 shadow-sm sm:space-y-4 sm:p-5">
+      <section className="space-y-3 rounded-2xl border border-line bg-surface p-3 shadow-sm sm:space-y-4 sm:p-5">
         <header>
           <h2 className="text-xl font-bold">Comandas</h2>
           <p className="mt-0.5 text-sm text-ink-muted">Gerencie as comandas abertas e fechadas.</p>
@@ -505,10 +505,10 @@ export function OperacaoComandasPage() {
                     ? `Confirmar envio da mensagem da senha ${pedido.numero}`
                     : `Avisar cliente pelo WhatsApp, senha ${pedido.numero}`}
                   title={jaAbriuWhatsApp ? 'Confirmar envio' : `Avisar cliente · senha ${pedido.numero}`}
-                  className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border p-0 text-white transition-colors disabled:opacity-50 ${
+                  className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border p-0 transition-colors disabled:opacity-50 ${
                     jaAbriuWhatsApp
-                      ? 'border-brand-500/40 bg-brand-600 hover:bg-brand-500'
-                      : 'border-emerald-500/40 bg-emerald-600 hover:bg-emerald-500'
+                      ? 'border-brand-500/40 bg-brand-600 text-on-brand hover:bg-brand-500'
+                      : 'border-success/40 bg-success text-surface hover:bg-success/90'
                   }`}
                   onClick={() => {
                     if (jaAbriuWhatsApp) {
@@ -555,7 +555,7 @@ export function OperacaoComandasPage() {
                   if ((event.target as HTMLElement).closest('button')) return;
                   abrirComanda();
                 }}
-                className={`card-touch @container w-full !min-h-16 !p-2.5 ${livre ? 'border-dashed border-green-300 bg-green-50/30' : ''} ${mesaOcupada ? 'operacao-mesa-ocupada' : ''} ${
+                className={`card-touch @container w-full !min-h-16 !p-2.5 ${livre ? 'border-dashed border-success/40 bg-success-soft' : ''} ${mesaOcupada ? 'operacao-mesa-ocupada' : ''} ${
                   !livre && comanda && precisaServir(comanda.id) ? 'comanda-servir-alerta' : ''
                 } ${
                   selectMode
@@ -569,7 +569,7 @@ export function OperacaoComandasPage() {
                   {selectMode && !livre && (
                     <span
                       className={`comanda-card-select flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 ${
-                        isSelected ? 'border-brand-600 bg-brand-600 text-white' : 'border-line bg-surface'
+                        isSelected ? 'border-brand-600 bg-brand-600 text-on-brand' : 'border-line bg-surface'
                       }`}
                       aria-hidden
                     >
@@ -587,16 +587,18 @@ export function OperacaoComandasPage() {
                       <span className="min-w-0 truncate">{titulo}</span>
                       {comanda && precisaServir(comanda.id) && (
                         <span
-                          className="ml-2 shrink-0 rounded-full bg-sky-100 px-2 py-1 text-xs font-bold text-sky-950"
+                          className="ml-2 shrink-0 rounded-full bg-orange-soft px-2 py-1 text-xs font-bold text-orange-dark"
                           title="Cliente pediu pelo portal — servir no balcão"
                         >
                           Servir
                         </span>
                       )}
-                      {comanda?.solicitacaoPagamentoEm && <span className="ml-2 shrink-0 rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900" title="Cliente solicitou atendimento para pagamento">Solicitou pagamento</span>}
+                      {comanda?.solicitacaoPagamentoEm && <span className="ml-2 shrink-0 rounded-full bg-orange-soft px-2 py-1 text-xs font-bold text-orange-dark" title="Cliente solicitou atendimento para pagamento">Solicitou pagamento</span>}
                     </h3>
                   </button>
                   <div className="comanda-card-notify flex shrink-0 items-center gap-1.5">
+                    {/* Fora do botão: o nome do clique na trilha continua "Mesa N". */}
+                    {livre && <span className="rounded-full bg-success-soft px-2 py-1 text-xs font-bold text-success">Livre</span>}
                     {botoesAvisoCliente}
                   </div>
                   <button

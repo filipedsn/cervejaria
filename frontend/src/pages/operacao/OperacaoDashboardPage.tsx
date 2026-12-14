@@ -273,7 +273,7 @@ export function OperacaoDashboardPage() {
           aria-selected={aba === 'visao'}
           onClick={() => setAba('visao')}
           className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-            aba === 'visao' ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+            aba === 'visao' ? 'bg-brand-600 text-on-brand shadow-sm' : 'text-ink-muted hover:text-ink'
           }`}
         >
           Visão
@@ -284,7 +284,7 @@ export function OperacaoDashboardPage() {
           aria-selected={aba === 'produtos'}
           onClick={() => setAba('produtos')}
           className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-            aba === 'produtos' ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+            aba === 'produtos' ? 'bg-brand-600 text-on-brand shadow-sm' : 'text-ink-muted hover:text-ink'
           }`}
         >
           Produtos
@@ -306,7 +306,7 @@ export function OperacaoDashboardPage() {
                 aria-selected={modo === 'mes'}
                 onClick={setModoMes}
                 className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-                  modo === 'mes' ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+                  modo === 'mes' ? 'bg-brand-600 text-on-brand shadow-sm' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 Mês
@@ -317,7 +317,7 @@ export function OperacaoDashboardPage() {
                 aria-selected={modo === 'periodo'}
                 onClick={setModoPeriodo}
                 className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-                  modo === 'periodo' ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+                  modo === 'periodo' ? 'bg-brand-600 text-on-brand shadow-sm' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 Intervalo
@@ -380,7 +380,7 @@ export function OperacaoDashboardPage() {
                 </label>
                 <button
                   type="button"
-                  className="touch-btn-orange min-h-10 shrink-0 px-4 text-sm sm:self-end"
+                  className="touch-btn-primary min-h-10 shrink-0 px-4 text-sm sm:self-end"
                   onClick={aplicarPeriodo}
                 >
                   Aplicar
@@ -398,7 +398,7 @@ export function OperacaoDashboardPage() {
               onClick={() => setPontoVendaId('all')}
               className={`min-h-9 rounded-xl px-3 text-sm font-semibold transition-colors ${
                 pontoVendaId === 'all'
-                  ? 'bg-brand-600 text-white'
+                  ? 'bg-brand-600 text-on-brand'
                   : 'bg-surface border border-line text-ink-muted'
               }`}
             >
@@ -411,7 +411,7 @@ export function OperacaoDashboardPage() {
                 onClick={() => setPontoVendaId(ponto.id)}
                 className={`min-h-9 max-w-full truncate rounded-xl px-3 text-sm font-semibold transition-colors ${
                   pontoVendaId === ponto.id
-                    ? 'bg-brand-600 text-white'
+                    ? 'bg-brand-600 text-on-brand'
                     : 'bg-surface border border-line text-ink-muted'
                 }`}
               >

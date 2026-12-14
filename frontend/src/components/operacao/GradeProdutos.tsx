@@ -82,9 +82,9 @@ export function GradeProdutos({
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-sm text-ink-faint">{formatCurrency(precoDisplay)}</span>
                     {esgotado ? (
-                      <span className="text-xs font-semibold text-red-600">Esgotado</span>
+                      <span className="text-xs font-semibold text-danger">Esgotado</span>
                     ) : baixo ? (
-                      <span className="text-xs font-semibold text-orange-700">Estoque baixo · {saldo.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {saldoEstoque?.unidadeEstoque ?? 'un'}</span>
+                      <span className="text-xs font-semibold text-orange-dark">Estoque baixo · {saldo.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {saldoEstoque?.unidadeEstoque ?? 'un'}</span>
                       ) : saldo !== null ? <span className="text-xs font-semibold text-ink-faint">{saldo.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {saldoEstoque?.unidadeEstoque ?? 'un'}</span> : null}
                   </div>
                 </button>

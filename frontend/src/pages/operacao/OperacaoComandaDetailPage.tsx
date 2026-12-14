@@ -715,7 +715,7 @@ export function OperacaoComandaDetailPage() {
         />
       )}
       {podeCobrarPendencia && comanda.pendenciasCliente && (
-        <label className="flex items-start gap-3 rounded-xl border border-orange/40 bg-orange/10 p-3 text-sm" data-testid="fechar-cobrar-pendencia">
+        <label className="flex items-start gap-3 rounded-xl border border-orange/40 bg-orange-soft p-3 text-sm" data-testid="fechar-cobrar-pendencia">
           <input
             type="checkbox"
             className="mt-0.5 h-5 w-5 shrink-0"
@@ -753,7 +753,7 @@ export function OperacaoComandaDetailPage() {
               type="button"
               aria-label="Enviar número sequencial da comanda pelo WhatsApp"
               title={comanda.cliente?.telefone ? 'Enviar número da comanda pelo WhatsApp' : 'Cadastre um telefone para o cliente'}
-              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-600 text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-success/40 bg-success text-surface transition-colors hover:bg-success/90 disabled:cursor-not-allowed disabled:opacity-40"
               disabled={!comanda.cliente?.telefone || comanda.numero == null}
               onClick={enviarNumeroComandaWhatsApp}
             >
@@ -774,7 +774,7 @@ export function OperacaoComandaDetailPage() {
           </div>
         </div>
         {aberta && atendimentoPendente && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300 bg-sky-50 p-3 text-sky-950">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-ink">
             <div className="min-w-0">
               <strong>Servir pedido do portal</strong>
               <p className="mt-1 text-sm">{resumoItensBalcao(atendimentoPendente.itens)}</p>
@@ -796,9 +796,9 @@ export function OperacaoComandaDetailPage() {
             </button>
           </div>
         )}
-        {aberta && comanda.solicitacaoPagamentoEm && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950"><strong>Cliente solicitou atendimento para pagamento</strong><button type="button" className="touch-btn-secondary touch-btn-sm" disabled={resolverSolicitacao.isPending} onClick={() => resolverSolicitacao.mutate()}>{resolverSolicitacao.isPending ? 'Resolvendo...' : 'Resolver solicitação'}</button></div>}
-        {totalPendenteCozinha > 0 && <p className="mt-1 text-right text-sm font-semibold text-amber-400">Pendente na cozinha: {formatCurrency(totalPendenteCozinha)}</p>}
-        {totalPendenteBar > 0 && <p className="mt-1 text-right text-sm font-semibold text-amber-400">Pendente no bar: {formatCurrency(totalPendenteBar)}</p>}
+        {aberta && comanda.solicitacaoPagamentoEm && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-orange/40 bg-orange-soft p-3 text-orange-dark"><strong>Cliente solicitou atendimento para pagamento</strong><button type="button" className="touch-btn-secondary touch-btn-sm" disabled={resolverSolicitacao.isPending} onClick={() => resolverSolicitacao.mutate()}>{resolverSolicitacao.isPending ? 'Resolvendo...' : 'Resolver solicitação'}</button></div>}
+        {totalPendenteCozinha > 0 && <p className="mt-1 text-right text-sm font-semibold text-orange-dark">Pendente na cozinha: {formatCurrency(totalPendenteCozinha)}</p>}
+        {totalPendenteBar > 0 && <p className="mt-1 text-right text-sm font-semibold text-orange-dark">Pendente no bar: {formatCurrency(totalPendenteBar)}</p>}
         {!aberta && comanda.desconto > 0 && (
           <div className="mt-3 space-y-1 text-sm border-t border-line pt-3">
             <div className="flex justify-between text-ink-muted">
@@ -807,7 +807,7 @@ export function OperacaoComandaDetailPage() {
             </div>
             <div className="flex justify-between text-ink-muted">
               <span>Desconto</span>
-              <span className="tabular-nums text-red-600">− {formatCurrency(comanda.desconto)}</span>
+              <span className="tabular-nums text-danger">− {formatCurrency(comanda.desconto)}</span>
             </div>
             <div className="flex justify-between font-semibold">
               <span>Total</span>
@@ -818,7 +818,7 @@ export function OperacaoComandaDetailPage() {
       </div>
 
       {avisoPendencia && (
-        <div role="alert" className="card flex items-start gap-3 border-orange/50 bg-orange/10" data-testid="aviso-pendencia-cliente">
+        <div role="alert" className="card flex items-start gap-3 border-orange/50 bg-orange-soft" data-testid="aviso-pendencia-cliente">
           <span aria-hidden className="text-2xl leading-none">⚠️</span>
           <div className="min-w-0 text-sm">
             <p className="font-semibold text-orange-dark">{avisoPendencia}</p>
@@ -868,7 +868,7 @@ export function OperacaoComandaDetailPage() {
             type="button"
             aria-label="Enviar resumo da conta pelo WhatsApp"
             title={comanda.cliente?.telefone ? 'Enviar resumo da conta pelo WhatsApp' : 'Cadastre um telefone para o cliente'}
-            className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-600 text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-xl border border-success/40 bg-success text-surface transition-colors hover:bg-success/90 disabled:cursor-not-allowed disabled:opacity-40"
             disabled={!comanda.cliente?.telefone || !resumoConfiguracaoCarregada}
             onClick={enviarResumoContaWhatsApp}
           >
@@ -920,7 +920,7 @@ export function OperacaoComandaDetailPage() {
                 {(naCozinha || pedido.itens.some((item) => !item.exigePreparo && !item.canceladoEm)) && (
                   <span
                     className={`text-xs font-semibold ${
-                      confirmado || rotuloStatusPedidoResumo(pedido) === 'Entregue' ? 'text-green-600' : 'text-amber-600'
+                      confirmado || rotuloStatusPedidoResumo(pedido) === 'Entregue' ? 'text-success' : 'text-orange-dark'
                     }`}
                   >
                     {rotuloStatusPedidoResumo(pedido)}
@@ -972,10 +972,10 @@ export function OperacaoComandaDetailPage() {
                   )}
                   <div className={`min-w-0 flex-1 text-sm font-semibold ${itemConfirmado ? '' : 'text-ink-faint'}`}>
                     <span className="break-words">{item.nome}</span>
-                    {item.cancelamentoPendenteEm && <small className="ml-2 rounded-full border border-orange-500/50 bg-orange-500/10 px-2 py-0.5 text-[10px] font-bold text-orange-400">Cancelamento solicitado</small>}
+                    {item.cancelamentoPendenteEm && <small className="ml-2 rounded-full border border-orange/40 bg-orange-soft px-2 py-0.5 text-[10px] font-bold text-orange-dark">Cancelamento solicitado</small>}
                     {item.canceladoEm && <small className="ml-2 rounded-full bg-surface-lighter px-2 py-0.5 text-[10px] font-bold text-ink-faint">Cancelado</small>}
                     {!item.canceladoEm && (item.quantidadePaga ?? 0) > 0 && (
-                      <small className="ml-2 rounded-full border border-emerald-500/50 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
+                      <small className="ml-2 rounded-full border border-success/40 bg-success-soft px-2 py-0.5 text-[10px] font-bold text-success">
                         {(item.quantidadePaga ?? 0) >= item.quantidade ? 'Pago' : `${item.quantidadePaga} de ${item.quantidade} pago`}
                       </small>
                     )}
@@ -1030,7 +1030,7 @@ export function OperacaoComandaDetailPage() {
                   </div>
                 ) : null}
                 {item.cancelamentosEntregue?.map((cancelamento) => (
-                  <div key={cancelamento.id} className="mt-1 rounded-md border border-amber-500/30 bg-amber-500/5 px-2 py-1 text-xs text-ink-muted">
+                  <div key={cancelamento.id} className="mt-1 rounded-md border border-orange/40 bg-orange-soft px-2 py-1 text-xs text-ink-muted">
                     Cancelamento de {cancelamento.quantidade} un. · {formatCurrency(cancelamento.valorRetirado)} retirados · {cancelamento.motivo}
                   </div>
                 ))}
@@ -1046,7 +1046,7 @@ export function OperacaoComandaDetailPage() {
                 {pedidoWhatsAppAbertoId === pedido.id ? (
                   <button
                     type="button"
-                    className="touch-btn-orange touch-btn-sm"
+                    className="touch-btn-primary touch-btn-sm"
                     disabled={marcarClienteAvisado.isPending}
                     onClick={() => marcarClienteAvisado.mutate(pedido.id)}
                   >
@@ -1057,7 +1057,7 @@ export function OperacaoComandaDetailPage() {
                 ) : (
                   <button
                     type="button"
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-500"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success/40 bg-success px-3 text-sm font-semibold text-surface transition-colors hover:bg-success/90"
                     onClick={abrirWhatsAppPedidoPronto}
                   >
                     <IconWhatsApp className="h-5 w-5" /> Pedido pronto
@@ -1103,7 +1103,7 @@ export function OperacaoComandaDetailPage() {
                     <span className="tabular-nums text-brand-600">{formatCurrency(comanda.total)}</span>
                   </div>
                   {comanda.valorEmAberto > 0 && (
-                    <div className="flex justify-between text-sm font-semibold text-amber-500">
+                    <div className="flex justify-between text-sm font-semibold text-orange-dark">
                       <span>Valor em aberto</span>
                       <span className="tabular-nums">{formatCurrency(comanda.valorEmAberto)}</span>
                     </div>
@@ -1116,17 +1116,17 @@ export function OperacaoComandaDetailPage() {
         )}
 
         {aberta && temItens && cozinhaPendente && !configuracaoFechamentoCarregada && (
-          <p role="status" className="text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
+          <p role="status" className="text-sm text-orange-dark bg-orange-soft rounded-lg px-3 py-2">
             {contextoErro ? 'Não foi possível confirmar a configuração de fechamento. Atualize a tela para tentar novamente.' : 'Carregando a regra de fechamento da cozinha…'}
           </p>
         )}
         {aberta && temItens && cozinhaPendente && configuracaoFechamentoCarregada && !permitirFecharComCozinhaPendente && (
-          <p className="text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
+          <p className="text-sm text-orange-dark bg-orange-soft rounded-lg px-3 py-2">
             Aguarde a entrega dos itens {origemBloqueio} antes de fechar a comanda.
           </p>
         )}
         {aberta && temItens && cozinhaPendente && permitirFecharComCozinhaPendente && (
-          <p className="text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
+          <p className="text-sm text-orange-dark bg-orange-soft rounded-lg px-3 py-2">
             Há pedido ainda não entregue {ondePendente}. O fechamento e o pagamento estão liberados pela configuração.
           </p>
         )}
@@ -1196,7 +1196,7 @@ export function OperacaoComandaDetailPage() {
 
       {podeFechar && (
         <MobileActionBar className="sm:grid sm:grid-cols-2 sm:items-stretch sm:gap-2 sm:space-y-0">
-          <button type="button" className="touch-btn-orange w-full sm:h-12" onClick={openPayment} disabled={!podeFecharComanda || !podeReceber || (cozinhaPendente && !configuracaoFechamentoCarregada)} data-audit="operacao-comanda-fechar">
+          <button type="button" className="touch-btn-primary w-full sm:h-12" onClick={openPayment} disabled={!podeFecharComanda || !podeReceber || (cozinhaPendente && !configuracaoFechamentoCarregada)} data-audit="operacao-comanda-fechar">
             Fechar Comanda · {formatCurrency(faltaPagar)}
           </button>
           <button type="button" className="touch-btn-orange w-full sm:h-12" onClick={() => navigate('/operacao/comandas')}>
@@ -1224,7 +1224,7 @@ export function OperacaoComandaDetailPage() {
           {podeCancelarComanda && (
             <button
               type="button"
-              className="touch-btn-orange w-full"
+              className="touch-btn-danger w-full"
               onClick={() => cancelar.mutate()}
               disabled={cancelar.isPending}
               data-audit="operacao-comanda-cancelar"

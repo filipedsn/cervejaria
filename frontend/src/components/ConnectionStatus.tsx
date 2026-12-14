@@ -42,7 +42,7 @@ export function ConnectionStatus({ trackSocket = true }: ConnectionStatusProps) 
 
   return (
     <div
-      className={`fixed top-0 left-0 right-0 z-50 text-center py-1.5 text-xs font-semibold text-white safe-area-pt ${
+      className={`fixed top-0 left-0 right-0 z-50 text-center py-1.5 text-xs font-semibold text-surface safe-area-pt ${
         !online ? 'bg-danger' : 'bg-orange'
       }`}
     >

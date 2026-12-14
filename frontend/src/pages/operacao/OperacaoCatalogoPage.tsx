@@ -326,18 +326,18 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
                       ))
                     : <span>{produto.combo ? `a partir de ${formatCurrency(produto.precoUnit)}` : formatCurrency(produto.precoUnit)}</span>}
                   {produto.combo && (
-                    <span className="rounded-full bg-brand-500/10 px-2 py-0.5 font-semibold text-brand-500">combo</span>
+                    <span className="rounded-full bg-brand-500/10 px-2 py-0.5 font-semibold text-brand-600">combo</span>
                   )}
                   {produto.categoria && (
                     <span>· {categoriasCanonicas.find((categoria) => categoria.id === produto.categoriaPdvId)?.nome ?? normalizeCategoriaProduto(produto.categoria)}</span>
                   )}
                   {temCozinha && produto.exigePreparo && produto.estacaoPreparo !== 'BAR' && (
-                    <span className="rounded-full bg-orange/10 px-2 py-0.5 font-semibold text-orange">
+                    <span className="rounded-full bg-orange-soft px-2 py-0.5 font-semibold text-orange-dark">
                       cozinha
                     </span>
                   )}
                   {temBar && produto.exigePreparo && produto.estacaoPreparo === 'BAR' && (
-                    <span className="rounded-full bg-violet-500/10 px-2 py-0.5 font-semibold text-violet-400">
+                    <span className="rounded-full bg-purple-soft px-2 py-0.5 font-semibold text-purple">
                       bar
                     </span>
                   )}
@@ -464,7 +464,7 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
                 : ' Depois de salvar, abra “Composição” para dizer o que entra no combo e o preço.'}
             </p>
           ) : categoriaSelecionadaEhChope && !contexto.tapsEnabled ? (
-            <p className="rounded-xl border border-orange-300 bg-orange-50 px-3 py-2 text-sm text-orange-800">Ative “Torneiras de chope” nas configurações para editar este produto.</p>
+            <p className="rounded-xl border border-orange/40 bg-orange-soft px-3 py-2 text-sm text-orange-dark">Ative “Torneiras de chope” nas configurações para editar este produto.</p>
           ) : categoriaSelecionadaEhChope ? (
             <>
               <div>

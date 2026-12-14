@@ -103,7 +103,7 @@ export function OperacaoCozinhaPage({ estacao = 'cozinha' }: { estacao?: Estacao
         </nav>
         <Link
           to={config.tvPath}
-          className="icon-btn !h-11 !w-11 !min-h-11 !min-w-11 !p-0 rounded-xl bg-orange-600 text-white shadow-md shadow-orange-950/25 transition-colors hover:bg-orange-500"
+          className="icon-btn !h-11 !w-11 !min-h-11 !min-w-11 !p-0 rounded-xl border border-line bg-surface text-ink-soft transition-colors hover:bg-surface-lighter"
           aria-label="Abrir modo TV (telão)"
           title="Abrir modo TV (telão)"
         >
@@ -138,10 +138,10 @@ export function OperacaoCozinhaPage({ estacao = 'cozinha' }: { estacao?: Estacao
         </p>
       )}
 
-      {erroStatus && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-red-500/40 bg-surface px-4 py-3 text-sm font-semibold text-red-600 shadow-xl">Falha no pedido {erroStatus.numero}: {erroStatus.mensagem}</div>}
-      {erroPedidoCancelamento && pedidoParaCancelar?.id !== erroPedidoCancelamento.pedidoId && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-red-500/40 bg-surface px-4 py-3 text-sm font-semibold text-red-600 shadow-xl">Falha ao cancelar o pedido {pedidoComErro?.numero ?? ''}: {erroPedidoCancelamento.mensagem}</div>}
-      {erroItemCancelamento && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-red-500/40 bg-surface px-4 py-3 text-sm font-semibold text-red-600 shadow-xl">Falha ao confirmar cancelamento de {itemComErro?.nome ?? 'item'}: {erroItemCancelamento.mensagem}</div>}
-      {avisoSincronizacao && <div role="status" aria-live="polite" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-emerald-500/40 bg-surface px-4 py-3 text-sm font-semibold text-emerald-600 shadow-xl">{avisoSincronizacao}</div>}
+      {erroStatus && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-danger/40 bg-surface px-4 py-3 text-sm font-semibold text-danger shadow-xl">Falha no pedido {erroStatus.numero}: {erroStatus.mensagem}</div>}
+      {erroPedidoCancelamento && pedidoParaCancelar?.id !== erroPedidoCancelamento.pedidoId && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-danger/40 bg-surface px-4 py-3 text-sm font-semibold text-danger shadow-xl">Falha ao cancelar o pedido {pedidoComErro?.numero ?? ''}: {erroPedidoCancelamento.mensagem}</div>}
+      {erroItemCancelamento && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-danger/40 bg-surface px-4 py-3 text-sm font-semibold text-danger shadow-xl">Falha ao confirmar cancelamento de {itemComErro?.nome ?? 'item'}: {erroItemCancelamento.mensagem}</div>}
+      {avisoSincronizacao && <div role="status" aria-live="polite" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-success/40 bg-surface px-4 py-3 text-sm font-semibold text-success shadow-xl">{avisoSincronizacao}</div>}
       {!podeAvancarPreparo && <p className="rounded-lg border border-line bg-surface-lighter px-3 py-2 text-sm text-ink-muted">Você pode consultar a fila, mas precisa da permissão “Avançar preparo e entrega” para alterar pedidos.</p>}
 
       {lista.length === 0 && (
@@ -229,7 +229,7 @@ export function OperacaoCozinhaPage({ estacao = 'cozinha' }: { estacao?: Estacao
       >
         {pedidoParaCancelar && (
           <div className="space-y-3">
-            {erroPedidoCancelamento?.pedidoId === pedidoParaCancelar.id && <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm font-semibold text-red-500">{erroPedidoCancelamento.mensagem}</p>}
+            {erroPedidoCancelamento?.pedidoId === pedidoParaCancelar.id && <p role="alert" className="rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm font-semibold text-danger">{erroPedidoCancelamento.mensagem}</p>}
             <p>
               Você está cancelando o pedido da {rotuloComanda(pedidoParaCancelar.comanda)} (senha{' '}
               {pedidoParaCancelar.numero}), atualmente em{' '}
@@ -246,7 +246,7 @@ export function OperacaoCozinhaPage({ estacao = 'cozinha' }: { estacao?: Estacao
               O pedido será retirado do total e o estoque será ajustado. Ele continuará destacado {config.naEstacao} até alguém confirmar o cancelamento.
             </p>
             {pedidoParaCancelar.comanda.tipo === 'AVULSA' && (
-              <p className="text-sm text-orange-500">
+              <p className="text-sm text-orange-dark">
                 A venda avulsa já foi paga: o valor cancelado será estornado no caixa. Se o pagamento foi por PIX ou cartão, devolva o valor ao cliente também no meio de pagamento.
               </p>
             )}

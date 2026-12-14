@@ -58,10 +58,10 @@ function LinhaItem({ item, cancelado = false }: { item: ItemEspelho; cancelado?:
   const valorAdicionais = adicionais.reduce((sum, adicional) => sum + adicional.precoAdicional * adicional.quantidade, 0);
   const precoBaseSnapshot = item.precoUnit - valorAdicionais;
   return (
-    <div className={`rounded-xl border p-3 ${cancelado ? 'border-red-500/30 bg-red-500/5' : 'border-line bg-surface'}`}>
+    <div className={`rounded-xl border p-3 ${cancelado ? 'border-danger/40 bg-danger-soft' : 'border-line bg-surface'}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold break-words">{item.nome || 'Nome não registrado'}{cancelado && <span className="ml-2 text-xs font-bold uppercase text-red-600">Cancelado</span>}</p>
+          <p className="font-semibold break-words">{item.nome || 'Nome não registrado'}{cancelado && <span className="ml-2 text-xs font-bold uppercase text-danger">Cancelado</span>}</p>
           <p className="mt-1 text-xs text-ink-faint">
             {item.quantidade} un.
             {item.volumeMl > 0 ? ` · ${item.volumeMl} ml` : ''}
@@ -77,7 +77,7 @@ function LinhaItem({ item, cancelado = false }: { item: ItemEspelho; cancelado?:
               ))}
             </ul>
           )}
-          {item.cancelamentoPendenteEm && <p className="mt-2 text-xs text-amber-700">Cancelamento pendente registrado em {dataHora(item.cancelamentoPendenteEm)}</p>}
+          {item.cancelamentoPendenteEm && <p className="mt-2 text-xs text-orange-dark">Cancelamento pendente registrado em {dataHora(item.cancelamentoPendenteEm)}</p>}
         </div>
         <p className="shrink-0 text-right font-semibold tabular-nums">{formatCurrency(item.subtotal)}</p>
       </div>
@@ -165,12 +165,12 @@ export function ComandaEspelhoTurnoModal({
               <Campo label="Agendamento" value={data.agendamento ? `${data.agendamento.nome} · ${dataLocal(data.agendamento.data)} · ${data.agendamento.horaInicio}${data.agendamento.horaFim ? `–${data.agendamento.horaFim}` : ''}${data.agendamento.agendaNome ? ` · ${data.agendamento.agendaNome}` : ''}` : 'Não registrado'} />
             </dl>
             {data.contextoTurno === 'CANCELAMENTO_TURNO' && (
-              <p className="mt-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700">
+              <p className="mt-3 rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm text-danger">
                 Comanda cancelada com vínculo explícito ao turno. Não entra nos indicadores nem nos totais de vendas.
               </p>
             )}
             {data.contextoTurno === 'RECEBIMENTO_DIVIDA_ANTERIOR' && (
-              <p className="mt-3 rounded-lg border border-blue-500/30 bg-blue-500/5 p-3 text-sm text-ink-muted">
+              <p className="mt-3 rounded-lg border border-brand-200 bg-brand-50 p-3 text-sm text-ink-muted">
                 Comanda de período anterior, aberta aqui porque há um pagamento de dívida registrado neste turno. O recebimento não a transforma em venda originada neste caixa.
               </p>
             )}
@@ -191,10 +191,10 @@ export function ComandaEspelhoTurnoModal({
             {itensAvulsosAtivos.length === 0 && data.pedidos.every((pedido) => pedido.itens.every((item) => !ativo(formatarItem(item)))) && itensCancelados.length + canceladosSemPedido.length === 0 && <p className="text-sm text-ink-faint">Nenhum item registrado.</p>}
             {(itensCancelados.length > 0 || canceladosSemPedido.length > 0 || cancelamentosParciais.length > 0) && (
               <div className="space-y-2 pt-2">
-                <h4 className="text-sm font-semibold text-red-700 dark:text-red-300">Itens cancelados (fora do total líquido)</h4>
+                <h4 className="text-sm font-semibold text-danger">Itens cancelados (fora do total líquido)</h4>
                 {[...canceladosSemPedido, ...itensCancelados].map((item) => <LinhaItem key={`cancelado:${item.id}`} item={item} cancelado />)}
                 {cancelamentosParciais.map((cancelamento, index) => (
-                  <div key={`cancelamento-parcial:${cancelamento.createdAt}:${index}`} className="rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-sm">
+                  <div key={`cancelamento-parcial:${cancelamento.createdAt}:${index}`} className="rounded-xl border border-danger/40 bg-danger-soft p-3 text-sm">
                     <p className="font-semibold">Cancelamento parcial · {cancelamento.nome || 'Nome não registrado'}</p>
                     <p className="mt-1 text-xs text-ink-faint">{cancelamento.quantidade} un.{cancelamento.volumeMl > 0 ? ` · ${cancelamento.volumeMl} ml` : ''} · {formatCurrency(cancelamento.valorRetirado)} · {dataHora(cancelamento.createdAt)}</p>
                   </div>

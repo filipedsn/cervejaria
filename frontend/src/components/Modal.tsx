@@ -97,7 +97,7 @@ export function Modal({
           tone === 'night'
             ? 'modal-tone-night border-slate-600/40 sm:rounded-2xl'
             : extraWide
-              ? 'bg-gradient-to-br from-surface via-surface to-brand-950/30 border-brand-500/35 sm:rounded-3xl'
+              ? 'bg-surface border-line sm:rounded-3xl'
               : 'bg-surface border-line sm:rounded-2xl'
         } rounded-t-3xl w-full ${compact ? 'max-w-lg' : extraWide ? 'max-w-lg sm:max-w-6xl' : wide ? 'max-w-lg sm:max-w-4xl' : 'max-w-lg sm:max-w-2xl'} max-h-[92dvh] flex flex-col overflow-hidden border sm:mx-4 animate-slide-up shadow-xl`}
       >

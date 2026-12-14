@@ -33,7 +33,7 @@ export function PwaUpdateBanner() {
 
   return (
     <div
-      className="sticky top-0 z-[90] border-b border-brand-700/30 bg-brand-600 px-4 py-1.5 text-white shadow-sm"
+      className="sticky top-0 z-[90] border-b border-brand-700/30 bg-brand-600 px-4 py-1.5 text-on-brand shadow-sm"
       role="status"
       data-testid="pwa-update-banner"
     >
@@ -43,7 +43,7 @@ export function PwaUpdateBanner() {
           type="button"
           onClick={atualizarAgora}
           data-audit="pwa-update-now"
-          className="shrink-0 rounded-lg bg-white/15 px-3 py-1 font-semibold active:bg-white/25"
+          className="shrink-0 rounded-lg bg-current/15 px-3 py-1 font-semibold active:bg-current/25"
         >
           Atualizar agora
         </button>

@@ -32,12 +32,12 @@ export class AuditErrorBoundary extends Component<Props, State> {
     if (this.state.error) {
       if (this.props.fallback) return this.props.fallback;
       return (
-        <div className="p-6 text-center text-red-700" role="alert">
+        <div className="p-6 text-center text-danger" role="alert">
           <p className="font-medium">Algo deu errado nesta tela.</p>
-          <p className="mt-2 text-sm text-gray-600">Recarregue a página ou volte ao menu.</p>
+          <p className="mt-2 text-sm text-ink-muted">Recarregue a página ou volte ao menu.</p>
           <button
             type="button"
-            className="mt-4 rounded bg-gray-800 px-4 py-2 text-white"
+            className="mt-4 rounded-xl bg-brand-600 px-4 py-2 text-on-brand"
             data-audit="error-boundary-reload"
             onClick={() => window.location.reload()}
           >

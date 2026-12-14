@@ -1,4 +1,7 @@
 @import "tailwindcss";
+@import "./paleta.css";
+/* "dark:" segue o tema escolhido no app, não o do celular. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme {
   /* Quiver Cloud — cyan / azul elétrico */
@@ -12,6 +15,8 @@
   --color-brand-700: #075985;
   --color-brand-800: #0c4a6e;
   --color-brand-900: #082f49;
+  /* Texto e ícone em cima da cor principal. */
+  --color-on-brand: #ffffff;
 
   /* Superfícies */
   --color-surface: #ffffff;

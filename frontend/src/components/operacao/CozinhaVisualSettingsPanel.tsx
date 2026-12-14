@@ -109,7 +109,7 @@ export function CozinhaVisualSettingsPanel({ estacao = 'cozinha' }: { estacao?: 
             to={simulacaoPath}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white hover:bg-brand-600"
+            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-brand-500 px-4 text-sm font-semibold text-on-brand hover:bg-brand-600"
           >
             Abrir simulação
           </Link>

@@ -50,7 +50,7 @@ function Diferenca({ valor }: { valor: number }) {
   if (valor === 0) return <span className="text-sm text-ink-faint">confere</span>;
   const positivo = valor > 0;
   return (
-    <span className={`text-sm font-semibold tabular-nums ${positivo ? 'text-green-600' : 'text-red-600'}`}>
+    <span className={`text-sm font-semibold tabular-nums ${positivo ? 'text-success' : 'text-danger'}`}>
       {positivo ? '+' : ''}
       {formatCurrency(valor)}
     </span>
@@ -124,9 +124,9 @@ export function OperacaoTurnoResumoPage() {
             Aberto por {abertoPorNome}{fechadoPorNome ? ` · Encerrado por ${fechadoPorNome}` : ''}
           </p>
         </div>
-        <section className="card space-y-2 border-amber-500/30" role="status">
-          <h2 className="font-semibold text-amber-700">Encerramento administrativo</h2>
-          <p className="text-sm text-amber-700">Conferência financeira pendente. As contagens permanecem desconhecidas; nenhum total ou venda foi associado por horário.</p>
+        <section className="card space-y-2 border-orange/40" role="status">
+          <h2 className="font-semibold text-orange-dark">Encerramento administrativo</h2>
+          <p className="text-sm text-orange-dark">Conferência financeira pendente. As contagens permanecem desconhecidas; nenhum total ou venda foi associado por horário.</p>
           {caixa.observacaoFechamento && <p className="text-sm text-ink-faint">Motivo: {caixa.observacaoFechamento}</p>}
         </section>
       </div>
@@ -166,7 +166,7 @@ export function OperacaoTurnoResumoPage() {
             </p>
             {conferenciaFisicaPendente ? (
               <div className="mt-2 space-y-0.5" role="status">
-                <p className="text-sm font-semibold text-amber-700">
+                <p className="text-sm font-semibold text-orange-dark">
                   Encerramento administrativo · contagem física do caixa pendente
                 </p>
                 {caixa.observacaoFechamento && (
@@ -174,7 +174,7 @@ export function OperacaoTurnoResumoPage() {
                 )}
               </div>
             ) : caixa.tipoEncerramento === 'FINANCEIRO' ? (
-              <p className="mt-2 text-sm font-semibold text-green-700">Fechamento financeiro conferido</p>
+              <p className="mt-2 text-sm font-semibold text-success">Fechamento financeiro conferido</p>
             ) : (
               <p className="mt-2 text-sm text-ink-faint">Encerramento histórico sem classificação</p>
             )}
@@ -212,7 +212,7 @@ export function OperacaoTurnoResumoPage() {
         </div>
         {comandasTurnoQuery.isLoading && <p className="text-sm text-ink-faint">Carregando comandas…</p>}
         {comandasTurnoQuery.isError && (
-          <p className="text-sm text-red-600" role="alert">
+          <p className="text-sm text-danger" role="alert">
             Não foi possível carregar as comandas deste turno. Verifique a permissão de leitura.
           </p>
         )}
@@ -228,7 +228,7 @@ export function OperacaoTurnoResumoPage() {
                 ['AVULSAS', `Vendas avulsas (${comandasTurnoQuery.data.escopo.vendasAvulsas})`],
                 ['CANCELADAS', `Canceladas (${comandasTurnoQuery.data.escopo.comandasCanceladas})`],
               ] as const).map(([value, label]) => (
-                <button key={value} type="button" aria-pressed={filtroComandas === value} className={filtroComandas === value ? 'touch-btn-orange touch-btn-sm' : 'touch-btn-secondary touch-btn-sm'} onClick={() => { setFiltroComandas(value); setPaginaComandas(1); }}>
+                <button key={value} type="button" aria-pressed={filtroComandas === value} className={filtroComandas === value ? 'touch-btn-primary touch-btn-sm' : 'touch-btn-secondary touch-btn-sm'} onClick={() => { setFiltroComandas(value); setPaginaComandas(1); }}>
                   {label}
                 </button>
               ))}
@@ -289,7 +289,7 @@ export function OperacaoTurnoResumoPage() {
         <h2 className="section-label">Dívidas anteriores recebidas neste turno</h2>
         <p className="text-xs text-ink-faint">Esses pagamentos entram no recebido do caixa, mas não contam como vendas originadas neste turno.</p>
         {recebimentosAnterioresQuery.isLoading && <p className="text-sm text-ink-faint">Carregando recebimentos…</p>}
-        {recebimentosAnterioresQuery.isError && <p className="text-sm text-red-600" role="alert">Não foi possível carregar as dívidas anteriores recebidas neste turno.</p>}
+        {recebimentosAnterioresQuery.isError && <p className="text-sm text-danger" role="alert">Não foi possível carregar as dívidas anteriores recebidas neste turno.</p>}
         {recebimentosAnterioresQuery.isSuccess && recebimentosAnterioresQuery.data.length === 0 && <p className="text-sm text-ink-faint">Nenhuma dívida anterior recebida neste turno.</p>}
         {recebimentosAnterioresQuery.data?.map((row) => (
           <div key={row.comanda.id} data-command-id={row.comanda.id} className="flex flex-wrap items-start justify-between gap-3 border-t border-line pt-3 first:border-0 first:pt-0">
@@ -423,7 +423,7 @@ export function OperacaoTurnoResumoPage() {
       </section>
 
       {conferenciaFisicaPendente ? (
-        <p className="card text-sm text-amber-700">
+        <p className="card text-sm text-orange-dark">
           Sem contagem física: vendas são as comandas vinculadas a este turno e recebimentos são os pagamentos registrados neste caixa.
         </p>
       ) : (
@@ -511,7 +511,7 @@ export function OperacaoTurnoResumoPage() {
                 {mov.tipo === 'SANGRIA' ? 'Sangria' : 'Suprimento'}
                 {mov.observacao ? ` — ${mov.observacao}` : ''}
               </span>
-              <span className={`tabular-nums ${mov.tipo === 'SANGRIA' ? 'text-red-600' : 'text-green-600'}`}>
+              <span className={`tabular-nums ${mov.tipo === 'SANGRIA' ? 'text-danger' : 'text-success'}`}>
                 {mov.tipo === 'SANGRIA' ? '-' : '+'}
                 {formatCurrency(mov.valor)}
               </span>

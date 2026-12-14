@@ -307,7 +307,7 @@ export function PaymentFormModal({
                       }
                       className={`min-h-11 rounded-xl text-sm font-semibold transition-colors ${
                         row.forma === forma
-                          ? 'bg-brand-600 text-white'
+                          ? 'bg-brand-600 text-on-brand'
                           : 'bg-surface border border-line text-ink-muted'
                       }`}
                     >
@@ -325,7 +325,7 @@ export function PaymentFormModal({
                         onClick={() => updateRow(i, { tipoCartao: tipo })}
                         className={`min-h-11 rounded-xl text-sm font-semibold transition-colors ${
                           row.tipoCartao === tipo
-                            ? 'bg-brand-600 text-white'
+                            ? 'bg-brand-600 text-on-brand'
                             : 'bg-surface border border-line text-ink-muted'
                         }`}
                       >

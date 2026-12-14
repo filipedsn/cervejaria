@@ -599,7 +599,7 @@ export function ComboComposicaoModal({
                     somenteCardapioTurno={escolha.somenteCardapioTurno}
                     onSomenteCardapio={(somenteCardapioTurno) => setEscolhas((atual) => atual.map((item) => item.chave === escolha.chave ? { ...item, somenteCardapioTurno } : item))}
                   />
-                  {erroEscolha && <p role="alert" className="text-sm font-semibold text-red-400">{erroEscolha}</p>}
+                  {erroEscolha && <p role="alert" className="text-sm font-semibold text-danger">{erroEscolha}</p>}
                 </section>
               );
             })}

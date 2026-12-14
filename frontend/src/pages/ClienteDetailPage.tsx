@@ -214,9 +214,9 @@ export function ClienteDetailPage() {
           <p className="text-sm font-semibold mt-2">{formatDateTime(stats?.ultimaVisitaEm)}</p>
         </div>
         {(cliente.valorPendente ?? 0) > 0 && (
-          <div className="card col-span-2 border-orange-500/40 bg-orange-500/5 text-center">
-            <p className="text-xs font-semibold uppercase tracking-wide text-orange-300">Saldo pendente</p>
-            <p className="mt-1 text-2xl font-bold text-orange-400">{formatCurrency(cliente.valorPendente ?? 0)}</p>
+          <div className="card col-span-2 border-orange/40 bg-orange-soft text-center">
+            <p className="text-xs font-semibold uppercase tracking-wide text-orange-dark">Saldo pendente</p>
+            <p className="mt-1 text-2xl font-bold text-orange-dark">{formatCurrency(cliente.valorPendente ?? 0)}</p>
             <p className="mt-1 text-xs text-ink-muted">Será incluído no total gasto conforme os pagamentos forem recebidos.</p>
           </div>
         )}
@@ -389,7 +389,7 @@ export function ClienteDetailPage() {
                 <p className="text-xs text-ink-muted">Lançado: {formatCurrency(item.totalComanda)}</p>
                 {item.desconto > 0 && <p className="text-xs text-ink-muted">Desconto: {formatCurrency(item.desconto)}</p>}
                 {item.valorPendente > 0 && (
-                  <p className="mt-0.5 text-xs font-semibold text-orange-400">Pendente: {formatCurrency(item.valorPendente)}</p>
+                  <p className="mt-0.5 text-xs font-semibold text-orange-dark">Pendente: {formatCurrency(item.valorPendente)}</p>
                 )}
               </div>
             </div>

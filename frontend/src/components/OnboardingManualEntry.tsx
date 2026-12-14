@@ -23,7 +23,7 @@ export function OnboardingManualEntry() {
           {isOpening ? 'Carregando…' : 'Abrir'}
         </button>
       </div>
-      {openError && <p className="mt-3 text-sm text-red-600" role="status">{openError}</p>}
+      {openError && <p className="mt-3 text-sm text-danger" role="status">{openError}</p>}
     </section>
   );
 }

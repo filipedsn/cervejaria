@@ -135,7 +135,7 @@ export function CozinhaPedidoCard({
               <div className="cozinha-tv-card-item-heading">
               <span className="cozinha-tv-card-qtd">{item.quantidade}×</span>
               <span className="cozinha-tv-card-nome">{item.nome}</span>
-                {item.cancelamentoPendente && <span className="inline-flex min-h-7 shrink-0 items-center rounded-full border border-orange-400/60 bg-orange-500/10 px-2 text-xs font-semibold text-orange-300">Cancelamento solicitado</span>}
+                {item.cancelamentoPendente && <span className="inline-flex min-h-7 shrink-0 items-center rounded-full border border-orange/40 bg-orange-soft px-2 text-xs font-semibold text-orange-dark">Cancelamento solicitado</span>}
                 {item.paraViagem && <span className="cozinha-tv-card-item-travel" title="Para viagem" aria-label="Para viagem"><IconShoppingBag className="h-5 w-5" /></span>}
                 {item.cancelamentoPendente && pedido.status !== 'CANCELAMENTO_PENDENTE' && onConfirmarCancelamentoItem ? (
                   <button type="button" className="cozinha-tv-card-btn cozinha-tv-card-btn-danger" disabled={disabled || measurement} onClick={() => onConfirmarCancelamentoItem(item.id)}>
@@ -218,7 +218,7 @@ export function CozinhaPedidoCard({
       data-kitchen-order-id={pedido.id}
       data-kitchen-order-part={`${fragmento.part}/${fragmento.total}`}
       style={layoutStyle}
-      className={`card-touch !p-3 space-y-2 ${pedido.status === 'RECEBIDO' ? 'pedido-card-alert' : ''} ${pedido.status === 'CANCELAMENTO_PENDENTE' ? 'border-2 !border-orange-500 bg-orange-950/20' : ''}`}
+      className={`card-touch !p-3 space-y-2 ${pedido.status === 'RECEBIDO' ? 'pedido-card-alert' : ''} ${pedido.status === 'CANCELAMENTO_PENDENTE' ? 'border-2 !border-orange bg-orange-soft' : ''}`}
     >
       {rotuloFragmento && <p className="cozinha-tv-card-continuation">{rotuloFragmento}</p>}
       <div className="flex items-start justify-between gap-3">
@@ -234,10 +234,10 @@ export function CozinhaPedidoCard({
       </div>
 
       <div className="flex items-baseline gap-2">
-        {measurement ? <span className="text-2xl font-mono font-bold tabular-nums text-orange leading-none">00:00</span> : <PedidoElapsedTimer
+        {measurement ? <span className="text-2xl font-mono font-bold tabular-nums text-orange-dark leading-none">00:00</span> : <PedidoElapsedTimer
           startedAt={timerStartedAt}
           stoppedAt={pedido.entregueEm}
-          className="text-2xl font-mono font-bold tabular-nums text-orange leading-none"
+          className="text-2xl font-mono font-bold tabular-nums text-orange-dark leading-none"
           ariaLabel={
             pedido.entregueEm ? 'Tempo total até a entrega' : 'Tempo em ' + badge.label.toLowerCase()
           }
@@ -247,21 +247,21 @@ export function CozinhaPedidoCard({
 
       <ul className="text-base space-y-0.5">
         {itensVisiveis.map((item) => (
-          <li key={item.id} data-kitchen-item-id={item.id} className={item.cancelamentoPendente ? 'rounded-lg border border-orange-500/70 bg-orange-950/20 p-2' : ''}>
+          <li key={item.id} data-kitchen-item-id={item.id} className={item.cancelamentoPendente ? 'rounded-lg border border-orange/40 bg-orange-soft p-2' : ''}>
             <div className="flex items-center gap-2">
               {item.quantidade}× {item.nome}
-              {item.paraViagem && <span className="ml-2 inline-flex text-amber-300" title="Para viagem" aria-label="Para viagem"><IconShoppingBag className="h-4 w-4" /></span>}
-              {item.cancelamentoPendente && <span className="ml-auto text-xs font-semibold text-orange-400">Cancelamento solicitado</span>}
+              {item.paraViagem && <span className="ml-2 inline-flex text-orange-dark" title="Para viagem" aria-label="Para viagem"><IconShoppingBag className="h-4 w-4" /></span>}
+              {item.cancelamentoPendente && <span className="ml-auto text-xs font-semibold text-orange-dark">Cancelamento solicitado</span>}
             </div>
             {item.cancelamentoPendente && pedido.status !== 'CANCELAMENTO_PENDENTE' && onConfirmarCancelamentoItem && (
-              <button type="button" className="touch-btn-orange touch-btn-sm mt-2" disabled={disabled || measurement} onClick={() => onConfirmarCancelamentoItem(item.id)}>
+              <button type="button" className="touch-btn-primary touch-btn-sm mt-2" disabled={disabled || measurement} onClick={() => onConfirmarCancelamentoItem(item.id)}>
                 Confirmar cancelamento
               </button>
             )}
             {item.comboNome ? <small className="block text-xs text-ink-muted">Combo: {item.comboNome}</small> : null}
             {item.opcionais?.length ? <small className="block text-xs text-ink-muted">Opcionais: {item.opcionais.map((o) => (o.quantidade > 1 ? o.quantidade + '× ' : '') + o.nome).join(', ')}</small> : null}
             {item.observacao ? <small className="block text-xs text-ink-muted">Obs: {item.observacao}</small> : null}
-            {item.paraViagem && <small className="block text-amber-300">Para viagem</small>}
+            {item.paraViagem && <small className="block text-orange-dark">Para viagem</small>}
           </li>
         ))}
       </ul>
@@ -270,7 +270,7 @@ export function CozinhaPedidoCard({
 
       {fragmento.isLast && <div className="flex flex-wrap gap-2">
         {pedido.status === 'PRONTO' && onAvisarCliente && pedido.comanda.cliente?.telefone && (
-          <button type="button" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-50" disabled={disabled || measurement} onClick={onAvisarCliente}>
+          <button type="button" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-success/40 bg-success px-3 text-sm font-semibold text-surface transition-colors hover:bg-success/90 disabled:opacity-50" disabled={disabled || measurement} onClick={onAvisarCliente}>
             <IconWhatsApp className="h-7 w-7" /> Avisar
           </button>
         )}

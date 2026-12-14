@@ -351,16 +351,16 @@ export function OperacaoEstoquePage() {
                   )}
                 </div>
                 <span
-                  className={`shrink-0 text-2xl font-bold ${item.statusEstoque === 'OUT_OF_STOCK' ? 'text-red-600' : ''}`}
+                  className={`shrink-0 text-2xl font-bold ${item.statusEstoque === 'OUT_OF_STOCK' ? 'text-danger' : ''}`}
                 >
                   {item.quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {item.unidadeEstoque}
                 </span>
               </div>
 
               {item.statusEstoque === 'OUT_OF_STOCK' ? (
-                <p className="text-sm font-semibold text-red-600">Esgotado</p>
+                <p className="text-sm font-semibold text-danger">Esgotado</p>
               ) : item.statusEstoque === 'LOW' ? (
-                <p className="text-sm font-semibold text-orange-700">Estoque baixo · restam {item.quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {item.unidadeEstoque}</p>
+                <p className="text-sm font-semibold text-orange-dark">Estoque baixo · restam {item.quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {item.unidadeEstoque}</p>
               ) : null}
 
               {podeMovimentar && <div className="grid grid-cols-3 gap-2">

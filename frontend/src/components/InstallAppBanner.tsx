@@ -22,14 +22,14 @@ export function InstallAppBanner({ variant = 'default' }: { variant?: 'default' 
       className={
         isLogin
           ? 'mb-4 rounded-xl border border-white/20 bg-white/10 px-4 py-3 text-white'
-          : 'sticky top-0 z-[100] border-b border-brand-700/30 bg-brand-600 px-4 py-3 text-white shadow-md'
+          : 'sticky top-0 z-[100] border-b border-brand-700/30 bg-brand-600 px-4 py-3 text-on-brand shadow-md'
       }
       role="status"
     >
       <div className="mx-auto flex max-w-6xl items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold">Você está no Safari</p>
-          <p className={`mt-1 text-xs leading-snug ${isLogin ? 'text-white/85' : 'text-white/90'}`}>
+          <p className={`mt-1 text-xs leading-snug ${isLogin ? 'text-white/85' : ''}`}>
             A barra com o endereço IP é do navegador e <strong>não some nesta tela</strong>. Feche o
             Safari e abra pelo ícone <strong>Quiver Tap</strong> na tela inicial — não pela barra de
             endereços. Se já instalou, remova o atalho antigo e adicione de novo.
@@ -43,7 +43,7 @@ export function InstallAppBanner({ variant = 'default' }: { variant?: 'default' 
             setVisible(false);
           }}
           className={`shrink-0 rounded-lg px-2 py-1 text-lg leading-none ${
-            isLogin ? 'text-white/80 active:bg-white/10' : 'text-white/90 active:bg-brand-700'
+            isLogin ? 'text-white/80 active:bg-white/10' : 'active:bg-current/15'
           }`}
         >
           ×

@@ -60,7 +60,7 @@ function ClienteListItem({
             <p className="text-xs text-ink-faint truncate mt-0.5">{metaParts.join(' · ')}</p>
           )}
           {(cliente.valorPendente ?? 0) > 0 && (
-            <p className="mt-1 text-xs font-semibold text-orange-400">
+            <p className="mt-1 text-xs font-semibold text-orange-dark">
               Saldo pendente: {formatCurrency(cliente.valorPendente ?? 0)}
             </p>
           )}
