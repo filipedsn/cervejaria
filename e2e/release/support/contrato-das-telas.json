@@ -686,6 +686,10 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TEA-S08": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TES-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -825,6 +829,7 @@
   "/api/clientes/:id/historico",
   "/api/onboarding/readiness",
   "/api/operacao/agenda/ocorrencias",
+  "/api/operacao/bar",
   "/api/operacao/caixa",
   "/api/operacao/caixa/cardapio",
   "/api/operacao/caixa/sessoes/:id",
@@ -908,6 +913,7 @@
   "click Avisar",
   "click Avisar cliente pelo WhatsApp, senha #",
   "click Bacon QA +R$ #,#",
+  "click Bar",
   "click Bar fila do bar",
   "click Bebidas QA",
   "click Cadastrar",
@@ -929,6 +935,7 @@
   "click Combo",
   "click Combo Dupla QA R$ #,#",
   "click Concluir cortesia",
+  "click Config.",
   "click Confirmar cancelamento",
   "click Confirmar encerramento administrativo",
   "click Confirmar envio da mensagem da senha #",
@@ -986,6 +993,7 @@
   "click Limpar busca de produto",
   "click Lista",
   "click Maior valor",
+  "click Mais telas",
   "click Mensal",
   "click Mesa #",
   "click Montagem de chope nas Taps",
@@ -1129,12 +1137,14 @@
   "/eventos",
   "/login",
   "/operacao/agenda",
+  "/operacao/bar",
   "/operacao/caixa",
   "/operacao/catalogo",
   "/operacao/comandas",
   "/operacao/comandas/:id",
   "/operacao/comandas/nova",
   "/operacao/comandas/venda-avulsa",
+  "/operacao/configuracoes",
   "/operacao/configuracoes/aparencia",
   "/operacao/configuracoes/equipe",
   "/operacao/configuracoes/operacao",
@@ -1153,6 +1163,7 @@
  "nomesNoCodigo": [
   "`operacao-${estacao}-confirmar-cancelamento`",
   "error-boundary-reload",
+  "item.shortLabel",
   "operacao-caixa-abrir",
   "operacao-caixa-abrir-confirmar",
   "operacao-caixa-corrigir",
