@@ -399,3 +399,77 @@
     box-shadow: var(--sombra-janela);
   }
 }
+
+/* ---------- Cozinha e bar ---------- */
+.estacao-botao.estacao-botao {
+  width: 2.75rem;
+  height: 2.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border-radius: 0.875rem;
+}
+
+.estacao-botao-neutro {
+  background: var(--color-surface-lighter);
+  color: var(--color-ink-soft);
+}
+
+/* Faixa no topo do pedido: a cor diz a etapa. */
+.pedido-faixa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--color-surface-lighter);
+  color: var(--color-ink);
+}
+
+.pedido-faixa-em_preparo {
+  background: var(--color-orange-soft);
+  color: var(--color-orange-dark);
+}
+
+.pedido-faixa-pronto {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.pedido-faixa-cancelamento_pendente {
+  background: transparent;
+  color: var(--color-orange-dark);
+}
+
+.pedido-observacao {
+  border-radius: 0.875rem;
+  background: var(--color-orange-soft);
+  color: var(--color-orange-dark);
+  padding: 0.5rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* "Voltar" e "Cancelar pedido" são texto: não disputam com a ação da etapa. */
+.pedido-acao-texto {
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+  border-radius: 0.75rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.pedido-acao-texto:disabled {
+  opacity: 0.5;
+}
+
+.estacao-vazia .empty-state {
+  padding-block: 4rem;
+}
+
+/* A aba já diz quantos são: a contagem embaixo da fila fica discreta. */
+:root .cozinha-tv-pager-operacional .cozinha-tv-pager-bar p {
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}

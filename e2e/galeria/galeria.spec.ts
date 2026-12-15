@@ -9,7 +9,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { donoNaOperacao, janela } from '../release/telas/apoio';
-import { test } from '../release/support/ops';
+import { loginPage, test } from '../release/support/ops';
 import { cores, textosFracos, type TextoFraco } from './medir';
 
 const RAIZ = path.resolve('artifacts/galeria', process.env.GALERIA_PASTA ?? 'atual');
@@ -184,6 +184,28 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
     await page.getByRole('heading', { level: 3, name: /Aniversário/ }).click({ timeout: 5_000 });
   });
   await passo('65 pagar juntas cobrar', () => botao(/^Pagar juntas/));
+  // Cozinha e bar: pedido completo, cada etapa, cancelamento pedido, fila vazia e a fila só para consulta.
+  await tenant.configure({ whatsappPedidoProntoEnabled: true, whatsappPedidoProntoNaCozinha: true });
+  const daPorcao = (comanda: any) => comanda.pedidos.find((pedido: any) => pedido.itens.some((item: any) => item.produtoId === tenant.catalog!.porcao.id));
+  await tenant.openComanda(tenant.owner, [{ ...tenant.porcaoItem(2), observacao: 'sem cebola', paraViagem: true, opcionais: [{ opcionalId: tenant.catalog!.opcional.id, quantidade: 1 }] }], { identificador: 'Mesa 4' });
+  const emPreparo = await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1)], { identificador: 'Balcão' });
+  await tenant.advanceKitchen(tenant.owner, daPorcao(emPreparo).id, ['EM_PREPARO']);
+  const pronto = await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1)], { clienteNome: 'Lia Costa', clienteTelefone: '11987650019' });
+  await tenant.advanceKitchen(tenant.owner, daPorcao(pronto).id, ['EM_PREPARO', 'PRONTO']);
+  const desistiu = await tenant.openComanda(tenant.owner, [tenant.porcaoItem(1)], { identificador: 'Deck 2' });
+  await tenant.owner.patch(`/api/operacao/cozinha/${daPorcao(desistiu).id}/status`, { status: 'CANCELAMENTO_PENDENTE', expectedStatus: 'RECEBIDO' });
+  await passo('66 cozinha', () => ir('/operacao/cozinha'));
+  await passo('66 pedir cancelamento', async () => {
+    await ir('/operacao/cozinha');
+    await page.getByRole('article').filter({ hasText: 'Mesa 4', visible: true }).first().getByRole('button', { name: 'Cancelar pedido' }).click({ timeout: 5_000 });
+    await page.getByRole('dialog').waitFor({ timeout: 5_000 });
+  });
+  await passo('66 entregues hoje', async () => { await ir('/operacao/cozinha'); await botao('Entregues hoje'); });
+  await passo('66 bar sem pedidos', () => ir('/operacao/bar'));
+  const produtos: Array<{ id: string; nome: string }> = await tenant.owner.expect(tenant.owner.get('/api/operacao/produtos'), 200, 'produtos');
+  const caipirinha = produtos.find((produto) => produto.nome === 'Caipirinha QA');
+  if (caipirinha) await tenant.openComanda(tenant.owner, [{ produtoId: caipirinha.id, quantidade: 3 }], { identificador: 'Mesa 7' });
+  await passo('66 bar', () => ir('/operacao/bar'));
   await tenant.configure({ quantidadeMesas: 5 });
   await passo('59 mesas', () => ir('/operacao/comandas'));
   await tenant.owner.patch('/api/cervejaria/operacao', { comandasColunaUnica: false });
@@ -191,6 +213,10 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
   await tenant.configure({ quantidadeMesas: 0 });
   await passo('59 duas colunas', () => ir('/operacao/comandas'));
   await tenant.owner.patch('/api/cervejaria/operacao', { comandasColunaUnica: true });
+
+  // Por último, porque troca quem está logado: a fila só para consulta.
+  const consulta = await tenant.staff('Consulta', ['bar.read']);
+  await passo('66 fila só para consulta', async () => { await loginPage(page, consulta.email, consulta.senha); await ir('/operacao/bar'); });
 
   await writeFile(path.join(pasta, 'contraste.json'), JSON.stringify(fracos, null, 1));
   await writeFile(path.join(pasta, 'isoladas.json'), JSON.stringify(isoladas, null, 1));

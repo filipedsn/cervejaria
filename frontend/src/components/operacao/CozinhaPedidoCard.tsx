@@ -1,5 +1,5 @@
 import { PedidoElapsedTimer } from '../PedidoElapsedTimer';
-import { IconShoppingBag, IconTrash, IconWhatsApp } from '../NavIcons';
+import { IconRelogio, IconShoppingBag, IconTrash, IconWhatsApp } from '../NavIcons';
 import { rotuloComanda, type PedidoCozinha, type StatusPedido } from '../../lib/operacao';
 import type { CozinhaPedidoFragmento } from './CozinhaTvGrid';
 import type { CSSProperties } from 'react';
@@ -212,105 +212,122 @@ export function CozinhaPedidoCard({
     );
   }
 
+  const detalhesDoItem = (item: PedidoCozinha['itens'][number]) => [
+    item.comboNome ? `Combo: ${item.comboNome}` : null,
+    item.opcionais?.length ? item.opcionais.map((o) => '+ ' + (o.quantidade > 1 ? o.quantidade + '× ' : '') + o.nome).join(', ') : null,
+    item.paraViagem ? 'Para viagem' : null,
+  ].filter(Boolean).join(' · ');
+  const temAcaoSecundaria = Boolean((volta && onVoltar) || (podeCancelar && STATUS_CANCELAVEIS.includes(pedido.status) && onCancelar));
+
   return (
     <article
       {...measurementAttrs}
       data-kitchen-order-id={pedido.id}
       data-kitchen-order-part={`${fragmento.part}/${fragmento.total}`}
       style={layoutStyle}
-      className={`card-touch !p-3 space-y-2 ${pedido.status === 'RECEBIDO' ? 'pedido-card-alert' : ''} ${pedido.status === 'CANCELAMENTO_PENDENTE' ? 'border-2 !border-orange bg-orange-soft' : ''}`}
+      className={`pedido-cartao card-touch !p-0 overflow-hidden ${pedido.status === 'RECEBIDO' ? 'pedido-card-alert' : ''} ${pedido.status === 'CANCELAMENTO_PENDENTE' ? 'border-2 !border-orange bg-orange-soft' : ''}`}
     >
-      {rotuloFragmento && <p className="cozinha-tv-card-continuation">{rotuloFragmento}</p>}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-2 min-w-0">
+      {rotuloFragmento && <p className="cozinha-tv-card-continuation px-4 pt-3">{rotuloFragmento}</p>}
+      <div className={`pedido-faixa pedido-faixa-${pedido.status.toLowerCase()}`}>
+        <p className="flex min-w-0 items-baseline gap-1.5 text-base font-bold">
           {mostrarFila && indice != null && fragmento.isFirst && (
-            <span className="text-xs font-bold uppercase tracking-wide text-brand-600 shrink-0">
-              #{indice + 1}
-            </span>
+            <span className="shrink-0 text-xs font-bold text-brand-600">#{indice + 1}</span>
           )}
-          <p className="text-xl font-bold truncate">{rotuloComanda(pedido.comanda)}</p>
-        </div>
-        <span className={`${badge.classe} shrink-0`}>{badge.label}</span>
+          <span className="shrink-0">Senha {pedido.numero}</span>
+          <span className="shrink-0" aria-hidden="true">·</span>
+          <span className="truncate">{rotuloComanda(pedido.comanda)}</span>
+        </p>
+        <span className="flex shrink-0 items-center gap-1.5 text-base font-bold tabular-nums">
+          <IconRelogio className="h-5 w-5" />
+          {measurement ? <span>00:00</span> : <PedidoElapsedTimer
+            startedAt={timerStartedAt}
+            stoppedAt={pedido.entregueEm}
+            className="tabular-nums"
+            ariaLabel={
+              pedido.entregueEm ? 'Tempo total até a entrega' : 'Tempo em ' + badge.label.toLowerCase()
+            }
+          />}
+        </span>
       </div>
 
-      <div className="flex items-baseline gap-2">
-        {measurement ? <span className="text-2xl font-mono font-bold tabular-nums text-orange-dark leading-none">00:00</span> : <PedidoElapsedTimer
-          startedAt={timerStartedAt}
-          stoppedAt={pedido.entregueEm}
-          className="text-2xl font-mono font-bold tabular-nums text-orange-dark leading-none"
-          ariaLabel={
-            pedido.entregueEm ? 'Tempo total até a entrega' : 'Tempo em ' + badge.label.toLowerCase()
-          }
-        />}
-        <span className="text-xs text-ink-muted">senha {pedido.numero}</span>
-      </div>
+      <div className="space-y-3 px-4 pb-4 pt-3">
+        <ul className="space-y-2.5">
+          {itensVisiveis.map((item) => (
+            <li key={item.id} data-kitchen-item-id={item.id} className={item.cancelamentoPendente ? 'rounded-xl border border-orange/40 bg-orange-soft p-2' : ''}>
+              <div className="flex items-start gap-3">
+                <span className="w-9 shrink-0 text-lg font-extrabold leading-snug tabular-nums">{item.quantidade}×</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-lg font-bold leading-snug">{item.nome}</span>
+                    {item.paraViagem && <span className="inline-flex text-orange-dark" title="Para viagem" aria-label="Para viagem"><IconShoppingBag className="h-4 w-4" /></span>}
+                    {item.cancelamentoPendente && <span className="text-xs font-semibold text-orange-dark">Cancelamento solicitado</span>}
+                  </div>
+                  {detalhesDoItem(item) && <p className="text-sm text-ink-muted">{detalhesDoItem(item)}</p>}
+                  {item.observacao ? <p className="text-sm font-semibold text-orange-dark">Obs: {item.observacao}</p> : null}
+                  {item.cancelamentoPendente && pedido.status !== 'CANCELAMENTO_PENDENTE' && onConfirmarCancelamentoItem && (
+                    <button type="button" className="touch-btn-danger touch-btn-sm mt-2" disabled={disabled || measurement} onClick={() => onConfirmarCancelamentoItem(item.id)}>
+                      Confirmar cancelamento
+                    </button>
+                  )}
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
 
-      <ul className="text-base space-y-0.5">
-        {itensVisiveis.map((item) => (
-          <li key={item.id} data-kitchen-item-id={item.id} className={item.cancelamentoPendente ? 'rounded-lg border border-orange/40 bg-orange-soft p-2' : ''}>
-            <div className="flex items-center gap-2">
-              {item.quantidade}× {item.nome}
-              {item.paraViagem && <span className="ml-2 inline-flex text-orange-dark" title="Para viagem" aria-label="Para viagem"><IconShoppingBag className="h-4 w-4" /></span>}
-              {item.cancelamentoPendente && <span className="ml-auto text-xs font-semibold text-orange-dark">Cancelamento solicitado</span>}
+        {fragmento.isFirst && pedido.observacao && <p className="pedido-observacao"><strong>Observação do pedido:</strong> {pedido.observacao}</p>}
+
+        {fragmento.isLast && <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`${badge.classe} shrink-0`}>{badge.label}</span>
+            <div className="ml-auto flex flex-wrap justify-end gap-2">
+              {pedido.status === 'PRONTO' && onAvisarCliente && pedido.comanda.cliente?.telefone && (
+                <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success/40 bg-success px-4 text-sm font-semibold text-surface transition-colors hover:bg-success/90 disabled:opacity-50" disabled={disabled || measurement} onClick={onAvisarCliente}>
+                  <IconWhatsApp className="h-6 w-6" /> Avisar
+                </button>
+              )}
+              {pedido.status === 'CANCELAMENTO_PENDENTE' && onConfirmarCancelamento && (
+                <button type="button" className="touch-btn-danger touch-btn-sm" disabled={disabled || measurement} onClick={onConfirmarCancelamento}>
+                  Confirmar cancelamento
+                </button>
+              )}
+              {avanco && onAvancar && (
+                <button
+                  type="button"
+                  className="touch-btn-primary touch-btn-sm min-w-[8.5rem]"
+                  disabled={disabled || measurement}
+                  onClick={() => onAvancar(avanco.status)}
+                >
+                  {avanco.status === 'EM_PREPARO' ? 'Iniciar preparo' : avanco.label}
+                </button>
+              )}
             </div>
-            {item.cancelamentoPendente && pedido.status !== 'CANCELAMENTO_PENDENTE' && onConfirmarCancelamentoItem && (
-              <button type="button" className="touch-btn-primary touch-btn-sm mt-2" disabled={disabled || measurement} onClick={() => onConfirmarCancelamentoItem(item.id)}>
-                Confirmar cancelamento
+          </div>
+          {temAcaoSecundaria && <div className="flex items-center gap-2">
+            {volta && onVoltar && (
+              <button
+                type="button"
+                className="pedido-acao-texto text-ink-soft"
+                disabled={disabled || measurement}
+                onClick={() => onVoltar(volta)}
+              >
+                Voltar
               </button>
             )}
-            {item.comboNome ? <small className="block text-xs text-ink-muted">Combo: {item.comboNome}</small> : null}
-            {item.opcionais?.length ? <small className="block text-xs text-ink-muted">Opcionais: {item.opcionais.map((o) => (o.quantidade > 1 ? o.quantidade + '× ' : '') + o.nome).join(', ')}</small> : null}
-            {item.observacao ? <small className="block text-xs text-ink-muted">Obs: {item.observacao}</small> : null}
-            {item.paraViagem && <small className="block text-orange-dark">Para viagem</small>}
-          </li>
-        ))}
-      </ul>
-
-      {fragmento.isFirst && pedido.observacao && <p className="cozinha-tv-card-obs"><strong>Observação do pedido:</strong> {pedido.observacao}</p>}
-
-      {fragmento.isLast && <div className="flex flex-wrap gap-2">
-        {pedido.status === 'PRONTO' && onAvisarCliente && pedido.comanda.cliente?.telefone && (
-          <button type="button" className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-success/40 bg-success px-3 text-sm font-semibold text-surface transition-colors hover:bg-success/90 disabled:opacity-50" disabled={disabled || measurement} onClick={onAvisarCliente}>
-            <IconWhatsApp className="h-7 w-7" /> Avisar
-          </button>
-        )}
-        {pedido.status === 'CANCELAMENTO_PENDENTE' && onConfirmarCancelamento && (
-          <button type="button" className="touch-btn-danger flex-1 touch-btn-sm" disabled={disabled || measurement} onClick={onConfirmarCancelamento}>
-            Confirmar cancelamento
-          </button>
-        )}
-        {avanco && onAvancar && (
-          <button
-            type="button"
-            className="touch-btn-primary flex-1 touch-btn-sm"
-            disabled={disabled || measurement}
-            onClick={() => onAvancar(avanco.status)}
-          >
-            {avanco.status === 'EM_PREPARO' ? 'Iniciar preparo' : avanco.label}
-          </button>
-        )}
-        {volta && onVoltar && (
-          <button
-            type="button"
-            className="touch-btn-ghost"
-            disabled={disabled || measurement}
-            onClick={() => onVoltar(volta)}
-          >
-            Voltar
-          </button>
-        )}
-        {podeCancelar && STATUS_CANCELAVEIS.includes(pedido.status) && onCancelar && (
-          <button
-            type="button"
-            className="touch-btn-danger touch-btn-sm"
-            disabled={disabled || measurement}
-            data-audit="operacao-cozinha-cancelar"
-            onClick={onCancelar}
-          >
-            Cancelar pedido
-          </button>
-        )}
-      </div>}
+            {podeCancelar && STATUS_CANCELAVEIS.includes(pedido.status) && onCancelar && (
+              <button
+                type="button"
+                className="pedido-acao-texto ml-auto text-danger"
+                disabled={disabled || measurement}
+                data-audit="operacao-cozinha-cancelar"
+                onClick={onCancelar}
+              >
+                Cancelar pedido
+              </button>
+            )}
+          </div>}
+        </div>}
+      </div>
     </article>
   );
 }

@@ -176,6 +176,7 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TCZ-S04', priority: 'P1', title: 'na TV, pedido novo e cancelamento pedido se distinguem dos demais' },
   { id: 'TCZ-S05', priority: 'P1', title: 'mudança na cozinha chega ao estoque e à comanda sem recarregar' },
   { id: 'TCZ-S06', priority: 'P1', title: 'no tablet deitado, o máximo de colunas escolhido no aparelho vale na TV da cozinha' },
+  { id: 'TCZ-S07', priority: 'P1', title: 'no celular, nome longo não esconde a senha nem o tempo, e Voltar e Cancelar pedido ficam separados' },
   { id: 'TDR-S01', priority: 'P1', title: 'cliente pede a conta no portal: selo na lista, aviso na comanda e resolver' },
   { id: 'TDR-S02', priority: 'P1', title: 'conta pendente do cliente aparece na comanda e pode ser cobrada junto' },
   { id: 'TDR-S03', priority: 'P1', title: 'combo com escolha: só lança completo, respeita o limite e envia as opções certas' },

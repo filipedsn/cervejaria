@@ -75,6 +75,8 @@ const QUEBRAS = [
   ['etapa4-some-mais-itens', DETALHE, '{aberta && podeOperarComanda && (', '{aberta && !temItens && podeOperarComanda && (', 'TPG-S02'],
   ['etapa4-cancelar-nao-sai-da-escolha', 'pages/operacao/OperacaoComandasPage.tsx', 'aria-label="Cancelar seleção" onClick={exitSelectMode}', 'aria-label="Cancelar seleção" onClick={() => setGroupError(\'\')}', 'TCM-S12'],
   ['etapa4-valor-sem-rotulo', 'components/PaymentFormModal.tsx', 'htmlFor={`${idDoCampo}-${i}`}', '', 'TCM-S12'],
+  ['etapa4-senha-espremida', 'components/operacao/CozinhaPedidoCard.tsx', '<span className="shrink-0">Senha {pedido.numero}</span>', '<span className="truncate">Senha {pedido.numero}</span>', 'TCZ-S07'],
+  ['etapa4-acoes-pequenas', 'components/operacao/CozinhaPedidoCard.tsx', 'className="pedido-acao-texto ml-auto text-danger"', 'className="ml-auto text-danger"', 'TCZ-S07'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

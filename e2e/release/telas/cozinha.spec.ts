@@ -123,3 +123,26 @@ test('TCZ-S06 no tablet deitado, o máximo de colunas escolhido no aparelho vale
   const colunasNaTela = () => pedidos.evaluateAll((cartoes) => new Set(cartoes.map((cartao) => Math.round(cartao.getBoundingClientRect().left))).size);
   await expect.poll(colunasNaTela, { message: 'no máximo duas colunas, mesmo com espaço para mais' }).toBe(2);
 });
+
+test('TCZ-S07 no celular, nome longo não esconde a senha nem o tempo, e Voltar e Cancelar pedido ficam separados', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page, { antes: async (t) => {
+    const comanda = await t.openComanda(t.owner, [t.porcaoItem(1)], { identificador: 'Aniversário da turma inteira do escritório central' });
+    await t.advanceKitchen(t.owner, comanda.pedidos[0].id, ['EM_PREPARO']);
+  } });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/cozinha', { waitUntil: 'networkidle' });
+  const cartao = page.getByRole('article').filter({ hasText: 'Aniversário', visible: true }).first();
+  const senha = cartao.getByText(/^Senha \d+$/);
+  await expect(senha).toBeVisible();
+  expect(await senha.evaluate((texto) => texto.scrollWidth <= texto.clientWidth), 'a senha aparece inteira').toBe(true);
+  const tempo = cartao.locator('[aria-label="Tempo em preparando"]');
+  await expect(tempo).toBeVisible();
+  const [caixaCartao, caixaTempo] = [(await cartao.boundingBox())!, (await tempo.boundingBox())!];
+  expect(caixaTempo.x + caixaTempo.width, 'o tempo fica dentro do cartão').toBeLessThanOrEqual(caixaCartao.x + caixaCartao.width);
+  const voltar = cartao.getByRole('button', { name: 'Voltar', exact: true });
+  const cancelar = cartao.getByRole('button', { name: 'Cancelar pedido' });
+  const [caixaVoltar, caixaCancelar] = [(await voltar.boundingBox())!, (await cancelar.boundingBox())!];
+  for (const caixa of [caixaVoltar, caixaCancelar]) expect(caixa.height, 'fácil de tocar: 44 px ou mais').toBeGreaterThanOrEqual(44);
+  expect(caixaVoltar.x + caixaVoltar.width + 24, 'um não encosta no outro').toBeLessThanOrEqual(caixaCancelar.x);
+  await expect(cartao.getByRole('button', { name: 'Pronto', exact: true })).toBeVisible();
+});

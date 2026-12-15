@@ -5,7 +5,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { Modal } from '../../components/Modal';
 import { CozinhaPedidoCard } from '../../components/operacao/CozinhaPedidoCard';
 import { CozinhaTvGrid } from '../../components/operacao/CozinhaTvGrid';
-import { IconBell, IconTv } from '../../components/NavIcons';
+import { IconBell, IconCadeado, IconChefHat, IconCocktail, IconTv } from '../../components/NavIcons';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOperacaoCozinha } from '../../hooks/useOperacaoCozinha';
 import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
@@ -29,6 +29,7 @@ export function OperacaoCozinhaPage({ estacao = 'cozinha' }: { estacao?: Estacao
   const podeConfirmarCancelamento = canPermission(config.permissoes.cancel) && canPermission('sale.refund');
   const { contexto } = useOperacaoContexto();
   const avisoNaCozinha = avisoClienteNaEstacao(contexto, estacao);
+  const IconeDaEstacao = estacao === 'bar' ? IconCocktail : IconChefHat;
 
   const { naFila, entregues, alerta, mudarStatusDoPedido, pedidosComStatusPendente, pedidoComStatusPendente, confirmarCancelamentoItem, isLoading, refetch } = useOperacaoCozinha(estacao);
 
@@ -84,53 +85,57 @@ export function OperacaoCozinhaPage({ estacao = 'cozinha' }: { estacao?: Estacao
 
   return (
     <div className="space-y-3 pb-2">
-      <div className="flex items-center gap-2">
-        <nav className="segmented-control flex-1" aria-label={`Filtro ${config.daEstacao}`}>
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="page-title">{config.titulo}</h1>
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={() => setVerEntregues(false)}
-            className={`segmented-control-btn ${!verEntregues ? 'segmented-control-btn-active' : 'segmented-control-btn-inactive'}`}
+            onClick={() => void alerta.alternar()}
+            aria-pressed={alerta.ativo}
+            aria-label={
+              !alerta.ativo
+                ? 'Ativar som de novos pedidos'
+                : alerta.precisaLiberar
+                  ? 'Liberar som de novos pedidos'
+                  : 'Desativar som de novos pedidos'
+            }
+            className={`icon-btn estacao-botao ${
+              !alerta.ativo
+                ? 'estacao-botao-neutro'
+                : alerta.precisaLiberar
+                  ? 'alert-warn-btn'
+                  : 'alert-active-btn'
+            }`}
           >
-            Na fila{naFila.length > 0 ? ` (${naFila.length})` : ''}
+            <IconBell className="w-6 h-6" strokeWidth={alerta.ativo ? 2.25 : 1.75} />
           </button>
-          <button
-            type="button"
-            onClick={() => setVerEntregues(true)}
-            className={`segmented-control-btn ${verEntregues ? 'segmented-control-btn-active' : 'segmented-control-btn-inactive'}`}
+          <Link
+            to={config.tvPath}
+            className="icon-btn estacao-botao estacao-botao-neutro"
+            aria-label="Abrir modo TV (telão)"
+            title="Abrir modo TV (telão)"
           >
-            Entregues hoje
-          </button>
-        </nav>
-        <Link
-          to={config.tvPath}
-          className="icon-btn !h-11 !w-11 !min-h-11 !min-w-11 !p-0 rounded-xl border border-line bg-surface text-ink-soft transition-colors hover:bg-surface-lighter"
-          aria-label="Abrir modo TV (telão)"
-          title="Abrir modo TV (telão)"
-        >
-          <IconTv className="w-5 h-5" />
-        </Link>
+            <IconTv className="w-6 h-6" />
+          </Link>
+        </div>
+      </header>
+
+      <nav className="segmented-control" aria-label={`Filtro ${config.daEstacao}`}>
         <button
           type="button"
-          onClick={() => void alerta.alternar()}
-          aria-pressed={alerta.ativo}
-          aria-label={
-            !alerta.ativo
-              ? 'Ativar som de novos pedidos'
-              : alerta.precisaLiberar
-                ? 'Liberar som de novos pedidos'
-                : 'Desativar som de novos pedidos'
-          }
-          className={`icon-btn ${
-            !alerta.ativo
-              ? 'bg-surface border border-line text-ink-muted'
-              : alerta.precisaLiberar
-                ? 'alert-warn-btn'
-                : 'alert-active-btn'
-          }`}
+          onClick={() => setVerEntregues(false)}
+          className={`segmented-control-btn ${!verEntregues ? 'segmented-control-btn-active' : 'segmented-control-btn-inactive'}`}
         >
-          <IconBell className="w-6 h-6" strokeWidth={alerta.ativo ? 2.25 : 1.75} />
+          Na fila{naFila.length > 0 ? ` (${naFila.length})` : ''}
         </button>
-      </div>
+        <button
+          type="button"
+          onClick={() => setVerEntregues(true)}
+          className={`segmented-control-btn ${verEntregues ? 'segmented-control-btn-active' : 'segmented-control-btn-inactive'}`}
+        >
+          Entregues hoje
+        </button>
+      </nav>
 
       {alerta.precisaLiberar && (
         <p className="text-xs text-ink-muted">
@@ -142,13 +147,21 @@ export function OperacaoCozinhaPage({ estacao = 'cozinha' }: { estacao?: Estacao
       {erroPedidoCancelamento && pedidoParaCancelar?.id !== erroPedidoCancelamento.pedidoId && <div role="alert" aria-live="assertive" className="aviso-rapido aviso-rapido-erro">Falha ao cancelar o pedido {pedidoComErro?.numero ?? ''}: {erroPedidoCancelamento.mensagem}</div>}
       {erroItemCancelamento && <div role="alert" aria-live="assertive" className="aviso-rapido aviso-rapido-erro">Falha ao confirmar cancelamento de {itemComErro?.nome ?? 'item'}: {erroItemCancelamento.mensagem}</div>}
       {avisoSincronizacao && <div role="status" aria-live="polite" className="aviso-rapido">{avisoSincronizacao}</div>}
-      {!podeAvancarPreparo && <p className="rounded-lg border border-line bg-surface-lighter px-3 py-2 text-sm text-ink-muted">Você pode consultar a fila, mas precisa da permissão “Avançar preparo e entrega” para alterar pedidos.</p>}
+      {!podeAvancarPreparo && (
+        <p className="flex items-start gap-2.5 rounded-2xl bg-brand-50 px-4 py-3 text-sm font-medium text-brand-700">
+          <IconCadeado className="mt-0.5 h-5 w-5 shrink-0" />
+          <span>Você pode consultar a fila, mas precisa da permissão “Avançar preparo e entrega” para alterar pedidos.</span>
+        </p>
+      )}
 
       {lista.length === 0 && (
-        <EmptyState
-          icon={config.icone}
-          title={verEntregues ? 'Nada entregue hoje ainda' : `Nenhum pedido ${config.naEstacao}`}
-        />
+        <div className="estacao-vazia">
+          <EmptyState
+            icon={<IconeDaEstacao className="h-8 w-8" />}
+            title={verEntregues ? 'Nada entregue hoje ainda' : `Nenhum pedido ${config.naEstacao}`}
+            description={verEntregues ? undefined : 'Os pedidos novos aparecem aqui assim que forem lançados.'}
+          />
+        </div>
       )}
 
       {lista.length > 0 && <CozinhaTvGrid operational countLabel={verEntregues ? 'no filtro: entregues hoje' : 'no filtro: na fila'} paused={pedidosComStatusPendente.size > 0 || confirmarCancelamentoItem.isPending || Boolean(pedidoParaCancelar)}>
@@ -205,6 +218,8 @@ export function OperacaoCozinhaPage({ estacao = 'cozinha' }: { estacao?: Estacao
         }}
         closeOnBackdrop={!cancelamentoPedidoEmAndamento}
         title="Solicitar cancelamento do pedido"
+        aviso="perigo"
+        hideHeaderClose
         footer={
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
@@ -230,12 +245,12 @@ export function OperacaoCozinhaPage({ estacao = 'cozinha' }: { estacao?: Estacao
         {pedidoParaCancelar && (
           <div className="space-y-3">
             {erroPedidoCancelamento?.pedidoId === pedidoParaCancelar.id && <p role="alert" className="rounded-lg border border-danger/40 bg-danger-soft p-3 text-sm font-semibold text-danger">{erroPedidoCancelamento.mensagem}</p>}
-            <p>
-              Você está cancelando o pedido da {rotuloComanda(pedidoParaCancelar.comanda)} (senha{' '}
+            <p className="text-ink-soft">
+              Você está cancelando o pedido da <strong className="text-ink">{rotuloComanda(pedidoParaCancelar.comanda)}</strong> (senha{' '}
               {pedidoParaCancelar.numero}), atualmente em{' '}
               {pedidoParaCancelar.status === 'RECEBIDO' ? 'fila' : 'preparo'}.
             </p>
-            <ul className="rounded-xl bg-surface-lighter p-3 text-sm space-y-1">
+            <ul className="rounded-2xl bg-surface-lighter px-4 py-3 text-sm font-semibold space-y-1">
               {pedidoParaCancelar.itens.map((item) => (
                 <li key={item.id}>
                   {item.quantidade}× {item.nome}
