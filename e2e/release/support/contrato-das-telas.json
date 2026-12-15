@@ -485,6 +485,10 @@
    "POST /api/auth/logout",
    "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {telefone}"
   ],
+  "TCT-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TCT-X01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -718,6 +722,10 @@
    "POST /api/operacao/estoque/saida {pontoVendaId,produtoId,quantidade,tipo}"
   ],
   "TES-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TES-S04": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],

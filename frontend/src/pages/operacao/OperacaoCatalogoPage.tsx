@@ -340,6 +340,9 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
                       {produto.combo && (
                         <span className="catalogo-selo bg-brand-50 text-brand-700">combo</span>
                       )}
+                      {produto.categoria && (
+                        <span>· {categoriasCanonicas.find((categoria) => categoria.id === produto.categoriaPdvId)?.nome ?? normalizeCategoriaProduto(produto.categoria)}</span>
+                      )}
                       {temCozinha && produto.exigePreparo && produto.estacaoPreparo !== 'BAR' && (
                         <span className="catalogo-selo bg-orange-soft text-orange-dark">cozinha</span>
                       )}
