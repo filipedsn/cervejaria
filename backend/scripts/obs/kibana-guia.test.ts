@@ -46,6 +46,7 @@ describe('guia: como investigar (TAP-209)', () => {
   });
 
   it('a página do repositório está atualizada (gere com functional-dictionary.ts md)', () => {
-    assert.equal(readFileSync(GUIA_DOC, 'utf8'), renderGuiaDoc());
+    // No Windows o git pode trocar o fim de linha por CRLF ao baixar o arquivo.
+    assert.equal(readFileSync(GUIA_DOC, 'utf8').replace(/\r\n/g, '\n'), renderGuiaDoc());
   });
 });
