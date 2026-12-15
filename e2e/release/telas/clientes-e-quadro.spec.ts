@@ -117,3 +117,24 @@ test('TQD-S04 espelho da comanda: só leitura e cancelado fora do total', async 
   await expect(espelho.getByRole('button')).toHaveCount(1);
   await expect(espelho.locator('input, select, textarea')).toHaveCount(0);
 });
+
+test('TCL-S04 no celular, a lista e a ficha cabem na tela e as ações do dono são fáceis de tocar', async ({ ops, page }) => {
+  let rosa = { id: '' };
+  await donoNaOperacao(ops, page, { caixa: false, antes: async (t) => {
+    rosa = await t.owner.expect(t.owner.post('/api/clientes', { nome: 'Rosa Mendes', telefone: '11987650073' }), 201, 'cliente');
+  } });
+  const envios = escritas(page, '/api/clientes');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/clientes', { waitUntil: 'networkidle' });
+  const lapis = (await page.getByRole('button', { name: 'Editar Rosa Mendes' }).boundingBox())!;
+  expect(lapis.x + lapis.width, 'o lápis fica dentro da tela').toBeLessThanOrEqual(360);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'a lista não sai para o lado').toBe(true);
+  await page.goto(`/clientes/${rosa.id}`, { waitUntil: 'networkidle' });
+  for (const nome of ['Unir', 'Editar', 'Anonimizar', 'Excluir']) {
+    const caixa = (await page.getByRole('button', { name: nome, exact: true }).boundingBox())!;
+    expect(caixa.x + caixa.width, `${nome}: dentro da tela`).toBeLessThanOrEqual(360);
+    expect(caixa.height, `${nome}: 44 px ou mais`).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'a ficha não sai para o lado').toBe(true);
+  expect(envios, 'só olhar não grava nada').toHaveLength(0);
+});

@@ -220,6 +220,8 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TES-S02', priority: 'P1', title: 'repor, dar saída e ajustar pela tela; o botão trava durante o envio' },
   { id: 'TES-S03', priority: 'P1', title: 'o mínimo é do dono; sem produtos com estoque há texto próprio' },
   { id: 'TES-S04', priority: 'P1', title: 'no celular, Repor, Saída e Ajustar cabem numa linha e a janela mostra o saldo depois' },
+  { id: 'TDV-S05', priority: 'P1', title: 'no celular, o resumo aparece inteiro, os filtros cabem na tela e os botões são fáceis de tocar' },
+  { id: 'TCL-S04', priority: 'P1', title: 'no celular, a lista e a ficha cabem na tela e as ações do dono são fáceis de tocar' },
   { id: 'TPG-S01', priority: 'P0', title: 'lança itens em sequência pela tela, com opcional, observação e aviso que some' },
   { id: 'TPG-S02', priority: 'P0', title: 'na comanda o chope é lançado na hora, com novo total e litros disponíveis' },
   { id: 'TPG-S03', priority: 'P0', title: 'dividir em até três formas, revisar, voltar e receber' },

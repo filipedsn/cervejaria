@@ -199,9 +199,9 @@ export function OperacaoContasPendentesPage() {
 
       {contas.length > 0 && (
         <>
-          <section className="grid grid-cols-3 gap-2 sm:gap-3" aria-label="Resumo das contas pendentes">
-            <ResumoCard icon="pessoa" label="Clientes pendentes" value={String(clientesPendentes)} detail="Comandas encerradas sem pagamento" tone="blue" />
+          <section className="contas-resumo" aria-label="Resumo das contas pendentes">
             <ResumoCard icon="moeda" label="Valor pendente" value={formatCurrency(valorPendente)} detail="Total a receber" tone="orange" />
+            <ResumoCard icon="pessoa" label="Clientes pendentes" value={String(clientesPendentes)} detail="Comandas encerradas sem pagamento" tone="blue" />
             <ResumoCard icon="tendencia" label="Recebimentos hoje" value={formatCurrency(recebimentosHoje)} detail="Já recebidos no dia" tone="green" />
           </section>
           <section className="flex flex-col gap-3 lg:flex-row lg:items-center" aria-label="Buscar e filtrar contas">
@@ -217,7 +217,7 @@ export function OperacaoContasPendentesPage() {
                 aria-label="Buscar contas pendentes"
               />
             </label>
-            <div className="flex gap-2 overflow-x-auto pb-1 xl:pb-0">
+            <div className="contas-filtros">
               <FiltroButton active={filtro === 'TODAS'} onClick={() => setFiltro('TODAS')}>Todas</FiltroButton>
               <FiltroButton active={filtro === 'HOJE'} icon="calendario" onClick={() => setFiltro('HOJE')}>Hoje</FiltroButton>
               <FiltroButton active={filtro === 'ATRASADAS'} icon="relogio" onClick={() => setFiltro('ATRASADAS')}>Atrasadas</FiltroButton>
@@ -289,14 +289,14 @@ export function OperacaoContasPendentesPage() {
                                   </div>
                                   {observacoes.length > 0 && <p className="mt-2 text-xs text-ink-muted">Obs: {observacoes.join(' · ')}</p>}
                                   <div className="mt-2 flex flex-wrap gap-2">
-                                    <button type="button" className="touch-btn-secondary inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs" onClick={() => setContaItensAbertos(conta)}>
+                                    <button type="button" className={CLASSE_BOTAO_DO_TURNO + ' border-line bg-surface text-ink'} onClick={() => setContaItensAbertos(conta)}>
                                       <Icon nome="itens" className="h-3.5 w-3.5 shrink-0" />
                                       Itens
                                     </button>
                                     {grupo.contas.length > 1 && (
                                       <button
                                         type="button"
-                                        className={'inline-flex min-h-8 items-center rounded-lg border px-2.5 text-xs font-medium ' + (selecionado ? 'border-brand-600 bg-brand-600/15 text-ink' : 'border-line text-ink-muted')}
+                                        className={CLASSE_BOTAO_DO_TURNO + ' ' + (selecionado ? 'border-brand-600 bg-brand-600/15 text-ink' : 'border-line bg-surface text-ink-muted')}
                                         onClick={() => setTurnoReceberId((prev) => ({ ...prev, [grupo.clienteId]: conta.id }))}
                                       >
                                         Receber este turno
@@ -309,7 +309,6 @@ export function OperacaoContasPendentesPage() {
                           </div>
                           <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div className="flex min-w-0 items-start gap-3 text-ink-muted">
-                              <span className="text-xl leading-none text-brand-600" aria-hidden="true">↗</span>
                               <div className="min-w-0">
                                 <p className="text-sm font-medium text-ink-soft">Próximas ações</p>
                                 <p className="mt-0.5 text-xs">
@@ -320,9 +319,6 @@ export function OperacaoContasPendentesPage() {
                               </div>
                             </div>
                             <div className="grid grid-cols-2 gap-2 sm:flex">
-                              <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-success/40 bg-success px-3 text-sm font-semibold text-surface transition-colors hover:bg-success/90" onClick={() => enviarCobranca(grupo)}>
-                                <Icon nome="whatsapp" className="h-4 w-4" /><span>Enviar cobrança</span>
-                              </button>
                               {podeReceberConta && (
                                 <button
                                   type="button"
@@ -333,6 +329,9 @@ export function OperacaoContasPendentesPage() {
                                   <Icon nome="cartao" className="h-4 w-4" /><span>Receber pagamento</span>
                                 </button>
                               )}
+                              <button type="button" className="touch-btn-secondary inline-flex min-h-11 items-center justify-center gap-2 px-3 text-sm" onClick={() => enviarCobranca(grupo)}>
+                                <Icon nome="whatsapp" className="h-4 w-4 text-success" /><span>Enviar cobrança</span>
+                              </button>
                             </div>
                           </div>
                         </>
@@ -385,20 +384,23 @@ export function OperacaoContasPendentesPage() {
   );
 }
 
+const CLASSE_BOTAO_DO_TURNO = 'inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium';
+const CLASSE_VALOR_DO_RESUMO = 'contas-resumo-valor ';
+
 function ResumoCard({ icon, label, value, detail, tone }: { icon: 'pessoa' | 'moeda' | 'tendencia'; label: string; value: string; detail: string; tone: 'blue' | 'orange' | 'green' }) {
   const colors = { blue: 'text-brand-600 bg-brand-50', orange: 'text-orange-dark bg-orange-soft', green: 'text-success bg-success-soft' }[tone];
   return (
-    <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-line bg-surface p-2.5 sm:gap-4 sm:p-5">
-      <span className={'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-14 sm:w-14 ' + colors}><Icon nome={icon} className="h-5 w-5 sm:h-7 sm:w-7" /></span>
-      <div className="min-w-0"><p className="text-[10px] leading-tight text-ink-muted sm:text-sm">{label}</p><p className={'truncate text-sm font-bold tabular-nums sm:text-2xl ' + colors.split(' ')[0]}>{value}</p><p className="hidden text-xs text-ink-muted sm:block">{detail}</p></div>
+    <div className={'contas-resumo-card' + (tone === 'orange' ? ' contas-resumo-destaque' : '')}>
+      <span className={'hidden h-14 w-14 shrink-0 items-center justify-center rounded-xl sm:flex ' + colors}><Icon nome={icon} className="h-7 w-7" /></span>
+      <div className="min-w-0"><p className={CLASSE_VALOR_DO_RESUMO + colors.split(' ')[0]}>{value}</p><p className="contas-resumo-rotulo">{label}</p><p className="hidden text-xs text-ink-muted sm:block">{detail}</p></div>
     </div>
   );
 }
 
 function FiltroButton({ active, icon, onClick, children }: { active: boolean; icon?: 'calendario' | 'relogio' | 'ordenar'; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active} className={'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors ' + (active ? 'border-brand-600 bg-brand-600/15 text-ink' : 'border-line bg-surface text-ink-muted hover:border-brand-600/50 hover:text-ink')}>
-      {icon && <Icon nome={icon} className="h-4 w-4" />}{children}
+    <button type="button" onClick={onClick} aria-pressed={active} className={'contas-filtro ' + (active ? 'border-brand-600 bg-brand-600/15 text-ink' : 'border-line bg-surface text-ink-muted hover:border-brand-600/50 hover:text-ink')}>
+      {icon && <Icon nome={icon} className="hidden h-4 w-4 sm:block" />}{children}
     </button>
   );
 }

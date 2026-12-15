@@ -10,7 +10,8 @@ import { Loading } from '../components/Loading';
 import { EmptyState } from '../components/EmptyState';
 import { ExcluirClienteModal } from '../components/ExcluirClienteModal';
 import { Modal } from '../components/Modal';
-import { IconPencil, IconTrash } from '../components/NavIcons';
+import { IconPencil, IconSearch, IconTrash } from '../components/NavIcons';
+import { iniciaisDoNome } from '../lib/iniciais';
 
 type Ordenar = 'ultimaVisita' | 'nome' | 'totalGasto';
 
@@ -44,20 +45,21 @@ function ClienteListItem({
   ].filter(Boolean);
 
   return (
-    <article className="card py-2.5 px-3">
-      <div className="flex items-center gap-2">
+    <article className="cliente-item">
+      <div className="flex items-center gap-2.5">
+        <span className="cliente-avatar" aria-hidden="true">{iniciaisDoNome(cliente.nome)}</span>
         <Link to={`/clientes/${cliente.id}`} className="flex-1 min-w-0 active:opacity-80">
           <div className="flex items-baseline justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <p className="font-bold text-base truncate">{cliente.nome}</p>
               {!cliente.telefone && <span className="badge-warning shrink-0">Sem telefone</span>}
             </div>
-            <p className="font-bold text-brand-600 tabular-nums shrink-0 text-sm sm:text-base">
+            <p className="font-bold text-ink tabular-nums shrink-0 text-sm sm:text-base">
               {formatCurrency(gasto)}
             </p>
           </div>
           {metaParts.length > 0 && (
-            <p className="text-xs text-ink-faint truncate mt-0.5">{metaParts.join(' · ')}</p>
+            <p className="text-xs text-ink-muted truncate mt-0.5">{metaParts.join(' · ')}</p>
           )}
           {(cliente.valorPendente ?? 0) > 0 && (
             <p className="mt-1 text-xs font-semibold text-orange-dark">
@@ -66,11 +68,11 @@ function ClienteListItem({
           )}
         </Link>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             aria-label={`Editar ${cliente.nome}`}
-            className="icon-btn border border-line bg-surface text-ink-muted hover:text-ink hover:bg-surface-lighter"
+            className="icon-btn text-ink-muted hover:text-ink hover:bg-surface-lighter"
             onClick={onEdit}
           >
             <IconPencil className="w-4 h-4" />
@@ -89,7 +91,7 @@ function ClienteListItem({
         </div>
       </div>
       {isDono && !cliente.podeExcluir && cliente.motivoExclusao && (
-        <p className="text-xs text-ink-faint mt-1.5 pl-0.5">{cliente.motivoExclusao}</p>
+        <p className="text-xs text-ink-muted mt-1.5 pl-12">{cliente.motivoExclusao}</p>
       )}
     </article>
   );
@@ -166,19 +168,22 @@ export function ClientesPage() {
       </button>
 
       <form onSubmit={handleSearch} className="flex gap-2">
-        <input
-          className="input flex-1"
+        <div className="relative min-w-0 flex-1">
+          <IconSearch className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-faint" />
+          <input
+          className="input clientes-busca"
           placeholder="Buscar nome, telefone ou e-mail..."
           data-audit-search=""
           value={q}
           onChange={(e) => setQ(e.target.value)}
-        />
+          />
+        </div>
         <button type="submit" className="touch-btn-secondary touch-btn-sm shrink-0">
           Buscar
         </button>
       </form>
 
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="contas-filtros">
         {(
           [
             ['ultimaVisita', 'Última visita'],
@@ -189,7 +194,8 @@ export function ClientesPage() {
           <button
             key={value}
             type="button"
-            className={`touch-btn-sm shrink-0 ${ordenar === value ? 'touch-btn-primary' : 'touch-btn-secondary'}`}
+            aria-pressed={ordenar === value}
+            className={`contas-filtro ${ordenar === value ? 'border-brand-600 bg-brand-600/15 text-ink' : 'border-line bg-surface text-ink-muted hover:border-brand-600/50 hover:text-ink'}`}
             onClick={() => {
               setOrdenar(value);
               setPage(1);
@@ -220,7 +226,7 @@ export function ClientesPage() {
         />
       )}
 
-      <div className="space-y-2" aria-busy={isLoading || isFetching}>
+      <div className="clientes-lista" aria-busy={isLoading || isFetching}>
         {data?.items.map((cliente) => (
           <ClienteListItem
             key={cliente.id}

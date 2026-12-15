@@ -7,6 +7,7 @@ import { formatPersonName, formatPersonNameInput } from '../lib/person-name';
 import type { AnonimizarClienteResponse, Cliente, ClienteHistoricoResponse, UnirClientesResponse } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { PageHeader } from '../components/PageHeader';
+import { iniciaisDoNome } from '../lib/iniciais';
 import { Loading } from '../components/Loading';
 import { EmptyState } from '../components/EmptyState';
 import { ExcluirClienteModal } from '../components/ExcluirClienteModal';
@@ -30,6 +31,8 @@ function formatDateTime(iso: string | null | undefined) {
     minute: '2-digit',
   });
 }
+
+const CLASSE_ACOES_DO_CLIENTE = 'cliente-acoes';
 
 export function ClienteDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -189,34 +192,39 @@ export function ClienteDetailPage() {
 
   return (
     <div className="space-y-5 pb-6">
-      <PageHeader
-        title={cliente.nome}
-        titleExtra={!cliente.telefone ? <span className="badge-warning">Sem telefone</span> : undefined}
-      />
+      <div className="flex items-center gap-3">
+        <span className="cliente-avatar cliente-avatar-grande" aria-hidden="true">{iniciaisDoNome(cliente.nome)}</span>
+        <div className="min-w-0 flex-1">
+          <PageHeader
+            title={cliente.nome}
+            titleExtra={!cliente.telefone ? <span className="badge-warning">Sem telefone</span> : undefined}
+          />
+        </div>
+      </div>
 
       {mergeSuccess && <div className="alert-success">{mergeSuccess}</div>}
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="card text-center">
-          <p className="text-xs text-ink-muted uppercase tracking-wide">Visitas</p>
-          <p className="text-2xl font-bold text-brand-600">{stats?.totalComandasFechadas ?? 0}</p>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="cliente-numero">
+          <p className="cliente-numero-valor">{stats?.totalComandasFechadas ?? 0}</p>
+          <p className="cliente-numero-rotulo">Visitas</p>
         </div>
-        <div className="card text-center">
-          <p className="text-xs text-ink-muted uppercase tracking-wide">Total recebido</p>
-          <p className="text-2xl font-bold text-brand-600">{formatCurrency(stats?.totalGasto ?? 0)}</p>
+        <div className="cliente-numero">
+          <p className="cliente-numero-valor">{formatCurrency(stats?.totalGasto ?? 0)}</p>
+          <p className="cliente-numero-rotulo">Total recebido</p>
         </div>
-        <div className="card text-center">
-          <p className="text-xs text-ink-muted uppercase tracking-wide">Chope líquido lançado</p>
-          <p className="text-2xl font-bold">{formatMl(stats?.totalMlChope ?? 0)}</p>
+        <div className="cliente-numero">
+          <p className="cliente-numero-valor">{formatMl(stats?.totalMlChope ?? 0)}</p>
+          <p className="cliente-numero-rotulo">Chope líquido lançado</p>
         </div>
-        <div className="card text-center">
-          <p className="text-xs text-ink-muted uppercase tracking-wide">Última visita</p>
-          <p className="text-sm font-semibold mt-2">{formatDateTime(stats?.ultimaVisitaEm)}</p>
+        <div className="cliente-numero">
+          <p className="cliente-numero-valor text-base">{formatDateTime(stats?.ultimaVisitaEm)}</p>
+          <p className="cliente-numero-rotulo">Última visita</p>
         </div>
         {(cliente.valorPendente ?? 0) > 0 && (
-          <div className="card col-span-2 border-orange/40 bg-orange-soft text-center">
-            <p className="text-xs font-semibold uppercase tracking-wide text-orange-dark">Saldo pendente</p>
-            <p className="mt-1 text-2xl font-bold text-orange-dark">{formatCurrency(cliente.valorPendente ?? 0)}</p>
+          <div className="cliente-numero col-span-2 border-orange/40 bg-orange-soft sm:col-span-4">
+            <p className="cliente-numero-valor text-orange-dark">{formatCurrency(cliente.valorPendente ?? 0)}</p>
+            <p className="cliente-numero-rotulo font-semibold text-orange-dark">Saldo pendente</p>
             <p className="mt-1 text-xs text-ink-muted">Será incluído no total gasto conforme os pagamentos forem recebidos.</p>
           </div>
         )}
@@ -226,49 +234,6 @@ export function ClienteDetailPage() {
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-bold">Dados</h2>
           {!editMode && cliente.anonimizado && <span className="badge-warning">Anonimizado (LGPD)</span>}
-          {!editMode && !cliente.anonimizado && (
-            <div className="flex gap-2">
-              {isDono && (
-                <button
-                  type="button"
-                  className="touch-btn-secondary touch-btn-sm"
-                  onClick={() => {
-                    setMergeError('');
-                    setShowMergeModal(true);
-                  }}
-                >
-                  Unir
-                </button>
-              )}
-              <button type="button" className="touch-btn-secondary touch-btn-sm" onClick={() => startEdit()}>
-                Editar
-              </button>
-              {isDono && (
-                <button
-                  type="button"
-                  className="touch-btn-secondary touch-btn-sm"
-                  disabled={anonimizarMutation.isPending}
-                  onClick={() => {
-                    setAnonimizarError('');
-                    setAnonimizarSuccess('');
-                    setShowAnonimizarModal(true);
-                  }}
-                >
-                  Anonimizar
-                </button>
-              )}
-              {isDono && cliente.podeExcluir && (
-                <button
-                  type="button"
-                  className="touch-btn-danger touch-btn-sm"
-                  disabled={deleteMutation.isPending}
-                  onClick={handleDelete}
-                >
-                  {deleteMutation.isPending ? 'Excluindo...' : 'Excluir'}
-                </button>
-              )}
-            </div>
-          )}
         </div>
 
         {editMode ? (
@@ -350,6 +315,50 @@ export function ClienteDetailPage() {
           </dl>
         )}
 
+        {!editMode && !cliente.anonimizado && (
+          <div className={CLASSE_ACOES_DO_CLIENTE}>
+            {isDono && (
+              <button
+                type="button"
+                className="touch-btn-secondary"
+                onClick={() => {
+                  setMergeError('');
+                  setShowMergeModal(true);
+                }}
+              >
+                Unir
+              </button>
+            )}
+            <button type="button" className="touch-btn-secondary" onClick={() => startEdit()}>
+              Editar
+            </button>
+            {isDono && (
+              <button
+                type="button"
+                className="touch-btn-secondary"
+                disabled={anonimizarMutation.isPending}
+                onClick={() => {
+                  setAnonimizarError('');
+                  setAnonimizarSuccess('');
+                  setShowAnonimizarModal(true);
+                }}
+              >
+                Anonimizar
+              </button>
+            )}
+            {isDono && cliente.podeExcluir && (
+              <button
+                type="button"
+                className="touch-btn-danger"
+                disabled={deleteMutation.isPending}
+                onClick={handleDelete}
+              >
+                {deleteMutation.isPending ? 'Excluindo...' : 'Excluir'}
+              </button>
+            )}
+          </div>
+        )}
+
         {anonimizarSuccess && <div className="alert-success">{anonimizarSuccess}</div>}
 
         {!editMode && isDono && !cliente.anonimizado && !cliente.podeExcluir && cliente.motivoExclusao && (
@@ -359,7 +368,7 @@ export function ClienteDetailPage() {
         {!editMode && (
           <button
             type="button"
-            className="touch-btn-orange w-full mt-2"
+            className="touch-btn-secondary w-full mt-2"
             onClick={() => navigate('/clientes')}
           >
             Voltar
@@ -374,7 +383,7 @@ export function ClienteDetailPage() {
           <EmptyState title="Nenhuma comanda fechada ainda" />
         )}
         {historico?.items.map((item) => (
-          <article key={item.id} className="card space-y-2">
+          <article key={item.id} className="card cliente-visita space-y-2">
             <div className="flex justify-between gap-2">
               <div>
                 <p className="font-semibold">{item.ocorrencia?.nome ?? item.evento?.nome ?? `Caixa · ${item.pontoVenda?.nome ?? 'PDV'}`}</p>
@@ -433,7 +442,7 @@ export function ClienteDetailPage() {
       {editMode && (
         <button
           type="button"
-          className="touch-btn-orange w-full"
+          className="touch-btn-secondary w-full"
           onClick={() => navigate('/clientes')}
         >
           Voltar

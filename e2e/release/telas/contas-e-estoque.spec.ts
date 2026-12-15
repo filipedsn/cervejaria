@@ -203,3 +203,29 @@ test('TES-S04 no celular, Repor, Saída e Ajustar cabem numa linha e a janela mo
   await page.keyboard.press('Escape');
   expect(envios, 'só olhar não grava nada').toHaveLength(0);
 });
+
+test('TDV-S05 no celular, o resumo aparece inteiro, os filtros cabem na tela e os botões são fáceis de tocar', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page, { antes: async (t) => {
+    await fiado(t, 'Paula Reis', '11987650051', [t.item('lata', 2)]);
+    await fiado(t, 'Caio Dias', '11987650052', [t.item('agua')]);
+  } });
+  const envios = escritas(page, '/contas-pendentes');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/contas-pendentes', { waitUntil: 'networkidle' });
+  const resumo = page.getByRole('region', { name: 'Resumo das contas pendentes' });
+  await expect(resumo.getByText('Valor pendente').locator('xpath=..')).toContainText(reais(21));
+  const cortados = await resumo.locator('p').evaluateAll((linhas) => linhas.filter((p) => p.scrollWidth > p.clientWidth + 1).map((p) => p.textContent));
+  expect(cortados, 'nenhum número cortado no resumo').toEqual([]);
+  for (const nome of ['Todas', 'Hoje', 'Atrasadas', 'Maior valor']) {
+    const caixa = (await page.getByRole('button', { name: nome, exact: true }).boundingBox())!;
+    expect(caixa.x + caixa.width, `${nome}: dentro da tela`).toBeLessThanOrEqual(360);
+    expect(caixa.height, `${nome}: 44 px ou mais`).toBeGreaterThanOrEqual(44);
+  }
+  const cartao = page.getByRole('region', { name: 'Lista de contas pendentes' }).getByRole('article').first();
+  for (const nome of ['Itens', 'Receber pagamento', 'Enviar cobrança']) {
+    const caixa = (await cartao.getByRole('button', { name: nome, exact: true }).boundingBox())!;
+    expect(caixa.height, `${nome}: 44 px ou mais`).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+  expect(envios, 'só olhar não grava nada').toHaveLength(0);
+});

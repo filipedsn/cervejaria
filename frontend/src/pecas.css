@@ -683,3 +683,153 @@ ul.caixa-lista > li + li {
   padding-left: 2.75rem;
   padding-right: 3rem;
 }
+
+/* Clientes e contas pendentes */
+
+.contas-resumo {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.9fr) minmax(0, 1.2fr);
+  gap: 0.5rem;
+}
+
+.contas-resumo-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  padding: 0.625rem 0.75rem;
+}
+
+.contas-resumo-destaque {
+  border-color: color-mix(in srgb, var(--color-orange) 35%, transparent);
+  background: var(--color-orange-soft);
+}
+
+.contas-resumo-valor {
+  font-size: 1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.contas-resumo-rotulo {
+  margin-top: 0.125rem;
+  color: var(--color-ink-muted);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+}
+
+.contas-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.contas-filtro {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-width: 1px;
+  border-radius: 999px;
+  padding-inline: 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+@media (min-width: 640px) {
+  .contas-resumo {
+    gap: 0.75rem;
+  }
+
+  .contas-resumo-card {
+    padding: 1.25rem;
+  }
+
+  .contas-resumo-valor {
+    font-size: 1.5rem;
+  }
+
+  .contas-resumo-rotulo {
+    font-size: 0.875rem;
+  }
+}
+
+.clientes-lista {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 1.125rem;
+  background: var(--color-surface);
+}
+
+.clientes-lista > * + * {
+  border-top: 1px solid var(--color-line);
+}
+
+.cliente-item {
+  padding: 0.625rem 0.5rem 0.625rem 0.875rem;
+}
+
+.cliente-avatar {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--color-brand-50);
+  color: var(--color-brand-600);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.cliente-avatar-grande {
+  width: 3.5rem;
+  height: 3.5rem;
+  font-size: 1.25rem;
+}
+
+:root .input.clientes-busca {
+  padding-left: 2.75rem;
+}
+
+.cliente-numero {
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  padding: 0.75rem 0.875rem;
+}
+
+.cliente-numero-valor {
+  font-size: 1.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.cliente-numero-rotulo {
+  margin-top: 0.125rem;
+  color: var(--color-ink-muted);
+  font-size: 0.75rem;
+}
+
+.cliente-acoes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  padding-top: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .cliente-acoes {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}

@@ -116,6 +116,10 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
   await passo('68 saída de estoque', async () => { await ir('/operacao/estoque'); await page.getByRole('button', { name: 'Saída', exact: true }).first().click({ timeout: 5_000 }); });
   await passo('68 ajustar estoque', async () => { await ir('/operacao/estoque'); await page.getByRole('button', { name: 'Ajustar', exact: true }).first().click({ timeout: 5_000 }); });
   await passo('45 excluir cliente', async () => { await ir(`/clientes/${avulso}`); await botao('Excluir'); });
+  await passo('69 ficha com ações', async () => { await ir(`/clientes/${avulso}`); await page.getByRole('button', { name: 'Excluir', exact: true }).evaluate((e) => e.scrollIntoView({ block: 'center' })); });
+  await passo('69 unir clientes', async () => { await ir(`/clientes/${avulso}`); await botao('Unir'); });
+  await passo('69 anonimizar cliente', async () => { await ir(`/clientes/${avulso}`); await botao('Anonimizar'); });
+  await passo('69 contas pendentes ações', async () => { await ir('/operacao/contas-pendentes'); await page.getByRole('button', { name: 'Enviar cobrança' }).first().evaluate((e) => e.scrollIntoView({ block: 'center' })); });
   await passo('46 QR Code', async () => { await ir('/operacao/comandas'); await botao(/QR/i); });
   await passo('47 espelho', async () => { await ir(`/operacao/turnos/${turno}`); await botao('Ver detalhes'); });
   await passo('48 produtos do quadro', async () => { await ir('/operacao/dashboard'); await page.getByRole('tab', { name: 'Produtos' }).click({ timeout: 5_000 }); });

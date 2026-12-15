@@ -83,6 +83,10 @@ const QUEBRAS = [
   ['etapa4-saldo-depois-errado', 'pages/operacao/OperacaoEstoquePage.tsx', 'produtoSelecionado.quantidade + qtd', 'produtoSelecionado.quantidade', 'TES-S04'],
   ['etapa4-nome-cortado', 'pages/operacao/OperacaoCatalogoPage.tsx', '<p className={`font-semibold ${produto.ativo', '<p className={`truncate font-semibold ${produto.ativo', 'TCT-S07'],
   ['etapa4-acoes-do-catalogo-pequenas', 'pages/operacao/OperacaoCatalogoPage.tsx', "const CLASSE_ACAO = 'catalogo-acao';", "const CLASSE_ACAO = 'text-sm';", 'TCT-S07'],
+  ['etapa4-cli-resumo-cortado', 'pages/operacao/OperacaoContasPendentesPage.tsx', "const CLASSE_VALOR_DO_RESUMO = 'contas-resumo-valor ';", "const CLASSE_VALOR_DO_RESUMO = 'truncate text-4xl ';", 'TDV-S05'],
+  ['etapa4-cli-filtros-fora-da-tela', 'pages/operacao/OperacaoContasPendentesPage.tsx', '<div className="contas-filtros">', '<div className="flex overflow-x-auto" style={{ gap: 48 }}>', 'TDV-S05'],
+  ['etapa4-cli-botao-do-turno-pequeno', 'pages/operacao/OperacaoContasPendentesPage.tsx', "const CLASSE_BOTAO_DO_TURNO = 'inline-flex min-h-11", "const CLASSE_BOTAO_DO_TURNO = 'inline-flex min-h-8", 'TDV-S05'],
+  ['etapa4-cli-acoes-do-cliente-fora', 'pages/ClienteDetailPage.tsx', "const CLASSE_ACOES_DO_CLIENTE = 'cliente-acoes';", "const CLASSE_ACOES_DO_CLIENTE = 'flex gap-2 whitespace-nowrap';", 'TCL-S04'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));
