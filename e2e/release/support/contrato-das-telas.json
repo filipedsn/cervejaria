@@ -401,6 +401,10 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TCL-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TCM-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -670,6 +674,10 @@
    "POST /api/auth/logout"
   ],
   "TDV-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TDV-S05": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
