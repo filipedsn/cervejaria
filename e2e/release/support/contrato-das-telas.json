@@ -526,6 +526,10 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TCX-S09": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TCX-X01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
