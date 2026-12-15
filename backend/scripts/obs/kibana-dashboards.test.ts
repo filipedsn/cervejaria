@@ -20,9 +20,9 @@ const campos = (q: string, prefixo: RegExp) => [...q.matchAll(prefixo)].map((m) 
 
 describe('dashboards do Kibana (TAP-209)', () => {
   for (const ns of ['dev', 'prd'] as const) {
-    it(`${ns}: 4 dashboards, ids e links só do próprio ambiente`, () => {
+    it(`${ns}: 4 dashboards e o guia, ids e links só do próprio ambiente`, () => {
       const all = dashboards(ns);
-      assert.deepEqual(all.map((d) => d.id), ['operacao', 'atendimento', 'negocio', 'saude'].map((d) => `quiver-tap-${d}-${ns}`));
+      assert.deepEqual(all.map((d) => d.id), ['operacao', 'atendimento', 'negocio', 'saude', 'guia'].map((d) => `quiver-tap-${d}-${ns}`));
       const outro = ns === 'dev' ? 'prd' : 'dev';
       for (const d of all) {
         const json = JSON.stringify(d.body);
