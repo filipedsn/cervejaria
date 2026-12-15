@@ -77,6 +77,8 @@ const QUEBRAS = [
   ['etapa4-valor-sem-rotulo', 'components/PaymentFormModal.tsx', 'htmlFor={`${idDoCampo}-${i}`}', '', 'TCM-S12'],
   ['etapa4-senha-espremida', 'components/operacao/CozinhaPedidoCard.tsx', '<span className="shrink-0">Senha {pedido.numero}</span>', '<span className="truncate">Senha {pedido.numero}</span>', 'TCZ-S07'],
   ['etapa4-acoes-pequenas', 'components/operacao/CozinhaPedidoCard.tsx', 'className="pedido-acao-texto ml-auto text-danger"', 'className="ml-auto text-danger"', 'TCZ-S07'],
+  ['etapa4-movimentos-empilhados', 'components/operacao/PainelCaixaOperacao.tsx', 'cash.movement.write\') && <div className="grid grid-cols-2 gap-2.5">', 'cash.movement.write\') && <div className="grid grid-cols-1 gap-2.5">', 'TCX-S09'],
+  ['etapa4-fechar-estreito', 'components/operacao/PainelCaixaOperacao.tsx', 'className="touch-btn-soft w-full disabled:opacity-50"\n', 'className="touch-btn-soft disabled:opacity-50"\n', 'TCX-S09'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

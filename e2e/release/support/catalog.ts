@@ -170,6 +170,7 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TCX-S06', priority: 'P0', title: 'cardápio do turno: salvar só com mudança, preços travados até salvar' },
   { id: 'TCX-S07', priority: 'P0', title: 'encerramento administrativo exige motivo e o resumo volta ao quadro com o filtro' },
   { id: 'TCX-S08', priority: 'P0', title: 'rede que cai no meio do uso avisa sem dizer que o caixa fechou' },
+  { id: 'TCX-S09', priority: 'P1', title: 'no celular, o caixa aberto mostra o total e as ações cabem sem rolar para o lado' },
   { id: 'TCZ-S01', priority: 'P1', title: 'pedido anda pelas etapas na tela e some da fila ao ser entregue' },
   { id: 'TCZ-S02', priority: 'P1', title: 'som por aparelho e estação: um aviso por pedido novo, nenhum para os que já estavam' },
   { id: 'TCZ-S03', priority: 'P1', title: 'som travado pelo navegador mostra "Liberar som"' },

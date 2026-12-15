@@ -91,6 +91,11 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
   await passo('34 revisar pagamento', () => botao(/^Revisar pagamento/));
   await passo('35 pagar itens', async () => { await ir(`/operacao/comandas/${cobravel}`); await botao('Pagar itens'); });
   await passo('39 sangria', async () => { await ir('/operacao/caixa'); await botao(/Sangria/i); });
+  await passo('67 sangria sem valor', () => page.getByRole('dialog').getByRole('button', { name: 'Confirmar' }).click({ timeout: 5_000 }));
+  await tenant.owner.post('/api/operacao/caixa/movimentos', { pontoVendaId: tenant.pointId, tipo: 'SANGRIA', valor: 20, observacao: 'Depósito no cofre' });
+  await tenant.owner.post('/api/operacao/caixa/movimentos', { pontoVendaId: tenant.pointId, tipo: 'SUPRIMENTO', valor: 10 });
+  await passo('67 caixa com movimentos', () => ir('/operacao/caixa'));
+  await passo('67 caixa ações', () => page.locator('[data-audit="operacao-caixa-fechar"]').scrollIntoViewIfNeeded({ timeout: 5_000 }));
   await passo('40 novo produto', async () => { await ir('/operacao/catalogo'); await botao('+ Produto'); });
   await passo('41 categorias', async () => { await ir('/operacao/catalogo'); await botao(/categorias/i); });
   await passo('42 novo agendamento', async () => { await ir('/operacao/agenda'); await botao('+ Novo agendamento'); });
@@ -139,6 +144,19 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
   await tenant.owner.post(`/api/operacao/comandas/${vazia}/cancelar`, {});
   await passo('37 fechar caixa', async () => { await ir('/operacao/caixa'); await botao('Fechar caixa'); });
   await passo('38 fechar caixa sem contar', () => botao('Confirmar fechamento'));
+  await page.keyboard.press('Escape');
+  await tenant.closeCash();
+  await passo('67 caixa fechado', () => ir('/operacao/caixa'));
+  await passo('67 confirmar abertura', async () => {
+    await ir('/operacao/caixa');
+    await botao('Cardápio salvo');
+    await page.getByRole('radiogroup', { name: 'Cardápio salvo' }).getByRole('radio').first().click({ timeout: 5_000 });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Abrir caixa', exact: true }).click({ timeout: 5_000 });
+    await page.getByTestId('confirmar-abertura-caixa').waitFor({ timeout: 5_000 });
+  });
+  await passo('67 comandas com caixa fechado', () => ir('/operacao/comandas'));
+  await tenant.openCash();
 
   // Comandas em situações que o começo da galeria não tem; ficam por último porque deixam comandas abertas.
   const alerta = await tenant.owner.expect(tenant.owner.get('/api/cervejaria/configuracao-portal-alerta-balcao'), 200, 'categorias do aviso');
