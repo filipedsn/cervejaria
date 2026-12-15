@@ -547,3 +547,139 @@ ul.caixa-lista > li + li {
   padding: 0.375rem 0.875rem;
   font-size: 0.8125rem;
 }
+
+/* ---------- Estoque e cardápio ---------- */
+.estoque-item {
+  display: grid;
+  gap: 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1.125rem;
+  background: var(--color-surface);
+  padding: 0.875rem 1rem;
+}
+
+.estoque-selo {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.125rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.estoque-selo-esgotado {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.estoque-selo-baixo {
+  background: var(--color-orange-soft);
+  color: var(--color-orange-dark);
+}
+
+/* Aviso de estoque baixo: ação do dono, discreta. */
+.estoque-aviso {
+  min-height: 2.75rem;
+  border-radius: 0.875rem;
+  color: var(--color-brand-600);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+.estoque-saldo {
+  display: grid;
+  gap: 0.375rem;
+  border-radius: 1rem;
+  background: var(--color-surface-lighter);
+  padding: 0.75rem 1rem;
+  font-size: 0.9375rem;
+}
+
+.estoque-saldo > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.estoque-saldo dt {
+  color: var(--color-ink-muted);
+}
+
+.estoque-saldo dd {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.catalogo-grupo {
+  padding-inline: 0.25rem;
+  color: var(--color-ink-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.catalogo-lista {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 1.125rem;
+  background: var(--color-surface);
+}
+
+.catalogo-lista > * + * {
+  border-top: 1px solid var(--color-line);
+}
+
+.catalogo-item {
+  padding: 0.75rem 1rem 0.375rem;
+}
+
+.catalogo-item-nome {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  text-align: left;
+}
+
+.catalogo-item-nome:disabled {
+  cursor: default;
+}
+
+.catalogo-selo {
+  border-radius: 999px;
+  padding: 0.0625rem 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.catalogo-item-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.catalogo-acao {
+  min-height: 2.75rem;
+  border-radius: 0.75rem;
+  padding-inline: 0.75rem;
+  color: var(--color-brand-600);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.catalogo-acao:hover {
+  background: var(--color-surface-lighter);
+}
+
+.estoque-item .touch-btn-sm {
+  min-height: 2.75rem;
+}
+
+/* A lupa fica dentro do campo: o texto começa depois dela. */
+:root .input.estoque-busca {
+  padding-left: 2.75rem;
+  padding-right: 3rem;
+}

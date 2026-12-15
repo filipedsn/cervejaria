@@ -97,6 +97,13 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
   await passo('67 caixa com movimentos', () => ir('/operacao/caixa'));
   await passo('67 caixa ações', () => page.locator('[data-audit="operacao-caixa-fechar"]').scrollIntoViewIfNeeded({ timeout: 5_000 }));
   await passo('40 novo produto', async () => { await ir('/operacao/catalogo'); await botao('+ Produto'); });
+  await passo('68 produto sem preço', async () => {
+    const novo = page.getByRole('dialog').last();
+    await novo.getByLabel('Nome', { exact: true }).fill('Suco QA', { timeout: 5_000 });
+    await novo.getByRole('group', { name: 'Categoria do produto' }).getByRole('button', { name: /^Cardápio/ }).click({ timeout: 5_000 });
+    await novo.getByRole('button', { name: 'Salvar', exact: true }).click({ timeout: 5_000 });
+    await novo.getByRole('alert').waitFor({ timeout: 5_000 });
+  });
   await passo('41 categorias', async () => { await ir('/operacao/catalogo'); await botao(/categorias/i); });
   await passo('42 novo agendamento', async () => { await ir('/operacao/agenda'); await botao('+ Novo agendamento'); });
   await passo('43 conta', async () => { await ir('/operacao/comandas'); await botao('Abrir conta'); });
@@ -105,6 +112,9 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
     await passo('54 mais telas no estoque', async () => { await ir('/operacao/estoque'); await botao('Mais telas'); });
   }
   await passo('44 repor estoque', async () => { await ir('/operacao/estoque'); await botao(/entrada|repor/i); });
+  await passo('68 repor com quantidade', () => page.getByRole('dialog').last().getByRole('textbox').first().fill('12', { timeout: 5_000 }));
+  await passo('68 saída de estoque', async () => { await ir('/operacao/estoque'); await page.getByRole('button', { name: 'Saída', exact: true }).first().click({ timeout: 5_000 }); });
+  await passo('68 ajustar estoque', async () => { await ir('/operacao/estoque'); await page.getByRole('button', { name: 'Ajustar', exact: true }).first().click({ timeout: 5_000 }); });
   await passo('45 excluir cliente', async () => { await ir(`/clientes/${avulso}`); await botao('Excluir'); });
   await passo('46 QR Code', async () => { await ir('/operacao/comandas'); await botao(/QR/i); });
   await passo('47 espelho', async () => { await ir(`/operacao/turnos/${turno}`); await botao('Ver detalhes'); });
@@ -234,6 +244,9 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
 
   // Por último, porque troca quem está logado: a fila só para consulta.
   const consulta = await tenant.staff('Consulta', ['bar.read']);
+  await tenant.owner.put('/api/operacao/estoque/minimo', { pontoVendaId: tenant.pointId, produtoId: tenant.catalog!.porcao.id, estoqueMinimo: 25 });
+  await tenant.owner.post('/api/operacao/estoque/ajuste', { pontoVendaId: tenant.pointId, produtoId: tenant.catalog!.lata.id, quantidadeNova: 0 });
+  await passo('68 estoque baixo e esgotado', () => ir('/operacao/estoque'));
   await passo('66 fila só para consulta', async () => { await loginPage(page, consulta.email, consulta.senha); await ir('/operacao/bar'); });
 
   await writeFile(path.join(pasta, 'contraste.json'), JSON.stringify(fracos, null, 1));

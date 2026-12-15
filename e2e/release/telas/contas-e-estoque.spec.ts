@@ -181,3 +181,25 @@ test('TES-S03 o mínimo é do dono; sem produtos com estoque há texto próprio'
   await expect(page.getByRole('button', { name: 'Repor' })).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Definir aviso de estoque baixo' })).toHaveCount(0);
 });
+
+test('TES-S04 no celular, Repor, Saída e Ajustar cabem numa linha e a janela mostra o saldo depois', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page, { caixa: false });
+  const saldos = await tenant.owner.expect(tenant.owner.get(`/api/operacao/estoque?pontoVendaId=${tenant.pointId}`), 200, 'saldos');
+  const lata = saldos.find((item: { produtoId: string }) => item.produtoId === tenant.catalog!.lata.id) as { quantidade: number; unidadeEstoque: string };
+  const envios = escritas(page, '/operacao/estoque');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/estoque', { waitUntil: 'networkidle' });
+  await page.getByRole('combobox', { name: 'Buscar produto pelo nome' }).fill('Lata QA');
+  await page.keyboard.press('Escape');
+  const caixas = await Promise.all(['Repor', 'Saída', 'Ajustar'].map((nome) => page.getByRole('button', { name: nome, exact: true }).first().boundingBox()));
+  for (const caixa of caixas) expect(caixa!.height, 'fácil de tocar: 44 px ou mais').toBeGreaterThanOrEqual(44);
+  expect(Math.max(...caixas.map((caixa) => caixa!.y)) - Math.min(...caixas.map((caixa) => caixa!.y)), 'os três na mesma linha').toBeLessThan(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+  await page.getByRole('button', { name: 'Repor', exact: true }).first().click();
+  const janela = page.getByRole('dialog', { name: 'Repor — Lata QA' });
+  await janela.getByRole('textbox').first().fill('5');
+  await expect(janela.getByText('Saldo atual').locator('xpath=..')).toContainText(`${lata.quantidade} ${lata.unidadeEstoque}`);
+  await expect(janela.getByText('Saldo depois').locator('xpath=..'), 'a conta aparece antes de confirmar').toContainText(`${lata.quantidade + 5} ${lata.unidadeEstoque}`);
+  await page.keyboard.press('Escape');
+  expect(envios, 'só olhar não grava nada').toHaveLength(0);
+});
