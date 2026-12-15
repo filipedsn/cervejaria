@@ -340,6 +340,20 @@ export function OperacaoComandasPage() {
 
   return (
     <div className={`space-y-4 ${showPayBar ? 'page-with-action-bar' : botaoFlutuante ? 'pb-20 md:pb-2' : 'pb-2'}`}>
+      {selectMode ? (
+        <header className="space-y-1">
+          <div className="flex items-center justify-between gap-3">
+            <button type="button" aria-label="Cancelar seleção" onClick={exitSelectMode} className="-ml-2 min-h-11 rounded-xl px-2 font-semibold text-brand-600 active:bg-brand-50">
+              Cancelar
+            </button>
+            <span className="text-sm font-semibold text-ink-soft" aria-live="polite">
+              {selectedIds.length === 1 ? '1 selecionada' : `${selectedIds.length} selecionadas`}
+            </span>
+          </div>
+          <h1 className="page-title">Pagar juntas</h1>
+          <p className="text-sm text-ink-muted">Toque nas comandas para marcar. Mínimo de 2.</p>
+        </header>
+      ) : (
       <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h1 className="page-title">Comandas</h1>
         {podeAbrirComanda && !selectMode && (
@@ -355,6 +369,7 @@ export function OperacaoComandasPage() {
           </div>
         )}
       </header>
+      )}
 
       {pontosVenda.length > 1 && (
         <div>
@@ -377,7 +392,7 @@ export function OperacaoComandasPage() {
         </div>
       )}
 
-      {pontoAtivo && (
+      {pontoAtivo && !selectMode && (
         <PainelCaixaOperacao
           pontoVendaId={pontoAtivo}
           compacto
@@ -388,7 +403,7 @@ export function OperacaoComandasPage() {
       {groupError && !showGroupPayment && <div className="alert-error">{groupError}</div>}
       {avisoError && <div className="alert-error" role="alert">{avisoError}</div>}
 
-      {caixaAberto && exibirKpis && (
+      {caixaAberto && exibirKpis && !selectMode && (
         <div className="grid grid-cols-3 gap-2 lg:grid-cols-6">
           <StatCard label="Comandas abertas" value={abertasQuery.isError ? '—' : String(resumo.comandasAbertas)} />
           <StatCard label="Comandas fechadas" value={fechadasQuery.isError ? '—' : String(resumo.comandasFechadas)} />
@@ -441,7 +456,7 @@ export function OperacaoComandasPage() {
       )}
 
       <section className="comandas-lista space-y-3">
-        <div className="segmented-control w-full">
+        {!selectMode && <div className="segmented-control w-full">
           <button
             type="button"
             data-testid="comandas-abertas-tab"
@@ -462,7 +477,7 @@ export function OperacaoComandasPage() {
           >
             Fechadas ({fechadasQuery.isError ? '—' : resumo.comandasFechadas})
           </button>
-        </div>
+        </div>}
 
         <ComandasBuscaInput
           value={buscaComanda}
@@ -621,7 +636,7 @@ export function OperacaoComandasPage() {
                       {formatCurrency(valor)}
                     </span>
                   </button>
-                  {colunaUnica && <IconChevronRight className="-ml-0.5 h-4 w-4 shrink-0 text-ink-faint" />}
+                  {colunaUnica && !selectMode && <IconChevronRight className="-ml-0.5 h-4 w-4 shrink-0 text-ink-faint" />}
                 </div>
               </div>
             );

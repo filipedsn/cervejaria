@@ -252,3 +252,27 @@ test('TCM-S11 no celular o botão Nova comanda não cobre o último cartão, e t
   await page.mouse.click(x + 5, y + 5);
   await expect(page).toHaveURL(new RegExp(`/operacao/comandas/${primeira}$`));
 });
+
+test('TCM-S12 pagar juntas: Cancelar sai da escolha sem cobrar nada', async ({ ops, page }) => {
+  let id = '';
+  await donoNaOperacao(ops, page, { antes: async (t) => {
+    id = (await t.openComanda(t.owner, [t.item('agua')], contar('Ana'))).id;
+    await t.openComanda(t.owner, [t.item('lata')], contar('Bruno'));
+  } });
+  const envios = escritas(page, 'fechar-grupo');
+  await page.goto(`/operacao/comandas/${id}`);
+  await page.getByRole('button', { name: /^Fechar Comanda/ }).click();
+  await expect(page.getByRole('dialog').getByLabel('Valor recebido'), 'o campo do valor tem nome').toHaveValue(reais(5));
+  await page.getByRole('button', { name: 'Selecionar comandas' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Pagar juntas' })).toBeVisible();
+  await expect(page.getByText('1 selecionada', { exact: true })).toBeVisible();
+  await cartao(page, /Bruno/).getByRole('button').first().click();
+  await expect(page.getByText('2 selecionadas', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Cancelar seleção' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Comandas' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Abertas (2)' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Pagar juntas/ })).toHaveCount(0);
+  await cartao(page, /Ana/).getByRole('button').first().click();
+  await expect(page, 'fora da escolha, tocar abre a comanda').toHaveURL(new RegExp(`/operacao/comandas/${id}$`));
+  expect(envios).toHaveLength(0);
+});

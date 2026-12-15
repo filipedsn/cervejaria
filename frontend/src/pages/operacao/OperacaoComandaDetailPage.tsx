@@ -1328,9 +1328,9 @@ export function OperacaoComandaDetailPage() {
         ) : undefined}
         deferDisabled={!clienteElegivelParaPendente || totalAPagar <= 0 || cobrarPendencias}
         deferConfirmation={(
-          <div className="space-y-3 rounded-xl border border-orange/30 bg-surface-lighter p-4">
+          <div className="space-y-2 text-center">
             <p className="font-semibold">A comanda será encerrada sem receber agora.</p>
-            <p className="text-sm text-ink-muted">O valor de {formatCurrency(totalAPagar)} ficará vinculado a {comanda.cliente?.nome} pelo telefone {formatPhone(comanda.cliente?.telefone ?? '')} e não entrará nos recebimentos deste caixa.</p>
+            <p className="leading-relaxed text-ink-soft">O valor de <strong className="text-ink">{formatCurrency(totalAPagar)}</strong> ficará vinculado a <strong className="text-ink">{comanda.cliente?.nome}</strong> pelo telefone {formatPhone(comanda.cliente?.telefone ?? '')} e não entrará nos recebimentos deste caixa.</p>
           </div>
         )}
         onConfirmDefer={() => handleClose(true)}
@@ -1347,9 +1347,11 @@ export function OperacaoComandaDetailPage() {
       >
         {closedComanda && (
           <div className="space-y-4 text-center">
-            <p className="text-xl font-bold">{rotuloComanda(closedComanda)}</p>
-            <p className="text-3xl font-bold text-brand-600 tabular-nums">{formatCurrency(closedComanda.total)}</p>
-            <div className="space-y-1">
+            <div>
+              <p className="text-4xl font-extrabold tracking-tight text-ink tabular-nums">{formatCurrency(closedComanda.total)}</p>
+              <p className="mt-1 font-semibold text-ink-soft">{rotuloComanda(closedComanda)}</p>
+            </div>
+            <div className="space-y-1 text-sm">
               {closedComanda.contaPendente ? (
                 <div className="space-y-1">
                   <p className="font-semibold text-orange-dark">Conta pendente registrada</p>
@@ -1371,6 +1373,7 @@ export function OperacaoComandaDetailPage() {
               )}
             </div>
             <button
+              type="button"
               className="touch-btn-primary w-full"
               onClick={() => {
                 setShowReceipt(false);

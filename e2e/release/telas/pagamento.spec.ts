@@ -76,8 +76,8 @@ test('TPG-S03 dividir em até três formas, revisar, voltar e receber', async ({
   const cobrar = page.getByRole('dialog');
   const revisar = cobrar.getByRole('button', { name: /^Revisar pagamento/ });
   const dividir = cobrar.getByRole('button', { name: '+ Dividir pagamento' });
-  // O campo de desconto tem rótulo próprio e fica de fora.
-  const valores = cobrar.locator('input[placeholder="R$ 0,00"]:not([id])');
+  // Só os campos do valor recebido; o desconto tem outro rótulo.
+  const valores = cobrar.getByLabel('Valor recebido');
   await expect(revisar, 'já vem completo no PIX').toBeEnabled();
   await expect(dividir, 'só aparece quando falta dinheiro').toHaveCount(0);
   await valores.first().fill('50,00');

@@ -449,6 +449,10 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TCM-S12": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TCT-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -876,6 +880,7 @@
  "cliques": [
   "click # de :mês · #:# – #:# R$ #,# vendas do turno # comandas atendidas R$ #,#",
   "click # ml R$ #,#",
+  "click # — Ana",
   "click # — Bruno",
   "click # — Carla",
   "click # — Devolver",
@@ -928,6 +933,7 @@
   "click Cancelar",
   "click Cancelar agendamento",
   "click Cancelar item já entregue",
+  "click Cancelar seleção",
   "click Cardápio :x",
   "click Cardápio QA :x # itens ✓",
   "click Cardápio salvo",

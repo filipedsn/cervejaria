@@ -73,6 +73,8 @@ const QUEBRAS = [
   ['etapa4-botao-cobre-ultimo-cartao', 'pages/operacao/OperacaoComandasPage.tsx', "botaoFlutuante ? 'pb-20 md:pb-2' : 'pb-2'", "'pb-2'", 'TCM-S11'],
   ['etapa4-clique-fora-do-nome', 'pages/operacao/OperacaoComandasPage.tsx', 'className="comanda-card-abrir flex', 'className="flex', 'TCM-S11'],
   ['etapa4-some-mais-itens', DETALHE, '{aberta && podeOperarComanda && (', '{aberta && !temItens && podeOperarComanda && (', 'TPG-S02'],
+  ['etapa4-cancelar-nao-sai-da-escolha', 'pages/operacao/OperacaoComandasPage.tsx', 'aria-label="Cancelar seleção" onClick={exitSelectMode}', 'aria-label="Cancelar seleção" onClick={() => setGroupError(\'\')}', 'TCM-S12'],
+  ['etapa4-valor-sem-rotulo', 'components/PaymentFormModal.tsx', 'htmlFor={`${idDoCampo}-${i}`}', '', 'TCM-S12'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

@@ -320,6 +320,28 @@
   }
 }
 
+/* ---------- Cobrança ---------- */
+.forma-pagamento {
+  display: flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  color: var(--color-ink-soft);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+/* "Confirmar pendência" não recebe dinheiro: laranja, para não parecer um pagamento. */
+.janela .botao-pendencia:not(:disabled) {
+  background: var(--color-orange-dark);
+  color: var(--color-surface);
+}
+
 /* ---------- Comandas ---------- */
 @keyframes comanda-servir {
   50% {

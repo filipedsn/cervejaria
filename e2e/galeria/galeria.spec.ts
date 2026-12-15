@@ -168,6 +168,22 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
     for (const nome of [/^Água QA/, /^Lata QA/]) { await janela(page, 'Adicionar item').getByRole('button', { name: nome }).click({ timeout: 5_000 }); await botao('Adicionar item'); }
   });
   await passo('59 venda avulsa com itens', () => botao('Adicionar à venda'));
+  // Cobrança: dividir, valor errado, pendência, recibo, pagar itens e pagar juntas.
+  const conta = await tenant.openComanda(tenant.owner, [tenant.item('agua', 2), tenant.item('lata')], { clienteNome: 'Bia Lima', clienteTelefone: '11987650018' });
+  const outra = await tenant.openComanda(tenant.owner, [tenant.item('agua', 3)], { identificador: 'Deck' });
+  const valorRecebido = () => page.getByRole('dialog').getByLabel('Valor recebido');
+  await passo('65 cobrar', async () => { await ir(`/operacao/comandas/${conta.id}`); await botao(/^Fechar Comanda/); });
+  await passo('65 falta valor', () => valorRecebido().first().fill('1000'));
+  await passo('65 cobrar dividido', () => botao('+ Dividir pagamento'));
+  await passo('65 valor a mais', () => valorRecebido().first().fill('9000'));
+  await passo('65 deixar pendente', async () => { await ir(`/operacao/comandas/${conta.id}`); await botao(/^Fechar Comanda/); await botao('Deixar pendente'); });
+  await passo('65 recibo', async () => { await page.getByRole('button', { name: 'Voltar', exact: true }).click({ timeout: 5_000 }); await botao(/^Revisar pagamento/); await botao(/^Efetuar pagamento/); await page.getByRole('dialog', { name: 'Comanda Fechada' }).waitFor({ timeout: 5_000 }); });
+  await passo('65 pagar itens escolhidos', async () => { await ir(`/operacao/comandas/${outra.id}`); await botao('Pagar itens'); await botao('Pagar mais uma unidade de Água QA'); });
+  await passo('65 pagar juntas', async () => {
+    await ir(`/operacao/comandas/${outra.id}`); await botao(/^Fechar Comanda/); await botao('Selecionar comandas');
+    await page.getByRole('heading', { level: 3, name: /Aniversário/ }).click({ timeout: 5_000 });
+  });
+  await passo('65 pagar juntas cobrar', () => botao(/^Pagar juntas/));
   await tenant.configure({ quantidadeMesas: 5 });
   await passo('59 mesas', () => ir('/operacao/comandas'));
   await tenant.owner.patch('/api/cervejaria/operacao', { comandasColunaUnica: false });

@@ -450,8 +450,8 @@ test('TDR-S16 a linha única acompanha o desconto; a dividida não muda sozinha'
   await page.goto(`/operacao/comandas/${id}`);
   await page.getByRole('button', { name: /^Fechar Comanda/ }).click();
   const cobrar = page.getByRole('dialog');
-  const valores = cobrar.locator('input[placeholder="R$ 0,00"]:not([id])');
-  const desconto = cobrar.locator('input[placeholder="R$ 0,00"][id]');
+  const valores = cobrar.getByLabel('Valor recebido');
+  const desconto = cobrar.getByLabel('Desconto');
   await expect(valores.first()).toHaveValue(/100,00/);
   await desconto.fill('10,00');
   await expect(valores.first(), 'acompanha o total').toHaveValue(/90,00/);
