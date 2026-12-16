@@ -6,8 +6,11 @@ import { api, ApiError } from '../lib/api';
 import type { Usuario } from '../types';
 import { AcessosDialog, PermissoesAgrupadas } from '../components/PermissoesAgrupadas';
 import { Loading } from '../components/Loading';
+import { iniciaisDoNome } from '../lib/iniciais';
 import { PageHeader } from '../components/PageHeader';
 import { validatePasswordPair } from '../components/PasswordWithConfirmFields';
+
+const CLASSE_NOVO_ATENDENTE = 'touch-btn-soft w-full';
 
 export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
   const queryClient = useQueryClient();
@@ -119,24 +122,19 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
             </button>
           }
         />
-      ) : (
-        <div className="flex justify-end">
-          <button type="button" className="touch-btn-primary" onClick={() => setShowModal(true)}>
-            + Novo Atendente
-          </button>
-        </div>
-      )}
+      ) : null}
 
-      <div className="space-y-2" data-testid="employee-list">
-        {error && !showModal && <div className="alert-error">{error}</div>}
+      {error && !showModal && <div className="alert-error">{error}</div>}
+      <div className="clientes-lista" data-testid="employee-list">
         {funcionarios?.map((f) => (
-          <div key={f.id} className="card flex items-center justify-between gap-2 px-3 py-2 sm:px-4">
+          <div key={f.id} className="flex items-center justify-between gap-2.5 px-3.5 py-2.5">
+            <span className="cliente-avatar" aria-hidden="true">{iniciaisDoNome(f.nome)}</span>
             <div className="min-w-0 flex-1">
               <p className={`font-bold ${f.papel === 'DONO' ? 'break-words' : 'truncate'}`} title={f.nome}>{f.nome}</p>
               <p className={`text-sm text-ink-muted ${f.papel === 'DONO' ? 'break-words' : 'truncate'}`} title={f.email}>{f.email}</p>
             </div>
             {f.papel === 'DONO' ? (
-              <span className="shrink-0 rounded-full bg-brand-50 px-2 py-1 text-xs text-brand-600">{'Propriet\u00e1rio'}</span>
+              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-600">{'Propriet\u00e1rio'}</span>
             ) : (
               <button type="button" className="touch-btn-secondary flex min-h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap px-3"
                 aria-label={`Gerenciar acessos de ${f.nome}`}
@@ -147,6 +145,12 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
           </div>
         ))}
       </div>
+
+      {embedded && (
+        <button type="button" className={CLASSE_NOVO_ATENDENTE} onClick={() => setShowModal(true)}>
+          + Novo Atendente
+        </button>
+      )}
 
       {editor && <AcessosDialog title="Gerenciar acessos" onClose={closeEditor} hideCloseButton footer={
         <>

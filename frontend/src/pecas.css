@@ -833,3 +833,19 @@ ul.caixa-lista > li + li {
     flex-wrap: wrap;
   }
 }
+
+/* Quadro e ajustes */
+
+:root .dashboard-kpi-card {
+  min-height: 0;
+  border-radius: 1rem;
+  padding: 0.75rem 0.875rem;
+}
+
+:root .dashboard-kpi-card .section-label {
+  color: var(--color-ink-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}

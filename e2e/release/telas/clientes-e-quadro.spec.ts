@@ -138,3 +138,21 @@ test('TCL-S04 no celular, a lista e a ficha cabem na tela e as ações do dono s
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'a ficha não sai para o lado').toBe(true);
   expect(envios, 'só olhar não grava nada').toHaveLength(0);
 });
+
+test('TQD-S05 no celular, as abas e as setas do mês são fáceis de tocar e nada sai para o lado', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/dashboard', { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { level: 1, name: 'Quadro' })).toBeVisible();
+  await expect(cartaoKpi(page, 'Recebido no período')).toContainText(reais(0));
+  const alvos = [
+    page.getByRole('tab', { name: 'Visão' }), page.getByRole('tab', { name: 'Produtos' }),
+    page.getByRole('tab', { name: 'Mês' }), page.getByRole('tab', { name: 'Intervalo' }),
+    page.getByRole('button', { name: 'Mês anterior' }), page.getByRole('button', { name: 'Próximo mês' }),
+  ];
+  for (const alvo of alvos) {
+    const caixa = (await alvo.boundingBox())!;
+    expect(caixa.height, `${await alvo.textContent() || await alvo.getAttribute('aria-label')}: 44 px ou mais`).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+});

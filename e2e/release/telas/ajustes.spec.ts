@@ -144,3 +144,19 @@ test('TAJ-S06 link do portal pelo WhatsApp abre uma conversa por toque', async (
   expect(links[1]).toContain('wa.me/5511987650092');
   for (const link of links) expect(link).toContain(`/c/${tenant.slug}/p/${tenant.pointId}`);
 });
+
+test('TAJ-S07 no celular, a equipe aparece em lista e "+ Novo Atendente" fica embaixo, na largura toda', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page, { caixa: false });
+  await tenant.staff('equipe', ['clients.manage']);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/configuracoes/equipe', { waitUntil: 'networkidle' });
+  const lista = page.getByTestId('employee-list');
+  await expect(lista.locator('> div')).toHaveCount(2);
+  const novo = page.getByRole('button', { name: '+ Novo Atendente' });
+  const caixaNovo = (await novo.boundingBox())!;
+  const caixaLista = (await lista.boundingBox())!;
+  expect(caixaNovo.y, 'o botão fica depois da lista').toBeGreaterThan(caixaLista.y + caixaLista.height - 1);
+  expect(caixaNovo.width, 'na largura toda').toBeGreaterThan(300);
+  expect(caixaNovo.height, '44 px ou mais').toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+});

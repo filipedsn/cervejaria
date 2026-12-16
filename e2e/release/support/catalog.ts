@@ -238,6 +238,8 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TQD-S02', priority: 'P1', title: '"mês a mês" só no modo mês; período só vale depois de aplicar' },
   { id: 'TQD-S03', priority: 'P1', title: 'turno aberto e fechado sem movimento não conta no quadro' },
   { id: 'TQD-S04', priority: 'P1', title: 'espelho da comanda: só leitura e cancelado fora do total' },
+  { id: 'TQD-S05', priority: 'P1', title: 'no celular, as abas e as setas do mês são fáceis de tocar e nada sai para o lado' },
+  { id: 'TAJ-S07', priority: 'P1', title: 'no celular, a equipe aparece em lista e "+ Novo Atendente" fica embaixo, na largura toda' },
   { id: 'TTV-S01', priority: 'P1', title: 'ranking na TV mostra o consumo do turno, atualiza sozinho e entra em tela cheia' },
 ];
 

@@ -87,6 +87,8 @@ const QUEBRAS = [
   ['etapa4-cli-filtros-fora-da-tela', 'pages/operacao/OperacaoContasPendentesPage.tsx', '<div className="contas-filtros">', '<div className="flex overflow-x-auto" style={{ gap: 48 }}>', 'TDV-S05'],
   ['etapa4-cli-botao-do-turno-pequeno', 'pages/operacao/OperacaoContasPendentesPage.tsx', "const CLASSE_BOTAO_DO_TURNO = 'inline-flex min-h-11", "const CLASSE_BOTAO_DO_TURNO = 'inline-flex min-h-8", 'TDV-S05'],
   ['etapa4-cli-acoes-do-cliente-fora', 'pages/ClienteDetailPage.tsx', "const CLASSE_ACOES_DO_CLIENTE = 'cliente-acoes';", "const CLASSE_ACOES_DO_CLIENTE = 'flex gap-2 whitespace-nowrap';", 'TCL-S04'],
+  ['etapa4-qdr-abas-pequenas', 'pages/operacao/OperacaoDashboardPage.tsx', "aria-selected={aba === 'produtos'}", "aria-selected={aba === 'produtos'} style={{ minHeight: 24, height: 24 }}", 'TQD-S05'],
+  ['etapa4-qdr-novo-atendente-em-cima', 'pages/FuncionariosPage.tsx', "const CLASSE_NOVO_ATENDENTE = 'touch-btn-soft w-full';", "const CLASSE_NOVO_ATENDENTE = 'touch-btn-soft w-full fixed top-0 left-0';", 'TAJ-S07'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));
