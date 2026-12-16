@@ -375,6 +375,10 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TAJ-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TAT-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -841,6 +845,10 @@
    "POST /api/auth/logout"
   ],
   "TQD-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-S05": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
