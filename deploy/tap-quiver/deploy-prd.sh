@@ -278,20 +278,42 @@ fi
 # segue com a rota antiga (ex.: a trilha funcional cairia em logs-generic). Recria antes
 # da API, só quando o conteúdo mudou e a config nova passa no `validate`. Falha aqui não
 # derruba a publicação: o collector antigo continua no ar e o aviso fica no log.
+# Gateway de APM (EDOT, só traces): entra no mesmo hash e no mesmo validate, e sobe ANTES do
+# collector, que passa a mandar os traces para ele. Se o gateway não subir, o collector
+# antigo (traces direto ao Elasticsearch) fica no ar.
 COLLECTOR_CONFIG="$APP_DIR/deploy/observability/otel-collector-config.prd.yml"
+APM_GATEWAY_CONFIG="$APP_DIR/deploy/observability/otel-apm-gateway-config.prd.yml"
 COLLECTOR_STAMP="/var/lib/quiver-tap/collector-config.sha256"
 refresh_collector() {
   ((OBSERVABILITY == 1)) && [[ -f "$COLLECTOR_CONFIG" ]] || return 0
-  local want have=""
-  want="$(sha256sum "$COLLECTOR_CONFIG" | cut -d' ' -f1)"
+  local want have="" gateway=0
+  [[ -f "$APM_GATEWAY_CONFIG" ]] && gateway=1
+  if ((gateway == 1)); then
+    want="$(cat "$COLLECTOR_CONFIG" "$APM_GATEWAY_CONFIG" | sha256sum | cut -d' ' -f1)"
+  else
+    want="$(sha256sum "$COLLECTOR_CONFIG" | cut -d' ' -f1)"
+  fi
   [[ -f "$COLLECTOR_STAMP" ]] && have="$(cat "$COLLECTOR_STAMP")"
   [[ "$want" == "$have" ]] && { log "config do collector sem mudança"; return 0; }
   if ! compose run --rm --no-deps -T edot-collector validate --config=/etc/otelcol-contrib/config.yaml; then
     log "AVISO: config nova do collector não passou no validate; o collector antigo segue no ar"
     return 0
   fi
+  if ((gateway == 1)) && ! compose run --rm --no-deps -T edot-apm-gateway validate --config=/etc/edot/config.yaml; then
+    log "AVISO: config nova do gateway de APM não passou no validate; o collector antigo segue no ar"
+    return 0
+  fi
+  if ((gateway == 1)); then
+    log "config do gateway de APM/collector mudou; recriando o gateway de APM"
+    # `up -d` volta com sucesso mesmo se o processo cair logo depois: confere que segue de pé.
+    if ! compose up -d --no-build --no-deps --force-recreate edot-apm-gateway ||
+      ! { sleep 10; [[ "$(docker inspect -f '{{.State.Running}}/{{.RestartCount}}' quiver-edot-apm-gateway-prd 2>/dev/null)" == "true/0" ]]; }; then
+      log "AVISO: gateway de APM não subiu; o collector antigo segue no ar. Veja: docker logs quiver-edot-apm-gateway-prd"
+      return 0
+    fi
+  fi
   log "config do collector mudou; recriando o collector"
-  if compose up -d --no-build --force-recreate edot-collector; then
+  if compose up -d --no-build --no-deps --force-recreate edot-collector; then
     mkdir -p "$(dirname "$COLLECTOR_STAMP")" && printf '%s\n' "$want" >"$COLLECTOR_STAMP"
   else
     log "AVISO: collector não subiu. Veja: docker logs quiver-edot-collector-prd"
