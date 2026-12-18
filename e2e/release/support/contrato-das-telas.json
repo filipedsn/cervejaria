@@ -722,6 +722,16 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TEA-S09": [
+   "POST /api/auth/forgot-password {email}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/auth/reset-password {senha,token}"
+  ],
+  "TEA-S10": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TES-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -1009,12 +1019,14 @@
   "click Entregue",
   "click Entregues hoje",
   "click Enviar cobrança",
+  "click Enviar link",
   "click Enviar link por WhatsApp ›",
   "click Enviar número sequencial da comanda pelo WhatsApp",
   "click Enviar pedido",
   "click Enviar resumo da conta pelo WhatsApp",
   "click Erro de lançamento. A quantidade não foi consumida. O sistema reverte somente um",
   "click Escuro",
+  "click Esqueci minha senha?",
   "click Estoque",
   "click Excluir",
   "click Fechadas (#)",
@@ -1077,6 +1089,7 @@
   "click Receber este turno",
   "click Receber pagamento",
   "click Recursos do PDV ⌄",
+  "click Redefinir senha",
   "click Registrar recebimento · R$ #,#",
   "click Remover",
   "click Remover Porção QA",
@@ -1115,6 +1128,7 @@
   "click Tablet",
   "click Tela cheia do navegador",
   "click Tela de comandas ⌄",
+  "click Tentar de novo",
   "click Tentar novamente",
   "click Terminar antes",
   "click Tirar uma unidade de Água QA",
@@ -1128,6 +1142,7 @@
   "click Ver detalhes",
   "click Voltar",
   "click Voltar ao dashboard",
+  "click Voltar ao login",
   "click error-boundary-reload",
   "click operacao-caixa-abrir",
   "click operacao-caixa-abrir-confirmar",
@@ -1179,6 +1194,7 @@
   "/comandas",
   "/dashboard",
   "/eventos",
+  "/forgot-password",
   "/login",
   "/operacao/agenda",
   "/operacao/bar",
