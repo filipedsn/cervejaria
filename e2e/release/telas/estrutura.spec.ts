@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, loginPage, test, todayIso } from '../support/ops';
 import { contarToques, donoNaOperacao, escritas, irPeloMenu, menu } from './apoio';
 
@@ -174,4 +174,85 @@ test('TEA-S08 menu do celular: quatro telas na barra e o resto em "Mais", sem pe
   await page.goto('/operacao/comandas');
   await expect(barra).toHaveText(['Comandas', 'Cozinha', 'Clientes', 'Bar', 'Agenda']);
   await expect(mais).toHaveCount(0);
+});
+
+const LARGURA_DO_CELULAR = 360;
+const nadaSaiParaOLado = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+
+async function facilDeTocar(alvo: Locator, nome: string) {
+  const caixa = (await alvo.boundingBox())!;
+  expect(caixa.height, `${nome}: 44 px ou mais`).toBeGreaterThanOrEqual(44);
+  expect(caixa.x + caixa.width, `${nome}: dentro da tela`).toBeLessThanOrEqual(LARGURA_DO_CELULAR);
+}
+
+test('TEA-S09 telas de entrar no celular: avisos separados, texto depois do ícone e tudo fácil de tocar', async ({ page, evidence }) => {
+  evidence.allowConsole(/Failed to load resource|40[01]/i);
+  await page.setViewportSize({ width: LARGURA_DO_CELULAR, height: 740 });
+  await page.goto('/login', { waitUntil: 'networkidle' });
+  await page.evaluate(() => sessionStorage.setItem('authLoginNotice', 'Cervejaria desativada. Entre em contato com o administrador do sistema.'));
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { level: 1, name: 'Entrar no Quiver Tap' })).toBeVisible();
+  await expect(page.getByRole('alert'), 'o aviso da empresa aparece antes de tentar').toHaveText('Cervejaria desativada. Entre em contato com o administrador do sistema.');
+  for (const campo of [page.getByLabel('E-mail'), page.locator('#password')]) {
+    expect(await campo.evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft)), 'o texto começa depois do ícone').toBeGreaterThanOrEqual(40);
+  }
+  await facilDeTocar(page.getByRole('button', { name: 'Entrar' }), 'Entrar');
+  await facilDeTocar(page.getByRole('button', { name: 'Mostrar senha' }), 'Mostrar senha');
+  await facilDeTocar(page.getByRole('link', { name: 'Esqueci minha senha?' }), 'Esqueci minha senha?');
+  expect(await nadaSaiParaOLado(page), 'login: nada sai para o lado').toBe(true);
+
+  await page.getByLabel('E-mail').fill('ninguem@example.invalid');
+  await page.locator('#password').fill('senha-errada');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('alert'), 'ao tentar de novo, só a recusa fica').toHaveCount(1);
+  await expect(page.getByRole('alert')).not.toContainText('desativada');
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.getByRole('link', { name: 'Esqueci minha senha?' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Recuperar senha' })).toBeVisible();
+  await page.getByLabel('E-mail').fill('ninguem@example.invalid');
+  await page.getByRole('button', { name: 'Enviar link' }).click();
+  await expect(page.getByRole('status')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Enviar link' }), 'não envia duas vezes').toBeDisabled();
+  expect(await nadaSaiParaOLado(page), 'recuperar: nada sai para o lado').toBe(true);
+  await facilDeTocar(page.getByRole('link', { name: 'Voltar ao login' }), 'Voltar ao login');
+  await page.getByRole('link', { name: 'Voltar ao login' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+
+  await page.goto('/reset-password?token=vencido', { waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { level: 1, name: 'Nova senha' })).toBeVisible();
+  await page.getByLabel('Nova senha').fill('nova-senha-1');
+  await page.getByLabel('Confirmar senha').fill('nova-senha-2');
+  await page.getByRole('button', { name: 'Redefinir senha' }).click();
+  await expect(page.getByRole('alert')).toHaveText('As senhas não coincidem');
+  await page.getByLabel('Confirmar senha').fill('nova-senha-1');
+  await page.getByRole('button', { name: 'Redefinir senha' }).click();
+  await expect(page.getByRole('alert'), 'o link vencido é recusado pelo servidor').not.toHaveText('As senhas não coincidem');
+  await expect(page).toHaveURL(/\/reset-password/);
+  await facilDeTocar(page.getByRole('button', { name: 'Redefinir senha' }), 'Redefinir senha');
+  expect(await nadaSaiParaOLado(page), 'nova senha: nada sai para o lado').toBe(true);
+});
+
+test('TEA-S10 telas de aviso no celular: ícone, explicação e a ação ao alcance do dedo', async ({ ops, page, evidence }) => {
+  evidence.allowConsole(/Failed to load resource|net::ERR_FAILED/i);
+  await donoNaOperacao(ops, page);
+  await page.setViewportSize({ width: LARGURA_DO_CELULAR, height: 740 });
+  await page.goto('/operacao/sem-acesso', { waitUntil: 'networkidle' });
+  const semAcesso = page.getByTestId('operacao-sem-acesso');
+  await expect(semAcesso.getByRole('heading', { level: 1 })).toHaveText('Seu usuário ainda não tem acesso à operação');
+  await expect(semAcesso.locator('svg')).toBeVisible();
+  expect(await nadaSaiParaOLado(page), 'sem acesso: nada sai para o lado').toBe(true);
+
+  await page.route('**/api/operacao/contexto', (rota) => rota.abort('failed'));
+  await page.goto('/operacao/comandas');
+  const aviso = page.getByTestId('contexto-indisponivel');
+  await expect(aviso).toBeVisible({ timeout: 15_000 });
+  await expect(aviso.getByRole('heading', { level: 1 })).toHaveText('Não foi possível carregar a operação');
+  const tentar = aviso.getByRole('button', { name: 'Tentar de novo' });
+  await facilDeTocar(tentar, 'Tentar de novo');
+  expect((await tentar.boundingBox())!.width, 'Tentar de novo é largo').toBeGreaterThanOrEqual(200);
+  expect(await nadaSaiParaOLado(page), 'não carregou: nada sai para o lado').toBe(true);
+  await page.unroute('**/api/operacao/contexto');
+  await tentar.click();
+  await expect(aviso, 'tentar de novo recupera').toHaveCount(0, { timeout: 15_000 });
 });

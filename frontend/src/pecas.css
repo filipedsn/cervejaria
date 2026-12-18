@@ -849,3 +849,122 @@ ul.caixa-lista > li + li {
   letter-spacing: 0;
   text-transform: none;
 }
+
+/* ---------- Telas de entrar ---------- */
+/* Fundo escuro fixo (login-shell) nas três telas: entrar, recuperar senha e nova senha. */
+.entrar-titulo {
+  color: #ffffff;
+  font-size: 1.625rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.entrar-subtitulo {
+  color: rgba(255, 255, 255, 0.66);
+  font-size: 0.9375rem;
+}
+
+.entrar-campo {
+  position: relative;
+}
+
+.entrar-campo-icone {
+  position: absolute;
+  top: 50%;
+  left: 1rem;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+/* O texto começa depois do ícone. */
+:root .login-input.com-icone {
+  padding-left: 2.875rem;
+}
+
+.entrar-aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  border-radius: 0.875rem;
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.entrar-aviso-icone {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+}
+
+.entrar-aviso-erro {
+  background: rgba(239, 68, 68, 0.18);
+  color: #fecaca;
+}
+
+.entrar-aviso-ok {
+  background: rgba(34, 197, 94, 0.16);
+  color: #bbf7d0;
+}
+
+.entrar-aviso-atencao {
+  background: rgba(245, 158, 11, 0.18);
+  color: #fde68a;
+}
+
+/* "Voltar ao login": texto, não disputa com o botão principal. */
+.entrar-voltar {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+
+/* ---------- Telas de estado ---------- */
+/* Não carregou, sem acesso, algo deu errado: ícone num círculo, título e a ação que resolve. */
+.aviso-tela {
+  display: flex;
+  max-width: 24rem;
+  margin-inline: auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 2.5rem;
+  text-align: center;
+}
+
+.aviso-tela-icone {
+  display: flex;
+  width: 4.5rem;
+  height: 4.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--color-surface-lighter);
+  color: var(--color-ink-muted);
+}
+
+.aviso-tela-titulo {
+  color: var(--color-ink);
+  font-size: 1.25rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.aviso-tela-texto {
+  color: var(--color-ink-muted);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.aviso-tela-acoes {
+  width: 100%;
+  max-width: 18rem;
+  padding-top: 0.5rem;
+}

@@ -89,6 +89,9 @@ const QUEBRAS = [
   ['etapa4-cli-acoes-do-cliente-fora', 'pages/ClienteDetailPage.tsx', "const CLASSE_ACOES_DO_CLIENTE = 'cliente-acoes';", "const CLASSE_ACOES_DO_CLIENTE = 'flex gap-2 whitespace-nowrap';", 'TCL-S04'],
   ['etapa4-qdr-abas-pequenas', 'pages/operacao/OperacaoDashboardPage.tsx', "aria-selected={aba === 'produtos'}", "aria-selected={aba === 'produtos'} style={{ minHeight: 24, height: 24 }}", 'TQD-S05'],
   ['etapa4-qdr-novo-atendente-em-cima', 'pages/FuncionariosPage.tsx', "const CLASSE_NOVO_ATENDENTE = 'touch-btn-soft w-full';", "const CLASSE_NOVO_ATENDENTE = 'touch-btn-soft w-full fixed top-0 left-0';", 'TAJ-S07'],
+  ['etapa4-ent-avisos-juntos', 'pages/LoginPage.tsx', "    setAviso('');\n", '', 'TEA-S09'],
+  ['etapa4-ent-texto-sob-o-icone', 'pages/LoginPage.tsx', 'className="login-input com-icone w-full rounded-xl px-4 py-3.5 text-base outline-none', 'className="login-input w-full rounded-xl px-4 py-3.5 text-base outline-none', 'TEA-S09'],
+  ['etapa4-ent-tentar-estreito', 'components/ContextoOperacaoIndisponivel.tsx', "const CLASSE_ACAO_DO_AVISO = 'touch-btn-primary w-full';", "const CLASSE_ACAO_DO_AVISO = 'touch-btn-primary touch-btn-sm';", 'TEA-S10'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

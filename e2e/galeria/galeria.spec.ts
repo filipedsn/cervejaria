@@ -8,7 +8,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
-import { donoNaOperacao, janela } from '../release/telas/apoio';
+import { donoNaOperacao, irPeloMenu, janela } from '../release/telas/apoio';
 import { loginPage, test } from '../release/support/ops';
 import { cores, textosFracos, type TextoFraco } from './medir';
 
@@ -48,6 +48,31 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
   // Login e portal têm paleta própria.
   await passo('00 login', () => ir('/login'), { propria: true });
   await passo('00 recuperar senha', () => ir('/forgot-password'), { propria: true });
+  await passo('00 login recusado', async () => {
+    await ir('/login');
+    await page.getByLabel('E-mail').fill('ninguem@example.invalid');
+    await page.locator('#password').fill('senha-errada');
+    await page.getByRole('button', { name: 'Entrar' }).click();
+    await page.getByRole('alert').waitFor({ timeout: 5_000 });
+  }, { propria: true });
+  await passo('00 empresa desativada', async () => {
+    await ir('/login');
+    await page.evaluate(() => sessionStorage.setItem('authLoginNotice', 'Cervejaria desativada. Entre em contato com o administrador do sistema.'));
+    await ir('/login');
+  }, { propria: true });
+  await passo('00 link de recuperação enviado', async () => {
+    await ir('/forgot-password');
+    await page.getByLabel('E-mail').fill('ninguem@example.invalid');
+    await botao('Enviar link');
+    await page.getByRole('status').waitFor({ timeout: 5_000 });
+  }, { propria: true });
+  await passo('00 nova senha com link vencido', async () => {
+    await ir('/reset-password?token=vencido');
+    await page.getByLabel('Nova senha').fill('nova-senha-1');
+    await page.getByLabel('Confirmar senha').fill('nova-senha-1');
+    await botao('Redefinir senha');
+    await page.getByRole('alert').waitFor({ timeout: 5_000 });
+  }, { propria: true });
 
   let mesa = ''; let entregue = ''; let vazia = ''; let cobravel = ''; let turno = ''; let avulso = ''; let clienteId = '';
   const tenant = await donoNaOperacao(ops, page, { caixa: false, antes: async (t) => {
@@ -138,6 +163,20 @@ test('galeria das telas nos dois temas', async ({ ops, page, evidence }, info) =
   });
   await passo('49 sem internet', async () => { await ir('/operacao/comandas'); await page.context().setOffline(true); });
   await page.context().setOffline(false);
+  await passo('70 sem acesso', () => ir('/operacao/sem-acesso'));
+  await passo('70 operação não carregou', async () => {
+    await page.route('**/api/operacao/contexto', (rota) => rota.abort('failed'));
+    await ir('/operacao/comandas');
+    await page.getByTestId('contexto-indisponivel').waitFor({ timeout: 15_000 });
+  });
+  await page.unroute('**/api/operacao/contexto');
+  await passo('70 tela com erro', async () => {
+    await ir('/operacao/comandas');
+    await page.context().route(/\/assets\/OperacaoAgendaPage-[^/]+\.js/, (rota) => rota.abort('failed'));
+    await irPeloMenu(page, 'Agenda');
+    await page.getByText('Algo deu errado nesta tela.').waitFor({ timeout: 15_000 });
+  });
+  await page.context().unroute(/\/assets\/OperacaoAgendaPage-[^/]+\.js/);
 
   // TV e portal ficam com as cores deles: aqui só se confere que nada mudou.
   await passo('60 TV da cozinha', () => ir('/operacao/cozinha/tv'), { propria: true });

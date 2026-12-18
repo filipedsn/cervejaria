@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { trackUiError } from '../lib/audit-tracker';
+import { AvisoDeTela } from './AvisoDeTela';
 
 type Props = { children: ReactNode; fallback?: ReactNode };
 
@@ -32,17 +33,17 @@ export class AuditErrorBoundary extends Component<Props, State> {
     if (this.state.error) {
       if (this.props.fallback) return this.props.fallback;
       return (
-        <div className="p-6 text-center text-danger" role="alert">
-          <p className="font-medium">Algo deu errado nesta tela.</p>
-          <p className="mt-2 text-sm text-ink-muted">Recarregue a página ou volte ao menu.</p>
-          <button
-            type="button"
-            className="mt-4 rounded-xl bg-brand-600 px-4 py-2 text-on-brand"
-            data-audit="error-boundary-reload"
-            onClick={() => window.location.reload()}
-          >
-            Recarregar
-          </button>
+        <div className="p-4">
+          <AvisoDeTela icone="perigo" nivel="p" titulo="Algo deu errado nesta tela." texto="Recarregue a página ou volte ao menu.">
+            <button
+              type="button"
+              className="touch-btn-primary w-full"
+              data-audit="error-boundary-reload"
+              onClick={() => window.location.reload()}
+            >
+              Recarregar
+            </button>
+          </AvisoDeTela>
         </div>
       );
     }
