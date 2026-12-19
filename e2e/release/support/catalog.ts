@@ -243,6 +243,8 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TQD-S04', priority: 'P1', title: 'espelho da comanda: só leitura e cancelado fora do total' },
   { id: 'TQD-S05', priority: 'P1', title: 'no celular, as abas e as setas do mês são fáceis de tocar e nada sai para o lado' },
   { id: 'TAJ-S07', priority: 'P1', title: 'no celular, a equipe aparece em lista e "+ Novo Atendente" fica embaixo, na largura toda' },
+  { id: 'TAJ-S08', priority: 'P1', title: 'ajustes do PDV no celular: uma lista só, seta que vira, interruptor fácil de acertar e nada fora da tela' },
+  { id: 'TAJ-S09', priority: 'P1', title: 'aparência no celular: enviar ao alcance do dedo, aparelho escolhido marcado e erro anunciado' },
   { id: 'TTV-S01', priority: 'P1', title: 'ranking na TV mostra o consumo do turno, atualiza sozinho e entra em tela cheia' },
 ];
 

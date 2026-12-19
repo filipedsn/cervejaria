@@ -98,6 +98,12 @@ const QUEBRAS = [
   ['etapa4-por-carrinho-sem-rolagem', 'pages/PortalPdvPage.tsx', 'className="portal-pdv-cart-itens"', 'className="portal-pdv-cart-tudo"', 'POR-S10'],
   ['etapa4-por-chope-sem-preco', 'pages/PortalPdvPage.tsx', '{aPartirDe !== null && (', '{aPartirDe === null && (', 'POR-S10'],
   ['etapa4-por-sem-nome-da-casa', 'pages/PortalPdvPage.tsx', '<strong>{info.data.cervejaria.nome}</strong>', '<strong />', 'POR-S11'],
+  ['etapa4-taj-lista-solta', 'pages/operacao/OperacaoConfiguracoesPage.tsx', 'className="ajustes-lista"', 'className="space-y-4"', 'TAJ-S08'],
+  ['etapa4-taj-seta-parada', 'pages/operacao/OperacaoConfiguracoesPage.tsx', 'className="ajuste-seta"', 'className=""', 'TAJ-S08'],
+  ['etapa4-taj-interruptor-sem-botao', 'components/ToggleAtivo.tsx', 'className="interruptor-botao"', 'className=""', 'TAJ-S08'],
+  ['etapa4-taj-interruptor-sem-estado', 'components/ToggleAtivo.tsx', 'aria-pressed={ativo}', '', 'TAJ-S08'],
+  ['etapa4-taj-aparelho-sem-marca', 'pages/AparenciaPage.tsx', "previewDevice === device ? 'segmented-control-btn-active'", "previewDevice === device ? 'segmented-control-btn-inactive'", 'TAJ-S09'],
+  ['etapa4-taj-erro-calado', 'pages/AparenciaPage.tsx', '<div className="alert-error" role="alert">', '<div className="alert-error">', 'TAJ-S09'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

@@ -27,7 +27,7 @@ export function PdvTapsSection({ pontoVendaId }: { pontoVendaId: string }) {
   const remove = useMutation({ mutationFn: (id: string) => api.delete(`/api/taps/${id}`), onSuccess: () => void queryClient.invalidateQueries({ queryKey: ['taps-pdv', pontoVendaId] }), onError: (e) => setError(e instanceof ApiError ? e.message : 'Não foi possível excluir o Tap.') });
   const beginEdit = (tap: Tap) => { setEditing(tap); setNumero(String(tap.numero)); setNome(tap.nome ?? ''); setProdutoId(tap.produtoId ?? ''); };
 
-  return <section className="card space-y-4">
+  return <section className="ajuste-cartao space-y-4 p-4">
     <div><h3 className="font-bold">Torneiras deste PDV</h3><p className="text-sm text-ink-muted">Cadastre o catálogo de chope do caixa. A montagem de cada turno fica no histórico da sessão.</p></div>
     {error && <div className="alert-error">{error}</div>}
     <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>

@@ -968,3 +968,190 @@ ul.caixa-lista > li + li {
   max-width: 18rem;
   padding-top: 0.5rem;
 }
+
+/* ---------- Ajustes (PDV e Aparência) ---------- */
+/* Ligado é azul, desligado é cinza; a área do toque passa dos 32 px desenhados. */
+.interruptor {
+  position: relative;
+  display: inline-flex;
+  width: 3.5rem;
+  height: 2rem;
+  flex-shrink: 0;
+  align-items: center;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-ink-muted) 45%, var(--color-surface));
+  transition: background-color 150ms;
+}
+
+.interruptor::after {
+  position: absolute;
+  inset: -0.375rem;
+  content: "";
+}
+
+.interruptor[aria-pressed="true"] {
+  background: var(--color-brand-600);
+}
+
+.interruptor:disabled {
+  opacity: 0.5;
+}
+
+.interruptor-botao {
+  width: 1.625rem;
+  height: 1.625rem;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  transform: translateX(0.1875rem);
+  transition: transform 150ms;
+}
+
+.interruptor[aria-pressed="true"] .interruptor-botao {
+  transform: translateX(1.6875rem);
+}
+
+/* Uma lista só, com uma linha por assunto; a linha aberta mostra os cartões sobre o fundo da tela. */
+.ajustes-lista {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 1.25rem;
+  background: var(--color-surface);
+}
+
+.ajuste-grupo + .ajuste-grupo {
+  border-top: 1px solid var(--color-line);
+}
+
+.ajuste-grupo-titulo {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  color: var(--color-ink);
+  cursor: pointer;
+  font-weight: 600;
+  list-style: none;
+}
+
+.ajuste-grupo-titulo::-webkit-details-marker {
+  display: none;
+}
+
+.ajuste-grupo-titulo:focus-visible {
+  border-radius: 1.25rem;
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: -2px;
+}
+
+.ajuste-grupo[open] > .ajuste-grupo-titulo {
+  color: var(--color-brand-700);
+}
+
+/* O caractere fica no texto (é o nome do clique na trilha); quem aparece é o desenho. */
+.ajuste-seta {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  background: var(--color-ink-muted);
+  font-size: 0;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform 150ms;
+}
+
+.ajuste-grupo[open] > .ajuste-grupo-titulo .ajuste-seta {
+  background: var(--color-brand-600);
+  transform: rotate(180deg);
+}
+
+.ajuste-corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  border-top: 1px solid var(--color-line);
+  background: var(--color-canvas);
+  padding: 0.75rem;
+}
+
+.ajuste-cartao {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-surface);
+}
+
+.ajuste-linha {
+  display: flex;
+  min-height: 4.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.875rem 1rem;
+}
+
+/* Botão ao lado de um campo: mesma altura do campo. */
+.ajuste-salvar {
+  min-height: 3.125rem;
+  flex-shrink: 0;
+  padding-inline: 1.25rem;
+}
+
+.ajuste-escolha {
+  display: flex;
+  min-height: 3rem;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid var(--color-line);
+  border-radius: 0.875rem;
+  padding: 0.5rem 0.875rem;
+  cursor: pointer;
+}
+
+.ajuste-escolha input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+}
+
+.ajuste-escolha:has(input:checked) {
+  border-color: var(--color-brand-600);
+  background: var(--color-brand-50);
+}
+
+.ajuste-secao {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+}
+
+.ajuste-rotulo {
+  padding-inline: 0.25rem;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.ajuste-envio {
+  display: flex;
+  min-width: 10rem;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+:root .ajuste-enviar {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+  font-size: 0.9375rem;
+}
+
+.ajuste-aparelhos {
+  width: 13rem;
+}

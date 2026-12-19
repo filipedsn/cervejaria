@@ -19,7 +19,7 @@ export function OnboardingManualEntry() {
           <h2 className="font-semibold">Como começar a vender</h2>
           <p className="text-sm text-ink-faint">Revise os próximos passos com base na operação atual.</p>
         </div>
-        <button type="button" className="btn-secondary" onClick={() => void open()} disabled={isOpening}>
+        <button type="button" className="touch-btn-soft touch-btn-sm shrink-0" onClick={() => void open()} disabled={isOpening}>
           {isOpening ? 'Carregando…' : 'Abrir'}
         </button>
       </div>

@@ -160,3 +160,69 @@ test('TAJ-S07 no celular, a equipe aparece em lista e "+ Novo Atendente" fica em
   expect(caixaNovo.height, '44 px ou mais').toBeGreaterThanOrEqual(44);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
 });
+
+test('TAJ-S08 ajustes do PDV no celular: uma lista só, seta que vira, interruptor fácil de acertar e nada fora da tela', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page, { caixa: false, antes: async (t) => { await t.configure({ barEnabled: true }); } });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/configuracoes/pdv', { waitUntil: 'networkidle' });
+  const linhas = page.getByTestId('canonical-pdv-settings').locator('details > summary');
+  await expect(linhas).toHaveCount(8);
+  const caixas = await linhas.evaluateAll((itens) => itens.map((item) => { const caixa = item.getBoundingClientRect(); return { topo: caixa.top, fim: caixa.bottom, altura: caixa.height }; }));
+  for (const [indice, caixa] of caixas.entries()) {
+    expect(caixa.altura, '44 px ou mais').toBeGreaterThanOrEqual(44);
+    if (indice) expect(caixa.topo - caixas[indice - 1]!.fim, 'uma linha encosta na outra').toBeLessThanOrEqual(2);
+  }
+
+  const recursos = await abrirGrupo(page, 'Recursos do PDV');
+  const seta = recursos.locator('summary [aria-hidden="true"]');
+  await expect.poll(() => seta.evaluate((el) => Math.round(new DOMMatrix(getComputedStyle(el).transform).a)), 'aberta: a seta vira').toBe(-1);
+  expect((await seta.boundingBox())!.width, 'a seta é um desenho, não uma letra').toBeGreaterThanOrEqual(18);
+
+  // Ligado: botão à direita. Desligado: à esquerda. E o toque um pouco fora do desenho também vale.
+  const lado = () => recursos.locator('[aria-label$="Controle de estoque"]').evaluate((el) => {
+    const trilho = el.getBoundingClientRect(); const botao = el.firstElementChild!.getBoundingClientRect();
+    return botao.width && botao.left + botao.width / 2 > trilho.left + trilho.width / 2 ? 'direita' : botao.width ? 'esquerda' : 'sem botão';
+  });
+  await expect.poll(lado).toBe('direita');
+  const ligado = recursos.getByRole('button', { name: 'Desativar Controle de estoque' });
+  await ligado.scrollIntoViewIfNeeded();
+  const caixa = (await ligado.boundingBox())!;
+  await page.mouse.click(caixa.x + caixa.width / 2, caixa.y - 4);
+  await expect(recursos.getByRole('button', { name: 'Ativar Controle de estoque' })).toBeEnabled();
+  await expect.poll(lado).toBe('esquerda');
+  const salvo = await tenant.owner.expect(tenant.owner.get(CONFIG), 200, 'config');
+  expect(salvo.enablements.inventory).toBe(false);
+
+  for (let indice = 0; indice < 8; indice += 1) {
+    if (!(await linhas.nth(indice).evaluate((el) => (el.parentElement as HTMLDetailsElement).open))) await linhas.nth(indice).click();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'tudo aberto, nada sai para o lado').toBe(true);
+});
+
+test('TAJ-S09 aparência no celular: enviar ao alcance do dedo, aparelho escolhido marcado e erro anunciado', async ({ ops, page, evidence }) => {
+  const tenant = await donoNaOperacao(ops, page, { caixa: false });
+  evidence.allowConsole(/Failed to load resource/);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/configuracoes/aparencia', { waitUntil: 'networkidle' });
+  for (const titulo of ['Logomarca', 'Pré-visualização', 'Fundo do portal do cliente']) await expect(page.getByRole('heading', { name: titulo })).toBeVisible();
+  for (const texto of ['Trocar logo', 'Enviar imagem']) {
+    expect((await page.locator('label').filter({ hasText: texto }).boundingBox())!.height, texto).toBeGreaterThanOrEqual(44);
+  }
+  const fundo = (nome: string) => page.getByRole('button', { name: nome, exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
+  const marcado = await fundo('Celular');
+  const solto = await fundo('Tablet');
+  expect(marcado, 'o aparelho escolhido se destaca').not.toBe(solto);
+  await page.getByRole('button', { name: 'Tablet', exact: true }).click();
+  await expect.poll(() => fundo('Tablet')).toBe(marcado);
+  await expect.poll(() => fundo('Celular')).toBe(solto);
+
+  await page.route('**/api/cervejaria/branding/logo', (rota) => rota.abort('failed'));
+  await page.getByLabel('Trocar logo').setInputFiles(await imagem(page, PNG(64, 64)));
+  await expect(page.getByRole('alert')).toHaveText('Não foi possível falar com o servidor. Tente de novo.');
+  expect((await tenant.owner.expect(tenant.owner.get('/api/auth/me'), 200, 'eu')).cervejaria?.logoUrl ?? null).toBeNull();
+  await page.unroute('**/api/cervejaria/branding/logo');
+  await page.getByLabel('Trocar logo').setInputFiles(await imagem(page, PNG(64, 64)));
+  await expect(page.getByRole('status').filter({ hasText: 'Logo atualizada com sucesso.' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+});
