@@ -2,6 +2,8 @@
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\_config.ps1"
+. "$PSScriptRoot\..\prod\boot-dependencies.ps1"
+. "$PSScriptRoot\dev-startup.ps1"
 
 $paths = Get-DevPaths
 
@@ -41,61 +43,9 @@ if ($savedNodeOptions) {
   }
 }
 
-function Start-DevService {
-  param(
-    [string]$Label,
-    [string]$WorkingDir,
-    [string]$PidFile,
-    [int]$Port,
-    [string]$StdoutLog,
-    [string]$StderrLog
-  )
-
-  if (Test-DevPortListening -Port $Port) {
-    Write-DevLog -Paths $paths -Message "$Label ja esta na porta $Port."
-    return $true
-  }
-
-  if (Test-Path $PidFile) {
-    # O PID pode ser de boot anterior/reutilizado. Nao encerre por numero: a
-    # porta e a evidencia operacional; o arquivo antigo e apenas descartado.
-    $identity = Test-ManagedPidFile -PidFile $PidFile -ExpectedProcessNames @('node.exe')
-    if ($identity.State -eq 'REUSED') {
-      Write-DevLog -Paths $paths -Message "$Label PID $($identity.ProcessId) reutilizado; referencia descartada sem encerrar processo alheio."
-    }
-    Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue
-  }
-
-  $proc = Start-HiddenNpm `
-    -NpmCmd $paths.NpmCmd `
-    -WorkingDirectory $WorkingDir `
-    -NpmArgs @('run', 'dev') `
-    -StdoutLog $StdoutLog `
-    -StderrLog $StderrLog
-
-  Set-Content -Path $PidFile -Value $proc.Id -Encoding ASCII
-  Write-DevLog -Paths $paths -Message "$Label iniciado PID $($proc.Id) porta $Port."
-
-  Start-Sleep -Seconds 2
-
-  $deadline = (Get-Date).AddSeconds(90)
-  do {
-    if (Test-DevPortListening -Port $Port) {
-      $listener = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
-        Select-Object -First 1 -ExpandProperty OwningProcess
-      if ($listener) {
-        Set-Content -Path $PidFile -Value $listener -Encoding ASCII
-      }
-      return $true
-    }
-    Start-Sleep -Seconds 2
-  } while ((Get-Date) -lt $deadline)
-
-  & taskkill.exe /PID $proc.Id /T /F 2>$null | Out-Null
-  Remove-Item -LiteralPath $PidFile -Force -ErrorAction SilentlyContinue
-  Write-DevLog -Paths $paths -Message "$Label falhou ao abrir porta $Port; arvore PID $($proc.Id) encerrada."
-  return $false
-}
+# Antes do prisma generate e da API: com o Docker ainda subindo, os dois ficam lentos demais.
+# Os nomes sao os mesmos que o painel Ops confere (ops-panel/src/config.mjs).
+Wait-DevContainers -Paths $paths -Names @('cervejaria-db-dev', 'elasticsearch') | Out-Null
 
 Push-Location $paths.BackendDir
 $prevEap = $ErrorActionPreference
@@ -113,6 +63,7 @@ Pop-Location
 
 $env:NODE_OPTIONS = $backendNodeOptions
 $backendOk = Start-DevService `
+  -Paths $paths `
   -Label 'API dev' `
   -WorkingDir $paths.BackendDir `
   -PidFile $paths.BackendPidFile `
@@ -124,6 +75,7 @@ $backendOk = Start-DevService `
 $env:NODE_OPTIONS = ''
 
 $frontendOk = Start-DevService `
+  -Paths $paths `
   -Label 'Frontend dev' `
   -WorkingDir $paths.FrontendDir `
   -PidFile $paths.FrontendPidFile `
