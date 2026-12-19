@@ -1,5 +1,7 @@
+import { createHash, randomBytes } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
-import { expect, loginPage, test, todayIso } from '../support/ops';
+import { prismaClient } from '../support/fixtures';
+import { expect, loginPage, strongPassword, test, todayIso } from '../support/ops';
 import { contarToques, donoNaOperacao, escritas, irPeloMenu, menu } from './apoio';
 
 /** O item ativo é o único com aparência diferente dos outros, seja qual for a paleta. Escondidos não contam. */
@@ -255,4 +257,38 @@ test('TEA-S10 telas de aviso no celular: ícone, explicação e a ação ao alca
   await page.unroute('**/api/operacao/contexto');
   await tentar.click();
   await expect(aviso, 'tentar de novo recupera').toHaveCount(0, { timeout: 15_000 });
+});
+
+test('TEA-S11 senha nova criada: o login confirma a troca uma vez só e a senha nova entra', async ({ ops, page, evidence }) => {
+  evidence.allowConsole(/Failed to load resource|401/i);
+  const tenant = await ops.tenant();
+  const token = randomBytes(32).toString('hex');
+  const prisma = prismaClient();
+  const dono = await prisma.usuario.findFirstOrThrow({ where: { email: tenant.ownerEmail } });
+  await prisma.passwordResetToken.create({
+    data: { usuarioId: dono.id, tokenHash: createHash('sha256').update(token).digest('hex'), expiresAt: new Date(Date.now() + 3_600_000) },
+  });
+  const nova = strongPassword();
+  const confirmacao = page.getByRole('status').filter({ hasText: 'Senha redefinida! Faça login.' });
+
+  await page.goto(`/reset-password?token=${token}`, { waitUntil: 'networkidle' });
+  await page.getByLabel('Nova senha').fill(nova);
+  await page.getByLabel('Confirmar senha').fill(nova);
+  await page.getByRole('button', { name: 'Redefinir senha' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(confirmacao, 'o login confirma a troca').toBeVisible();
+  await expect(page.getByRole('alert'), 'confirmação não é alerta').toHaveCount(0);
+
+  await page.getByLabel('E-mail').fill(tenant.ownerEmail);
+  await page.locator('#password').fill('senha-errada');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('alert'), 'a recusa aparece').toHaveCount(1);
+  await expect(confirmacao, 'ao tentar entrar, a confirmação some').toHaveCount(0);
+
+  await page.reload({ waitUntil: 'networkidle' });
+  await expect(page.getByRole('heading', { level: 1, name: 'Entrar no Quiver Tap' })).toBeVisible();
+  await expect(confirmacao, 'recarregar não repete a confirmação').toHaveCount(0);
+
+  await loginPage(page, tenant.ownerEmail, nova);
+  await expect(page).not.toHaveURL(/\/login/);
 });

@@ -732,6 +732,11 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TEA-S11": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/auth/reset-password {senha,token}"
+  ],
   "TES-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"

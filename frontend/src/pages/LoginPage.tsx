@@ -14,7 +14,9 @@ export function LoginPage() {
   const [remember, setRemember] = useState(false);
   const [error, setError] = useState('');
   // Aviso que veio de fora do login (empresa desativada): some ao tentar entrar de novo.
-  const [aviso, setAviso] = useState(readLoginNotice);
+  const [aviso, setAviso] = useState(() => readLoginNotice());
+  // Confirmação da senha nova: também vale uma vez só.
+  const [confirmacao, setConfirmacao] = useState(() => readLoginNotice('ok'));
   useEffect(clearLoginNotice, []);
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
@@ -24,6 +26,7 @@ export function LoginPage() {
     e.preventDefault();
     setError('');
     setAviso('');
+    setConfirmacao('');
     setLoading(true);
     try {
       await login(email, password);
@@ -46,6 +49,7 @@ export function LoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
+          {confirmacao && <AvisoDeEntrada tipo="ok" role="status">{confirmacao}</AvisoDeEntrada>}
           {aviso && <AvisoDeEntrada tipo="atencao" role="alert">{aviso}</AvisoDeEntrada>}
           {error && <AvisoDeEntrada tipo="erro" role="alert">{error}</AvisoDeEntrada>}
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AvisoDeEntrada } from '../components/AvisoDeEntrada';
 import { api, ApiError } from '../lib/api';
+import { saveLoginNotice } from '../lib/auth-session';
 
 import { PasswordWithConfirmFields, validatePasswordPair } from '../components/PasswordWithConfirmFields';
 
@@ -32,7 +33,8 @@ export function ResetPasswordPage() {
     setLoading(true);
     try {
       await api.post('/api/auth/reset-password', { token, senha });
-      navigate('/login', { state: { message: 'Senha redefinida! Faça login.' } });
+      saveLoginNotice('Senha redefinida! Faça login.', 'ok');
+      navigate('/login');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Erro ao redefinir senha');
     } finally {

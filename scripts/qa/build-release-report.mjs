@@ -39,7 +39,7 @@ const RELEASE_CATALOG = [
   ['TCZ-S01','P1'],['TCZ-S02','P1'],['TCZ-S03','P1'],['TCZ-S04','P1'],['TCZ-S05','P1'],['TCZ-S06','P1'],
   ['TDR-S01','P1'],['TDR-S02','P1'],['TDR-S03','P1'],['TDR-S04','P1'],['TDR-S05','P1'],['TDR-S06','P1'],['TDR-S07','P1'],['TDR-S08','P1'],['TDR-S09','P1'],['TDR-S10','P1'],['TDR-S11','P1'],['TDR-S12','P1'],['TDR-S13','P1'],['TDR-S14','P1'],['TDR-S15','P1'],['TDR-S16','P1'],['TDR-S17','P1'],['TDR-X01','P1'],
   ['TDV-S01','P1'],['TDV-S02','P1'],['TDV-S03','P1'],['TDV-S04','P1'],['TDV-X01','P1'],
-  ['TEA-S01','P1'],['TEA-S02','P1'],['TEA-S03','P1'],['TEA-S04','P1'],['TEA-S05','P1'],['TEA-S06','P1'],['TEA-S07','P1'],
+  ['TEA-S01','P1'],['TEA-S02','P1'],['TEA-S03','P1'],['TEA-S04','P1'],['TEA-S05','P1'],['TEA-S06','P1'],['TEA-S07','P1'],['TEA-S11','P1'],
   ['TES-S01','P1'],['TES-S02','P1'],['TES-S03','P1'],
   ['TPG-S01','P0'],['TPG-S02','P0'],['TPG-S03','P0'],['TPG-S04','P0'],['TPG-S05','P0'],['TPG-S06','P0'],['TPG-S07','P0'],['TPG-S08','P0'],['TPG-S09','P0'],['TPG-S10','P0'],['TPG-S11','P0'],['TPG-S12','P0'],['TPG-X02','P0'],['TPG-S13','P0'],['TPG-S14','P0'],['TPG-S15','P0'],
   ['TQD-S01','P1'],['TQD-S02','P1'],['TQD-S03','P1'],['TQD-S04','P1'],

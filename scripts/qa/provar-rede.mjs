@@ -91,6 +91,8 @@ const QUEBRAS = [
   ['etapa4-qdr-novo-atendente-em-cima', 'pages/FuncionariosPage.tsx', "const CLASSE_NOVO_ATENDENTE = 'touch-btn-soft w-full';", "const CLASSE_NOVO_ATENDENTE = 'touch-btn-soft w-full fixed top-0 left-0';", 'TAJ-S07'],
   ['etapa4-ent-avisos-juntos', 'pages/LoginPage.tsx', "    setAviso('');\n", '', 'TEA-S09'],
   ['etapa4-ent-texto-sob-o-icone', 'pages/LoginPage.tsx', 'className="login-input com-icone w-full rounded-xl px-4 py-3.5 text-base outline-none', 'className="login-input w-full rounded-xl px-4 py-3.5 text-base outline-none', 'TEA-S09'],
+  ['login-sem-confirmar-senha-nova', 'pages/ResetPasswordPage.tsx', "      saveLoginNotice('Senha redefinida! Faça login.', 'ok');\n", '', 'TEA-S11'],
+  ['login-repete-a-confirmacao', 'pages/LoginPage.tsx', '  useEffect(clearLoginNotice, []);\n', '', 'TEA-S11'],
   ['etapa4-ent-tentar-estreito', 'components/ContextoOperacaoIndisponivel.tsx', "const CLASSE_ACAO_DO_AVISO = 'touch-btn-primary w-full';", "const CLASSE_ACAO_DO_AVISO = 'touch-btn-primary touch-btn-sm';", 'TEA-S10'],
 ];
 
