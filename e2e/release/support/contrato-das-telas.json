@@ -384,6 +384,17 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TAJ-S08": [
+   "PATCH /api/cervejaria/configuracao-operacional {confirmacaoEstoque,inventoryEnabled}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAJ-S09": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/cervejaria/branding/logo",
+   "POST /api/cervejaria/branding/logo (arquivo)"
+  ],
   "TAT-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -978,6 +989,7 @@
   "click Bacon QA +R$ #,#",
   "click Bar",
   "click Bar fila do bar",
+  "click Bar ⌄",
   "click Bebidas QA",
   "click Cadastrar",
   "click Caixa",
@@ -1013,6 +1025,7 @@
   "click Dashboard e relatórios (#/#)",
   "click Deixar pendente",
   "click Desativar",
+  "click Desativar Controle de estoque",
   "click Desativar Torneiras de chope",
   "click Desativar empresa",
   "click Desativar som de novos pedidos",
@@ -1085,6 +1098,7 @@
   "click Pausar repetição",
   "click Pedidos (#)",
   "click Pilsen QA #ml: R$ #,# #ml: R$ #,# #ml: R$ #,# · Cardápio :x",
+  "click Portal do cliente ⌄",
   "click Porção QA + R$ #,#",
   "click Porção QA R$ #,#",
   "click Porção QA R$ #,# # un",
@@ -1145,6 +1159,7 @@
   "click Terminar antes",
   "click Tirar uma unidade de Água QA",
   "click Todas",
+  "click Torneiras ⌄",
   "click Transformar",
   "click Transformar em combo",
   "click Unir",
