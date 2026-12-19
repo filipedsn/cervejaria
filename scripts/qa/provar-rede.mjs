@@ -94,6 +94,10 @@ const QUEBRAS = [
   ['login-sem-confirmar-senha-nova', 'pages/ResetPasswordPage.tsx', "      saveLoginNotice('Senha redefinida! Faça login.', 'ok');\n", '', 'TEA-S11'],
   ['login-repete-a-confirmacao', 'pages/LoginPage.tsx', '  useEffect(clearLoginNotice, []);\n', '', 'TEA-S11'],
   ['etapa4-ent-tentar-estreito', 'components/ContextoOperacaoIndisponivel.tsx', "const CLASSE_ACAO_DO_AVISO = 'touch-btn-primary w-full';", "const CLASSE_ACAO_DO_AVISO = 'touch-btn-primary touch-btn-sm';", 'TEA-S10'],
+  ['etapa4-por-carrinho-cobre-a-lista', 'pages/PortalPdvPage.tsx', "cartDockVisible ? ' portal-pdv-workspace--with-cart' : ''", "cartDockVisible ? '' : ''", 'POR-S10'],
+  ['etapa4-por-carrinho-sem-rolagem', 'pages/PortalPdvPage.tsx', 'className="portal-pdv-cart-itens"', 'className="portal-pdv-cart-tudo"', 'POR-S10'],
+  ['etapa4-por-chope-sem-preco', 'pages/PortalPdvPage.tsx', '{aPartirDe !== null && (', '{aPartirDe === null && (', 'POR-S10'],
+  ['etapa4-por-sem-nome-da-casa', 'pages/PortalPdvPage.tsx', '<strong>{info.data.cervejaria.nome}</strong>', '<strong />', 'POR-S11'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));
