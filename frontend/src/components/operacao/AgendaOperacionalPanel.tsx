@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from 'react-router-dom';
 import { api, ApiError } from '../../lib/api';
 import { Modal } from '../Modal';
+import { PageHeader } from '../PageHeader';
 
 type Agenda = { id: string; nome: string; diaSemana: number; primeiraData?: string | null; geracaoDesde?: string | null; ultimaData?: string | null; horaInicio: string; horaFim: string | null; local: string | null; ativa: boolean; archivedAt?: string | null; _count: { ocorrencias: number } };
 type Confirmation = { kind: 'discard'; navigation?: boolean; restoring?: boolean } | { kind: 'cancel'; item: Ocorrencia } | { kind: 'restore'; item: Ocorrencia; requestId: string } | { kind: 'stop'; agendaId: string } | { kind: 'resume'; agendaId: string; requestId: string; aPartirDe: string } | { kind: 'archive'; agendaId: string };
@@ -11,7 +12,21 @@ type Draft = { requestId: string; nome: string; data: string; diaSemana: number;
 type RestoreDraft = { item: Ocorrencia; requestId: string; data: string; horaInicio: string; horaFim: string };
 const dias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
 const estados = { PROGRAMADA: 'Programada', ABERTA: 'Aberta', FECHADA: 'Fechada', CANCELADA: 'Cancelada' };
-const statusColor = { PROGRAMADA: 'text-brand-600', ABERTA: 'text-success', FECHADA: 'text-ink-muted', CANCELADA: 'text-danger' };
+const corDoSelo = { PROGRAMADA: 'bg-brand-50 text-brand-700', ABERTA: 'bg-success-soft text-success', FECHADA: 'bg-surface-lighter text-ink-muted', CANCELADA: 'bg-danger-soft text-danger' };
+const DESENHOS = {
+  anterior: 'm15 6-6 6 6 6',
+  proximo: 'm9 6 6 6-6 6',
+  repetir: 'M17 2.5 20.5 6 17 9.5M3.5 11V9a3 3 0 0 1 3-3h14M7 21.5 3.5 18 7 14.5M20.5 13v2a3 3 0 0 1-3 3h-14',
+  data: 'M6.5 5h11a3 3 0 0 1 3 3v9.5a3 3 0 0 1-3 3h-11a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3ZM3.5 10h17M8 3v4M16 3v4',
+  hora: 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM12 7.5V12l3 2',
+  local: 'M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11ZM12 7.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
+  travado: 'M7.5 11h9A2.5 2.5 0 0 1 19 13.5V18a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 18v-4.5A2.5 2.5 0 0 1 7.5 11ZM8 11V8a4 4 0 0 1 8 0v3',
+};
+function Icone({ nome, className = 'h-5 w-5 shrink-0' }: { nome: keyof typeof DESENHOS; className?: string }) {
+  return <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={DESENHOS[nome]} /></svg>;
+}
+function Selo({ status }: { status: Ocorrencia['status'] }) { return <span className={`catalogo-selo ${corDoSelo[status]}`}>{estados[status]}</span>; }
+function dataBr(key: string) { return key.slice(0, 10).split('-').reverse().join('/'); }
 function dateKey(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`; }
 function localDate(key: string) { return new Date(`${key}T12:00:00`); }
 function labelDate(key: string) { return localDate(key).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }); }
@@ -67,7 +82,7 @@ export function AgendaOperacionalPanel() {
         else if (operation.path.endsWith('/interromper')) setNotice(`${ruleName} pausada. As datas existentes foram preservadas.`);
         else if (operation.path.endsWith('/salvar-e-ativar')) {
           const dates = response.datasCriadas ?? []; const created = response.criadas ?? 0;
-          if (created && dates.length) setNotice(`${ruleName} ativada: ${created} novas datas criadas, de ${dates[0]} até ${dates.at(-1)}.`);
+          if (created && dates.length) setNotice(`${ruleName} ativada: ${created} novas datas criadas, de ${dataBr(dates[0]!)} até ${dataBr(dates.at(-1)!)}.`);
           else { const why = response.motivo === 'PERIODO_ENCERRADO' ? 'o período de geração já terminou' : response.motivo === 'SEM_DATA_NO_DIA_DA_REPETICAO' ? 'não há datas do dia da semana nesta janela' : response.motivo === 'DATAS_JA_EXISTIAM' ? 'as datas correspondentes já existem' : 'não havia novas datas elegíveis na janela de 90 dias'; setNotice(`${ruleName}: nenhuma nova data criada porque ${why}.`); }
           const outside = response.foraDoPeriodo ?? []; if (outside.length) setNotice((current) => `${current} ${outside.length} ocorrência(s) futura(s) fora do término foram preservadas; trate-as em ação explícita.`);
         }
@@ -77,7 +92,7 @@ export function AgendaOperacionalPanel() {
           const created = response.criadas ?? 0;
           const reason = response.motivo === 'DEFINICAO_SALVA_SEM_AGENDAR' ? ' Definição salva sem agendar novas datas.' : response.motivo === 'SEM_DATA_NO_DIA_DA_REPETICAO' ? ' Não havia datas do dia da semana dentro do período.' : response.motivo === 'DATAS_JA_EXISTIAM' ? ' As datas correspondentes já existiam.' : '';
           const outside = response.foraDoPeriodo ?? [];
-          const outsideText = outside.length ? ' ' + outside.length + ' ocorrência(s) futura(s) fora do período foram mantidas: ' + outside.map((item) => item.data + ' (' + item.status + (item.possuiHistorico ? ', com histórico' : '') + ')').join(', ') + '. Trate-as em ação explícita separada.' : '';
+          const outsideText = outside.length ? ' ' + outside.length + ' ocorrência(s) futura(s) fora do período foram mantidas: ' + outside.map((item) => dataBr(item.data) + ' (' + (estados[item.status as keyof typeof estados] ?? item.status) + (item.possuiHistorico ? ', com histórico' : '') + ')').join(', ') + '. Trate-as em ação explícita separada.' : '';
           setNotice((response.reativada ? 'Repetição retomada.' : 'Regra salva.') + ' ' + created + ' nova(s) data(s) criada(s).' + reason + outsideText);
         }
         setDraft(null); setDetail(null);
@@ -89,8 +104,7 @@ export function AgendaOperacionalPanel() {
       if (err instanceof ApiError && err.body?.code === 'AGENDA_HORARIO_CONFLITO' && err.body.details && typeof err.body.details === 'object') {
         const conflict = (err.body.details as { conflito?: { nome?: string; data?: string; horaInicio?: string | null; horaFim?: string | null } }).conflito;
         if (conflict?.nome && conflict.data && conflict.horaInicio && conflict.horaFim) {
-          const date = conflict.data.split('-').reverse().join('/');
-          setError(`Conflito com ${conflict.nome} em ${date}, das ${conflict.horaInicio.slice(0, 5)} às ${conflict.horaFim.slice(0, 5)}.`);
+          setError(`Conflito com ${conflict.nome} em ${dataBr(conflict.data)}, das ${conflict.horaInicio.slice(0, 5)} às ${conflict.horaFim.slice(0, 5)}.`);
           return;
         }
       }
@@ -185,83 +199,127 @@ export function AgendaOperacionalPanel() {
     };
     window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey);
   });
-  return <section aria-label="Calendário de agendamentos" className="min-w-0 space-y-4">
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
-      <button type="button" className="touch-btn-secondary !px-3" onClick={() => { setMonth(today); setSelected(today); }}>Hoje</button>
-      <div className="flex items-center gap-1"><button type="button" className="min-h-11 min-w-11 rounded-lg border border-line" aria-label="Mês anterior" onClick={() => navigate(-1)}>‹</button><button type="button" className="min-h-11 min-w-11 rounded-lg border border-line" aria-label="Próximo mês" onClick={() => navigate(1)}>›</button></div>
-      <span className="min-w-0 flex-1 text-base font-semibold" aria-live="polite">{first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</span>
-      </div>
-      <div className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap">
-      <div className="flex rounded-xl bg-surface-lighter p-1" role="group" aria-label="Visualização">{(['Mês', 'Lista'] as const).map((option) => <button key={option} type="button" aria-pressed={view === option} className={`min-h-11 rounded-lg px-4 text-sm font-medium ${view === option ? 'aba-aberta' : 'text-ink-muted'}`} onClick={() => setView(option)}>{option}</button>)}</div>
-      <div className="flex min-w-0 flex-1 gap-2 sm:flex-none">
-        <button type="button" className="touch-btn-secondary min-h-11 min-w-0 flex-1 whitespace-normal !px-2 text-center text-xs leading-tight sm:flex-none sm:px-4 sm:text-sm" onClick={() => { setError(''); setNotice(''); setShowArchived(false); setRulesOpen(true); }}>Agendamentos recorrentes ({agendas.length})</button>
-        <button type="button" className="touch-btn-primary min-h-11 min-w-0 flex-1 whitespace-normal !px-2 text-center text-sm leading-tight sm:flex-none sm:px-3 sm:text-base" onClick={() => openDraft()}>+ Novo agendamento</button>
-      </div>
-      </div>
-    </div>
-    <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-ink-muted"><span>{displayedOccurrences.length} agendamento{displayedOccurrences.length === 1 ? '' : 's'} no mês</span>{hiddenHistoryCount > 0 && <button type="button" className="touch-btn-secondary min-h-11" aria-pressed={showArchivedOccurrenceHistory} onClick={() => setShowArchivedOccurrenceHistory((visible) => !visible)}>{showArchivedOccurrenceHistory ? 'Ocultar histórico cancelado/arquivado' : `Mostrar histórico cancelado/arquivado (${hiddenHistoryCount})`}</button>}</div>
+  const escolhaDoDia = draft && <label className="agenda-campo">Dia da semana<select className="input" value={draft.diaSemana} disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, diaSemana: Number(event.target.value) })}>{dias.map((dia, index) => <option key={dia} value={index}>{dia}</option>)}</select></label>;
+  const abrirRepeticoes = () => { setError(''); setNotice(''); setShowArchived(false); setRulesOpen(true); };
+  const mesAberto = <div className="agenda-mes">
+    <button type="button" className="agenda-seta" aria-label="Mês anterior" onClick={() => navigate(-1)}><Icone nome="anterior" className="h-6 w-6" /></button>
+    <span className="agenda-mes-nome" aria-live="polite">{first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</span>
+    <button type="button" className="agenda-seta" aria-label="Próximo mês" onClick={() => navigate(1)}><Icone nome="proximo" className="h-6 w-6" /></button>
+  </div>;
+  const resumoDoMes = !query.isError && <div className="flex flex-wrap items-center justify-between gap-x-3 px-1 text-sm text-ink-muted">
+    {query.isFetching ? <span role="status">Carregando agendamentos…</span> : <span>{displayedOccurrences.length} agendamento{displayedOccurrences.length === 1 ? '' : 's'} no mês</span>}
+    {hiddenHistoryCount > 0 && <button type="button" className="agenda-historico" aria-pressed={showArchivedOccurrenceHistory} onClick={() => setShowArchivedOccurrenceHistory((visible) => !visible)}>{showArchivedOccurrenceHistory ? 'Ocultar histórico cancelado/arquivado' : `Mostrar histórico cancelado/arquivado (${hiddenHistoryCount})`}</button>}
+  </div>;
+  const diasAbertos = !query.isError && !query.isLoading && <div className="space-y-4">
+    {view === 'Lista' && visibleDays.length === 0 && <p className="agenda-vazio">Nenhum agendamento neste mês.</p>}
+    {visibleDays.map(([day, items]) => <section key={day} aria-label={labelDate(day)} className="space-y-2">
+      <h3 className="px-1 font-bold">{labelDate(day)}</h3>
+      {items.length === 0 ? <p className="agenda-vazio">Nenhum agendamento neste dia.</p> : <ul className="catalogo-lista">{items.map((item) => <li key={item.id}>
+        {/* O nome do clique na trilha continua o de sempre, sem o término e o local que a linha passou a mostrar. */}
+        <button type="button" className="agenda-item" data-audit={`${item.horaInicio || '—'} ${item.nome} ${estados[item.status]}${item.agendaId ? ' · Semanal' : ''} ›`} onClick={() => { setError(''); setDetail(item); }}>
+          <span className="agenda-hora">{item.horaInicio || '—'}</span>
+          <strong className="min-w-0 break-words">{item.nome}</strong>
+          <span className="agenda-ate">{item.horaFim ? `até ${item.horaFim}` : ''}</span>
+          <span className="agenda-dados"><Selo status={item.status} />{item.agendaId && <span>· Semanal</span>}{item.local && <span className="min-w-0 break-words">· {item.local}</span>}</span>
+          <Icone nome="proximo" className="agenda-ir" />
+        </button>
+      </li>)}</ul>}
+    </section>)}
+  </div>;
+  const linhaRepeticoes = <button type="button" className="agenda-linha" onClick={abrirRepeticoes}><Icone nome="repetir" className="h-6 w-6 shrink-0 text-brand-600" /><span className="min-w-0 flex-1">Agendamentos recorrentes ({agendas.length})</span><Icone nome="proximo" className="h-5 w-5 shrink-0 text-ink-muted" /></button>;
+  return <section aria-label="Calendário de agendamentos" className="agenda min-w-0 space-y-4">
+    <PageHeader title="Agenda" action={<div className="flex items-center gap-2">
+      <div className="flex flex-1 rounded-xl bg-surface-lighter p-1" role="group" aria-label="Visualização">{(['Mês', 'Lista'] as const).map((option) => <button key={option} type="button" aria-pressed={view === option} className={`min-h-11 flex-1 rounded-lg px-4 text-sm font-medium ${view === option ? 'aba-aberta' : 'text-ink-muted'}`} onClick={() => setView(option)}>{option}</button>)}</div>
+      <button type="button" className="touch-btn-secondary" onClick={() => { setMonth(today); setSelected(today); }}>Hoje</button>
+      <button type="button" className="touch-btn-secondary hidden lg:block" onClick={abrirRepeticoes}>Agendamentos recorrentes ({agendas.length})</button>
+      <button type="button" className="touch-btn-primary botao-flutuante" onClick={() => openDraft()}>+ Novo agendamento</button>
+    </div>} />
     {notice && !rulesOpen && <p role="status" className="rounded-xl bg-success-soft p-3 text-sm text-ink">{notice}</p>}
     {query.isError && <div role="alert" className="alert-error flex flex-wrap items-center gap-3"><span>Não foi possível carregar a agenda.</span><button type="button" className="touch-btn-secondary" disabled={query.isFetching} onClick={() => void query.refetch()}>Tentar novamente</button></div>}
-    {query.isFetching && <p role="status" className="text-sm text-ink-faint">Carregando agendamentos…</p>}
-    {!query.isError && !query.isLoading && <div className="space-y-4">
-      {view === 'Lista' && visibleDays.length === 0 && <p className="py-8 text-center text-sm text-ink-muted">Nenhum agendamento neste mês.</p>}
-      {visibleDays.map(([day, items]) => <section key={day} aria-label={labelDate(day)} className="space-y-2"><h3 className="text-sm font-semibold text-ink-muted">{labelDate(day)}</h3>{items.length === 0 ? <p className="rounded-xl border border-dashed border-line p-6 text-center text-sm text-ink-muted">Nenhum agendamento neste dia.</p> : <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">{items.map((item) => <li key={item.id}><button type="button" className="flex min-h-16 w-full items-center gap-3 p-3 text-left hover:bg-surface-lighter" onClick={() => { setError(''); setDetail(item); }}><span className="w-12 shrink-0 text-sm text-ink-muted">{item.horaInicio || '—'}</span><span className="min-w-0 flex-1"><strong className="block break-words">{item.nome}</strong><span className={`text-sm ${statusColor[item.status]}`}>{estados[item.status]}{item.agendaId ? ' · Semanal' : ''}</span></span><span className="text-ink-faint" aria-hidden="true">›</span></button></li>)}</ul>}</section>)}
-    </div>}
-    {view === 'Mês' && <div className="rounded-2xl border border-line bg-surface p-2 sm:p-4">
-      <div className="grid grid-cols-7 gap-1 text-center text-xs text-ink-muted" aria-hidden="true">{['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((day) => <span key={day} className="py-2">{day}</span>)}</div>
-      <div className="grid grid-cols-7 gap-1" aria-label="Dias do mês">{cells.map((day, index) => {
-        if (day < 1 || day > length) return <div key={`empty-${index}`} aria-hidden="true" />;
-        const key = `${inicio.slice(0, 8)}${String(day).padStart(2, '0')}`; const count = byDay.get(key)?.length ?? 0;
-        return <button key={key} type="button" aria-label={`${labelDate(key)}, ${count} agendamentos`} aria-pressed={selected === key} className={`flex min-h-12 min-w-0 flex-col items-center justify-center rounded-xl text-sm sm:min-h-20 ${selected === key ? 'bg-brand-600 text-on-brand' : key === today ? 'border border-brand-600 bg-brand-600/10' : 'hover:bg-surface-lighter'}`} onClick={() => setSelected(key)}><span>{day}</span><span className={`mt-1 h-1.5 w-1.5 rounded-full ${count ? selected === key ? 'bg-on-brand' : 'bg-brand-600' : 'bg-transparent'}`} aria-hidden="true" /></button>;
-      })}</div>
-    </div>}
+    {view === 'Mês' ? <div className="agenda-grade">
+      <div className="agenda-cartao">
+        {mesAberto}
+        <div className="agenda-semana" aria-hidden="true">{['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((day) => <span key={day}>{day}</span>)}</div>
+        <div className="agenda-dias" aria-label="Dias do mês">{cells.map((day, index) => {
+          if (day < 1 || day > length) return <div key={`empty-${index}`} aria-hidden="true" />;
+          const key = `${inicio.slice(0, 8)}${String(day).padStart(2, '0')}`; const count = byDay.get(key)?.length ?? 0;
+          return <button key={key} type="button" aria-label={`${labelDate(key)}, ${count} agendamentos`} aria-pressed={selected === key} aria-current={key === today ? 'date' : undefined} className={`agenda-dia ${count ? 'agenda-dia-marcado' : ''}`} onClick={() => setSelected(key)}><span>{day}</span><span className="agenda-pontos" aria-hidden="true">{Array.from({ length: Math.min(count, 3) }, (_, ponto) => <i key={ponto} />)}</span></button>;
+        })}</div>
+      </div>
+      <div className="min-w-0 space-y-3">{diasAbertos}{resumoDoMes}{linhaRepeticoes}</div>
+    </div> : <><div className="agenda-cartao agenda-cartao-mes">{mesAberto}</div>{resumoDoMes}{diasAbertos}{linhaRepeticoes}</>}
     <Modal open={rulesOpen && !confirmation} title={showArchived ? 'Repetições arquivadas' : 'Repetições'} onClose={() => { if (!mutation.isPending) setRulesOpen(false); }} footer={<button type="button" className="touch-btn-orange w-full" disabled={mutation.isPending} onClick={() => { setRulesOpen(false); setShowArchived(false); }}>Voltar</button>}>
       <p className="mb-4 text-sm text-ink-muted">Regras semanais. Somente as datas já agendadas aparecem no calendário.</p>
-      <button type="button" className="touch-btn-secondary mb-3" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Voltar à lista' : 'Ver arquivadas'}</button>
       {error && <div role="alert" className="alert-error mb-3">{error}</div>}
       {notice && <p role="status" className="mb-3 text-sm text-success">{notice}</p>}
       {query.isError && <p className="text-sm text-danger">Não foi possível carregar as repetições.</p>}
       {showArchived && archivedQuery.isLoading && <p role="status">Carregando arquivadas…</p>}
       {showArchived && archivedQuery.isError && <div role="alert" className="alert-error">Não foi possível carregar as arquivadas.<button type="button" className="touch-btn-secondary" onClick={() => void archivedQuery.refetch()}>Tentar novamente</button></div>}
       {!query.isError && displayedRules.length === 0 && !archivedQuery.isFetching && <p className="py-4 text-sm text-ink-muted">{showArchived ? 'Nenhuma repetição arquivada.' : 'Nenhuma repetição cadastrada.'}</p>}
-      <ul className="divide-y divide-line">{displayedRules.map((agenda) => <li key={agenda.id} className="space-y-2 py-3">
-        <strong className="block break-words">{agenda.nome}</strong><span className={`block text-sm font-semibold ${agenda.ativa ? 'text-success' : 'text-warning'}`}>{agenda.ativa ? 'Ativa — próximas datas são geradas automaticamente' : 'Pausada — nenhuma nova data será gerada'}</span><span className="block text-sm text-ink-muted">{dias[agenda.diaSemana]} · {agenda.horaInicio}{agenda.archivedAt ? ' · Arquivada' : ''}</span>
-        <span className="block text-sm text-ink-faint">{agenda._count?.ocorrencias === 0 ? 'Ainda sem datas agendadas · total em todos os períodos' : agenda._count ? `${agenda._count.ocorrencias} datas no total · todos os períodos (inclui canceladas)` : 'Contagem de datas indisponível'}</span>
-        {!agenda.primeiraData ? <p className="text-sm text-warning">Regra antiga sem início persistido. Ao retomar, informe a data explicitamente. O término pode ficar em aberto.</p> : <p className="text-sm text-ink-muted">Período: {agenda.primeiraData.slice(0, 10)} {agenda.ultimaData ? `até ${agenda.ultimaData.slice(0, 10)}` : `sem data de término`}.</p>}
-        {!agenda.geracaoDesde && <p className="text-sm text-warning">Esta regra ainda não tem uma referência de geração. Ao iniciar ou retomar, informe a data explicitamente; o início histórico e as ocorrências existentes serão preservados.</p>}
-        {!showArchived && <div className="flex flex-wrap gap-2"><button type="button" className="touch-btn-secondary" aria-label={`Editar repetição ${agenda.nome}`} disabled={mutation.isPending} onClick={() => openRule(agenda)}>Editar</button>{agenda.ativa && <button type="button" className="touch-btn-secondary" disabled={mutation.isPending} onClick={() => stop(agenda.id)}>Pausar repetição</button>}{!agenda.ativa && <button type="button" className="touch-btn-primary" disabled={mutation.isPending} onClick={() => openRule(agenda, true)}>Ativar e gerar próximas datas</button>}<button type="button" className="touch-btn-secondary" disabled={mutation.isPending} onClick={() => ask({ kind: 'archive', agendaId: agenda.id })}>Remover da lista</button></div>}
+      <ul className="space-y-3">{displayedRules.map((agenda) => <li key={agenda.id} className="agenda-regra">
+        <strong className="break-words">{agenda.nome}</strong>
+        <p className={`font-semibold ${agenda.ativa ? 'text-success' : 'text-orange-dark'}`}>{agenda.ativa ? 'Ativa — próximas datas são geradas automaticamente' : 'Pausada — nenhuma nova data será gerada'}</p>
+        <p>{dias[agenda.diaSemana]} · {agenda.horaInicio}{agenda.archivedAt ? ' · Arquivada' : ''}</p>
+        <p>{agenda._count?.ocorrencias === 0 ? 'Ainda sem datas agendadas · total em todos os períodos' : agenda._count ? `${agenda._count.ocorrencias} datas no total · todos os períodos (inclui canceladas)` : 'Contagem de datas indisponível'}</p>
+        {!agenda.primeiraData ? <p className="text-orange-dark">Regra antiga sem início persistido. Ao retomar, informe a data explicitamente. O término pode ficar em aberto.</p> : <p>Período: {dataBr(agenda.primeiraData)} {agenda.ultimaData ? `até ${dataBr(agenda.ultimaData)}` : 'sem data de término'}.</p>}
+        {!agenda.geracaoDesde && <p className="text-orange-dark">Esta regra ainda não tem uma referência de geração. Ao iniciar ou retomar, informe a data explicitamente; o início histórico e as ocorrências existentes serão preservados.</p>}
+        {!showArchived && !agenda.ativa && <button type="button" className="touch-btn-soft mt-2 w-full" disabled={mutation.isPending} onClick={() => openRule(agenda, true)}>Ativar e gerar próximas datas</button>}
+        {!showArchived && <div className="agenda-acoes"><button type="button" className="catalogo-acao" aria-label={`Editar repetição ${agenda.nome}`} disabled={mutation.isPending} onClick={() => openRule(agenda)}>Editar</button>{agenda.ativa && <button type="button" className="catalogo-acao" disabled={mutation.isPending} onClick={() => stop(agenda.id)}>Pausar repetição</button>}<button type="button" className="catalogo-acao" disabled={mutation.isPending} onClick={() => ask({ kind: 'archive', agendaId: agenda.id })}>Remover da lista</button></div>}
       </li>)}</ul>
+      <button type="button" className="agenda-historico mt-2" onClick={() => setShowArchived(!showArchived)}>{showArchived ? 'Voltar à lista' : 'Ver arquivadas'}</button>
     </Modal>
     <Modal open={Boolean(detail) && !confirmation && !restoreDraft} title="Agendamento" onClose={() => { if (!mutation.isPending) setDetail(null); }} footer={<button type="button" className="touch-btn-orange w-full" disabled={mutation.isPending} onClick={() => setDetail(null)}>Voltar</button>}>
-      {detail && <div className="space-y-4 pb-3"><div><h3 className="text-lg font-semibold break-words">{detail.nome}</h3><p className="text-sm text-ink-muted">{labelDate(detail.data)}{detail.horaInicio ? ` · ${detail.horaInicio}${detail.horaFim ? `–${detail.horaFim}` : ''}` : ''}</p><p className={`mt-2 text-sm ${statusColor[detail.status]}`}>{estados[detail.status]}</p>{detail.local && <p className="text-sm">{detail.local}</p>}</div>
+      {detail && <div className="space-y-4 pb-3">
+        <div className="flex flex-wrap items-center gap-2"><h3 className="min-w-0 break-words text-lg font-semibold">{detail.nome}</h3><Selo status={detail.status} /></div>
+        <div className="agenda-ficha">
+          <p><Icone nome="data" /><span>{labelDate(detail.data)}</span></p>
+          {detail.horaInicio && <p><Icone nome="hora" /><span>{detail.horaInicio}{detail.horaFim ? `–${detail.horaFim}` : ''}</span></p>}
+          {detail.local && <p><Icone nome="local" /><span className="min-w-0 break-words">{detail.local}</span></p>}
+        </div>
         {error && <div role="alert" className="alert-error">{error}</div>}
-        {detail.bloqueio && <p className="text-sm text-ink-muted">{detail.bloqueio}</p>}
-        {detail.status === 'CANCELADA' ? <div className="grid gap-2"><button type="button" className="touch-btn-primary min-h-12" disabled={detail.podeRestaurar === false || mutation.isPending} onClick={() => restore(detail)}>Restaurar agendamento</button>{detail.bloqueioRestauracao && <p className="text-sm text-ink-muted">{detail.bloqueioRestauracao}</p>}</div> : <div className="grid gap-2"><button type="button" className="touch-btn-primary" disabled={!detail.podeEditar || mutation.isPending} onClick={() => openDraft({ nome: detail.nome, data: detail.data, horaInicio: detail.horaInicio ?? '', horaFim: detail.horaFim ?? '', local: detail.local ?? '', ocorrenciaId: detail.id })}>Editar</button><button type="button" className="touch-btn-secondary text-danger" disabled={!detail.podeCancelar || mutation.isPending} onClick={() => cancel(detail)}>{detail.agendaId ? 'Cancelar este agendamento' : 'Cancelar agendamento'}</button></div>}
-        {detailRule && <div className="space-y-2 border-t border-line pt-3"><p className="text-sm text-ink-muted">Repetição: {detailRule.nome} · {detailRule.ativa ? 'Ativa' : 'Inativa'}. Interromper impede novas datas e mantém os agendamentos existentes.</p><button type="button" className="touch-btn-secondary w-full" disabled={mutation.isPending} onClick={() => openRule(detailRule)}>Editar repetição</button>{detailRule.ativa && <button type="button" className="touch-btn-secondary w-full text-danger" disabled={mutation.isPending} onClick={() => stop(detailRule.id)}>Interromper a repetição</button>}</div>}
+        {detail.bloqueio && <p className="flex gap-2 text-sm text-ink-muted"><Icone nome="travado" /><span>{detail.bloqueio}</span></p>}
+        {detail.status === 'CANCELADA' ? <div className="grid gap-2"><button type="button" className="touch-btn-primary w-full" disabled={detail.podeRestaurar === false || mutation.isPending} onClick={() => restore(detail)}>Restaurar agendamento</button>{detail.bloqueioRestauracao && <p className="text-sm text-ink-muted">{detail.bloqueioRestauracao}</p>}</div> : <div className="grid gap-1"><button type="button" className="touch-btn-primary w-full" disabled={!detail.podeEditar || mutation.isPending} onClick={() => openDraft({ nome: detail.nome, data: detail.data, horaInicio: detail.horaInicio ?? '', horaFim: detail.horaFim ?? '', local: detail.local ?? '', ocorrenciaId: detail.id })}>Editar</button><button type="button" className="agenda-perigo" disabled={!detail.podeCancelar || mutation.isPending} onClick={() => cancel(detail)}>{detail.agendaId ? 'Cancelar este agendamento' : 'Cancelar agendamento'}</button></div>}
+        {detailRule && <div className="agenda-regra">
+          <p>Repetição: {detailRule.nome} · {detailRule.ativa ? 'Ativa' : 'Inativa'}. Interromper impede novas datas e mantém os agendamentos existentes.</p>
+          <div className="agenda-acoes"><button type="button" className="catalogo-acao" disabled={mutation.isPending} onClick={() => openRule(detailRule)}>Editar repetição</button>{detailRule.ativa && <button type="button" className="catalogo-acao agenda-acao-perigo" disabled={mutation.isPending} onClick={() => stop(detailRule.id)}>Interromper a repetição</button>}</div>
+        </div>}
       </div>}
     </Modal>
     <Modal open={Boolean(restoreDraft) && !confirmation} title="Restaurar agendamento" onClose={closeRestoreDraft} hideHeaderClose={mutation.isPending} closeOnBackdrop={!mutation.isPending} footer={<div className="grid grid-cols-2 gap-2"><button type="button" className="touch-btn-orange min-h-12" disabled={mutation.isPending} onClick={closeRestoreDraft}>Voltar</button><button type="submit" form="restore-agendamento-form" className="touch-btn-primary min-h-12" disabled={mutation.isPending}>{mutation.isPending ? 'Restaurando…' : 'Restaurar agendamento'}</button></div>}>
       {restoreDraft && <form id="restore-agendamento-form" className="space-y-4 pb-2" onSubmit={(event) => { event.preventDefault(); write(`/api/operacao/agenda/ocorrencias/${encodeURIComponent(restoreDraft.item.id)}/restaurar`, { requestId: restoreDraft.requestId, data: restoreDraft.data, horaInicio: restoreDraft.horaInicio, horaFim: restoreDraft.horaFim }, restoreDraft.item); }}>
         <p className="text-sm text-ink-muted">A restauração altera o mesmo registro para Programada. Caixa, comandas, pagamentos e estoque não serão alterados.</p>
         {error && <div role="alert" className="alert-error">{error}</div>}
-        <label className="block text-sm">Data<input type="date" className="input mt-1 min-h-11 w-full" required disabled={mutation.isPending} value={restoreDraft.data} onChange={(event) => setRestoreDraft({ ...restoreDraft, data: event.target.value })} /></label>
-        <div className="grid gap-4 sm:grid-cols-2"><label className="block text-sm">Horário de início<input type="time" className="input mt-1 min-h-11 w-full" required disabled={mutation.isPending} value={restoreDraft.horaInicio} onChange={(event) => setRestoreDraft({ ...restoreDraft, horaInicio: event.target.value })} /></label><label className="block text-sm">Horário de término<input type="time" className="input mt-1 min-h-11 w-full" required disabled={mutation.isPending} value={restoreDraft.horaFim} onChange={(event) => setRestoreDraft({ ...restoreDraft, horaFim: event.target.value })} /></label></div>
+        <label className="agenda-campo">Data<input type="date" className="input" required disabled={mutation.isPending} value={restoreDraft.data} onChange={(event) => setRestoreDraft({ ...restoreDraft, data: event.target.value })} /></label>
+        <div className="agenda-horarios"><label className="agenda-campo">Horário de início<input type="time" className="input" required disabled={mutation.isPending} value={restoreDraft.horaInicio} onChange={(event) => setRestoreDraft({ ...restoreDraft, horaInicio: event.target.value })} /></label><label className="agenda-campo">Horário de término<input type="time" className="input" required disabled={mutation.isPending} value={restoreDraft.horaFim} onChange={(event) => setRestoreDraft({ ...restoreDraft, horaFim: event.target.value })} /></label></div>
       </form>}
     </Modal>
-    <Modal open={Boolean(draft) && !confirmation} title={draft?.agendaId ? 'Editar repetição' : draft?.ocorrenciaId ? 'Editar agendamento' : 'Novo agendamento'} onClose={closeDraft} hideHeaderClose={mutation.isPending} closeOnBackdrop={!mutation.isPending} footer={<div className={`grid gap-2 ${draft?.agendaId ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'}`}><button type="button" className="touch-btn-orange" disabled={mutation.isPending} onClick={closeDraft}>Voltar</button><button type="submit" form="agendamento-form" className="touch-btn-primary" disabled={mutation.isPending}>{mutation.isPending ? 'Salvando…' : 'Salvar alterações'}</button>{draft?.agendaId && rule?.ativa && <button type="button" className="touch-btn-secondary text-danger" disabled={mutation.isPending || JSON.stringify(draft) !== baseline} onClick={() => stop(rule.id)}>Pausar repetição</button>}{draft?.agendaId && rule && !rule.ativa && <button type="button" className="touch-btn-primary" disabled={mutation.isPending} onClick={() => saveDraft(true)}>{mutation.isPending ? 'Ativando…' : 'Salvar e ativar'}</button>}</div>}>
+    <Modal open={Boolean(draft) && !confirmation} title={draft?.agendaId ? 'Editar repetição' : draft?.ocorrenciaId ? 'Editar agendamento' : 'Novo agendamento'} onClose={closeDraft} hideHeaderClose={mutation.isPending} closeOnBackdrop={!mutation.isPending} footer={<div className={`grid gap-2 ${draft?.agendaId ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'}`}><button type="button" className="touch-btn-orange" disabled={mutation.isPending} onClick={closeDraft}>Voltar</button><button type="submit" form="agendamento-form" className="touch-btn-primary" disabled={mutation.isPending}>{mutation.isPending ? 'Salvando…' : 'Salvar alterações'}</button>{draft?.agendaId && rule?.ativa && <button type="button" className="touch-btn-secondary" disabled={mutation.isPending || JSON.stringify(draft) !== baseline} onClick={() => stop(rule.id)}>Pausar repetição</button>}{draft?.agendaId && rule && !rule.ativa && <button type="button" className="touch-btn-soft" disabled={mutation.isPending} onClick={() => saveDraft(true)}>{mutation.isPending ? 'Ativando…' : 'Salvar e ativar'}</button>}</div>}>
       {draft && <form id="agendamento-form" className="space-y-4 pb-2" onSubmit={(event) => { event.preventDefault(); saveDraft(false); }}>
         {error && <div role="alert" className="alert-error">{error}</div>}
-        {rule && <p className={`rounded-lg p-3 text-sm font-semibold ${rule.ativa ? 'bg-success-soft text-success' : 'bg-warning-soft text-warning'}`}>{rule.ativa ? 'Ativa — próximas datas são geradas automaticamente' : 'Pausada — nenhuma nova data será gerada'}</p>}
+        {rule && <p className={`rounded-xl p-3 text-sm font-semibold ${rule.ativa ? 'bg-success-soft text-success' : 'bg-orange-soft text-orange-dark'}`}>{rule.ativa ? 'Ativa — próximas datas são geradas automaticamente' : 'Pausada — nenhuma nova data será gerada'}</p>}
         {rule?.ativa && JSON.stringify(draft) !== baseline && <p className="text-sm text-ink-muted">Salve as alterações antes de pausar a repetição.</p>}
-        <label className="block text-sm">Nome<input className="input mt-1 min-h-11 w-full" value={draft.nome} maxLength={120} required disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, nome: event.target.value })} /></label>
-        <div className="grid gap-4 sm:grid-cols-2">{!draft.agendaId && <label className="block min-w-0 text-sm">{draft.repetirSemanalmente ? 'Primeira data para iniciar a geração' : 'Data'}<input type="date" className="input mt-1 min-h-11 w-full" value={draft.data} required disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, data: event.target.value, diaSemana: draft.repetirSemanalmente ? localDate(event.target.value).getDay() : draft.diaSemana })} /></label>}{draft.repetirSemanalmente && <label className="block min-w-0 text-sm">Dia da semana<select className="input mt-1 min-h-11 w-full" value={draft.diaSemana} disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, diaSemana: Number(event.target.value) })}>{dias.map((dia, index) => <option key={dia} value={index}>{dia}</option>)}</select></label>}<label className="block min-w-0 text-sm">Horário de início<input type="time" className="input mt-1 min-h-11 w-full" value={draft.horaInicio} required={!preserveIncompleteLegacyTime} disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, horaInicio: event.target.value })} /></label><label className="block min-w-0 text-sm">Horário de término<input type="time" className="input mt-1 min-h-11 w-full" value={draft.horaFim} required={!preserveIncompleteLegacyTime} disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, horaFim: event.target.value })} /></label><label className="block text-sm">Local (opcional)<input className="input mt-1 min-h-11 w-full" value={draft.local} maxLength={160} disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, local: event.target.value })} /></label></div>
-        {!draft.ocorrenciaId && <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={draft.repetirSemanalmente} disabled={Boolean(draft.agendaId) || mutation.isPending} onChange={(event) => setDraft({ ...draft, repetirSemanalmente: event.target.checked })} />Repetir semanalmente</label>}
-        {draft.repetirSemanalmente && <div className="space-y-3 rounded-xl border border-line p-3">{!draft.agendaId && <p className="text-sm text-ink-muted">A geração começa na data informada e cria somente o dia da semana selecionado, em janela de 90 dias.</p>}<label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" className="h-5 w-5" checked={draft.semFim} disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, semFim: event.target.checked })} />Sem data de término</label><label className="block text-sm">Última data inclusiva<input type="date" className="input mt-1 min-h-11 w-full" value={draft.fim} min={draft.data || undefined} required={!draft.semFim} disabled={mutation.isPending || draft.semFim} onChange={(event) => setDraft({ ...draft, fim: event.target.value })} /></label>{draft.activationRequested && !draft.geracaoDesde && <label className="block text-sm">Gerar próximas datas a partir de<input type="date" className="input mt-1 min-h-11 w-full" value={draft.activationFrom ?? ''} disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, activationFrom: event.target.value })} /><span className="mt-1 block text-ink-muted">A data informa de onde começar a gerar. O início histórico e as datas existentes serão preservados.</span></label>}{rule && <><p className="text-sm text-ink-muted">As mudanças valem para novas ocorrências. Datas existentes, comandas, caixas e pagamentos permanecem como estão.</p>{!rule.ativa && <p className="text-sm text-ink-muted">Salvar alterações mantém a repetição pausada. “Salvar e ativar” salva a definição e agenda as datas em uma única operação.</p>}</>}</div>}
+        <label className="agenda-campo">Nome<input className="input" value={draft.nome} maxLength={120} required disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, nome: event.target.value })} /></label>
+        {!draft.agendaId && <label className="agenda-campo">{draft.repetirSemanalmente ? 'Primeira data para iniciar a geração' : 'Data'}<input type="date" className="input" value={draft.data} required disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, data: event.target.value, diaSemana: draft.repetirSemanalmente ? localDate(event.target.value).getDay() : draft.diaSemana })} /></label>}
+        {draft.agendaId && draft.repetirSemanalmente && escolhaDoDia}
+        <div className="agenda-horarios">
+          <label className="agenda-campo">Horário de início<input type="time" className="input" value={draft.horaInicio} required={!preserveIncompleteLegacyTime} disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, horaInicio: event.target.value })} /></label>
+          <label className="agenda-campo">Horário de término<input type="time" className="input" value={draft.horaFim} required={!preserveIncompleteLegacyTime} disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, horaFim: event.target.value })} /></label>
+        </div>
+        <label className="agenda-campo">Local (opcional)<input className="input" value={draft.local} maxLength={160} disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, local: event.target.value })} /></label>
+        {!draft.ocorrenciaId && <label className="ajuste-escolha text-sm font-semibold"><input type="checkbox" checked={draft.repetirSemanalmente} disabled={Boolean(draft.agendaId) || mutation.isPending} onChange={(event) => setDraft({ ...draft, repetirSemanalmente: event.target.checked })} />Repetir semanalmente</label>}
+        {draft.repetirSemanalmente && <div className="agenda-repeticao">
+          {!draft.agendaId && <p className="text-sm text-ink-muted">A geração começa na data informada e cria somente o dia da semana selecionado, em janela de 90 dias.</p>}
+          {!draft.agendaId && escolhaDoDia}
+          <label className="ajuste-escolha text-sm font-semibold"><input type="checkbox" checked={draft.semFim} disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, semFim: event.target.checked })} />Sem data de término</label>
+          {!draft.semFim && <label className="agenda-campo">Última data inclusiva<input type="date" className="input" value={draft.fim} min={draft.data || undefined} required disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, fim: event.target.value })} /></label>}
+          {draft.activationRequested && !draft.geracaoDesde && <label className="agenda-campo">Gerar próximas datas a partir de<input type="date" className="input" value={draft.activationFrom ?? ''} disabled={mutation.isPending} onChange={(event) => setDraft({ ...draft, activationFrom: event.target.value })} /><span className="mt-1 block font-normal text-ink-muted">A data informa de onde começar a gerar. O início histórico e as datas existentes serão preservados.</span></label>}
+          {rule && <p className="text-sm text-ink-muted">As mudanças valem para novas ocorrências. Datas existentes, comandas, caixas e pagamentos permanecem como estão.</p>}
+          {rule && !rule.ativa && <p className="text-sm text-ink-muted">Salvar alterações mantém a repetição pausada. “Salvar e ativar” salva a definição e agenda as datas em uma única operação.</p>}
+        </div>}
       </form>}
     </Modal>
     <Modal open={Boolean(confirmation)} title={confirmation?.kind === 'discard' ? 'Descartar alterações?' : confirmation?.kind === 'cancel' ? 'Cancelar agendamento?' : confirmation?.kind === 'restore' ? 'Restaurar agendamento?' : confirmation?.kind === 'stop' ? 'Pausar repetição?' : confirmation?.kind === 'resume' ? 'Retomar repetição?' : 'Remover repetição da lista?'} onClose={refuseConfirmation} aviso={confirmation?.kind === 'restore' || confirmation?.kind === 'resume' || confirmation?.kind === 'archive' ? 'info' : 'perigo'} hideHeaderClose footer={<div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><button type="button" className="touch-btn-orange min-h-12" onClick={refuseConfirmation}>{confirmation?.kind === 'discard' ? 'Continuar editando' : 'Voltar'}</button><button type="button" disabled={confirmation?.kind === 'resume' && !confirmation.aPartirDe} className={confirmation?.kind === 'archive' || confirmation?.kind === 'restore' || confirmation?.kind === 'resume' ? 'touch-btn-primary min-h-12' : 'touch-btn-danger min-h-12'} onClick={acceptConfirmation}>{confirmation?.kind === 'discard' ? 'Descartar' : confirmation?.kind === 'cancel' ? 'Cancelar agendamento' : confirmation?.kind === 'restore' ? 'Restaurar agendamento' : confirmation?.kind === 'stop' ? 'Pausar repetição' : confirmation?.kind === 'resume' ? 'Retomar e agendar datas' : 'Remover da lista'}</button></div>}>
-      {confirmation?.kind === 'resume' && !confirmation.aPartirDe && <label className="mb-3 block text-sm">Gerar próximas datas a partir de<input type="date" className="input mt-1 min-h-11 w-full" required value={confirmation.aPartirDe} onChange={(event) => setConfirmation({ ...confirmation, aPartirDe: event.target.value })} /><span className="mt-1 block text-ink-muted">Essa referência inicia a geração nesta mesma regra; não altera o início histórico nem datas já existentes.</span></label>}
+      {confirmation?.kind === 'resume' && !confirmation.aPartirDe && <label className="agenda-campo mb-3">Gerar próximas datas a partir de<input type="date" className="input" required value={confirmation.aPartirDe} onChange={(event) => setConfirmation({ ...confirmation, aPartirDe: event.target.value })} /><span className="mt-1 block font-normal text-ink-muted">Essa referência inicia a geração nesta mesma regra; não altera o início histórico nem datas já existentes.</span></label>}
       <p className="pb-3 text-sm leading-relaxed text-ink-muted">{confirmation?.kind === 'discard' ? 'As alterações ainda não salvas serão descartadas. Nenhum agendamento será enviado.' : confirmation?.kind === 'cancel' ? 'Somente este agendamento será cancelado. O registro e a auditoria serão preservados; a repetição não será interrompida.' : confirmation?.kind === 'restore' ? 'O mesmo registro voltará a Programada após uma nova validação de horário. A regra semanal, comandas, pagamentos, caixa e estoque não serão alterados.' : confirmation?.kind === 'stop' ? 'Novas datas não poderão ser geradas. As datas já existentes, comandas e caixa serão mantidos.' : confirmation?.kind === 'resume' ? 'A regra será ativada e serão agendadas apenas datas ainda ausentes na janela futura de 90 dias. Uma data final salva será respeitada. A retomada será registrada na auditoria; ocorrências existentes e canceladas serão preservadas.' : 'A regra será arquivada e poderá ser consultada em Ver arquivadas. Seu estado ativo/inativo será preservado. Nenhuma nova data será gerada; datas existentes, comandas, caixa, estoque e auditoria serão mantidos.'}</p>
     </Modal>
   </section>;

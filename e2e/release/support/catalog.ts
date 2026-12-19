@@ -198,6 +198,8 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TDR-S17', priority: 'P1', title: 'as abas de itens seguem a ordem que a empresa salvou' },
   { id: 'TDR-X01', priority: 'P1', title: 'pagar juntas recusado explica o motivo na própria janela' },
   { id: 'TAG-S07', priority: 'P1', title: 'repetição sem data no período explica o motivo com acentos' },
+  { id: 'TAG-S08', priority: 'P1', title: 'calendário não sai do lugar ao trocar de dia, e a lista mostra término e local' },
+  { id: 'TAG-S09', priority: 'P1', title: 'repetições: datas no formato do Brasil, pausada em destaque e término só quando existe' },
   { id: 'TPG-X02', priority: 'P0', title: 'venda avulsa: remover uma linha não tira a outra do mesmo produto' },
   { id: 'TPG-S13', priority: 'P0', title: 'resposta perdida ao lançar: tentar de novo não lança em dobro, e a rodada seguinte igual é lançada' },
   { id: 'TPG-S14', priority: 'P0', title: 'resposta perdida ao pagar itens: outra escolha é registrada e a mesma não cobra de novo' },

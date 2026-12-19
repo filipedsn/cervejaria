@@ -104,6 +104,13 @@ const QUEBRAS = [
   ['etapa4-taj-interruptor-sem-estado', 'components/ToggleAtivo.tsx', 'aria-pressed={ativo}', '', 'TAJ-S08'],
   ['etapa4-taj-aparelho-sem-marca', 'pages/AparenciaPage.tsx', "previewDevice === device ? 'segmented-control-btn-active'", "previewDevice === device ? 'segmented-control-btn-inactive'", 'TAJ-S09'],
   ['etapa4-taj-erro-calado', 'pages/AparenciaPage.tsx', '<div className="alert-error" role="alert">', '<div className="alert-error">', 'TAJ-S09'],
+  ['etapa4-tag-lista-em-cima', 'components/operacao/AgendaOperacionalPanel.tsx', '<div className="agenda-cartao">', '<div className="agenda-cartao order-last">', 'TAG-S08'],
+  ['etapa4-tag-sem-termino', 'components/operacao/AgendaOperacionalPanel.tsx', '`até ${item.horaFim}`', '\'\'', 'TAG-S08'],
+  ['etapa4-tag-clique-renomeado', 'components/operacao/AgendaOperacionalPanel.tsx', ' data-audit={`', ' data-nome={`', 'TAG-S08'],
+  ['etapa4-tag-criar-no-topo', 'components/operacao/AgendaOperacionalPanel.tsx', 'touch-btn-primary botao-flutuante', 'touch-btn-primary', 'TAG-S08'],
+  ['etapa4-tag-data-americana', 'components/operacao/AgendaOperacionalPanel.tsx', 'Período: {dataBr(agenda.primeiraData)}', 'Período: {agenda.primeiraData.slice(0, 10)}', 'TAG-S09'],
+  ['etapa4-tag-pausada-sem-cor', 'components/operacao/AgendaOperacionalPanel.tsx', "agenda.ativa ? 'text-success' : 'text-orange-dark'", "agenda.ativa ? 'text-success' : 'text-ink'", 'TAG-S09'],
+  ['etapa4-tag-termino-sempre', 'components/operacao/AgendaOperacionalPanel.tsx', '{!draft.semFim && <label', '{<label', 'TAG-S09'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

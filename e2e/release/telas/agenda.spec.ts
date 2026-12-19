@@ -179,3 +179,66 @@ test('TAG-S06 data já usada por um caixa mostra o motivo e não deixa editar ne
   await expect(detalhe.getByRole('button', botao('Editar'))).toBeDisabled();
   await expect(detalhe.getByRole('button', botao('Cancelar agendamento'))).toBeDisabled();
 });
+
+test('TAG-S08 calendário não sai do lugar ao trocar de dia, e a lista mostra término e local', async ({ ops, page }) => {
+  const hoje = todayIso();
+  await donoNaOperacao(ops, page, { caixa: false, antes: async (t) => {
+    for (const [nome, horaInicio, horaFim] of [['Almoço', '11:00', '13:00'], ['Samba', '16:00', '20:00'], ['Festa', '21:00', '23:00']])
+      await t.owner.expect(t.owner.post('/api/operacao/agenda/ocorrencias', { nome, data: hoje, horaInicio, horaFim, ...(nome === 'Samba' ? { local: 'Jardim' } : {}) }), 201, nome!);
+  } });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/agenda');
+  const samba = page.getByRole('button', { name: /^16:00\s*Samba/ });
+  await expect(samba).toContainText('até 20:00');
+  await expect(samba).toContainText('Jardim');
+  await expect(samba, 'o nome do clique na trilha não muda').toHaveAttribute('data-audit', '16:00 Samba Programada ›');
+  const dias = page.getByLabel('Dias do mês');
+  const marcado = dias.locator('[aria-current="date"]');
+  await expect(marcado).toHaveAttribute('aria-pressed', 'true');
+  await expect(marcado.locator('i'), 'um ponto por agendamento').toHaveCount(3);
+  const antes = (await dias.boundingBox())!;
+  const lista = (await samba.boundingBox())!;
+  expect(lista.y, 'no celular o dia fica embaixo do calendário').toBeGreaterThan(antes.y + antes.height);
+  const criar = (await page.getByRole('button', botao('+ Novo agendamento')).boundingBox())!;
+  expect(criar.y, 'criar fica ao alcance do polegar').toBeGreaterThan(740 / 2);
+  await dias.getByRole('button', { name: /, 0 agendamentos/ }).first().click();
+  await expect(page.getByText('Nenhum agendamento neste dia.')).toBeVisible();
+  expect((await dias.boundingBox())!.y, 'o calendário não pula').toBe(antes.y);
+  for (const nome of ['Mês anterior', 'Próximo mês', 'Hoje']) expect((await page.getByRole('button', botao(nome)).boundingBox())!.height, nome).toBeGreaterThanOrEqual(44);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const vazio = (await page.getByText('Nenhum agendamento neste dia.').boundingBox())!;
+  const largo = (await dias.boundingBox())!;
+  expect(vazio.x, 'no computador o dia fica ao lado do calendário').toBeGreaterThan(largo.x + largo.width);
+  await expect(page.getByRole('button', botao('Agendamentos recorrentes (0)')), 'um botão só').toHaveCount(1);
+});
+
+test('TAG-S09 repetições: datas no formato do Brasil, pausada em destaque e término só quando existe', async ({ ops, page }) => {
+  const inicio = todayIso(1); const fim = todayIso(29);
+  const br = (data: string) => data.split('-').reverse().join('/');
+  await donoNaOperacao(ops, page, { caixa: false, antes: async (t) => {
+    await t.owner.expect(t.owner.post('/api/operacao/agenda/agendamentos', { requestId: randomUUID(), nome: 'Noite da IPA', data: inicio, diaSemana: new Date(`${inicio}T00:00:00.000Z`).getUTCDay(), horaInicio: '18:00', horaFim: '22:00', local: null, repetirSemanalmente: true, fim }), 200, 'repetição');
+    const { agendas } = await t.owner.expect(t.owner.get(`/api/operacao/agenda/ocorrencias?inicio=${inicio}&fim=${fim}`), 200, 'agenda');
+    await t.owner.expect(t.owner.post(`/api/operacao/agenda/agendas/${agendas[0].id}/interromper`, {}), 200, 'pausar');
+  } });
+  const envios = escritas(page, '/operacao/agenda/');
+  await page.goto('/operacao/agenda');
+  await page.getByRole('button', botao('Agendamentos recorrentes (1)')).click();
+  const regras = janela(page, 'Repetições');
+  await expect(regras.getByText(`Período: ${br(inicio)} até ${br(fim)}.`)).toBeVisible();
+  const pausada = regras.getByText('Pausada — nenhuma nova data será gerada');
+  const cor = (alvo: typeof pausada) => alvo.evaluate((el) => getComputedStyle(el).color);
+  expect(await cor(pausada), 'pausada não se confunde com o texto comum').not.toBe(await cor(regras.getByText('Noite da IPA', { exact: true })));
+  await regras.getByRole('button', botao('Editar repetição Noite da IPA')).click();
+  const editar = janela(page, 'Editar repetição');
+  const ultima = editar.getByLabel('Última data inclusiva');
+  await expect(ultima, 'a data salva aparece').toHaveValue(fim);
+  await editar.getByLabel('Sem data de término').check();
+  await expect(ultima).toHaveCount(0);
+  await editar.getByLabel('Sem data de término').uncheck();
+  await expect(ultima, 'desistir devolve a data').toHaveValue(fim);
+  await editar.getByLabel('Sem data de término').check();
+  await editar.getByRole('button', botao('Salvar alterações')).click();
+  await expect.poll(() => envios.length).toBe(1);
+  expect(envios[0]!.metodo).toBe('PATCH');
+  expect(envios[0]!.corpo.ultimaData, 'sem término vai vazio').toBeNull();
+});
