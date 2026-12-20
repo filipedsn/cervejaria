@@ -1,5 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, formatCurrency } from '../../lib/api';
 import {
@@ -16,45 +16,57 @@ import { Loading } from '../../components/Loading';
 import { EmptyState } from '../../components/EmptyState';
 import { ComandaEspelhoTurnoModal } from '../../components/operacao/ComandaEspelhoTurnoModal';
 
-function ChevronLeftIcon({ className }: { className?: string }) {
+type ChaveForma = 'dinheiro' | 'pix' | 'cartaoDebito' | 'cartaoCredito';
+
+const CHAVE_DA_FORMA: Record<string, ChaveForma> = {
+  DINHEIRO: 'dinheiro',
+  PIX: 'pix',
+  CARTAO_DEBITO: 'cartaoDebito',
+  CARTAO_CREDITO: 'cartaoCredito',
+};
+
+const rotuloForma = (forma: string) => FORMAS_PAGAMENTO.find((item) => item.valor === forma)?.label ?? forma;
+const dataHora = (iso: string) => new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const contarItens = (qtd: number) => (qtd === 0 ? 'sem itens' : qtd === 1 ? '1 item' : `${qtd} itens`);
+
+function Voltar({ href }: { href: string }) {
   return (
-    <svg className={className} viewBox="0 0 20 20" fill="currentColor" aria-hidden>
-      <path
-        fillRule="evenodd"
-        d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z"
-        clipRule="evenodd"
-      />
-    </svg>
+    <Link to={href} aria-label="Voltar ao dashboard" className="turno-voltar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="m15 6-6 6 6 6" />
+      </svg>
+      Quadro
+    </Link>
   );
 }
 
-function KpiCard({ label, value }: { label: string; value: string }) {
+function Secao({ titulo, nota, lado, testId, children }: { titulo: string; nota?: string; lado?: ReactNode; testId?: string; children: ReactNode }) {
   return (
-    <div className="card py-4 px-4">
-      <p className="section-label">{label}</p>
-      <p className="text-xl sm:text-2xl font-bold text-brand-600 tabular-nums mt-1.5 leading-none">{value}</p>
-    </div>
+    <section className="space-y-2" data-testid={testId}>
+      <div className="turno-cabecalho">
+        <h2 className="turno-titulo">{titulo}</h2>
+        {lado}
+      </div>
+      {nota && <p className="turno-nota">{nota}</p>}
+      {children}
+    </section>
   );
 }
 
-function LinhaResumo({ rotulo, valor, destaque = false }: { rotulo: string; valor: number; destaque?: boolean }) {
+function Linha({ rotulo, valor, destaque = false }: { rotulo: string; valor: number; destaque?: boolean }) {
   return (
-    <div className={`flex items-baseline justify-between py-1 ${destaque ? 'font-semibold' : ''}`}>
-      <span className="text-sm text-ink-faint">{rotulo}</span>
-      <span className="tabular-nums">{formatCurrency(valor)}</span>
+    <div className={`turno-linha ${destaque ? 'font-bold' : ''}`}>
+      <span>{rotulo}</span>
+      <span className="turno-valor">{formatCurrency(valor)}</span>
     </div>
   );
 }
 
 function Diferenca({ valor }: { valor: number }) {
-  if (valor === 0) return <span className="text-sm text-ink-faint">confere</span>;
-  const positivo = valor > 0;
-  return (
-    <span className={`text-sm font-semibold tabular-nums ${positivo ? 'text-success' : 'text-danger'}`}>
-      {positivo ? '+' : ''}
-      {formatCurrency(valor)}
-    </span>
-  );
+  if (valor === 0) return <span className="turno-selo turno-selo-ok">Confere</span>;
+  return valor < 0
+    ? <span className="turno-selo turno-selo-erro">Faltou {formatCurrency(-valor)}</span>
+    : <span className="turno-selo turno-selo-atencao">Sobrou {formatCurrency(valor)}</span>;
 }
 
 export function OperacaoTurnoResumoPage() {
@@ -112,22 +124,19 @@ export function OperacaoTurnoResumoPage() {
   const { caixa, pontoNome, abertoPorNome, fechadoPorNome } = data;
   const titulo = formatTurnoTitulo(caixa.abertoEm, caixa.fechadoEm!);
   const conferenciaFisicaPendente = data.conferenciaFisicaPendente ?? caixa.tipoEncerramento === 'ADMINISTRATIVO';
+  const quem = `${pontoNome} · Aberto por ${abertoPorNome}${fechadoPorNome ? ` · Fechado por ${fechadoPorNome}` : ''}`;
   if (!data.dadosFinanceirosDisponiveis) {
     return (
-      <div className="space-y-6 pb-6">
+      <div className="space-y-5 pb-6">
         <div>
-          <Link to={dashboardHref} className="touch-btn-secondary touch-btn-sm inline-flex items-center gap-1.5 mb-3">Quadro</Link>
-          <p className="page-eyebrow">Relatório do turno</p>
+          <Voltar href={dashboardHref} />
           <h1 className="page-title">{titulo}</h1>
-          <p className="page-subtitle">{pontoNome}</p>
-          <p className="text-sm text-ink-faint mt-0.5">
-            Aberto por {abertoPorNome}{fechadoPorNome ? ` · Encerrado por ${fechadoPorNome}` : ''}
-          </p>
+          <p className="mt-1 text-sm text-ink-muted">{quem}</p>
         </div>
-        <section className="card space-y-2 border-orange/40" role="status">
-          <h2 className="font-semibold text-orange-dark">Encerramento administrativo</h2>
-          <p className="text-sm text-orange-dark">Conferência financeira pendente. As contagens permanecem desconhecidas; nenhum total ou venda foi associado por horário.</p>
-          {caixa.observacaoFechamento && <p className="text-sm text-ink-faint">Motivo: {caixa.observacaoFechamento}</p>}
+        <section className="turno-aviso turno-aviso-atencao" role="status">
+          <h2 className="font-bold">Encerramento administrativo</h2>
+          <p>Conferência financeira pendente. As contagens permanecem desconhecidas; nenhum total ou venda foi associado por horário.</p>
+          {caixa.observacaoFechamento && <p>Motivo: {caixa.observacaoFechamento}</p>}
         </section>
       </div>
     );
@@ -139,386 +148,316 @@ export function OperacaoTurnoResumoPage() {
     return categorias;
   }, new Map<string, typeof data.porProduto>());
   const porOpcional = data.porOpcional ?? [];
-  const fiadoVendido = data.fiadoVendido ?? 0;
-  const fiadoQuitadoNoTurno = data.fiadoQuitadoNoTurno ?? 0;
-  const fiadoQuitadoDepois = data.fiadoQuitadoDepois ?? 0;
+  const totalRecebido = data.totalRecebido ?? 0;
+  const numeros = [
+    { rotulo: 'Vendas do turno', valor: formatCurrency(data.vendasTotal ?? 0) },
+    { rotulo: 'Fiado pendente', valor: formatCurrency(data.totalPendente ?? 0) },
+    { rotulo: 'Comandas', valor: pluralComandasOperacao(data.comandasAtendidas ?? 0) },
+    ...((data.vendasAvulsas ?? 0) > 0 ? [{ rotulo: 'Vendas avulsas', valor: String(data.vendasAvulsas) }] : []),
+    ...((data.itensVendidos ?? 0) > 0 ? [{ rotulo: 'Itens vendidos', valor: String(data.itensVendidos) }] : []),
+    { rotulo: 'Ticket médio por venda', valor: formatCurrency(data.ticketMedio ?? 0) },
+    { rotulo: 'Receita/hora', valor: `${formatCurrency(data.receitaPorHora ?? 0)}/h` },
+    { rotulo: 'Duração', valor: formatDuracaoTurnoMinutos(data.duracaoMinutos ?? 0) },
+  ];
+  const comandasTurno = comandasTurnoQuery.data;
 
   return (
-    <div className="space-y-6 pb-6">
+    <div className="space-y-5 pb-6">
       <div>
-        <Link
-          to={dashboardHref}
-          aria-label="Voltar ao dashboard"
-          className="touch-btn-secondary touch-btn-sm inline-flex items-center gap-1.5 uppercase tracking-wide leading-none mb-3"
-        >
-          <ChevronLeftIcon className="w-5 h-5 shrink-0" />
-          <span className="text-xs font-bold uppercase tracking-wide leading-none">Quadro</span>
-        </Link>
-
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="page-eyebrow">Relatório do turno</p>
-            <h1 className="page-title">{titulo}</h1>
-            <p className="page-subtitle">{pontoNome}</p>
-            <p className="text-sm text-ink-faint mt-0.5">
-              Aberto por {abertoPorNome}
-              {fechadoPorNome ? ` · Fechado por ${fechadoPorNome}` : ''}
-            </p>
-            {conferenciaFisicaPendente ? (
-              <div className="mt-2 space-y-0.5" role="status">
-                <p className="text-sm font-semibold text-orange-dark">
-                  Encerramento administrativo · contagem física do caixa pendente
-                </p>
-                {caixa.observacaoFechamento && (
-                  <p className="text-xs text-ink-faint">Motivo: {caixa.observacaoFechamento}</p>
-                )}
-              </div>
-            ) : caixa.tipoEncerramento === 'FINANCEIRO' ? (
-              <p className="mt-2 text-sm font-semibold text-success">Fechamento financeiro conferido</p>
-            ) : (
-              <p className="mt-2 text-sm text-ink-faint">Encerramento histórico sem classificação</p>
-            )}
-          </div>
-          <span className="rounded-full bg-surface-lighter border border-line px-3 py-1 text-xs font-semibold text-ink-muted uppercase">
-            Encerrado
-          </span>
+        <Voltar href={dashboardHref} />
+        <h1 className="page-title">{titulo}</h1>
+        <p className="mt-1 text-sm text-ink-muted">{quem}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <span className="turno-selo">Encerrado</span>
+          {conferenciaFisicaPendente ? (
+            <span className="turno-selo turno-selo-atencao">Contagem física do caixa pendente</span>
+          ) : caixa.tipoEncerramento === 'FINANCEIRO' ? (
+            <span className="turno-selo turno-selo-ok">Fechamento financeiro conferido</span>
+          ) : (
+            <span className="turno-selo">Encerramento histórico sem classificação</span>
+          )}
         </div>
-      </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-        <KpiCard label="Vendas na janela histórica" value={formatCurrency(data.vendasTotal ?? 0)} />
-        <KpiCard label="Recebido no turno" value={formatCurrency(data.totalRecebido ?? 0)} />
-        <KpiCard label="Vendido fiado" value={formatCurrency(fiadoVendido)} />
-        {fiadoQuitadoDepois > 0 && (
-          <KpiCard label="Fiado quitado depois" value={formatCurrency(fiadoQuitadoDepois)} />
-        )}
-        <KpiCard label="Fiado pendente" value={formatCurrency(data.totalPendente ?? 0)} />
-        <KpiCard label="Comandas na janela histórica" value={pluralComandasOperacao(data.comandasAtendidas ?? 0)} />
-        <KpiCard label="Ticket médio por venda" value={formatCurrency(data.ticketMedio ?? 0)} />
-        <KpiCard label="Receita/hora" value={`${formatCurrency(data.receitaPorHora ?? 0)}/h`} />
-        <KpiCard label="Duração" value={formatDuracaoTurnoMinutos(data.duracaoMinutos ?? 0)} />
-        {(data.vendasAvulsas ?? 0) > 0 && (
-          <KpiCard label="Vendas avulsas na janela histórica" value={String(data.vendasAvulsas)} />
-        )}
-        {(data.itensVendidos ?? 0) > 0 && (
-          <KpiCard label="Itens vendidos" value={String(data.itensVendidos)} />
+        {conferenciaFisicaPendente && (
+          <div className="turno-aviso turno-aviso-atencao mt-3" role="status">
+            <p className="font-bold">Encerramento administrativo</p>
+            {caixa.observacaoFechamento && <p>Motivo: {caixa.observacaoFechamento}</p>}
+          </div>
         )}
       </div>
 
-      <section className="card space-y-4" data-testid="turno-comandas-encerradas">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="section-label">Comandas e vendas avulsas do histórico do turno</h2>
-          <p className="text-xs text-ink-faint">Somente leitura — caixa encerrado, sem reabertura</p>
-        </div>
-        {comandasTurnoQuery.isLoading && <p className="text-sm text-ink-faint">Carregando comandas…</p>}
-        {comandasTurnoQuery.isError && (
-          <p className="text-sm text-danger" role="alert">
-            Não foi possível carregar as comandas deste turno. Verifique a permissão de leitura.
-          </p>
-        )}
-        {comandasTurnoQuery.isSuccess && (comandasTurnoQuery.data?.escopo.totalRegistros ?? 0) === 0 && (
-          <p className="text-sm text-ink-faint">Nenhuma comanda ou venda avulsa registrada no escopo deste turno.</p>
-        )}
-        {comandasTurnoQuery.isSuccess && comandasTurnoQuery.data && comandasTurnoQuery.data.escopo.totalRegistros > 0 && (
-          <>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar registros do turno">
-              {([
-                ['TODOS', `Todos (${comandasTurnoQuery.data.escopo.totalRegistros})`],
-                ['COMANDAS', `Comandas (${comandasTurnoQuery.data.escopo.comandas})`],
-                ['AVULSAS', `Vendas avulsas (${comandasTurnoQuery.data.escopo.vendasAvulsas})`],
-                ['CANCELADAS', `Canceladas (${comandasTurnoQuery.data.escopo.comandasCanceladas})`],
-              ] as const).map(([value, label]) => (
-                <button key={value} type="button" aria-pressed={filtroComandas === value} className={filtroComandas === value ? 'touch-btn-primary touch-btn-sm' : 'touch-btn-secondary touch-btn-sm'} onClick={() => { setFiltroComandas(value); setPaginaComandas(1); }}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-ink-faint" data-testid="turno-comandas-paginacao">
-              Filtro ativo: {filtroComandas === 'TODOS' ? 'todos os tipos e status' : filtroComandas === 'COMANDAS' ? 'comandas fechadas' : filtroComandas === 'AVULSAS' ? 'vendas avulsas fechadas' : 'comandas canceladas'} · Exibindo {comandasTurnoQuery.data.paginacao.de}–{comandasTurnoQuery.data.paginacao.ate} de {comandasTurnoQuery.data.paginacao.totalFiltrado} filtrados; escopo total {comandasTurnoQuery.data.escopo.totalRegistros} ({comandasTurnoQuery.data.escopo.comandas} comandas, {comandasTurnoQuery.data.escopo.vendasAvulsas} vendas avulsas, {comandasTurnoQuery.data.escopo.comandasCanceladas} canceladas).
-            </p>
-            <div className="divide-y divide-line" data-testid="turno-comandas-lista">
-              {comandasTurnoQuery.data.dados.map((comanda) => {
-                const formas = comanda.pagamentos
-                  .map((pagamento) => FORMAS_PAGAMENTO.find((item) => item.valor === pagamento.forma)?.label ?? pagamento.forma)
-                  .join(', ');
-                const itensAtivos = comanda.pedidos
-                  .flatMap((pedido) => pedido.itens)
-                  .filter((item) => !item.canceladoEm && !item.cancelamentoPendenteEm);
-                const itensCancelados = comanda.pedidos
-                  .flatMap((pedido) => pedido.itens)
-                  .filter((item) => Boolean(item.canceladoEm));
-                return (
-                  <div key={comanda.id} data-command-id={comanda.id} className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold break-words">{rotuloComanda(comanda)}</p>
-                      <p className="text-xs text-ink-faint">
-                        {comanda.status === 'CANCELADA' ? 'Comanda cancelada · ' : comanda.tipo === 'AVULSA' ? 'Venda avulsa · ' : 'Comanda · '}
-                        {comanda.numero != null ? `Nº ${comanda.numero} · ` : ''}
-                        {formatCurrency(comanda.total)}
-                        {formas ? ` · ${formas}` : ' · sem pagamento registrado'}
-                      </p>
-                      <p className="text-xs text-ink-faint mt-0.5">
-                        {itensAtivos.length} item(ns) ativos
-                        {itensCancelados.length > 0 ? ` · ${itensCancelados.length} cancelado(s)` : ''}
-                      </p>
-                      <p className="text-[11px] text-ink-faint mt-1">
-                        Pagamentos listados são os registrados no sistema; valores da maquininha exigem conferência externa.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      className="touch-btn-secondary touch-btn-sm shrink-0"
-                      onClick={() => setComandaEspelho({ id: comanda.id, contexto: comanda.status === 'CANCELADA' ? 'CANCELAMENTO_TURNO' : 'VENDA' })}
-                    >
-                      Ver detalhes
-                    </button>
-                  </div>
-                );
-              })}
-          </div>
-            <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-              <button type="button" className="touch-btn-secondary touch-btn-sm" disabled={comandasTurnoQuery.data.paginacao.pagina <= 1} onClick={() => setPaginaComandas((page) => Math.max(1, page - 1))}>Anterior</button>
-            <span className="text-sm tabular-nums">Página {comandasTurnoQuery.data.paginacao.pagina} de {comandasTurnoQuery.data.paginacao.paginas}</span>
-              <button type="button" className="touch-btn-secondary touch-btn-sm" disabled={comandasTurnoQuery.data.paginacao.pagina >= comandasTurnoQuery.data.paginacao.paginas} onClick={() => setPaginaComandas((page) => page + 1)}>Próxima</button>
-            </div>
-          </>
-        )}
-      </section>
-
-      <section className="card space-y-3" data-testid="turno-recebimentos-anteriores">
-        <h2 className="section-label">Dívidas anteriores recebidas neste turno</h2>
-        <p className="text-xs text-ink-faint">Esses pagamentos entram no recebido do caixa, mas não contam como vendas originadas neste turno.</p>
-        {recebimentosAnterioresQuery.isLoading && <p className="text-sm text-ink-faint">Carregando recebimentos…</p>}
-        {recebimentosAnterioresQuery.isError && <p className="text-sm text-danger" role="alert">Não foi possível carregar as dívidas anteriores recebidas neste turno.</p>}
-        {recebimentosAnterioresQuery.isSuccess && recebimentosAnterioresQuery.data.length === 0 && <p className="text-sm text-ink-faint">Nenhuma dívida anterior recebida neste turno.</p>}
-        {recebimentosAnterioresQuery.data?.map((row) => (
-          <div key={row.comanda.id} data-command-id={row.comanda.id} className="flex flex-wrap items-start justify-between gap-3 border-t border-line pt-3 first:border-0 first:pt-0">
-            <div className="min-w-0 flex-1">
-              <p className="font-semibold break-words">{row.comanda.identificador || row.comanda.cliente?.nome || 'Comanda anterior'}{row.comanda.numero != null ? ` · Nº ${row.comanda.numero}` : ''}</p>
-              <p className="text-xs text-ink-faint">Venda fechada {row.comanda.fechadaEm ? new Date(row.comanda.fechadaEm).toLocaleString('pt-BR') : 'em data não registrada'} · Recebido agora: {formatCurrency(row.recebidoNesteTurno)}</p>
-              {row.pagamentos.map((pagamento) => <p key={pagamento.id} className="text-xs text-ink-muted">{FORMAS_PAGAMENTO.find((forma) => forma.valor === pagamento.forma)?.label ?? pagamento.forma} · {formatCurrency(pagamento.valor)} · {new Date(pagamento.pagoEm).toLocaleString('pt-BR')}</p>)}
-            </div>
-            <button type="button" className="touch-btn-secondary touch-btn-sm shrink-0" onClick={() => setComandaEspelho({ id: row.comanda.id, contexto: 'RECEBIMENTO_DIVIDA_ANTERIOR' })}>Ver detalhes</button>
-          </div>
-        ))}
-      </section>
-
-      {data.porProduto.length > 0 && (
-        <section className="space-y-3">
-          <h2 className="section-label">Produtos vendidos por categoria</h2>
-          {[...produtosPorCategoria.entries()].map(([categoria, produtos]) => (
-            <div key={categoria} className="card divide-y divide-line p-0 overflow-hidden">
-              <div className="flex items-center justify-between gap-3 px-4 py-3 bg-surface-lighter">
-                <h3 className="font-semibold">{categoria}</h3>
-                <span className="font-semibold text-brand-600 tabular-nums">
-                  {formatCurrency(produtos.reduce((soma, produto) => soma + produto.receita, 0))}
-                </span>
-              </div>
-              {produtos.map((produto) => (
-                <div key={`${produto.produtoId}:${produto.volumeMl}`} className="flex items-center gap-3 px-4 py-3">
-                  <div className="flex-1 min-w-0">
-                    <p className="font-semibold truncate">{produto.nome}</p>
-                    <p className="text-xs text-ink-faint">{produto.quantidade} un</p>
-                  </div>
-                  <p className="font-bold text-brand-600 tabular-nums shrink-0">
-                    {formatCurrency(produto.receita)}
-                  </p>
-                </div>
-              ))}
-            </div>
-          ))}
-        </section>
-      )}
-
-      {porOpcional.length > 0 && (
-        <section className="card p-4 sm:p-5 space-y-2" data-testid="turno-opcionais-vendidos">
-          <h2 className="section-label">Opcionais vendidos</h2>
-          <p className="text-xs text-ink-faint">Receita só do adicional do opcional (comandas fechadas)</p>
-          <div className="divide-y divide-line">
-            {porOpcional.map((opcional, index) => (
-              <div key={opcional.opcionalId} className="flex items-center gap-4 py-3">
-                <span className="w-6 shrink-0 text-sm font-bold text-ink-faint tabular-nums">{index + 1}</span>
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold truncate">{opcional.nome}</p>
-                  <p className="text-xs text-ink-faint">
-                    {opcional.quantidade} un · {opcional.percentual}% do faturamento
-                  </p>
-                </div>
-                <p className="font-bold text-brand-600 tabular-nums shrink-0">{formatCurrency(opcional.receita)}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section className="card space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="section-label">Fiado deste turno</h2>
-          <span className="font-bold text-brand-600 tabular-nums">{formatCurrency(fiadoVendido)}</span>
-        </div>
-        <div>
-          <LinhaResumo rotulo="Vendido fiado" valor={fiadoVendido} />
-          <LinhaResumo rotulo="Quitado neste caixa" valor={fiadoQuitadoNoTurno} />
-          <LinhaResumo rotulo="Quitado depois do turno" valor={fiadoQuitadoDepois} />
-          <div className="border-t border-line pt-2">
-            <LinhaResumo rotulo="Pendente" valor={data.totalPendente ?? 0} destaque />
-          </div>
-        </div>
-        <p className="text-xs text-ink-faint">
-          Quitações registradas neste caixa entram no fechamento; quitações feitas depois ficam só no histórico da conta e não alteram a conferência.
-        </p>
-        {data.contasReceber.length === 0 ? (
-          <p className="text-sm text-ink-faint">Nenhuma venda fiado neste turno.</p>
-        ) : (
-          <div className="divide-y divide-line">
-            {data.contasReceber.map((conta) => (
-              <div key={conta.contaReceberId} className="flex flex-wrap items-center justify-between gap-2 py-3 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  <p className="font-semibold truncate">{conta.clienteNome}</p>
-                  <p className="text-xs text-ink-faint">
-                    {conta.comandaNumero !== null ? `Comanda ${conta.comandaNumero}` : conta.identificador || 'Comanda sem identificação'}
-                    {` · Original ${formatCurrency(conta.valorOriginal)} · Recebido ${formatCurrency(conta.recebido)} · Saldo ${formatCurrency(conta.saldo)}`}
-                  </p>
-                  {conta.recebimentos.length > 0 && (
-                    <ul className="mt-1 space-y-0.5 text-xs text-ink-faint">
-                      {conta.recebimentos.map((pagamento, index) => {
-                        const forma = FORMAS_PAGAMENTO.find((item) => item.valor === pagamento.forma)?.label ?? pagamento.forma;
-                        const dataPagamento = new Date(pagamento.pagoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-                        return (
-                          <li key={`${conta.contaReceberId}:${index}`}>
-                            {forma}: {formatCurrency(pagamento.valor)} · {dataPagamento} · {pagamento.nesteTurno ? 'quitado neste caixa' : 'quitado depois do turno'}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                </div>
-                <p className="font-bold text-brand-600 tabular-nums">{formatCurrency(conta.saldo)}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="card space-y-3">
-        <h2 className="section-label">Top 5 clientes por consumo</h2>
-        {data.topClientes.length === 0 ? (
-          <p className="text-sm text-ink-faint">Nenhuma comanda deste turno está vinculada a um cliente.</p>
-        ) : (
-          <div className="divide-y divide-line">
-            {data.topClientes.map((cliente, i) => (
-              <div key={cliente.clienteId} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
-                <span className="w-6 text-sm font-bold text-ink-faint tabular-nums">{i + 1}</span>
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold truncate">{cliente.nome}</p>
-                  <p className="text-xs text-ink-faint">
-                    {cliente.comandas} {cliente.comandas === 1 ? 'comanda' : 'comandas'}
-                  </p>
-                </div>
-                <p className="font-bold text-brand-600 tabular-nums">{formatCurrency(cliente.consumo)}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {conferenciaFisicaPendente ? (
-        <p className="card text-sm text-orange-dark">
-          Sem contagem física: vendas são as comandas vinculadas a este turno e recebimentos são os pagamentos registrados neste caixa.
-        </p>
-      ) : (
-      <div className="card space-y-3">
-        <h2 className="section-label">Conferência de fechamento</h2>
-        <p className="text-xs text-ink-faint">
-          Esta conferência considera somente pagamentos registrados neste caixa.
-        </p>
-        {FORMAS_PAGAMENTO.map((forma) => {
-          const esperadoChave =
-            forma.valor === 'DINHEIRO'
-              ? 'dinheiro'
-              : forma.valor === 'PIX'
-                ? 'pix'
-                : forma.valor === 'CARTAO_DEBITO'
-                  ? 'cartaoDebito'
-                  : 'cartaoCredito';
-          const contadoChave = esperadoChave;
-          const esperado =
-            forma.valor === 'DINHEIRO'
-              ? caixa.gaveta.esperadoDinheiro
-              : (caixa.esperado[esperadoChave as keyof typeof caixa.esperado] as number);
-          const contadoValor = caixa.contado?.[contadoChave as keyof NonNullable<typeof caixa.contado>] ?? 0;
-          const diff = caixa.diferencas?.[contadoChave as keyof NonNullable<typeof caixa.diferencas>] ?? 0;
-
-          return (
-            <div key={forma.valor} className="flex items-baseline justify-between gap-2 text-sm">
-              <span>{forma.label}</span>
-              <div className="text-right">
-                <div className="tabular-nums">
-                  {formatCurrency(contadoValor)}{' '}
-                  <span className="text-ink-faint">/ {formatCurrency(esperado)}</span>
-                </div>
-                <Diferenca valor={diff} />
-              </div>
-            </div>
-          );
-        })}
-        {caixa.observacaoFechamento && (
-          <p className="text-sm text-ink-faint pt-2 border-t border-line">
-            Obs.: {caixa.observacaoFechamento}
-          </p>
-        )}
-      </div>
-      )}
-
-      <div className="grid lg:grid-cols-2 gap-5">
-        <section className="card space-y-3">
-          <h2 className="section-label">Gaveta</h2>
-          <LinhaResumo rotulo="Troco inicial" valor={caixa.gaveta.trocoInicial} />
-          <LinhaResumo rotulo="Recebimentos em dinheiro" valor={caixa.gaveta.entradasDinheiro} />
-          <LinhaResumo rotulo="Suprimentos" valor={caixa.gaveta.suprimentos} />
-          <LinhaResumo rotulo="Sangrias" valor={-caixa.gaveta.sangrias} />
-          <div className="border-t border-line pt-2">
-            <LinhaResumo rotulo="Dinheiro esperado na gaveta" valor={caixa.gaveta.esperadoDinheiro} destaque />
-          </div>
-        </section>
-
-        <section className="card space-y-2">
-          <h2 className="section-label">Recebimentos registrados neste caixa</h2>
+      <div className="turno-topo">
+        <section className="turno-cartao p-4" data-testid="turno-recebido">
+          <p className="text-sm text-ink-muted">Recebido no turno</p>
+          <p className="turno-total">{formatCurrency(totalRecebido)}</p>
           {FORMAS_PAGAMENTO.map((forma) => {
-            const chave =
-              forma.valor === 'DINHEIRO'
-                ? 'dinheiro'
-                : forma.valor === 'PIX'
-                  ? 'pix'
-                  : forma.valor === 'CARTAO_DEBITO'
-                    ? 'cartaoDebito'
-                    : 'cartaoCredito';
-            const valor = caixa.esperado[chave as keyof typeof caixa.esperado] as number;
-            return <LinhaResumo key={forma.valor} rotulo={forma.label} valor={valor} />;
+            const valor = caixa.esperado[CHAVE_DA_FORMA[forma.valor]];
+            const parte = totalRecebido > 0 ? Math.round((valor / totalRecebido) * 100) : 0;
+            return (
+              <div key={forma.valor} className="turno-forma">
+                <div className="flex justify-between gap-3">
+                  <span>{forma.label}</span>
+                  <span className="turno-valor font-bold">{formatCurrency(valor)}</span>
+                </div>
+                <span className="caixa-barra" aria-hidden><span style={{ width: `${parte}%` }} /></span>
+              </div>
+            );
           })}
-          <div className="border-t border-line pt-2">
-            <LinhaResumo rotulo="Total recebido" valor={caixa.esperado.totalVendas} destaque />
-          </div>
         </section>
-      </div>
-
-      {caixa.movimentos.length > 0 && (
-        <section className="card space-y-2">
-          <h2 className="section-label">Movimentos</h2>
-          {caixa.movimentos.map((mov) => (
-            <div key={mov.id} className="flex items-baseline justify-between gap-2 text-sm">
-              <span>
-                {mov.tipo === 'SANGRIA' ? 'Sangria' : 'Suprimento'}
-                {mov.observacao ? ` — ${mov.observacao}` : ''}
-              </span>
-              <span className={`tabular-nums ${mov.tipo === 'SANGRIA' ? 'text-danger' : 'text-success'}`}>
-                {mov.tipo === 'SANGRIA' ? '-' : '+'}
-                {formatCurrency(mov.valor)}
-              </span>
+        <dl className="turno-cartao turno-numeros">
+          {numeros.map(({ rotulo, valor }) => (
+            <div key={rotulo}>
+              <dt>{rotulo}</dt>
+              <dd>{valor}</dd>
             </div>
           ))}
-        </section>
-      )}
+        </dl>
+      </div>
+
+      <div className="turno-colunas">
+        <div className="turno-coluna">
+          {conferenciaFisicaPendente ? (
+            <p className="turno-aviso turno-aviso-atencao">
+              Sem contagem física: vendas são as comandas vinculadas a este turno e recebimentos são os pagamentos registrados neste caixa.
+            </p>
+          ) : (
+            <Secao titulo="Conferência de fechamento" nota="Só os pagamentos registrados neste caixa." testId="turno-conferencia">
+              <div className="turno-cartao turno-lista">
+                {FORMAS_PAGAMENTO.map((forma) => {
+                  const chave = CHAVE_DA_FORMA[forma.valor];
+                  const esperado = chave === 'dinheiro' ? caixa.gaveta.esperadoDinheiro : caixa.esperado[chave];
+                  return (
+                    <div key={forma.valor} className="turno-linha">
+                      <div className="min-w-0">
+                        <p>{forma.label}</p>
+                        <p className="turno-detalhe">Contado {formatCurrency(caixa.contado?.[chave] ?? 0)} · Esperado {formatCurrency(esperado)}</p>
+                      </div>
+                      <Diferenca valor={caixa.diferencas?.[chave] ?? 0} />
+                    </div>
+                  );
+                })}
+              </div>
+              {caixa.observacaoFechamento && <p className="turno-nota">Obs.: {caixa.observacaoFechamento}</p>}
+            </Secao>
+          )}
+
+          <Secao titulo="Gaveta">
+            <div className="turno-cartao turno-lista">
+              <Linha rotulo="Troco inicial" valor={caixa.gaveta.trocoInicial} />
+              <Linha rotulo="Recebimentos em dinheiro" valor={caixa.gaveta.entradasDinheiro} />
+              <Linha rotulo="Suprimentos" valor={caixa.gaveta.suprimentos} />
+              <Linha rotulo="Sangrias" valor={0 - caixa.gaveta.sangrias} />
+              <Linha rotulo="Dinheiro esperado na gaveta" valor={caixa.gaveta.esperadoDinheiro} destaque />
+            </div>
+          </Secao>
+
+          {caixa.movimentos.length > 0 && (
+            <Secao titulo="Movimentos">
+              <div className="turno-cartao turno-lista">
+                {caixa.movimentos.map((mov) => (
+                  <div key={mov.id} className="turno-linha">
+                    <span className="min-w-0 break-words">
+                      {mov.tipo === 'SANGRIA' ? 'Sangria' : 'Suprimento'}
+                      {mov.observacao ? ` — ${mov.observacao}` : ''}
+                    </span>
+                    <span className={`turno-valor ${mov.tipo === 'SANGRIA' ? 'text-danger' : 'text-success'}`}>
+                      {mov.tipo === 'SANGRIA' ? '-' : '+'}
+                      {formatCurrency(mov.valor)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </Secao>
+          )}
+
+          <Secao titulo="Fiado deste turno" testId="turno-fiado">
+            <div className="turno-cartao turno-lista">
+              <Linha rotulo="Vendido fiado" valor={data.fiadoVendido ?? 0} />
+              <Linha rotulo="Quitado neste caixa" valor={data.fiadoQuitadoNoTurno ?? 0} />
+              <Linha rotulo="Quitado depois do turno" valor={data.fiadoQuitadoDepois ?? 0} />
+              <Linha rotulo="Pendente" valor={data.totalPendente ?? 0} destaque />
+            </div>
+            <p className="turno-nota">O que foi quitado depois não muda a conferência deste caixa.</p>
+            {data.contasReceber.length === 0 ? (
+              <p className="turno-vazio">Nenhuma venda fiado neste turno.</p>
+            ) : (
+              <div className="turno-cartao turno-lista">
+                {data.contasReceber.map((conta) => (
+                  <div key={conta.contaReceberId} className="turno-linha">
+                    <div className="min-w-0">
+                      <p className="break-words font-semibold">{conta.clienteNome}</p>
+                      <p className="turno-detalhe">
+                        {conta.comandaNumero !== null ? `Comanda ${conta.comandaNumero}` : conta.identificador || 'Comanda sem identificação'}
+                        {` · ${formatCurrency(conta.valorOriginal)} · Recebido ${formatCurrency(conta.recebido)}`}
+                      </p>
+                      {conta.recebimentos.map((pagamento, index) => (
+                        <p key={`${conta.contaReceberId}:${index}`} className="turno-detalhe">
+                          {rotuloForma(pagamento.forma)} {formatCurrency(pagamento.valor)} · {dataHora(pagamento.pagoEm)} · {pagamento.nesteTurno ? 'neste caixa' : 'depois do turno'}
+                        </p>
+                      ))}
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="turno-detalhe">{conta.saldo > 0 ? 'Falta' : 'Quitado'}</p>
+                      <p className="turno-valor font-bold">{formatCurrency(conta.saldo)}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Secao>
+        </div>
+
+        <div className="turno-coluna">
+          <Secao titulo="Comandas e vendas avulsas" testId="turno-comandas-encerradas" lado={<span className="turno-selo">Somente leitura</span>}>
+            {comandasTurnoQuery.isLoading && <p className="turno-nota">Carregando comandas…</p>}
+            {comandasTurnoQuery.isError && (
+              <p className="text-sm text-danger" role="alert">
+                Não foi possível carregar as comandas deste turno. Verifique a permissão de leitura.
+              </p>
+            )}
+            {comandasTurnoQuery.isSuccess && (comandasTurno?.escopo.totalRegistros ?? 0) === 0 && (
+              <p className="turno-vazio">Nenhuma comanda ou venda avulsa registrada no escopo deste turno.</p>
+            )}
+            {comandasTurnoQuery.isSuccess && comandasTurno && comandasTurno.escopo.totalRegistros > 0 && (
+              <>
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar registros do turno">
+                  {([
+                    ['TODOS', `Todos (${comandasTurno.escopo.totalRegistros})`],
+                    ['COMANDAS', `Comandas (${comandasTurno.escopo.comandas})`],
+                    ['AVULSAS', `Vendas avulsas (${comandasTurno.escopo.vendasAvulsas})`],
+                    ['CANCELADAS', `Canceladas (${comandasTurno.escopo.comandasCanceladas})`],
+                  ] as const).map(([value, label]) => (
+                    <button key={value} type="button" aria-pressed={filtroComandas === value} className="turno-filtro" onClick={() => { setFiltroComandas(value); setPaginaComandas(1); }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                <p className="turno-nota" data-testid="turno-comandas-paginacao">
+                  Filtro ativo: {filtroComandas === 'TODOS' ? 'todos os tipos e status' : filtroComandas === 'COMANDAS' ? 'comandas fechadas' : filtroComandas === 'AVULSAS' ? 'vendas avulsas fechadas' : 'comandas canceladas'} · Exibindo {comandasTurno.paginacao.de}–{comandasTurno.paginacao.ate} de {comandasTurno.paginacao.totalFiltrado}. Pagamentos registrados no sistema; confira a maquininha à parte.
+                </p>
+                {comandasTurno.dados.length > 0 && (
+                  <div className="turno-cartao turno-lista" data-testid="turno-comandas-lista">
+                    {comandasTurno.dados.map((comanda) => {
+                      const formas = comanda.pagamentos.map((pagamento) => rotuloForma(pagamento.forma)).join(', ');
+                      const itens = comanda.pedidos.flatMap((pedido) => pedido.itens);
+                      const ativos = itens.filter((item) => !item.canceladoEm && !item.cancelamentoPendenteEm).length;
+                      const cancelados = itens.filter((item) => Boolean(item.canceladoEm)).length;
+                      const cancelada = comanda.status === 'CANCELADA';
+                      const numero = comanda.numero != null ? `Comanda nº ${comanda.numero}` : comanda.tipo === 'AVULSA' ? '' : 'Comanda';
+                      const resumo = [numero, contarItens(ativos), cancelados > 0 ? `${cancelados} ${cancelados === 1 ? 'cancelado' : 'cancelados'}` : ''];
+                      return (
+                        <div key={comanda.id} data-command-id={comanda.id} className="turno-comanda">
+                          <div className="flex min-w-0 flex-wrap items-center gap-x-2">
+                            <p className="min-w-0 break-words font-bold">{rotuloComanda(comanda)}</p>
+                            {cancelada ? <span className="turno-selo turno-selo-erro">Cancelada</span> : comanda.tipo === 'AVULSA' && <span className="turno-selo">Avulsa</span>}
+                          </div>
+                          <p className="turno-valor text-right font-bold">{formatCurrency(comanda.total)}</p>
+                          <div className="turno-detalhe min-w-0">
+                            <p>{resumo.filter(Boolean).join(' · ')}</p>
+                            <p>{formas || 'Sem pagamento registrado'}</p>
+                          </div>
+                          <button
+                            type="button"
+                            className="turno-acao"
+                            onClick={() => setComandaEspelho({ id: comanda.id, contexto: cancelada ? 'CANCELAMENTO_TURNO' : 'VENDA' })}
+                          >
+                            Ver detalhes
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                {comandasTurno.paginacao.paginas > 1 && (
+                  <div className="flex items-center justify-between gap-3">
+                    <button type="button" className="touch-btn-secondary touch-btn-sm" disabled={comandasTurno.paginacao.pagina <= 1} onClick={() => setPaginaComandas((page) => Math.max(1, page - 1))}>Anterior</button>
+                    <span className="text-sm tabular-nums">Página {comandasTurno.paginacao.pagina} de {comandasTurno.paginacao.paginas}</span>
+                    <button type="button" className="touch-btn-secondary touch-btn-sm" disabled={comandasTurno.paginacao.pagina >= comandasTurno.paginacao.paginas} onClick={() => setPaginaComandas((page) => page + 1)}>Próxima</button>
+                  </div>
+                )}
+              </>
+            )}
+          </Secao>
+
+          <Secao titulo="Dívidas anteriores recebidas neste turno" nota="Entram no recebido do caixa, mas não contam como vendas deste turno." testId="turno-recebimentos-anteriores">
+            {recebimentosAnterioresQuery.isLoading && <p className="turno-nota">Carregando recebimentos…</p>}
+            {recebimentosAnterioresQuery.isError && <p className="text-sm text-danger" role="alert">Não foi possível carregar as dívidas anteriores recebidas neste turno.</p>}
+            {recebimentosAnterioresQuery.isSuccess && recebimentosAnterioresQuery.data.length === 0 && <p className="turno-vazio">Nenhuma dívida anterior recebida neste turno.</p>}
+            {recebimentosAnterioresQuery.data && recebimentosAnterioresQuery.data.length > 0 && (
+              <div className="turno-cartao turno-lista">
+                {recebimentosAnterioresQuery.data.map((row) => (
+                  <div key={row.comanda.id} data-command-id={row.comanda.id} className="turno-comanda">
+                    <p className="min-w-0 break-words font-bold">{row.comanda.identificador || row.comanda.cliente?.nome || 'Comanda anterior'}{row.comanda.numero != null ? ` · Nº ${row.comanda.numero}` : ''}</p>
+                    <p className="turno-valor text-right font-bold">{formatCurrency(row.recebidoNesteTurno)}</p>
+                    <div className="turno-detalhe min-w-0">
+                      <p>Venda fechada em {row.comanda.fechadaEm ? dataHora(row.comanda.fechadaEm) : 'data não registrada'}</p>
+                      {row.pagamentos.map((pagamento) => <p key={pagamento.id}>{rotuloForma(pagamento.forma)} {formatCurrency(pagamento.valor)} · {dataHora(pagamento.pagoEm)}</p>)}
+                    </div>
+                    <button type="button" className="turno-acao" onClick={() => setComandaEspelho({ id: row.comanda.id, contexto: 'RECEBIMENTO_DIVIDA_ANTERIOR' })}>Ver detalhes</button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Secao>
+
+          {data.porProduto.length > 0 && (
+            <Secao titulo="Produtos vendidos por categoria">
+              <div className="turno-cartao turno-lista overflow-hidden">
+                {[...produtosPorCategoria.entries()].map(([categoria, produtos]) => (
+                  <div key={categoria} className="turno-lista">
+                    <div className="turno-linha turno-grupo">
+                      <h3 className="min-w-0 break-words">{categoria}</h3>
+                      <span className="turno-valor">{formatCurrency(produtos.reduce((soma, produto) => soma + produto.receita, 0))}</span>
+                    </div>
+                    {produtos.map((produto) => (
+                      <div key={`${produto.produtoId}:${produto.volumeMl}`} className="turno-linha">
+                        <span className="min-w-0 flex-1 break-words">{produto.nome}</span>
+                        <span className="turno-detalhe shrink-0">{produto.quantidade} un</span>
+                        <span className="turno-valor turno-valor-fixo">{formatCurrency(produto.receita)}</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </Secao>
+          )}
+
+          {porOpcional.length > 0 && (
+            <Secao titulo="Opcionais vendidos" nota="Só o valor do adicional, nas comandas fechadas." testId="turno-opcionais-vendidos">
+              <div className="turno-cartao turno-lista">
+                {porOpcional.map((opcional) => (
+                  <div key={opcional.opcionalId} className="turno-linha">
+                    <div className="min-w-0">
+                      <p className="break-words">{opcional.nome}</p>
+                      <p className="turno-detalhe">{opcional.quantidade} un · {opcional.percentual}% do faturamento</p>
+                    </div>
+                    <span className="turno-valor">{formatCurrency(opcional.receita)}</span>
+                  </div>
+                ))}
+              </div>
+            </Secao>
+          )}
+
+          <Secao titulo="Top 5 clientes por consumo">
+            {data.topClientes.length === 0 ? (
+              <p className="turno-vazio">Nenhuma comanda deste turno está vinculada a um cliente.</p>
+            ) : (
+              <div className="turno-cartao turno-lista">
+                {data.topClientes.map((cliente, i) => (
+                  <div key={cliente.clienteId} className="turno-linha">
+                    <span className="w-5 shrink-0 font-bold tabular-nums text-ink-muted">{i + 1}</span>
+                    <div className="min-w-0 flex-1">
+                      <p className="break-words">{cliente.nome}</p>
+                      <p className="turno-detalhe">{pluralComandasOperacao(cliente.comandas)}</p>
+                    </div>
+                    <span className="turno-valor">{formatCurrency(cliente.consumo)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Secao>
+        </div>
+      </div>
+
       {comandaEspelho && (
         <ComandaEspelhoTurnoModal
           key={`${comandaEspelho.contexto}:${comandaEspelho.id}`}

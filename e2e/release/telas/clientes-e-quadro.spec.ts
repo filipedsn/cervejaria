@@ -156,3 +156,71 @@ test('TQD-S05 no celular, as abas e as setas do mês são fáceis de tocar e nad
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
 });
+
+test('TQD-S06 resumo do turno: dinheiro e conferência primeiro, diferença em palavras, e cabe no celular', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page);
+  const dono = tenant.owner;
+  const sessaoId = (await tenant.cashState()).sessao.id;
+  await dono.expect(dono.post('/api/operacao/caixa/movimentos', { pontoVendaId: tenant.pointId, tipo: 'SUPRIMENTO', valor: 50, observacao: 'Reforço' }), 201, 'suprimento');
+  const rui = await tenant.openComanda(dono, [tenant.chopeItem(500), tenant.item('agua')], { identificador: 'Rui' });
+  await dono.expect(tenant.pay(dono, rui.id, [{ forma: 'PIX', valor: 23 }]), 200, 'pagar');
+  const ana = await tenant.openComanda(dono, [tenant.item('lata')], { identificador: 'Ana', clienteNome: 'Ana Souza', clienteTelefone: '11987650081' });
+  await dono.expect(tenant.pay(dono, ana.id, [], true), 200, 'pendurar');
+  const [conta] = await dono.expect(dono.get('/api/operacao/contas-pendentes'), 200, 'contas');
+  await dono.expect(dono.post(`/api/operacao/contas-pendentes/${conta.id}/pagamentos`, { pontoVendaId: tenant.pointId, pagamentos: [{ forma: 'PIX', valor: 5 }] }), 200, 'receber parte');
+  await tenant.closeCash(dono, { contadoDinheiro: 145, contadoPix: 30 });
+
+  const envios = escritas(page, '/api/operacao');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`/operacao/turnos/${sessaoId}`, { waitUntil: 'networkidle' });
+  const recebido = page.getByTestId('turno-recebido');
+  await expect(recebido.getByText('Recebido no turno', { exact: true }).locator('xpath=following-sibling::*[1]'), 'o total em destaque é o recebido, não o vendido').toHaveText(reais(28));
+  await expect(page.getByText('Vendas do turno', { exact: true }).locator('xpath=..')).toContainText(reais(31));
+  await expect(page.getByText('Fiado pendente', { exact: true }).locator('xpath=..')).toContainText(reais(3));
+
+  const conferencia = page.getByTestId('turno-conferencia');
+  const forma = (nome: string) => conferencia.getByText(nome, { exact: true }).locator('xpath=../..');
+  await expect(forma('Dinheiro')).toContainText(/Contado R\$\s145,00 · Esperado R\$\s150,00/);
+  await expect(forma('Dinheiro')).toContainText(/Faltou R\$\s5,00/);
+  await expect(forma('Pix')).toContainText(/Contado R\$\s30,00 · Esperado R\$\s28,00/);
+  await expect(forma('Pix')).toContainText(/Sobrou R\$\s2,00/);
+  await expect(forma('Débito')).toContainText('Confere');
+
+  const fiado = page.getByTestId('turno-fiado');
+  await expect(fiado.getByText(/^Pix R\$\s5,00 · .* · neste caixa$/)).toBeVisible();
+  await expect(fiado.getByText('Falta', { exact: true }).locator('xpath=..')).toContainText(reais(3));
+
+  const comandas = page.getByTestId('turno-comandas-encerradas');
+  await expect(comandas.locator('[data-command-id]')).toHaveCount(2);
+  await expect(comandas.getByRole('button', { name: 'Próxima' }), 'uma página só não mostra os botões de página').toHaveCount(0);
+  for (const botao of [...await comandas.getByRole('button').all(), page.getByRole('main').getByRole('link', { name: 'Voltar ao dashboard' })]) {
+    expect((await botao.boundingBox())!.height, `${await botao.innerText()}: 44 px ou mais`).toBeGreaterThanOrEqual(44);
+  }
+  expect((await conferencia.boundingBox())!.y, 'no celular a conferência vem antes das comandas').toBeLessThan((await comandas.boundingBox())!.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const [esquerda, direita] = [(await conferencia.boundingBox())!, (await comandas.boundingBox())!];
+  expect(esquerda.x + esquerda.width, 'no computador ficam lado a lado').toBeLessThanOrEqual(direita.x);
+  expect(Math.abs(esquerda.y - direita.y), 'na mesma altura').toBeLessThanOrEqual(2);
+  expect(envios, 'o resumo só lê').toHaveLength(0);
+});
+
+test('TQD-S07 espelho da comanda: palavras no lugar de códigos e itens à vista sem rolar', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page);
+  const sessaoId = (await tenant.cashState()).sessao.id;
+  const comanda = await tenant.openComanda(tenant.owner, [tenant.chopeItem(500, 2)], { identificador: 'Rui' });
+  await tenant.owner.expect(tenant.pay(tenant.owner, comanda.id, [{ forma: 'DINHEIRO', valor: 36 }]), 200, 'pagar');
+  await tenant.closeCash();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto(`/operacao/turnos/${sessaoId}`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Ver detalhes' }).click();
+  const espelho = janela(page, 'Espelho da comanda');
+  await expect(espelho.getByText('Comanda · Nome', { exact: true })).toBeVisible();
+  await expect(espelho.getByText(/^Pedido \d+ · /)).toHaveText(/ · Recebido$/);
+  await expect(espelho.getByText(/^2 un\. · 500 ml · Unitário R\$\s18,00$/), 'sem o código interno da tap').toBeVisible();
+  await expect(espelho).not.toContainText(tenant.catalog!.tapId);
+  const item = (await espelho.getByText('Pilsen QA', { exact: true }).boundingBox())!;
+  const rodape = (await espelho.getByRole('button', { name: 'Fechar' }).boundingBox())!;
+  expect(item.y + item.height, 'o primeiro item aparece sem rolar').toBeLessThan(rodape.y);
+});

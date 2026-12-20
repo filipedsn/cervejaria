@@ -111,6 +111,16 @@ const QUEBRAS = [
   ['etapa4-tag-data-americana', 'components/operacao/AgendaOperacionalPanel.tsx', 'Período: {dataBr(agenda.primeiraData)}', 'Período: {agenda.primeiraData.slice(0, 10)}', 'TAG-S09'],
   ['etapa4-tag-pausada-sem-cor', 'components/operacao/AgendaOperacionalPanel.tsx', "agenda.ativa ? 'text-success' : 'text-orange-dark'", "agenda.ativa ? 'text-success' : 'text-ink'", 'TAG-S09'],
   ['etapa4-tag-termino-sempre', 'components/operacao/AgendaOperacionalPanel.tsx', '{!draft.semFim && <label', '{<label', 'TAG-S09'],
+  ['etapa4-trn-destaque-errado', 'pages/operacao/OperacaoTurnoResumoPage.tsx', 'turno-total">{formatCurrency(totalRecebido)}', 'turno-total">{formatCurrency(data.vendasTotal ?? 0)}', 'TQD-S06'],
+  ['etapa4-trn-falta-vira-sobra', 'pages/operacao/OperacaoTurnoResumoPage.tsx', 'return valor < 0', 'return valor > 0', 'TQD-S06'],
+  ['etapa4-trn-gaveta-sem-troco', 'pages/operacao/OperacaoTurnoResumoPage.tsx', "chave === 'dinheiro' ? caixa.gaveta.esperadoDinheiro", "chave === 'dinheiro' ? caixa.esperado.dinheiro", 'TQD-S06'],
+  ['etapa4-trn-fiado-trocado', 'pages/operacao/OperacaoTurnoResumoPage.tsx', "pagamento.nesteTurno ? 'neste caixa' : 'depois do turno'", "pagamento.nesteTurno ? 'depois do turno' : 'neste caixa'", 'TQD-S06'],
+  ['etapa4-trn-pagina-unica', 'pages/operacao/OperacaoTurnoResumoPage.tsx', 'paginacao.paginas > 1 &&', 'paginacao.paginas > 0 &&', 'TQD-S06'],
+  ['etapa4-trn-conferencia-no-fim', 'pages/operacao/OperacaoTurnoResumoPage.tsx', '<div className="turno-coluna">\n          {conferenciaFisicaPendente', '<div className="turno-coluna" style={{ order: 1 }}>\n          {conferenciaFisicaPendente', 'TQD-S06'],
+  ['etapa4-trn-toque-pequeno', 'pages/operacao/OperacaoTurnoResumoPage.tsx', 'className="turno-acao"\n', 'className="turno-acao" style={{ minHeight: 32 }}\n', 'TQD-S06'],
+  ['etapa4-trn-tipo-em-codigo', 'components/operacao/ComandaEspelhoTurnoModal.tsx', 'TIPO_COMANDA[data.tipo] ?? data.tipo', 'data.tipo', 'TQD-S07'],
+  ['etapa4-trn-pedido-em-codigo', 'components/operacao/ComandaEspelhoTurnoModal.tsx', '{situacaoPedido(pedido.status)}', '{pedido.status}', 'TQD-S07'],
+  ['etapa4-trn-cancelado-nos-itens', 'components/operacao/ComandaEspelhoTurnoModal.tsx', 'const ativo = (item: ItemEspelho) => !item.canceladoEm;', 'const ativo = (item: ItemEspelho) => Boolean(item);', 'TQD-S04'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));
