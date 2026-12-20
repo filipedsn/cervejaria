@@ -158,7 +158,7 @@ Dica: passe o mouse sobre um valor na tabela e clique na lupa com + para filtrar
 | **Status HTTP** | `attributes.http.response.status_code` | Código HTTP da resposta (200, 201, 400, 409, 500…). | Sempre. |  |  |
 | **Correlação** | `attributes.correlationId` | Id de correlação enviado pela tela (ou gerado no servidor) que liga este documento aos logs técnicos, ao trace e à auditoria. Requisição repetida com o mesmo id aparece em mais de uma ação. | Sempre. |  |  |
 | **Trace** | `attributes.trace_id` | Id do trace no APM, para abrir a requisição completa. | Quando há trace ativo. |  |  |
-| **Id do evento** | `attributes.event.id` | Identificador único do documento. Para ligar com logs e trace use o Id da ação. | Sempre. |  |  |
+| **Id do evento** | `attributes.event.id` | Identificador único do documento (uso técnico). Para ligar com logs técnicos, auditoria e trace use a Correlação. | Sempre. |  |  |
 | **Tipo de evento** | `attributes.event.action` | Sempre functional.action neste índice (padrão ECS). | Sempre. |  |  |
 | **Desfecho** | `attributes.event.outcome` | success quando a ação foi aceita; failure quando foi recusada ou deu erro. | Sempre. |  |  |
 | **Ambiente** | `attributes.data_stream.namespace` | dev ou prd (namespace do índice). | Sempre. |  |  |

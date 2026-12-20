@@ -7,7 +7,8 @@
  *
  * Aplicar: scripts/obs/kibana-dashboards-apply.ts.
  */
-import { ACTION_LABELS } from '../../src/lib/functional/field-dictionary.js';
+import { ACTION_LABELS, FIELD_DICTIONARY } from '../../src/lib/functional/field-dictionary.js';
+import { secaoCamposOutras, secaoCamposTrilha, secaoFontes, secaoIds, secaoIntro, secaoReceitas } from './kibana-guia.js';
 
 export type Ns = 'dev' | 'prd';
 export const LOOKUP_INDEX = 'quiver-tap-acoes-lookup';
@@ -49,10 +50,10 @@ function links(grid: object, ns: Ns, atual: string): Panel {
   return { type: 'links', id: `p${++seq}`, grid, config: { layout: 'horizontal', links: dests } };
 }
 
-const DASHES = ['operacao', 'atendimento', 'negocio', 'saude'] as const;
+const DASHES = ['operacao', 'atendimento', 'negocio', 'saude', 'guia'] as const;
 type Dash = (typeof DASHES)[number];
 export const dashId = (d: Dash, ns: Ns) => `quiver-tap-${d}-${ns}`;
-const NOME: Record<Dash, string> = { operacao: 'Operação', atendimento: 'Investigar um atendimento', negocio: 'Negócio', saude: 'Saúde da plataforma' };
+const NOME: Record<Dash, string> = { operacao: 'Operação', atendimento: 'Investigar um atendimento', negocio: 'Negócio', saude: 'Saúde da plataforma', guia: 'Guia: como investigar' };
 const titulo = (d: Dash, ns: Ns) => `Quiver Tap · ${NOME[d]} (${ns.toUpperCase()})`;
 
 const brl = { type: 'custom', pattern: 'R$ 0,0.00' };
@@ -239,6 +240,37 @@ function saude(ns: Ns): { title: string; description: string; panels: Panel[] } 
   };
 }
 
+/**
+ * Empilha os blocos do guia em largura total. Alturas medidas no Kibana a 1280 e 1440 px de largura, com folga,
+ * para o texto caber sem barra de rolagem dentro do painel.
+ */
+function empilha(blocos: Array<[string | typeof links, number]>, ns: Ns): Panel[] {
+  let y = 0;
+  return blocos.map(([conteudo, h]) => {
+    const p = typeof conteudo === 'string' ? markdown(g(0, y, 48, h), conteudo) : links(g(0, y, 48, h), ns, 'guia');
+    y += h;
+    return p;
+  });
+}
+
+/** Guia só de texto (kibana-guia.ts): fontes, ids que ligam tudo, receitas e campos. */
+function guia(ns: Ns): { title: string; description: string; panels: Panel[] } {
+  return {
+    title: titulo('guia', ns),
+    description: 'Como achar o que uma pessoa fez e por que algo deu errado: as fontes de dados, os ids que ligam uma à outra, receitas com a busca pronta e para que serve cada campo.',
+    panels: empilha([
+      [links, 3],
+      [secaoIntro(ns), 12],
+      [secaoFontes(ns), 16],
+      [secaoIds(), 27],
+      [secaoReceitas(ns, 'kibana'), 41],
+      // A tabela de campos cresce com o dicionário: ~1,6 linha de grade por campo, 4 por grupo.
+      [secaoCamposTrilha(), 14 + 4 * new Set(FIELD_DICTIONARY.map((f) => f.group)).size + Math.ceil(1.6 * FIELD_DICTIONARY.length)],
+      [secaoCamposOutras(ns), 34],
+    ], ns),
+  };
+}
+
 const withEscaped = <T extends { panels: Panel[] }>(d: T): T => ({ ...d, panels: escapePanels(d.panels) });
 /** ES|QL exige crase em identificador com acento; as colunas dos painéis seguem sem crase. */
 const IDENT_ACENTO = /(?<![`"\p{L}\p{N}_])(Ações|Ação|Última|Último|Memória|Endereço|Transações|Contêiner|Execuções|Reinícios)(?![`"\p{L}\p{N}_])/gu;
@@ -261,6 +293,7 @@ export function dashboards(ns: Ns): Array<{ id: string; body: { title: string; d
     { id: dashId('atendimento', ns), body: { ...withEscaped(atendimento(ns)), time_range: { from: 'now-24h', to: 'now' } } },
     { id: dashId('negocio', ns), body: { ...withEscaped(negocio(ns)), time_range: { from: 'now-7d', to: 'now' } } },
     { id: dashId('saude', ns), body: { ...withEscaped(saude(ns)), time_range: { from: 'now-24h', to: 'now' } } },
+    { id: dashId('guia', ns), body: { ...guia(ns), time_range: { from: 'now-7d', to: 'now' } } },
   ];
 }
 
