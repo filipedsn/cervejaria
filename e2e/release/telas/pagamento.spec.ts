@@ -196,7 +196,7 @@ test('TPG-S07 pagar itens cobra só o escolhido e a comanda segue aberta', async
   await cobrar.getByRole('button', { name: 'Tirar uma unidade de Água QA' }).click();
   await pagarPelaTela(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Fechar Comanda/ })).toContainText(reais(13));
+  await expect(page.getByTestId('comanda-pago-falta')).toContainText(/falta R\$\s13,00/);
   expect(envios).toHaveLength(1);
   expect(envios[0]!.corpo).toMatchObject({ itens: [{ quantidade: 1 }], pagamentos: [{ forma: 'PIX', valor: 5 }] });
   expect(await tenant.comanda(tenant.owner, id)).toMatchObject({ status: 'ABERTA', pago: 5, falta: 13, total: 18 });
@@ -217,13 +217,13 @@ test('TPG-S08 comanda: pedidos, resumo, quantidade, encerrar vazia e abrir outra
   const visao = page.getByRole('navigation', { name: 'Visualização dos itens da comanda' });
   await expect(visao.getByRole('button', { name: 'Pedidos (1)' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Adicionar um Lata QA' }).click();
-  await expect(page.getByRole('button', { name: /^Fechar Comanda/ })).toContainText(reais(16));
+  await expect(page.locator('.comanda-total')).toContainText(reais(16));
   await visao.getByRole('button', { name: 'Resumo da conta', exact: true }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'Lata QA' })).toContainText('2x');
   await expect(page.getByText('Total da conta')).toBeVisible();
   await visao.getByRole('button', { name: /^Pedidos/ }).click();
   await page.getByRole('button', { name: 'Remover um Lata QA' }).click();
-  await expect(page.getByRole('button', { name: /^Fechar Comanda/ })).toContainText(reais(8));
+  await expect(page.locator('.comanda-total')).toContainText(reais(8));
   await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'Remover um Lata QA' }).click();
   await page.getByRole('button', { name: 'Encerrar comanda' }).click();
@@ -394,7 +394,7 @@ test('TPG-S13 resposta perdida ao lançar: tentar de novo não lança em dobro, 
   await expect(itens.getByText(/Não foi possível falar com o servidor/)).toBeVisible();
   await outra.religar();
   await itens.getByRole('button', { name: 'Fechar' }).click();
-  await expect(page.getByRole('button', { name: /^Fechar Comanda/ }), 'a comanda se atualiza depois da falha').toContainText(reais(16));
+  await expect(page.locator('.comanda-total'), 'a comanda se atualiza depois da falha').toContainText(reais(16));
   await escolher();
   await lancar.click();
   await expect(itens.getByText('Itens lançados. Selecione os próximos itens.')).toBeVisible();
