@@ -121,6 +121,10 @@ const QUEBRAS = [
   ['etapa4-trn-tipo-em-codigo', 'components/operacao/ComandaEspelhoTurnoModal.tsx', 'TIPO_COMANDA[data.tipo] ?? data.tipo', 'data.tipo', 'TQD-S07'],
   ['etapa4-trn-pedido-em-codigo', 'components/operacao/ComandaEspelhoTurnoModal.tsx', '{situacaoPedido(pedido.status)}', '{pedido.status}', 'TQD-S07'],
   ['etapa4-trn-cancelado-nos-itens', 'components/operacao/ComandaEspelhoTurnoModal.tsx', 'const ativo = (item: ItemEspelho) => !item.canceladoEm;', 'const ativo = (item: ItemEspelho) => Boolean(item);', 'TQD-S04'],
+  ['etapa4-topo-sem-a-data', 'components/operacao/PainelCaixaOperacao.tsx', 'turnoDeOutroDia ? `em', 'false ? `em', 'TCM-S13'],
+  ['etapa4-topo-frase-repetida', 'components/operacao/PainelCaixaOperacao.tsx', ' && !painelCompactoAberto;', ';', 'TCM-S13'],
+  ['etapa4-topo-botao-flutuando', 'pages/operacao/OperacaoComandasPage.tsx', 'to="/operacao/comandas/nova" className={`touch-btn-primary ${caixaAberto', 'to="/operacao/comandas/nova" className={`touch-btn-primary botao-flutuante ${caixaAberto', 'TCM-S13'],
+  ['etapa4-topo-sem-o-evento', 'components/operacao/PainelCaixaOperacao.tsx', '{textoOcorrencia && <span', '{false && <span', 'DSH-S06'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

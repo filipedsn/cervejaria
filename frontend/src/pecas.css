@@ -385,6 +385,25 @@
   outline-offset: 2px;
 }
 
+/* Abrir comanda e vender avulso: lado a lado, logo abaixo do caixa. */
+.comandas-acoes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+}
+
+.comandas-acoes > a {
+  display: flex;
+  min-height: 3.5rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding-inline: 0.5rem;
+  font-size: clamp(0.8125rem, 4.2vw, 1rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 /* No celular a ação principal fica ao alcance do polegar, acima do menu. */
 @media (width < 48rem) {
   .botao-flutuante.botao-flutuante {
@@ -476,15 +495,66 @@
 
 /* ---------- Caixa ---------- */
 .caixa-situacao {
-  display: inline-flex;
+  display: flex;
+  min-height: 2.75rem;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.625rem;
+}
+
+.caixa-situacao > p {
+  min-width: 0;
+  flex: 1;
+}
+
+.caixa-situacao-ponto {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
   border-radius: 999px;
-  background: var(--color-success-soft);
+  background: var(--color-success);
+}
+
+.caixa-situacao > p,
+.caixa-situacao-no-cartao {
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.caixa-situacao > p > strong {
   color: var(--color-success);
-  padding: 0.375rem 0.875rem;
-  font-size: 0.875rem;
-  font-weight: 700;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.caixa-situacao-no-cartao > strong {
+  font-weight: 600;
+}
+
+.caixa-situacao-no-cartao::first-letter {
+  text-transform: uppercase;
+}
+
+.caixa-situacao i {
+  font-style: normal;
+}
+
+/* No celular cada informação do caixa fica na sua linha, sem o ponto de separação. */
+@media (width < 40rem) {
+  .caixa-situacao > p > span {
+    display: block;
+  }
+
+  .caixa-situacao i {
+    display: none;
+  }
+}
+
+@media (width >= 40rem) {
+  .caixa-situacao > p {
+    font-size: 0.9375rem;
+  }
 }
 
 .caixa-rotulo {

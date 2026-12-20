@@ -198,6 +198,25 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
   const exibeValoresCaixa = Boolean(sessao && !data?.valoresRestritos && !caixaErro && !caixaFetching);
   const diaTurnoSessao = sessao?.diaOperacional.slice(0, 10);
   const turnoDeOutroDia = sessao?.status === 'ABERTO' && Boolean(diaTurnoSessao && diaTurnoSessao < diaOperacionalQuery());
+  const ocorrencia = sessao?.ocorrencia;
+  const textoOcorrencia = ocorrencia && [
+    ocorrencia.nome,
+    ocorrencia.data !== diaTurnoSessao && dataCalendarioPt(ocorrencia.data),
+    ocorrencia.agenda ? `semanal (${diaSemanaPt(ocorrencia.agenda.diaSemana)})` : 'avulsa',
+  ].filter(Boolean).join(' · ');
+  const abertura = sessao ? new Date(sessao.abertoEm) : null;
+  const horaAbertura = abertura?.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const quandoAbriu = turnoDeOutroDia ? `em ${abertura?.toLocaleDateString('pt-BR')} às ${horaAbertura}` : `desde ${horaAbertura}`;
+  // Uma frase só para o caixa aberto. Com o painel ou o cartão restrito na tela, ela vai dentro dele.
+  const painelCompactoAberto = compacto && exibeValoresCaixa && !painelSuprimido;
+  const situacaoForaDoCartao = sessao?.status === 'ABERTO' && !caixaErro && !data?.valoresRestritos && !painelCompactoAberto;
+  const frasesDaSituacao = (inicio: string) => (
+    <>
+      <strong>{inicio}{quandoAbriu}</strong>
+      {turnoDeOutroDia && <span><i> · </i>turno ainda em andamento</span>}
+      {textoOcorrencia && <span data-testid="caixa-contexto-ocorrencia"><i> · </i>{textoOcorrencia}</span>}
+    </>
+  );
   useEffect(() => {
     if (compacto) setPainelSuprimido(sessao?.status === 'ABERTO');
   }, [compacto, sessao?.status, sessao?.abertoEm]);
@@ -481,22 +500,31 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
         </section>
       )}
 
-      {sessao && (
-        <div className={compacto ? 'text-xs' : 'text-sm text-ink-soft'} data-testid="caixa-contexto-ocorrencia">
-          <span className="text-ink-faint">Ocorrência persistida: </span>
-          {sessao.ocorrencia ? <strong>{sessao.ocorrencia.nome} · {dataCalendarioPt(sessao.ocorrencia.data)}{sessao.ocorrencia.agenda ? ` · semanal (${diaSemanaPt(sessao.ocorrencia.agenda.diaSemana)})` : ' · avulsa'}</strong> : <strong>Sem ocorrência</strong>}
-        </div>
+      {sessao?.status === 'FECHADO' && textoOcorrencia && (
+        <p className="text-sm text-ink-muted" data-testid="caixa-contexto-ocorrencia">{textoOcorrencia}</p>
       )}
 
-      {turnoDeOutroDia && sessao && (
-        <div className="rounded-xl border border-brand-500/30 bg-brand-500/10 px-3 py-2 text-sm font-medium text-ink" data-testid="caixa-turno-anterior">
-          Caixa aberto em {dataCalendarioPt(sessao.diaOperacional.slice(0, 10))} — turno ainda em andamento
+      {situacaoForaDoCartao && (
+        <div className="caixa-situacao">
+          <span className="caixa-situacao-ponto" aria-hidden />
+          <p data-testid={turnoDeOutroDia ? 'caixa-turno-anterior' : 'caixa-situacao'}>{frasesDaSituacao('Caixa aberto ')}</p>
+          {compacto && exibeValoresCaixa && (
+            <button
+              type="button"
+              className="icon-btn-ghost"
+              aria-label="Mostrar painel do caixa"
+              title="Mostrar painel do caixa"
+              onClick={() => setPainelSuprimido(false)}
+            >
+              <IconEye className="h-5 w-5" />
+            </button>
+          )}
         </div>
       )}
 
       {sessao?.status === 'ABERTO' && data?.valoresRestritos && (
         <div className="card flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="font-semibold">Caixa aberto</h2><p className="text-sm text-ink-muted">Os valores financeiros estão restritos à sua permissão.</p></div>
+          <div><h2 className="font-semibold">Caixa aberto</h2><p className="caixa-situacao-no-cartao">{frasesDaSituacao('')}</p><p className="text-sm text-ink-muted">Os valores financeiros estão restritos à sua permissão.</p></div>
           <div className="flex flex-wrap gap-2">
             {canPermission('cash.movement.write') && <>
               {canPermission('cash.movement.write') && <button type="button" className="touch-btn-secondary touch-btn-sm" onClick={() => { setTipoMovimento('SUPRIMENTO'); setErro(''); setDialogo('movimento'); }}>Suprimento</button>}
@@ -510,26 +538,11 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
         </div>
       )}
 
-      {sessao?.status === 'ABERTO' && exibeValoresCaixa && compacto && painelSuprimido && (
-        <div className="flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-2 rounded-full bg-success-soft px-3 py-1.5 text-sm font-semibold text-success"><span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden />Caixa aberto desde {new Date(sessao.abertoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
-          <button
-            type="button"
-            className="icon-btn-ghost"
-            aria-label="Mostrar painel do caixa"
-            title="Mostrar painel do caixa"
-            onClick={() => setPainelSuprimido(false)}
-          >
-            <IconEye className="h-5 w-5" />
-          </button>
-        </div>
-      )}
-
       {sessao?.status === 'ABERTO' && compacto && exibeValoresCaixa && !painelSuprimido && (
         <div className="card grid gap-5 border-brand-600/30 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,1.2fr)] lg:items-center lg:gap-7">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <div><h2 className="text-xl font-bold">Caixa aberto</h2><p className="mt-0.5 text-sm text-ink-muted">Seu caixa está em operação.</p></div>
+              <div><h2 className="text-xl font-bold">Caixa aberto</h2><p className="caixa-situacao-no-cartao">{frasesDaSituacao('')}</p></div>
               <div className="flex shrink-0 items-center gap-2">
                 <span className="inline-flex items-center gap-2 rounded-full border border-success/40 bg-success-soft px-3 py-1.5 text-xs font-semibold text-success"><span className="h-2 w-2 rounded-full bg-success" />Em operação</span>
                 <button
@@ -568,10 +581,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
       {sessao?.status === 'ABERTO' && !compacto && exibeValoresCaixa && (
         <>
           <section className="space-y-5">
-            <h2 className="caixa-situacao">
-              <span className="h-2 w-2 shrink-0 rounded-full bg-success" aria-hidden />
-              Caixa aberto desde {new Date(sessao.abertoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-            </h2>
+            <h2 className="sr-only">Caixa aberto</h2>
 
             <div>
               <p className="text-sm text-ink-muted">Recebido no turno</p>
@@ -610,7 +620,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
                 <LinhaResumo rotulo="Troco inicial" valor={sessao.gaveta.trocoInicial} />
                 <LinhaResumo rotulo="Recebimentos em dinheiro" valor={sessao.gaveta.entradasDinheiro} />
                 <LinhaResumo rotulo="Suprimentos" valor={sessao.gaveta.suprimentos} />
-                <LinhaResumo rotulo="Sangrias" valor={-sessao.gaveta.sangrias} />
+                <LinhaResumo rotulo="Sangrias" valor={0 - sessao.gaveta.sangrias} />
                 <div className="mt-1 border-t border-line pt-2">
                   <LinhaResumo rotulo="Dinheiro esperado na gaveta" valor={sessao.gaveta.esperadoDinheiro} destaque />
                 </div>

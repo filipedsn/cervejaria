@@ -155,6 +155,7 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TCM-S08', priority: 'P0', title: 'o som de atendimento repete no intervalo e pode ser desligado' },
   { id: 'TCM-S09', priority: 'P0', title: 'nova comanda pela tela reconhece o cliente e não apaga o nome digitado' },
   { id: 'TCM-S10', priority: 'P0', title: 'mudança feita em outro aparelho aparece na lista sem recarregar' },
+  { id: 'TCM-S13', priority: 'P1', title: 'o caixa aparece numa frase só, com Nova comanda e Venda avulsa logo abaixo' },
   { id: 'TCT-S01', priority: 'P1', title: 'selos, preço por volume e ações seguem o produto e a permissão' },
   { id: 'TCT-S02', priority: 'P1', title: 'não mostra o cardápio sem saber a configuração do PDV' },
   { id: 'TCT-S03', priority: 'P1', title: 'produto novo: valida, avisa erro e grava pela tela; fechar descarta (comportamento de hoje)' },

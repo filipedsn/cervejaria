@@ -334,12 +334,10 @@ export function OperacaoComandasPage() {
   if (abertasQuery.isLoading && sessaoCaixaId) return <Loading />;
   if (fechadasQuery.isLoading && sessaoCaixaId) return <Loading />;
 
-  // Com a lista vazia o próprio aviso traz o botão: flutuando, ele cobriria o texto.
-  const botaoFlutuante = podeAbrirComanda && caixaAberto && !selectMode && (comandasFiltradas.length > 0 || Boolean(buscaComanda.trim()));
   const showPayBar = selectMode && selectedIds.length >= 2 && totalGrupo > 0;
 
   return (
-    <div className={`space-y-4 ${showPayBar ? 'page-with-action-bar' : botaoFlutuante ? 'pb-20 md:pb-2' : 'pb-2'}`}>
+    <div className={`space-y-4 ${showPayBar ? 'page-with-action-bar' : 'pb-2'}`}>
       {selectMode ? (
         <header className="space-y-1">
           <div className="flex items-center justify-between gap-3">
@@ -354,21 +352,7 @@ export function OperacaoComandasPage() {
           <p className="text-sm text-ink-muted">Toque nas comandas para marcar. Mínimo de 2.</p>
         </header>
       ) : (
-      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h1 className="page-title">Comandas</h1>
-        {podeAbrirComanda && !selectMode && (
-          <div className="flex gap-2">
-            <Link to="/operacao/comandas/venda-avulsa" data-onboarding-target="operacao-start-sale" className={`touch-btn-soft touch-btn-sm inline-flex min-h-11 items-center gap-1.5 ${!caixaAberto ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={!caixaAberto} tabIndex={caixaAberto ? undefined : -1}>
-              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 fill-current" aria-hidden="true"><path d="M13.2 1.8 4.9 13a1 1 0 0 0 .8 1.6h5l-.8 7.6 9.2-12a1 1 0 0 0-.8-1.6h-5.1l1-6a1 1 0 0 0-1.8-.8Z" /></svg>
-              Venda avulsa
-            </Link>
-            <Link to="/operacao/comandas/nova" className={`touch-btn-primary touch-btn-sm inline-flex min-h-11 items-center gap-1.5 ${botaoFlutuante ? 'botao-flutuante' : ''} ${caixaAberto ? '' : 'pointer-events-none opacity-50'}`} aria-disabled={!caixaAberto} tabIndex={caixaAberto ? undefined : -1}>
-              <IconPlus className="h-4 w-4 shrink-0" />
-              Nova comanda
-            </Link>
-          </div>
-        )}
-      </header>
       )}
 
       {pontosVenda.length > 1 && (
@@ -398,6 +382,19 @@ export function OperacaoComandasPage() {
           compacto
           comandasAbertas={abertasQuery.isError ? null : abertasTurno.length}
         />
+      )}
+
+      {podeAbrirComanda && !selectMode && (
+        <div className="comandas-acoes">
+          <Link to="/operacao/comandas/nova" className={`touch-btn-primary ${caixaAberto ? '' : 'pointer-events-none opacity-50'}`} aria-disabled={!caixaAberto} tabIndex={caixaAberto ? undefined : -1}>
+            <IconPlus className="h-4.5 w-4.5 shrink-0" />
+            Nova comanda
+          </Link>
+          <Link to="/operacao/comandas/venda-avulsa" data-onboarding-target="operacao-start-sale" className={`touch-btn-soft ${caixaAberto ? '' : 'pointer-events-none opacity-50'}`} aria-disabled={!caixaAberto} tabIndex={caixaAberto ? undefined : -1}>
+            <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 shrink-0 fill-current" aria-hidden="true"><path d="M13.2 1.8 4.9 13a1 1 0 0 0 .8 1.6h5l-.8 7.6 9.2-12a1 1 0 0 0-.8-1.6h-5.1l1-6a1 1 0 0 0-1.8-.8Z" /></svg>
+            Venda avulsa
+          </Link>
+        </div>
       )}
 
       {groupError && !showGroupPayment && <div className="alert-error">{groupError}</div>}

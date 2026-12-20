@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '../support/ops';
+import { prismaClient } from '../support/fixtures';
 import { cartao, donoNaOperacao, escritas, indicador, interceptarWhatsApp, reais } from './apoio';
 
 const contar = (nome: string) => ({ identificador: nome });
@@ -240,8 +241,11 @@ test('TCM-S11 no celular o botão Nova comanda não cobre o último cartão, e t
   await expect(nova, 'fica à vista sem rolar').toBeInViewport({ ratio: 1 });
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const ultimo = cartao(page, 'Varanda');
-  const [caixaNova, caixaUltimo] = [(await nova.boundingBox())!, (await ultimo.boundingBox())!];
-  expect(caixaUltimo.y + caixaUltimo.height, 'no fim da lista o último cartão fica livre').toBeLessThanOrEqual(caixaNova.y);
+  const livre = await ultimo.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return [0.1, 0.5, 0.9].every((parte) => el.contains(document.elementFromPoint(x + width * parte, y + height - 6)));
+  });
+  expect(livre, 'no fim da lista nada cobre o último cartão').toBe(true);
   const detalhe = page.getByText('Carla Souza', { exact: true });
   const alvo = await detalhe.evaluate((texto) => {
     const { x, y, width, height } = texto.getBoundingClientRect();
@@ -275,4 +279,39 @@ test('TCM-S12 pagar juntas: Cancelar sai da escolha sem cobrar nada', async ({ o
   await cartao(page, /Ana/).getByRole('button').first().click();
   await expect(page, 'fora da escolha, tocar abre a comanda').toHaveURL(new RegExp(`/operacao/comandas/${id}$`));
   expect(envios).toHaveLength(0);
+});
+
+test('TCM-S13 o caixa aparece numa frase só, com Nova comanda e Venda avulsa logo abaixo', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page, { antes: async (t) => { await t.openComanda(t.owner, [t.item('agua')], contar('Varanda')); } });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
+  await expect(page.getByTestId('caixa-situacao')).toHaveText(/^Caixa aberto desde \d{2}:\d{2}$/);
+  await expect(page.getByText(/ocorrência/i), 'sem evento, nada sobre ocorrência').toHaveCount(0);
+
+  const { sessao } = await tenant.cashState();
+  const dia = 24 * 60 * 60 * 1000;
+  await prismaClient().sessaoCaixaOperacao.update({ where: { id: sessao.id }, data: {
+    diaOperacional: new Date(Date.parse(`${sessao.diaOperacional.slice(0, 10)}T00:00:00Z`) - 5 * dia), abertoEm: new Date(Date.parse(sessao.abertoEm) - 5 * dia),
+  } });
+  await page.reload({ waitUntil: 'networkidle' });
+  const situacao = page.getByTestId('caixa-turno-anterior');
+  await expect(situacao).toHaveText(/^Caixa aberto em \d{2}\/\d{2}\/\d{4} às \d{2}:\d{2} · turno ainda em andamento$/);
+  await expect(page.getByText(/Caixa aberto/), 'dito uma vez só').toHaveCount(1);
+
+  const nova = page.getByRole('main').getByRole('link', { name: 'Nova comanda' });
+  const avulsa = page.getByRole('main').getByRole('link', { name: 'Venda avulsa' });
+  for (const largura of [360, 1440]) {
+    await page.setViewportSize({ width: largura, height: 740 });
+    const [frase, n, v, abas] = await Promise.all([situacao, nova, avulsa, page.getByTestId('comandas-abertas-tab')].map(async (alvo) => (await alvo.boundingBox())!));
+    expect(n!.y, `${largura}: abaixo do caixa`).toBeGreaterThanOrEqual(frase!.y + frase!.height);
+    expect(v!.y, `${largura}: na mesma altura`).toBe(n!.y);
+    expect(n!.x + n!.width, `${largura}: Nova comanda primeiro`).toBeLessThanOrEqual(v!.x);
+    expect(Math.abs(n!.width - v!.width), `${largura}: do mesmo tamanho`).toBeLessThanOrEqual(1);
+    expect(n!.height, `${largura}: fácil de tocar, em uma linha`).toBe(56);
+    expect(abas!.y, `${largura}: antes da lista`).toBeGreaterThanOrEqual(n!.y + n!.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${largura}: nada sai para o lado`).toBe(true);
+  }
+  await page.getByRole('button', { name: 'Mostrar painel do caixa' }).click();
+  await expect(page.getByText('Gaveta', { exact: true })).toBeVisible();
+  await expect(page.getByText(/turno ainda em andamento/), 'com o painel aberto também é uma vez só').toHaveCount(1);
 });
