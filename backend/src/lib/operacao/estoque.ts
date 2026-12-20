@@ -299,7 +299,11 @@ export async function baixarEstoqueItemPedido(
   }
 }
 
-/** Devolve ao estoque os itens dos pedidos de uma comanda cancelada. */
+/**
+ * Devolve ao estoque os itens dos pedidos de uma comanda cancelada.
+ * Item cancelado ou aguardando a confirmação da estação fica de fora: o estoque dele já foi
+ * resolvido no cancelamento do item, e devolver de novo infla o saldo (TAP-235).
+ */
 export async function estornarEstoqueDaComanda(
   tx: TxClient,
   params: {
@@ -315,6 +319,8 @@ export async function estornarEstoqueDaComanda(
     where: {
       comandaId: params.comandaId,
       produtoId: { not: null },
+      cancelamentoPendenteEm: null,
+      canceladoEm: null,
     },
     include: {
       produto: true,

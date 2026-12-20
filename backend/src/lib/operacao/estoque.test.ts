@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { Prisma } from '@prisma/client';
-import { baixarEstoqueDoPedido, classificarEstoque, estornarEstoqueItemPedido, marcarEsgotados } from './estoque.js';
+import { baixarEstoqueDoPedido, classificarEstoque, estornarEstoqueDaComanda, estornarEstoqueItemPedido, marcarEsgotados } from './estoque.js';
 
 describe('marcarEsgotados', () => {
   it('marca só o que está sem saldo e não revela quantidade', () => {
@@ -56,6 +56,64 @@ describe('estornarEstoqueItemPedido', () => {
       { produtoId: 'boi', quantidade: 2, tipo: 'ESTORNO_VENDA' },
       { produtoId: 'molho', quantidade: 2, tipo: 'ESTORNO_VENDA' },
     ]);
+  });
+});
+
+describe('estornarEstoqueDaComanda', () => {
+  type ItemFalso = { produtoId: string; canceladoEm: Date | null; cancelamentoPendenteEm: Date | null };
+
+  function comandaCom(itens: ItemFalso[]) {
+    const devolvidos: Array<{ produtoId: string; quantidade: number }> = [];
+    const linhas = itens.map((item) => ({
+      ...item,
+      comandaId: 'comanda', tapId: null, volumeMl: 0, quantidade: 1,
+      produto: { id: item.produtoId, controlaEstoque: true },
+      opcionais: [{ quantidade: 1, opcionalCatalogo: { produtoEstoqueId: `molho-${item.produtoId}` } }],
+      pedidoCozinha: { id: 'pedido', pontoVendaId: 'ponto' },
+    }));
+    const tx = {
+      $executeRaw: async () => 1,
+      itemComanda: {
+        // Aplica o filtro recebido como o banco faria: igualdade simples e `{ not }`.
+        findMany: async ({ where }: { where: Record<string, unknown> }) => linhas.filter((linha) =>
+          Object.entries(where).every(([campo, esperado]) => {
+            const valor = (linha as Record<string, unknown>)[campo];
+            return esperado && typeof esperado === 'object' && 'not' in esperado ? valor !== esperado.not : valor === esperado;
+          })),
+      },
+      inventoryBalance: { upsert: async () => ({}), update: async () => ({}) },
+      inventoryMovement: {
+        create: async ({ data }: { data: { produtoId: string; quantidade: number } }) => {
+          devolvidos.push({ produtoId: data.produtoId, quantidade: data.quantidade });
+        },
+      },
+      produto: { findFirst: async () => ({ controlaEstoque: true }) },
+    } as unknown as Prisma.TransactionClient;
+    return { tx, devolvidos };
+  }
+
+  const params = { moduloControlaEstoque: true, cervejariaId: 'empresa', comandaId: 'comanda', registradoPorId: 'dono' };
+
+  it('não devolve de novo o item já cancelado nem o que aguarda a cozinha (TAP-235)', async () => {
+    const { tx, devolvidos } = comandaCom([
+      { produtoId: 'ativo', canceladoEm: null, cancelamentoPendenteEm: null },
+      { produtoId: 'cancelado', canceladoEm: new Date(), cancelamentoPendenteEm: null },
+      { produtoId: 'aguardando', canceladoEm: null, cancelamentoPendenteEm: new Date() },
+    ]);
+    await estornarEstoqueDaComanda(tx, params);
+    assert.deepEqual(devolvidos, [
+      { produtoId: 'ativo', quantidade: 1 },
+      { produtoId: 'molho-ativo', quantidade: 1 },
+    ]);
+  });
+
+  it('devolve todos os itens quando nenhum foi cancelado antes', async () => {
+    const { tx, devolvidos } = comandaCom([
+      { produtoId: 'boi', canceladoEm: null, cancelamentoPendenteEm: null },
+      { produtoId: 'queijo', canceladoEm: null, cancelamentoPendenteEm: null },
+    ]);
+    await estornarEstoqueDaComanda(tx, params);
+    assert.deepEqual(devolvidos.map((d) => d.produtoId), ['boi', 'molho-boi', 'queijo', 'molho-queijo']);
   });
 });
 
