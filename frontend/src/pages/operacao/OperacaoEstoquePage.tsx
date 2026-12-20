@@ -431,9 +431,14 @@ export function OperacaoEstoquePage() {
             <label className="label" htmlFor={`estoque-observacao-${dialogo}`}>Observação (opcional)</label>
             <input id={`estoque-observacao-${dialogo}`} className="input" placeholder={dialogo === 'entrada' ? 'Ex.: nota do fornecedor' : undefined} value={observacao} onChange={(e) => setObservacao(e.target.value)} />
           </div>
-          <button type="submit" className="touch-btn-primary w-full" disabled={entrada.isPending} data-audit="operacao-estoque-repor-confirmar">
-            {entrada.isPending ? 'Salvando...' : 'Confirmar reposição'}
-          </button>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button type="button" className="touch-btn-orange" onClick={fecharDialogo} data-audit="operacao-estoque-repor-cancelar">
+              Cancelar
+            </button>
+            <button type="submit" className="touch-btn-primary" disabled={entrada.isPending} data-audit="operacao-estoque-repor-confirmar">
+              {entrada.isPending ? 'Salvando...' : 'Confirmar reposição'}
+            </button>
+          </div>
         </form>
       </Modal>
 
@@ -481,9 +486,14 @@ export function OperacaoEstoquePage() {
             <label className="label" htmlFor={`estoque-observacao-${dialogo}`}>Observação (opcional)</label>
             <input id={`estoque-observacao-${dialogo}`} className="input" placeholder={dialogo === 'entrada' ? 'Ex.: nota do fornecedor' : undefined} value={observacao} onChange={(e) => setObservacao(e.target.value)} />
           </div>
-          <button type="submit" className="touch-btn-primary w-full" disabled={saida.isPending} data-audit="operacao-estoque-saida-confirmar">
-            {saida.isPending ? 'Salvando...' : 'Registrar saída'}
-          </button>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button type="button" className="touch-btn-orange" onClick={fecharDialogo} data-audit="operacao-estoque-saida-cancelar">
+              Cancelar
+            </button>
+            <button type="submit" className="touch-btn-primary" disabled={saida.isPending} data-audit="operacao-estoque-saida-confirmar">
+              {saida.isPending ? 'Salvando...' : 'Registrar saída'}
+            </button>
+          </div>
         </form>
       </Modal>
 
@@ -518,9 +528,14 @@ export function OperacaoEstoquePage() {
             <label className="label" htmlFor={`estoque-observacao-${dialogo}`}>Observação (opcional)</label>
             <input id={`estoque-observacao-${dialogo}`} className="input" placeholder={dialogo === 'entrada' ? 'Ex.: nota do fornecedor' : undefined} value={observacao} onChange={(e) => setObservacao(e.target.value)} />
           </div>
-          <button type="submit" className="touch-btn-primary w-full" disabled={ajuste.isPending} data-audit="operacao-estoque-ajuste-confirmar">
-            {ajuste.isPending ? 'Salvando...' : 'Confirmar ajuste'}
-          </button>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button type="button" className="touch-btn-orange" onClick={fecharDialogo} data-audit="operacao-estoque-ajuste-cancelar">
+              Cancelar
+            </button>
+            <button type="submit" className="touch-btn-primary" disabled={ajuste.isPending} data-audit="operacao-estoque-ajuste-confirmar">
+              {ajuste.isPending ? 'Salvando...' : 'Confirmar ajuste'}
+            </button>
+          </div>
         </form>
       </Modal>
 
@@ -542,9 +557,14 @@ export function OperacaoEstoquePage() {
             <label className="label">Avisar quando chegar a ({produtoSelecionado?.unidadeEstoque ?? 'un'})</label>
             <input className="input" autoFocus inputMode={produtoSelecionado?.unidadeEstoque === 'L' ? 'decimal' : 'numeric'} value={estoqueMinimo} onChange={(e) => setEstoqueMinimo(e.target.value)} placeholder={produtoSelecionado?.unidadeEstoque === 'L' ? 'Ex.: 5,5' : 'Ex.: 3'} />
           </div>
-          <button type="submit" className="touch-btn-primary w-full" disabled={minimo.isPending} data-audit="operacao-estoque-minimo-confirmar">
-            {minimo.isPending ? 'Salvando...' : 'Salvar aviso'}
-          </button>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button type="button" className="touch-btn-orange" onClick={fecharDialogo} data-audit="operacao-estoque-minimo-cancelar">
+              Cancelar
+            </button>
+            <button type="submit" className="touch-btn-primary" disabled={minimo.isPending} data-audit="operacao-estoque-minimo-confirmar">
+              {minimo.isPending ? 'Salvando...' : 'Salvar aviso'}
+            </button>
+          </div>
         </form>
       </Modal>
     </div>

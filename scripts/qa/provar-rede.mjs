@@ -83,6 +83,7 @@ const QUEBRAS = [
   ['etapa4-acoes-pequenas', 'components/operacao/CozinhaPedidoCard.tsx', 'className="pedido-acao-texto ml-auto text-danger"', 'className="ml-auto text-danger"', 'TCZ-S07'],
   ['etapa4-movimentos-empilhados', 'components/operacao/PainelCaixaOperacao.tsx', 'cash.movement.write\') && <div className="grid grid-cols-2 gap-2.5">', 'cash.movement.write\') && <div className="grid grid-cols-1 gap-2.5">', 'TCX-S09'],
   ['etapa4-fechar-estreito', 'components/operacao/PainelCaixaOperacao.tsx', 'className="touch-btn-soft w-full disabled:opacity-50"\n', 'className="touch-btn-soft disabled:opacity-50"\n', 'TCX-S09'],
+  ['estoque-cancelar-nao-fecha', 'pages/operacao/OperacaoEstoquePage.tsx', 'className="touch-btn-orange" onClick={fecharDialogo} data-audit="operacao-estoque-ajuste-cancelar"', 'className="touch-btn-orange" data-audit="operacao-estoque-ajuste-cancelar"', 'TES-S05'],
   ['etapa4-estoque-empilhado', 'pages/operacao/OperacaoEstoquePage.tsx', '<div className="grid grid-cols-3 gap-2">', '<div className="grid grid-cols-1 gap-2">', 'TES-S04'],
   ['etapa4-saldo-depois-errado', 'pages/operacao/OperacaoEstoquePage.tsx', 'produtoSelecionado.quantidade + qtd', 'produtoSelecionado.quantidade', 'TES-S04'],
   ['etapa4-nome-cortado', 'pages/operacao/OperacaoCatalogoPage.tsx', '<p className={`font-semibold ${produto.ativo', '<p className={`truncate font-semibold ${produto.ativo', 'TCT-S07'],
