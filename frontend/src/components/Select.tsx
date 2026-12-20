@@ -105,7 +105,7 @@ export function Select({ id, value, options, disabled = false, onChange }: {
           <span className="block">{option.label}</span>
           {option.description && <span className="mt-1 block text-sm font-normal text-ink-muted">{option.description}</span>}
         </span>
-        <span className="w-5 shrink-0 text-brand-400" aria-hidden="true">{option.value === value ? '✓' : ''}</span>
+        <span className="w-5 shrink-0 text-brand-600" aria-hidden="true">{option.value === value ? '✓' : ''}</span>
       </li>)}
     </ul>, document.body)}
   </>;

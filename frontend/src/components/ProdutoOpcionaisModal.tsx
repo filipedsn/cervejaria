@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { confirmar } from '../lib/confirmar';
 import { api, ApiError, formatCurrency } from '../lib/api';
 import { formatCurrencyInput, formatCurrencyInputFromNumber, parseCurrencyInput } from '../lib/currency';
 import { Modal } from './Modal';
@@ -135,7 +136,7 @@ export function ProdutoOpcionaisModal({
   };
 
   const excluir = async (opcional: Opcional) => {
-    if (!window.confirm(`Excluir o opcional "${opcional.nome}"?`)) return;
+    if (!await confirmar({ titulo: `Excluir o opcional "${opcional.nome}"?`, acao: 'Excluir', voltar: 'Voltar', tipo: 'perigo' })) return;
     try {
       await api.delete(`${baseUrl}/opcionais/${opcional.id}`);
       setCatalogo((atual) => atual.filter((item) => item.id !== opcional.id));
@@ -182,7 +183,7 @@ export function ProdutoOpcionaisModal({
               {selectEstoque(editandoEstoqueId, setEditandoEstoqueId, `Estoque de ${opcional.nome}`)}
               <div className="flex gap-2">
                 <button type="button" className="touch-btn-primary flex-1" onClick={salvarEdicao}>Salvar alteração</button>
-                <button type="button" className="touch-btn-secondary flex-1" onClick={() => setEditandoId(null)}>Cancelar</button>
+                <button type="button" className="touch-btn-orange flex-1" onClick={() => setEditandoId(null)}>Cancelar</button>
               </div>
             </div>
           ) : (
@@ -225,7 +226,7 @@ export function ProdutoOpcionaisModal({
             {selectEstoque(novoEstoqueId, setNovoEstoqueId, 'Estoque do novo opcional')}
             <div className="flex gap-2">
               <button type="button" className="touch-btn-primary flex-1" onClick={criar}>Adicionar</button>
-              <button type="button" className="touch-btn-secondary flex-1" onClick={() => setMostrarCadastro(false)}>Cancelar</button>
+              <button type="button" className="touch-btn-orange flex-1" onClick={() => setMostrarCadastro(false)}>Cancelar</button>
             </div>
           </div>
         )}

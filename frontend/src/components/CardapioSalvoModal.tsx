@@ -52,7 +52,7 @@ export function CardapioSalvoModal({
       title="Escolher cardápio"
       hideHeaderClose
       footer={
-        <button type="button" className="touch-btn-secondary w-full" onClick={onClose}>
+        <button type="button" className="touch-btn-orange w-full" onClick={onClose}>
           Cancelar
         </button>
       }
@@ -89,7 +89,7 @@ export function CardapioSalvoModal({
                   <span
                     className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 text-sm ${
                       isSelected
-                        ? 'border-brand-600 bg-brand-600 text-white'
+                        ? 'border-brand-600 bg-brand-600 text-on-brand'
                         : 'border-line bg-surface text-transparent'
                     }`}
                     aria-hidden

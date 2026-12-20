@@ -17,6 +17,8 @@ const pasta = path.resolve(opcao('pasta') ?? path.join('artifacts/release-e2e', 
 const limpar = (texto) => texto
   .replace(/(?<![\p{L}\d#])[\da-f]{10,}(?![\p{L}\d#])/gu, ':x')
   .replace(/(?<![\p{L}\d#])(?=[#a-f]*#)(?=[#a-f]*[a-f])[#a-f]+(?![\p{L}\d#])/gu, ':x')
+  // Nome sorteado que saiu só com algarismos.
+  .replace(/Cardápio #(?= |$)/gu, 'Cardápio :x')
   .replace(/\b(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\./g, ':mês');
 const ordenar = (itens) => [...new Set(itens)].sort();
 

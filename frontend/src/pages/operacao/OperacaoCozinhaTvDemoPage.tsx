@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { CozinhaPedidoCard } from '../../components/operacao/CozinhaPedidoCard';
 import { CozinhaTvGrid } from '../../components/operacao/CozinhaTvGrid';
+import { CozinhaTvTopo } from '../../components/operacao/CozinhaTvTopo';
 import type { PedidoCozinha, StatusPedido, TipoComanda } from '../../lib/operacao';
 
 const DEMO_COUNT = 30;
@@ -112,12 +113,13 @@ export function OperacaoCozinhaTvDemoPage({
     [count, tabletFixture, estacao],
   );
   const titulo = estacao === 'bar' ? 'Bar' : 'Cozinha';
-  const naFila = pedidos.filter((p) => p.status === 'RECEBIDO');
-  const emPreparo = pedidos.filter((p) => p.status === 'EM_PREPARO');
-  const prontos = pedidos.filter((p) => p.status === 'PRONTO');
-  const itensNaFila = naFila.reduce((n, p) => n + p.itens.reduce((s, i) => s + i.quantidade, 0), 0);
-  const itensPreparo = emPreparo.reduce((n, p) => n + p.itens.reduce((s, i) => s + i.quantidade, 0), 0);
-  const itensProntos = prontos.reduce((n, p) => n + p.itens.reduce((s, i) => s + i.quantidade, 0), 0);
+  const contar = (status: StatusPedido) => {
+    const daEtapa = pedidos.filter((pedido) => pedido.status === status);
+    return {
+      pedidos: daEtapa.length,
+      itens: daEtapa.reduce((total, pedido) => total + pedido.itens.reduce((soma, item) => soma + item.quantidade, 0), 0),
+    };
+  };
   const badgeExtras = [
     tabletFixture ? 'tablet' : null,
     maxColunas != null ? `máx ${maxColunas}/linha` : null,
@@ -125,33 +127,18 @@ export function OperacaoCozinhaTvDemoPage({
 
   return (
     <div className="cozinha-tv-shell" aria-label={`Simulação da tela ${estacao === 'bar' ? 'do bar' : 'de cozinha'}`}>
-      <header className="cozinha-tv-header">
-        <div>
-          <p className="cozinha-tv-eyebrow">{titulo} · Simulação</p>
-          <h1 className="cozinha-tv-title">Tap Quiver Eventos</h1>
-        </div>
-        <div className="cozinha-tv-header-meta">
-          <div className="cozinha-tv-stat">
-            <span className="cozinha-tv-stat-value">{naFila.length} | {itensNaFila}</span>
-            <span className="cozinha-tv-stat-label">na fila</span>
-          </div>
-          <div className="cozinha-tv-stat cozinha-tv-stat--preparo">
-            <span className="cozinha-tv-stat-value">{emPreparo.length} | {itensPreparo}</span>
-            <span className="cozinha-tv-stat-label">em preparo</span>
-          </div>
-          <div className="cozinha-tv-stat cozinha-tv-stat--pronto">
-            <span className="cozinha-tv-stat-value">{prontos.length} | {itensProntos}</span>
-            <span className="cozinha-tv-stat-label">prontos</span>
-          </div>
-          <div className="cozinha-tv-stat cozinha-tv-stat--alert">
-            <span className="cozinha-tv-stat-value">{naFila.length}</span>
-            <span className="cozinha-tv-stat-label">novos</span>
-          </div>
-          <span className="cozinha-tv-demo-badge">
-            {pedidos.length} pedidos fictícios{badgeExtras.length ? ` · ${badgeExtras.join(' · ')}` : ''}
-          </span>
-        </div>
-      </header>
+      <CozinhaTvTopo
+        estacao={estacao}
+        titulo={`${titulo} · Simulação`}
+        empresa="Tap Quiver Eventos"
+        fila={contar('RECEBIDO')}
+        preparo={contar('EM_PREPARO')}
+        prontos={contar('PRONTO')}
+      >
+        <span className="cozinha-tv-demo-badge">
+          {pedidos.length} pedidos fictícios{badgeExtras.length ? ` · ${badgeExtras.join(' · ')}` : ''}
+        </span>
+      </CozinhaTvTopo>
       <CozinhaTvGrid
         countLabel="na simulação"
         forceTabletLayout={tabletFixture}

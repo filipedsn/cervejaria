@@ -13,11 +13,11 @@ function ChevronLeftIcon({ className }: { className?: string }) {
 }
 
 export function BackLink({ to, label = 'Voltar', className }: { to: string; label?: string; className?: string }) {
-  const buttonVariant = label.startsWith('Voltar') ? 'touch-btn-orange' : 'touch-btn-secondary';
+  const buttonVariant = label.startsWith('Voltar') ? 'touch-btn-orange' : 'touch-btn-secondary link-voltar';
 
   return (
     <Link to={to} className={`${buttonVariant} touch-btn-sm inline-flex items-center gap-1.5 ${className ?? ''}`}>
-      <ChevronLeftIcon className="w-4 h-4 shrink-0" />
+      <ChevronLeftIcon className="w-4 h-4 shrink-0 voltar-seta" />
       {label}
     </Link>
   );

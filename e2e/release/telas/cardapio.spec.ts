@@ -187,3 +187,21 @@ test('TCT-X01 funcionário sem acesso ao cardápio não vê manutenção', async
   await expect(page.locator('[data-onboarding-target="operacao-add-product"]')).toHaveCount(0);
   await expect(page.getByRole('button', aba('Editar'))).toHaveCount(0);
 });
+
+test('TCT-S07 no celular, nome longo aparece inteiro, por categoria, e as ações são fáceis de tocar', async ({ ops, page }) => {
+  const nome = 'Caipirinha de limão com cachaça artesanal QA';
+  await donoNaOperacao(ops, page, { caixa: false, antes: async (t) => {
+    await t.owner.expect(t.owner.post('/api/operacao/produtos', { nome, categoriaPdvId: t.catalog!.categoriaId, precoUnit: 18, controlaEstoque: false }), 201, 'nome longo');
+  } });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/catalogo', { waitUntil: 'networkidle' });
+  await expect(page.getByRole('main').getByRole('heading', { name: /· \d+$/ }).first(), 'os produtos vêm agrupados por categoria').toBeVisible();
+  const item = page.getByRole('listitem').filter({ hasText: nome });
+  const titulo = item.getByText(nome, { exact: true });
+  expect(await titulo.evaluate((texto) => texto.scrollWidth <= texto.clientWidth), 'o nome aparece inteiro').toBe(true);
+  for (const acao of ['Desativar', 'Editar', 'Opcionais']) {
+    const caixa = await item.getByRole('button', aba(acao)).boundingBox();
+    expect(caixa!.height, `${acao}: 44 px ou mais`).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+});

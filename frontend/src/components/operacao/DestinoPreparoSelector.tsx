@@ -73,7 +73,7 @@ export function DestinoPreparoSelector({
             className={`chip-picker-btn flex flex-col items-center justify-center gap-0.5 py-1.5 ${value === opcao.valor ? 'segmented-control-btn-active' : 'segmented-control-btn-inactive'}`}
           >
             <span>{opcao.rotulo}</span>
-            <span className="text-[0.7rem] font-normal leading-tight opacity-80">{opcao.detalhe}</span>
+            <span className="text-[0.7rem] font-normal leading-tight">{opcao.detalhe}</span>
           </button>
         ))}
       </div>

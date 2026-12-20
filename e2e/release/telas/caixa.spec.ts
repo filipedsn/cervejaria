@@ -1,6 +1,6 @@
 import { prismaClient } from '../support/fixtures';
 import { expect, loginPage, test, todayIso } from '../support/ops';
-import { derrubar, donoNaOperacao, escritas, indicador, reais } from './apoio';
+import { derrubar, donoNaOperacao, escritas, indicador, irPeloMenu, reais } from './apoio';
 
 test('TCX-S01 abrir o caixa pela tela: cardápio obrigatório, confirmação e lista atualizada', async ({ ops, page, evidence }) => {
   // Defeito conhecido, sem efeito para quem usa: grupos de "Montar agora" desenhados sem chave.
@@ -232,11 +232,41 @@ test('TCX-S08 rede que cai no meio do uso avisa sem dizer que o caixa fechou', a
   await page.goto('/operacao/comandas');
   await expect(page.getByRole('button', { name: 'Abertas (0)' })).toBeVisible();
   const religar = await derrubar(page, /\/api\/operacao\/caixa\?pontoVendaId=/);
-  await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Quadro' }).click();
+  await irPeloMenu(page, 'Quadro');
   await expect(page).toHaveURL(/dashboard/);
   await page.waitForTimeout(5_500); // passa da validade do dado guardado (5 s), para consultar de novo
-  await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Comandas' }).click();
+  await irPeloMenu(page, 'Comandas');
   await expect(page.getByText(/Nao foi possivel consultar o caixa/).first()).toBeVisible({ timeout: 12_000 });
   await expect(page.getByText('Abra o caixa para iniciar um novo turno.')).toHaveCount(0);
   await religar();
+});
+
+test('TCX-S09 no celular, o caixa aberto mostra o total e as ações cabem sem rolar para o lado', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page, { antes: async (t) => {
+    const paga = await t.openComanda(t.owner, [t.item('lata')], { identificador: 'Paga' });
+    await t.owner.expect(t.pay(t.owner, paga.id, [{ forma: 'PIX', valor: 8 }]), 200, 'pagar');
+  } });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/caixa', { waitUntil: 'networkidle' });
+  await expect(page.getByText('Recebido no turno').locator('xpath=..'), 'o total aparece em destaque').toContainText(reais(8));
+  const sangria = page.getByRole('button', { name: 'Sangria', exact: true });
+  const suprimento = page.getByRole('button', { name: 'Suprimento', exact: true });
+  const [a, b] = [await sangria.boundingBox(), await suprimento.boundingBox()];
+  expect(a!.height, 'Sangria fácil de tocar').toBeGreaterThanOrEqual(44);
+  expect(Math.abs(a!.y - b!.y), 'Sangria e Suprimento lado a lado').toBeLessThan(2);
+  const fechar = page.locator('[data-audit="operacao-caixa-fechar"]');
+  const caixaFechar = await fechar.boundingBox();
+  expect(caixaFechar!.width, '"Fechar caixa" ocupa a largura').toBeGreaterThan(300);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+  await fechar.click();
+  const janela = page.getByRole('dialog', { name: 'Fechar caixa' });
+  await expect(janela.getByRole('textbox', { name: /pix/i })).toBeVisible();
+  expect(await janela.evaluate((el) => el.scrollWidth <= el.clientWidth), 'a janela de fechar cabe na tela').toBe(true);
+  await janela.getByRole('button', { name: 'Cancelar' }).click();
+  await tenant.closeCash();
+  await page.reload({ waitUntil: 'networkidle' });
+  const abrir = page.locator('[data-audit="operacao-caixa-abrir"]');
+  const caixaAbrir = await abrir.boundingBox();
+  expect(caixaAbrir!.height, '"Abrir caixa" grande').toBeGreaterThanOrEqual(48);
+  expect(caixaAbrir!.width, '"Abrir caixa" ocupa a largura do cartão').toBeGreaterThan(280);
 });

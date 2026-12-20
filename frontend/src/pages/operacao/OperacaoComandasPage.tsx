@@ -15,7 +15,7 @@ import {
 import { parseCurrencyInput } from '../../lib/currency';
 import { textoCorrespondeBuscaComanda } from '../../lib/comandas-busca';
 import { PainelCaixaOperacao } from '../../components/operacao/PainelCaixaOperacao';
-import { IconWhatsApp } from '../../components/NavIcons';
+import { IconChevronRight, IconClipboard, IconPlus, IconSearch, IconWhatsApp } from '../../components/NavIcons';
 import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
 import { usePollInterval } from '../../hooks/usePollInterval';
 import { useAuth } from '../../contexts/AuthContext';
@@ -25,6 +25,7 @@ import { useAtendimentoBalcao } from '../../hooks/useAtendimentoBalcao';
 import { atendimentoBalcaoDaComanda, limparAtendimentosJaServidos } from '../../lib/atendimento-balcao';
 import { useComandasAtendimentoAlarme } from '../../hooks/useComandasAtendimentoAlarme';
 import {
+  detalheComanda,
   estacaoDoPedido,
   faltaPagarComanda,
   mesasOperacionais,
@@ -37,11 +38,13 @@ import {
   type FecharGrupoOperacaoResponse,
 } from '../../lib/operacao';
 
-function StatCard({ label, value, accent }: { label: string; value: string; accent?: 'brand' | 'green' }) {
+function StatCard({ label, value }: { label: string; value: string }) {
+  // Valor em reais é menor em vez de quebrar a linha: são três indicadores por linha no celular.
+  const tamanho = value.length > 12 ? 'text-xs' : value.length > 11 ? 'text-sm' : value.startsWith('R$') ? 'text-base' : 'text-xl';
   return (
-    <div className="metric-card">
-      <p className={`metric-value w-full ${accent === 'green' ? 'metric-value-success' : ''}`}>{value}</p>
-      <p className="text-xs sm:text-sm text-ink-muted leading-tight w-full">{label}</p>
+    <div className="card min-w-0 !rounded-2xl !px-3 !py-2.5">
+      <p className={`flex h-7 items-center whitespace-nowrap font-bold tabular-nums text-ink sm:text-xl ${tamanho}`}>{value}</p>
+      <p className="text-xs leading-tight text-ink-muted">{label}</p>
     </div>
   );
 }
@@ -335,6 +338,23 @@ export function OperacaoComandasPage() {
 
   return (
     <div className={`space-y-4 ${showPayBar ? 'page-with-action-bar' : 'pb-2'}`}>
+      {selectMode ? (
+        <header className="space-y-1">
+          <div className="flex items-center justify-between gap-3">
+            <button type="button" aria-label="Cancelar seleção" onClick={exitSelectMode} className="-ml-2 min-h-11 rounded-xl px-2 font-semibold text-orange-dark active:bg-orange-soft">
+              Cancelar
+            </button>
+            <span className="text-sm font-semibold text-ink-soft" aria-live="polite">
+              {selectedIds.length === 1 ? '1 selecionada' : `${selectedIds.length} selecionadas`}
+            </span>
+          </div>
+          <h1 className="page-title">Pagar juntas</h1>
+          <p className="text-sm text-ink-muted">Toque nas comandas para marcar. Mínimo de 2.</p>
+        </header>
+      ) : (
+        <h1 className="page-title">Comandas</h1>
+      )}
+
       {pontosVenda.length > 1 && (
         <div>
           <label className="label">Ponto de venda</label>
@@ -356,7 +376,7 @@ export function OperacaoComandasPage() {
         </div>
       )}
 
-      {pontoAtivo && (
+      {pontoAtivo && !selectMode && (
         <PainelCaixaOperacao
           pontoVendaId={pontoAtivo}
           compacto
@@ -364,35 +384,30 @@ export function OperacaoComandasPage() {
         />
       )}
 
-      {!selectMode && (
-        <section className="space-y-2.5" aria-label="Ações rápidas">
-          <header><h2 className="text-xl font-bold">Ações rápidas</h2><p className="text-sm text-ink-muted">Acesso rápido às principais funcionalidades do seu dia a dia.</p></header>
-          <div className="grid grid-cols-2 gap-2">
-            {podeAbrirComanda && <Link to="/operacao/comandas/nova" className={`group flex min-h-16 min-w-0 w-full items-center justify-center gap-1.5 rounded-2xl border border-sky-300/40 bg-gradient-to-br from-sky-500 to-blue-700 px-1.5 py-2 text-left text-white shadow-lg shadow-sky-500/20 transition hover:brightness-110 sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3 ${!caixaAberto ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={!caixaAberto} tabIndex={caixaAberto ? undefined : -1}>
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/30 bg-white/15 text-xl font-light leading-none sm:h-10 sm:w-10 sm:rounded-xl sm:text-3xl">+</span>
-              <span className="min-w-0"><strong className="block whitespace-nowrap text-[clamp(0.68rem,3.6vw,1rem)] font-bold leading-tight">Nova comanda</strong></span>
-              <span className="shrink-0 text-base text-white/90 transition-transform group-hover:translate-x-1 sm:text-xl" aria-hidden="true">›</span>
-            </Link>}
-            {podeAbrirComanda && <Link to="/operacao/comandas/venda-avulsa" data-onboarding-target="operacao-start-sale" className={`group flex min-h-16 min-w-0 w-full items-center justify-center gap-1.5 rounded-2xl border border-orange-300/50 bg-gradient-to-br from-orange-500 to-orange-700 px-1.5 py-2 text-left text-white shadow-lg shadow-orange-500/20 transition hover:brightness-110 sm:min-h-20 sm:gap-3 sm:px-4 sm:py-3 ${!caixaAberto ? 'pointer-events-none opacity-50' : ''}`} aria-disabled={!caixaAberto} tabIndex={caixaAberto ? undefined : -1}>
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/30 bg-white/15 sm:h-10 sm:w-10 sm:rounded-xl"><svg viewBox="0 0 24 24" className="h-4 w-4 fill-current sm:h-6 sm:w-6" aria-hidden="true"><path d="M13.2 1.8 4.9 13a1 1 0 0 0 .8 1.6h5l-.8 7.6 9.2-12a1 1 0 0 0-.8-1.6h-5.1l1-6a1 1 0 0 0-1.8-.8Z" /></svg></span>
-              <span className="min-w-0"><strong className="block whitespace-nowrap text-[clamp(0.68rem,3.6vw,1rem)] font-bold leading-tight">Venda avulsa</strong></span>
-              <span className="shrink-0 text-base text-white/90 transition-transform group-hover:translate-x-1 sm:text-xl" aria-hidden="true">›</span>
-            </Link>}
-          </div>
-        </section>
+      {podeAbrirComanda && !selectMode && (
+        <div className="comandas-acoes">
+          <Link to="/operacao/comandas/nova" className={`touch-btn-primary ${caixaAberto ? '' : 'pointer-events-none opacity-50'}`} aria-disabled={!caixaAberto} tabIndex={caixaAberto ? undefined : -1}>
+            <IconPlus className="h-4.5 w-4.5 shrink-0" />
+            Nova comanda
+          </Link>
+          <Link to="/operacao/comandas/venda-avulsa" data-onboarding-target="operacao-start-sale" className={`touch-btn-soft ${caixaAberto ? '' : 'pointer-events-none opacity-50'}`} aria-disabled={!caixaAberto} tabIndex={caixaAberto ? undefined : -1}>
+            <svg viewBox="0 0 24 24" className="h-4.5 w-4.5 shrink-0 fill-current" aria-hidden="true"><path d="M13.2 1.8 4.9 13a1 1 0 0 0 .8 1.6h5l-.8 7.6 9.2-12a1 1 0 0 0-.8-1.6h-5.1l1-6a1 1 0 0 0-1.8-.8Z" /></svg>
+            Venda avulsa
+          </Link>
+        </div>
       )}
 
       {groupError && !showGroupPayment && <div className="alert-error">{groupError}</div>}
       {avisoError && <div className="alert-error" role="alert">{avisoError}</div>}
 
-      {caixaAberto && exibirKpis && (
-        <div className="grid grid-cols-2 gap-3">
+      {caixaAberto && exibirKpis && !selectMode && (
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-6">
           <StatCard label="Comandas abertas" value={abertasQuery.isError ? '—' : String(resumo.comandasAbertas)} />
-          <StatCard label="Comandas fechadas" value={fechadasQuery.isError ? '—' : String(resumo.comandasFechadas)} accent="green" />
+          <StatCard label="Comandas fechadas" value={fechadasQuery.isError ? '—' : String(resumo.comandasFechadas)} />
           <StatCard label="Vendas avulsas" value={fechadasQuery.isError ? '—' : String(resumo.vendasAvulsas)} />
-          <StatCard label="Receita avulsa" value={fechadasQuery.isError ? '—' : formatCurrency(resumo.receitaAvulsa)} accent="green" />
           <StatCard label="Valor em aberto" value={abertasQuery.isError ? '—' : formatCurrency(resumo.valorAberto)} />
-          <StatCard label="Vendas encerradas" value={fechadasQuery.isError ? '—' : formatCurrency(resumo.valorFechado)} accent="green" />
+          <StatCard label="Vendas encerradas" value={fechadasQuery.isError ? '—' : formatCurrency(resumo.valorFechado)} />
+          <StatCard label="Receita avulsa" value={fechadasQuery.isError ? '—' : formatCurrency(resumo.receitaAvulsa)} />
         </div>
       )}
 
@@ -401,9 +416,9 @@ export function OperacaoComandasPage() {
           <button
             type="button"
             onClick={exitSelectMode}
-            className="touch-btn-secondary flex w-full items-center gap-3 min-h-[3.75rem] rounded-2xl px-4 py-3 active:scale-[0.98] transition-transform"
+            className="touch-btn-orange flex w-full items-center gap-3 min-h-[3.75rem] rounded-2xl px-4 py-3 active:scale-[0.98] transition-transform"
           >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/15 text-2xl leading-none">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-current/10 text-2xl leading-none">
               ×
             </span>
             <span className="flex min-w-0 flex-col items-start text-left">
@@ -422,14 +437,14 @@ export function OperacaoComandasPage() {
               setSelectMode(true);
               setGroupError('');
             }}
-            className="flex w-full items-center gap-3 min-h-[3.75rem] rounded-2xl bg-brand-600 text-white px-4 py-3 shadow-lg shadow-brand-600/25 ring-2 ring-brand-200/50 active:scale-[0.98] transition-transform"
+            className="flex w-full items-center gap-3 min-h-[3.75rem] rounded-2xl bg-brand-600 text-on-brand px-4 py-3 shadow-lg shadow-brand-600/25 ring-2 ring-brand-200/50 active:scale-[0.98] transition-transform"
           >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/20 text-xl leading-none">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-current/5 text-xl leading-none">
               ✓
             </span>
             <span className="flex min-w-0 flex-col items-start text-left">
               <span className="text-base font-bold leading-tight">Selecionar comandas</span>
-              <span className="text-sm font-normal text-white/85 leading-snug">
+              <span className="text-sm font-normal leading-snug">
                 Pague 2 ou mais comandas juntas em um único pagamento
               </span>
             </span>
@@ -437,13 +452,8 @@ export function OperacaoComandasPage() {
         )
       )}
 
-      <section className="space-y-3 rounded-2xl border border-brand-600/20 bg-gradient-to-br from-surface via-surface to-brand-900/10 p-3 shadow-sm sm:space-y-4 sm:p-5">
-        <header>
-          <h2 className="text-xl font-bold">Comandas</h2>
-          <p className="mt-0.5 text-sm text-ink-muted">Gerencie as comandas abertas e fechadas.</p>
-        </header>
-
-        <div className="segmented-control w-full">
+      <section className="comandas-lista space-y-3">
+        {!selectMode && <div className="segmented-control w-full">
           <button
             type="button"
             data-testid="comandas-abertas-tab"
@@ -464,7 +474,7 @@ export function OperacaoComandasPage() {
           >
             Fechadas ({fechadasQuery.isError ? '—' : resumo.comandasFechadas})
           </button>
-        </div>
+        </div>}
 
         <ComandasBuscaInput
           value={buscaComanda}
@@ -472,12 +482,13 @@ export function OperacaoComandasPage() {
           placeholder="Buscar nº, mesa, ficha ou apelido..."
         />
 
-        <div className={`grid gap-3 ${colunaUnica ? '' : 'grid-cols-2'}`}>
+        <div className={`grid gap-2.5 ${colunaUnica ? '' : 'grid-cols-2'}`}>
           {comandasFiltradas.map(({ mesa, comanda }) => {
             const livre = !comanda;
             const mesaOcupada = mesa != null && comanda != null;
             const isSelected = comanda ? selectedIds.includes(comanda.id) : false;
             const valor = comanda?.total ?? 0;
+            const detalhe = comanda ? detalheComanda(comanda) : null;
             const titulo = comanda ? rotuloComanda(comanda) : `Mesa ${mesa!.numero}`;
             const pedidosProntosParaAvisar = comanda && isAbertas && !selectMode &&
               contexto.whatsappPedidoProntoEnabled &&
@@ -505,10 +516,10 @@ export function OperacaoComandasPage() {
                     ? `Confirmar envio da mensagem da senha ${pedido.numero}`
                     : `Avisar cliente pelo WhatsApp, senha ${pedido.numero}`}
                   title={jaAbriuWhatsApp ? 'Confirmar envio' : `Avisar cliente · senha ${pedido.numero}`}
-                  className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border p-0 text-white transition-colors disabled:opacity-50 ${
+                  className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border p-0 transition-colors disabled:opacity-50 ${
                     jaAbriuWhatsApp
-                      ? 'border-brand-500/40 bg-brand-600 hover:bg-brand-500'
-                      : 'border-emerald-500/40 bg-emerald-600 hover:bg-emerald-500'
+                      ? 'border-brand-500/40 bg-brand-600 text-on-brand hover:bg-brand-500'
+                      : 'border-success/40 bg-success text-surface hover:bg-success/90'
                   }`}
                   onClick={() => {
                     if (jaAbriuWhatsApp) {
@@ -555,12 +566,12 @@ export function OperacaoComandasPage() {
                   if ((event.target as HTMLElement).closest('button')) return;
                   abrirComanda();
                 }}
-                className={`card-touch @container w-full !min-h-16 !p-2.5 ${livre ? 'border-dashed border-green-300 bg-green-50/30' : ''} ${mesaOcupada ? 'operacao-mesa-ocupada' : ''} ${
+                className={`card-touch @container relative w-full !min-h-16 !px-3.5 !py-2.5 ${livre ? 'border-dashed border-success/40 bg-success-soft' : ''} ${mesaOcupada ? 'operacao-mesa-ocupada' : ''} ${
                   !livre && comanda && precisaServir(comanda.id) ? 'comanda-servir-alerta' : ''
                 } ${
                   selectMode
                     ? isSelected
-                      ? 'border-brand-500 bg-brand-50/40'
+                      ? 'opcao-escolhida'
                       : 'hover:border-brand-400/30'
                     : 'hover:border-brand-400/30'
                 }`}
@@ -569,46 +580,60 @@ export function OperacaoComandasPage() {
                   {selectMode && !livre && (
                     <span
                       className={`comanda-card-select flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 ${
-                        isSelected ? 'border-brand-600 bg-brand-600 text-white' : 'border-line bg-surface'
+                        isSelected ? 'border-brand-600 bg-brand-600 text-on-brand' : 'border-line bg-surface'
                       }`}
                       aria-hidden
                     >
                       {isSelected ? '✓' : ''}
                     </span>
                   )}
+                  <div className="comanda-card-main min-w-0 flex-1">
+                  {/* O botão cobre o cartão inteiro (comanda-card-abrir); o detalhe fica fora dele para o nome do clique na trilha não mudar. */}
                   <button
                     type="button"
                     onClick={abrirComanda}
                     disabled={livre && (!caixaAberto || abrirMesaLivreMutation.isPending)}
-                    className="comanda-card-main flex min-w-0 flex-1 items-center overflow-hidden rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+                    className="comanda-card-abrir flex w-full min-w-0 items-center text-left focus-visible:outline-none"
                   >
-                    <h3 className={`flex min-w-0 flex-1 items-center whitespace-nowrap font-bold leading-tight ${colunaUnica ? 'text-[clamp(0.75rem,5cqi,1rem)]' : 'text-[clamp(0.875rem,5.5cqi,1.05rem)]'}`}>
-                      {comanda?.numero != null && <span className="mr-1 shrink-0 text-orange-dark">{comanda.numero} —</span>}
-                      <span className="min-w-0 truncate">{titulo}</span>
+                    <h3 className={`flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap font-bold leading-tight text-ink ${colunaUnica ? 'text-[clamp(0.8125rem,5cqi,1.0625rem)]' : 'text-[clamp(0.875rem,5.5cqi,1.05rem)]'}`}>
+                      <span className="flex min-w-0 max-w-full">
+                        {comanda?.numero != null && <span className="mr-1 shrink-0 text-orange-dark">{comanda.numero} —</span>}
+                        <span className="min-w-0 truncate">{titulo}</span>
+                      </span>
                       {comanda && precisaServir(comanda.id) && (
                         <span
-                          className="ml-2 shrink-0 rounded-full bg-sky-100 px-2 py-1 text-xs font-bold text-sky-950"
+                          className="relative shrink-0 rounded-full bg-orange-soft px-2 py-0.5 text-xs font-bold text-orange-dark"
                           title="Cliente pediu pelo portal — servir no balcão"
                         >
                           Servir
                         </span>
                       )}
-                      {comanda?.solicitacaoPagamentoEm && <span className="ml-2 shrink-0 rounded-full bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900" title="Cliente solicitou atendimento para pagamento">Solicitou pagamento</span>}
+                      {comanda?.solicitacaoPagamentoEm && <span className="relative shrink-0 rounded-full bg-orange-soft px-2 py-0.5 text-xs font-bold text-orange-dark" title="Cliente solicitou atendimento para pagamento">Solicitou pagamento</span>}
                     </h3>
                   </button>
-                  <div className="comanda-card-notify flex shrink-0 items-center gap-1.5">
+                  {detalhe && (
+                    <p className="mt-0.5 flex min-w-0 whitespace-nowrap text-[0.8125rem] leading-snug text-ink-muted">
+                      {detalhe.cliente && <><span className="truncate">{detalhe.cliente}</span><span className="whitespace-pre"> · </span></>}
+                      <span className="shrink-0">{detalhe.situacao}</span>
+                    </p>
+                  )}
+                  </div>
+                  <div className="comanda-card-notify relative flex shrink-0 items-center gap-1.5">
+                    {/* Fora do botão: o nome do clique na trilha continua "Mesa N". */}
+                    {livre && <span className="rounded-full bg-success-soft px-2 py-1 text-xs font-bold text-success">Livre</span>}
                     {botoesAvisoCliente}
                   </div>
                   <button
                     type="button"
                     onClick={abrirComanda}
                     disabled={livre && (!caixaAberto || abrirMesaLivreMutation.isPending)}
-                    className="comanda-card-amount shrink-0 rounded-lg text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
+                    className="comanda-card-amount relative shrink-0 rounded-lg text-right focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
                   >
-                    <span className="whitespace-nowrap font-bold tabular-nums text-brand-600 text-[clamp(0.75rem,4cqi,1.25rem)]">
+                    <span className="whitespace-nowrap font-bold tabular-nums text-ink text-[clamp(0.8125rem,4.6cqi,1.125rem)]">
                       {formatCurrency(valor)}
                     </span>
                   </button>
+                  {colunaUnica && !selectMode && <IconChevronRight className="-ml-0.5 h-4 w-4 shrink-0 text-ink-faint" />}
                 </div>
               </div>
             );
@@ -619,7 +644,7 @@ export function OperacaoComandasPage() {
         {erroConsultaComandas && <div role="alert" className="alert-error">Nao foi possivel consultar as comandas deste turno. Tente novamente; a lista e os contadores estao indisponiveis.</div>}
         {comandasFiltradas.length === 0 && !caixaSemResposta && !erroConsultaComandas && (
           <EmptyState
-            icon={buscaComanda.trim() ? '🔍' : isAbertas ? '📋' : '✅'}
+            icon={buscaComanda.trim() ? <IconSearch className="h-8 w-8" /> : <IconClipboard className="h-8 w-8" />}
             title={
               buscaComanda.trim()
                 ? 'Nenhuma comanda encontrada'
@@ -634,7 +659,7 @@ export function OperacaoComandasPage() {
                 ? 'Tente outro nome ou número.'
                 : isAbertas
                   ? caixaAberto
-                    ? 'Use o botão Comanda acima para abrir uma nova conta.'
+                    ? 'Use o botão Nova comanda para abrir uma conta.'
                     : 'Abra o caixa para iniciar um novo turno.'
                   : caixaAberto
                     ? undefined

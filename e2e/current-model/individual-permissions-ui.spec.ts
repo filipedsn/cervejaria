@@ -119,12 +119,12 @@ for (const width of [390, 768]) {
       const editorScreenshot = testInfo.outputPath('grouped-editor.png');
       await editor.screenshot({ path: editorScreenshot });
       await testInfo.attach('grouped-editor', { path: editorScreenshot, contentType: 'image/png' });
-      page.once('dialog', dialog => dialog.dismiss());
       await backButton.click();
+      await page.getByRole('alertdialog', { name: /^Descartar as alterações/ }).getByRole('button', { name: 'Continuar editando' }).click();
       await expect(editor).toBeVisible();
       await expect(editor.getByRole('checkbox', { name: 'Fechar caixa', exact: true })).toBeChecked();
-      page.once('dialog', dialog => dialog.accept());
       await backButton.click();
+      await page.getByRole('alertdialog', { name: /^Descartar as alterações/ }).getByRole('button', { name: 'Descartar' }).click();
       await expect(editor).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Gerenciar acessos de Atendente QA', exact: true })).toBeFocused();
       const reopened = await openEditor(page);
@@ -175,8 +175,8 @@ for (const width of [390, 768]) {
       await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
       await expect(editor.getByRole('alert')).toContainText('Falha simulada');
       await expect(editor.getByRole('checkbox', { name: 'Consultar comandas' })).not.toBeChecked();
-      page.once('dialog', dialog => dialog.dismiss());
       await editor.getByRole('button', { name: 'Voltar', exact: true }).click();
+      await page.getByRole('alertdialog', { name: /^Descartar as alterações/ }).getByRole('button', { name: 'Continuar editando' }).click();
       await expect(editor).toBeVisible();
       await expect(editor.getByRole('checkbox', { name: 'Consultar comandas' })).not.toBeChecked();
       await editor.getByRole('button', { name: 'Salvar', exact: true }).click();
@@ -186,8 +186,8 @@ for (const width of [390, 768]) {
       await reopened.locator('summary').nth(0).click();
       await expect(reopened.getByRole('checkbox', { name: 'Consultar comandas' })).not.toBeChecked();
       await reopened.getByRole('checkbox', { name: 'Consultar comandas' }).check();
-      page.once('dialog', dialog => dialog.accept());
       await page.keyboard.press('Escape');
+      await page.getByRole('alertdialog', { name: /^Descartar as alterações/ }).getByRole('button', { name: 'Descartar' }).click();
       await expect(reopened).toHaveCount(0);
       expect(api.writes).toHaveLength(2);
       expect(api.errors).toEqual([]);

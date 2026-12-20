@@ -1,12 +1,16 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { confirmar } from '../lib/confirmar';
 import { useLocation } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../lib/api';
 import type { Usuario } from '../types';
 import { AcessosDialog, PermissoesAgrupadas } from '../components/PermissoesAgrupadas';
 import { Loading } from '../components/Loading';
+import { iniciaisDoNome } from '../lib/iniciais';
 import { PageHeader } from '../components/PageHeader';
 import { validatePasswordPair } from '../components/PasswordWithConfirmFields';
+
+const CLASSE_NOVO_ATENDENTE = 'touch-btn-soft w-full';
 
 export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
   const queryClient = useQueryClient();
@@ -68,10 +72,10 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
     setEditor(null);
     setEditorError('');
   };
-  const closeEditor = () => {
+  const closeEditor = async () => {
     if (saving.current) return;
     const dirty = editor && (editor.draft.length !== editor.original.length || editor.draft.some(key => !editor.original.includes(key)));
-    if (!dirty || window.confirm('Descartar as alterações de acessos?')) discardEditor();
+    if (!dirty || await confirmar({ titulo: 'Descartar as alterações de acessos?', acao: 'Descartar', voltar: 'Continuar editando', tipo: 'perigo' })) discardEditor();
   };
   const discardCreate = () => {
     if (saving.current) return;
@@ -79,10 +83,10 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
     setForm({ nome: '', email: '', senha: '', senhaConfirm: '', permissoesOperacao: [] });
     setError('');
   };
-  const closeCreate = () => {
+  const closeCreate = async () => {
     if (saving.current) return;
     const dirty = form.nome || form.email || form.senha || form.senhaConfirm || form.permissoesOperacao.length;
-    if (!dirty || window.confirm('Descartar as alterações do cadastro?')) discardCreate();
+    if (!dirty || await confirmar({ titulo: 'Descartar as alterações do cadastro?', acao: 'Descartar', voltar: 'Continuar editando', tipo: 'perigo' })) discardCreate();
   };
   const savePermissions = () => {
     if (!editor || saving.current) return;
@@ -118,24 +122,19 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
             </button>
           }
         />
-      ) : (
-        <div className="flex justify-end">
-          <button type="button" className="touch-btn-primary" onClick={() => setShowModal(true)}>
-            + Novo Atendente
-          </button>
-        </div>
-      )}
+      ) : null}
 
-      <div className="space-y-2" data-testid="employee-list">
-        {error && !showModal && <div className="alert-error">{error}</div>}
+      {error && !showModal && <div className="alert-error">{error}</div>}
+      <div className="clientes-lista" data-testid="employee-list">
         {funcionarios?.map((f) => (
-          <div key={f.id} className="card flex items-center justify-between gap-2 px-3 py-2 sm:px-4">
+          <div key={f.id} className="flex items-center justify-between gap-2.5 px-3.5 py-2.5">
+            <span className="cliente-avatar" aria-hidden="true">{iniciaisDoNome(f.nome)}</span>
             <div className="min-w-0 flex-1">
               <p className={`font-bold ${f.papel === 'DONO' ? 'break-words' : 'truncate'}`} title={f.nome}>{f.nome}</p>
               <p className={`text-sm text-ink-muted ${f.papel === 'DONO' ? 'break-words' : 'truncate'}`} title={f.email}>{f.email}</p>
             </div>
             {f.papel === 'DONO' ? (
-              <span className="shrink-0 rounded-full bg-brand-50 px-2 py-1 text-xs text-brand-600">{'Propriet\u00e1rio'}</span>
+              <span className="shrink-0 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-600">{'Propriet\u00e1rio'}</span>
             ) : (
               <button type="button" className="touch-btn-secondary flex min-h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap px-3"
                 aria-label={`Gerenciar acessos de ${f.nome}`}
@@ -146,6 +145,12 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
           </div>
         ))}
       </div>
+
+      {embedded && (
+        <button type="button" className={CLASSE_NOVO_ATENDENTE} onClick={() => setShowModal(true)}>
+          + Novo Atendente
+        </button>
+      )}
 
       {editor && <AcessosDialog title="Gerenciar acessos" onClose={closeEditor} hideCloseButton footer={
         <>
@@ -161,7 +166,7 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
 
       {showModal && <AcessosDialog onClose={closeCreate} title="Novo Atendente" footer={
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" className="touch-btn-secondary min-h-12" disabled={createMutation.isPending} onClick={discardCreate}>Cancelar</button>
+          <button type="button" className="touch-btn-orange min-h-12" disabled={createMutation.isPending} onClick={discardCreate}>Cancelar</button>
           <button type="submit" form="novo-atendente" className="touch-btn-primary min-h-12" disabled={createMutation.isPending}>{createMutation.isPending ? 'Cadastrando...' : 'Cadastrar'}</button>
         </div>}>
 

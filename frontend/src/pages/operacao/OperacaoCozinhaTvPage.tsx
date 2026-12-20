@@ -4,10 +4,11 @@ import { Loading } from '../../components/Loading';
 import { EmptyState } from '../../components/EmptyState';
 import { CozinhaPedidoCard } from '../../components/operacao/CozinhaPedidoCard';
 import { CozinhaTvGrid } from '../../components/operacao/CozinhaTvGrid';
+import { CozinhaTvTopo } from '../../components/operacao/CozinhaTvTopo';
 import { CozinhaTvResumoModal } from '../../components/operacao/CozinhaTvResumoModal';
 import { CancelarQuantidadeModal } from '../../components/operacao/CancelarQuantidadeModal';
 import { Modal } from '../../components/Modal';
-import { IconBell } from '../../components/NavIcons';
+import { IconBell, IconSair, IconTelaCheia } from '../../components/NavIcons';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOperacaoCozinha } from '../../hooks/useOperacaoCozinha';
 import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
@@ -50,7 +51,6 @@ export function OperacaoCozinhaTvPage({ forceTabletLayout = false, estacao = 'co
     naFila,
     pedidosNaFila,
     itensNaFila,
-    aguardando,
     pedidosEmPreparo,
     emPreparo,
     pedidosProntos,
@@ -138,13 +138,11 @@ export function OperacaoCozinhaTvPage({ forceTabletLayout = false, estacao = 'co
   }, [syncFullscreen]);
 
   const toggleFullscreen = useCallback(() => {
-    const root = document.querySelector('.qt-cozinha-tv');
-    if (!root) return;
-
     if (document.fullscreenElement) {
       void document.exitFullscreen();
     } else {
-      void root.requestFullscreen?.();
+      // A página inteira: as janelas ficam fora do quadro da TV e sumiriam se só ele fosse ampliado.
+      void document.documentElement.requestFullscreen?.();
     }
   }, []);
 
@@ -152,91 +150,66 @@ export function OperacaoCozinhaTvPage({ forceTabletLayout = false, estacao = 'co
 
   return (
     <div className="cozinha-tv-shell">
-      <header className="cozinha-tv-header">
-        <div className="min-w-0">
-          <p className="cozinha-tv-eyebrow">{config.titulo}</p>
-          <h1 className="cozinha-tv-title">{cervejaria?.nome ?? 'Pedidos'}</h1>
-        </div>
-
-        <div className="cozinha-tv-header-meta">
-          <div className="cozinha-tv-stat">
-            <span className="cozinha-tv-stat-value">{pedidosNaFila} | {itensNaFila}</span>
-            <span className="cozinha-tv-stat-label">na fila</span>
-          </div>
-          <div className="cozinha-tv-stat cozinha-tv-stat--preparo">
-            <span className="cozinha-tv-stat-value">{pedidosEmPreparo} | {emPreparo}</span>
-            <span className="cozinha-tv-stat-label">em preparo</span>
-          </div>
-          <div className="cozinha-tv-stat cozinha-tv-stat--pronto">
-            <span className="cozinha-tv-stat-value">{pedidosProntos} | {prontos}</span>
-            <span className="cozinha-tv-stat-label">prontos</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setResumoAberto(true)}
-            aria-label="Abrir resumo da fila por status"
-            title="Resumo da fila"
-            className="cozinha-tv-resumo-btn"
-          >
-            Resumo
-          </button>
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            aria-label={isNativeFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
-            title={isNativeFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
-            className="cozinha-tv-fullscreen"
-          >
-            {isNativeFullscreen ? (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M9 3H5a2 2 0 0 0-2 2v4m12-6h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4m12 6h4a2 2 0 0 0 2-2v-4" strokeLinecap="round" />
-              </svg>
-            ) : (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-                <path d="M4 9V5a1 1 0 0 1 1-1h4m11 5V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4m11-5v4a1 1 0 0 1-1 1h-4" strokeLinecap="round" />
-              </svg>
-            )}
-          </button>
-          {aguardando > 0 && (
-            <div className="cozinha-tv-stat cozinha-tv-stat--alert">
-              <span className="cozinha-tv-stat-value">{aguardando}</span>
-              <span className="cozinha-tv-stat-label">novos</span>
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={() => void alerta.alternar()}
-            aria-pressed={alerta.ativo}
-            aria-label={
-              !alerta.ativo
-                ? 'Ativar som de novos pedidos'
-                : alerta.precisaLiberar
-                  ? 'Liberar som de novos pedidos'
-                  : 'Desativar som de novos pedidos'
-            }
-            className={`cozinha-tv-bell ${
-              !alerta.ativo
-                ? 'cozinha-tv-bell-off'
-                : alerta.precisaLiberar
-                  ? 'cozinha-tv-bell-warn'
-                  : 'cozinha-tv-bell-on'
-            }`}
-          >
-            <IconBell className="w-7 h-7" strokeWidth={alerta.ativo ? 2.25 : 1.75} />
-          </button>
-          <Link to={config.path} className="cozinha-tv-link-operacional">
-            Modo operacional
-          </Link>
-        </div>
-      </header>
+      <CozinhaTvTopo
+        estacao={estacao}
+        titulo={config.titulo}
+        empresa={cervejaria?.nome ?? 'Pedidos'}
+        fila={{ pedidos: pedidosNaFila, itens: itensNaFila }}
+        preparo={{ pedidos: pedidosEmPreparo, itens: emPreparo }}
+        prontos={{ pedidos: pedidosProntos, itens: prontos }}
+      >
+        <button
+          type="button"
+          onClick={() => setResumoAberto(true)}
+          aria-label="Abrir resumo da fila por status"
+          title="Resumo da fila"
+          className="tv-botao"
+        >
+          Resumo
+        </button>
+        <button
+          type="button"
+          onClick={() => void alerta.alternar()}
+          aria-pressed={alerta.ativo}
+          aria-label={
+            !alerta.ativo
+              ? 'Ativar som de novos pedidos'
+              : alerta.precisaLiberar
+                ? 'Liberar som de novos pedidos'
+                : 'Desativar som de novos pedidos'
+          }
+          className={`tv-botao tv-botao--icone ${
+            !alerta.ativo
+              ? 'text-ink-muted'
+              : alerta.precisaLiberar
+                ? 'tv-botao--aviso'
+                : 'tv-botao--ligado'
+          }`}
+        >
+          <IconBell className="h-6 w-6" strokeWidth={alerta.ativo ? 2.25 : 1.75} />
+        </button>
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          aria-label={isNativeFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+          title={isNativeFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+          className="tv-botao tv-botao--icone"
+        >
+          <IconTelaCheia ativa={isNativeFullscreen} />
+        </button>
+        <Link to={config.path} aria-label="Modo operacional" title="Modo operacional" className="tv-botao tv-botao--sair">
+          <IconSair />
+          <span>Modo operacional</span>
+        </Link>
+      </CozinhaTvTopo>
 
       {alerta.precisaLiberar && (
         <p className="cozinha-tv-hint">Toque na campainha para liberar o som.</p>
       )}
 
-      {erroStatus && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-red-500/40 bg-surface px-4 py-3 text-sm font-semibold text-red-600 shadow-xl">Falha no pedido {erroStatus.numero}: {erroStatus.mensagem}</div>}
-      {erroItemCancelamento && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-red-500/40 bg-surface px-4 py-3 text-sm font-semibold text-red-600 shadow-xl">Falha ao confirmar cancelamento de {itemComErro?.nome ?? 'item'}: {erroItemCancelamento.mensagem}</div>}
-      {avisoSincronizacao && <div role="status" aria-live="polite" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-emerald-500/40 bg-surface px-4 py-3 text-sm font-semibold text-emerald-600 shadow-xl">{avisoSincronizacao}</div>}
+      {erroStatus && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm font-semibold text-danger shadow-xl">Falha no pedido {erroStatus.numero}: {erroStatus.mensagem}</div>}
+      {erroItemCancelamento && <div role="alert" aria-live="assertive" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-danger/40 bg-danger-soft px-4 py-3 text-sm font-semibold text-danger shadow-xl">Falha ao confirmar cancelamento de {itemComErro?.nome ?? 'item'}: {erroItemCancelamento.mensagem}</div>}
+      {avisoSincronizacao && <div role="status" aria-live="polite" className="fixed right-4 top-4 z-[100] max-w-sm rounded-xl border border-success/40 bg-success-soft px-4 py-3 text-sm font-semibold text-success shadow-xl">{avisoSincronizacao}</div>}
 
       {naFila.length === 0 ? (
         <div className="cozinha-tv-empty">
@@ -359,7 +332,7 @@ export function OperacaoCozinhaTvPage({ forceTabletLayout = false, estacao = 'co
             </ul>
             <p className="text-ink-muted">O pedido ficará destacado {config.naEstacao} até a confirmação do cancelamento.</p>
             {confirmacaoCancelamento.pedido.comanda.tipo === 'AVULSA' && (
-              <p className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 text-orange-700 dark:text-orange-300">
+              <p className="rounded-xl bg-orange-soft p-3 font-semibold text-orange-dark">
                 O valor dos itens será estornado no caixa. Se o pagamento foi por PIX ou cartão, devolva o valor ao cliente no meio de pagamento.
               </p>
             )}
@@ -371,7 +344,7 @@ export function OperacaoCozinhaTvPage({ forceTabletLayout = false, estacao = 'co
         {confirmacaoCancelamento?.tipo === 'cancelar-item' && (
           <p className="text-sm text-ink">Cancelar 1× {confirmacaoCancelamento.nome}?</p>
         )}
-        {erroCancelamentoAcao && <p role="alert" className="mt-3 rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm font-semibold text-red-500">{erroCancelamentoAcao}</p>}
+        {erroCancelamentoAcao && <p role="alert" className="mt-3 rounded-xl bg-danger-soft p-3 text-sm font-semibold text-danger">{erroCancelamentoAcao}</p>}
       </Modal>
     </div>
   );

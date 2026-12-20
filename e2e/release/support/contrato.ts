@@ -35,9 +35,19 @@ export async function anotarContrato(page: Page) {
   };
   // O envio de saída da página (sendBeacon) não expõe o corpo ao Playwright; uma cópia passa pelo console.
   await page.addInitScript((aviso) => {
+    // Ler o Blob é assíncrono, e a página pode acabar antes: guarda o texto já na criação dele.
+    const textos = new WeakMap<Blob, string>();
+    window.Blob = new Proxy(window.Blob, {
+      construct(Original, argumentos: [BlobPart[]?, BlobPropertyBag?]) {
+        const blob = new Original(...argumentos);
+        if (argumentos[0]?.every((parte) => typeof parte === 'string')) textos.set(blob, argumentos[0].join(''));
+        return blob;
+      },
+    });
     const original = navigator.sendBeacon.bind(navigator);
     navigator.sendBeacon = (url, corpo) => {
-      if (corpo instanceof Blob) void corpo.text().then((texto) => console.debug(aviso + texto));
+      const texto = corpo instanceof Blob ? textos.get(corpo) : undefined;
+      if (texto !== undefined) console.debug(aviso + texto);
       return original(url, corpo);
     };
   }, AVISO);

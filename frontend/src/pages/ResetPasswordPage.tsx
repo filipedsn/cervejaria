@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { AppLogo } from '../components/AppLogo';
+import { AvisoDeEntrada } from '../components/AvisoDeEntrada';
 import { api, ApiError } from '../lib/api';
+import { saveLoginNotice } from '../lib/auth-session';
 
 import { PasswordWithConfirmFields, validatePasswordPair } from '../components/PasswordWithConfirmFields';
 
@@ -32,7 +33,8 @@ export function ResetPasswordPage() {
     setLoading(true);
     try {
       await api.post('/api/auth/reset-password', { token, senha });
-      navigate('/login', { state: { message: 'Senha redefinida! Faça login.' } });
+      saveLoginNotice('Senha redefinida! Faça login.', 'ok');
+      navigate('/login');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Erro ao redefinir senha');
     } finally {
@@ -41,15 +43,12 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-4 bg-canvas">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <AppLogo className="w-full mb-4" />
-          <h1 className="text-2xl font-bold text-brand-600">Nova senha</h1>
-        </div>
+    <div className="login-shell fixed inset-0 flex min-h-dvh flex-col overflow-y-auto overscroll-none px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))]">
+      <div className="mx-auto w-full max-w-sm py-6">
+        <h1 className="entrar-titulo">Nova senha</h1>
 
-        <form onSubmit={handleSubmit} className="card space-y-4">
-          {error && <div className="alert-error">{error}</div>}
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          {error && <AvisoDeEntrada tipo="erro" role="alert">{error}</AvisoDeEntrada>}
 
           <PasswordWithConfirmFields
             senha={senha}
@@ -58,13 +57,18 @@ export function ResetPasswordPage() {
             onConfirmarChange={setConfirmar}
             senhaLabel="Nova senha"
             required
+            idPrefix="nova-senha"
+            labelClassName="login-label mb-1.5 block text-sm font-medium"
+            inputClassName="login-input w-full rounded-xl px-4 py-3.5 text-base outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/30"
+            senhaPlaceholder="Mínimo de 6 caracteres"
+            confirmPlaceholder="Repita a senha"
           />
 
-          <button type="submit" className="touch-btn-primary w-full" disabled={loading}>
+          <button type="submit" className="login-btn-primary w-full" disabled={loading}>
             {loading ? 'Salvando...' : 'Redefinir senha'}
           </button>
 
-          <Link to="/login" className="touch-btn-orange w-full inline-flex items-center justify-center">
+          <Link to="/login" className="entrar-voltar login-link">
             Voltar ao login
           </Link>
         </form>

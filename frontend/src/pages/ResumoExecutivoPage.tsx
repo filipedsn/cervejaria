@@ -1,4 +1,5 @@
 import { Link, useParams } from 'react-router-dom';
+import { avisar } from '../lib/confirmar';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bar,
@@ -115,7 +116,7 @@ export function ResumoExecutivoPage() {
         `resumo-${data.evento.nome.replace(/\s+/g, '-').slice(0, 40)}.csv`,
       );
     } catch {
-      alert('Erro ao exportar CSV');
+      void avisar('Erro ao exportar CSV');
     }
   };
 
@@ -198,16 +199,16 @@ export function ResumoExecutivoPage() {
               <div className="h-56 sm:h-72 -mx-1">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={fluxoChart} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(17,24,39,0.06)" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
                     <XAxis
                       dataKey="name"
                       interval={xTickInterval}
-                      tick={{ fill: '#6b7280', fontSize: 11 }}
+                      tick={{ fill: 'var(--color-ink-muted)', fontSize: 11 }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
-                      tick={{ fill: '#9ca3af', fontSize: 11 }}
+                      tick={{ fill: 'var(--color-ink-faint)', fontSize: 11 }}
                       axisLine={false}
                       tickLine={false}
                       tickFormatter={(v) => (v >= 1000 ? `R$${(v / 1000).toFixed(0)}k` : `R$${v}`)}
@@ -262,16 +263,16 @@ export function ResumoExecutivoPage() {
               <div className="h-48 sm:h-56 -mx-1">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={chopeChart} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(17,24,39,0.06)" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-line)" vertical={false} />
                     <XAxis
                       dataKey="name"
                       interval={xTickInterval}
-                      tick={{ fill: '#6b7280', fontSize: 11 }}
+                      tick={{ fill: 'var(--color-ink-muted)', fontSize: 11 }}
                       axisLine={false}
                       tickLine={false}
                     />
                     <YAxis
-                      tick={{ fill: '#9ca3af', fontSize: 11 }}
+                      tick={{ fill: 'var(--color-ink-faint)', fontSize: 11 }}
                       axisLine={false}
                       tickLine={false}
                       tickFormatter={(v) => formatLiters(v)}

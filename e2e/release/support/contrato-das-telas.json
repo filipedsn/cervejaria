@@ -173,6 +173,11 @@
   "POR-S09": [
    "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {nome,telefone}"
   ],
+  "POR-S10": [
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comanda/pedidos {idempotencyKey,itens:[{opcionais:[],paraViagem,produtoId,quantidade,tapId,volumeMl}|{opcionais:[],paraViagem,produtoId,quantidade}]}",
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comanda/solicitar-pagamento {}",
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {nome,telefone}"
+  ],
   "POR-X02": [
    "POST /api/public/cervejarias/:slug/pontos-venda/:id/comanda/pedidos {idempotencyKey,itens:[{opcionais:[],paraViagem,produtoId,quantidade}]}",
    "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {telefone}"
@@ -308,6 +313,11 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TAD-S02": [
+   "PATCH /api/admin/settings {appUrl,backup:{enabled,retentionDays,scheduleHour},smtp:{enabled,from,host,port,secure,user}}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TAG-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout",
@@ -340,6 +350,15 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout",
    "POST /api/operacao/agenda/agendamentos {data,diaSemana,fim,horaFim,horaInicio,local,nome,repetirSemanalmente,requestId}"
+  ],
+  "TAG-S08": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAG-S09": [
+   "PATCH /api/operacao/agenda/agendas/:id {diaSemana,horaFim,horaInicio,local,nome,ultimaData}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
   ],
   "TAG-X01": [
    "POST /api/auth/login {email,senha}",
@@ -375,6 +394,29 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TAJ-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAJ-S08": [
+   "PATCH /api/cervejaria/configuracao-operacional {confirmacaoEstoque,inventoryEnabled}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAJ-S09": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/cervejaria/branding/logo",
+   "POST /api/cervejaria/branding/logo (arquivo)"
+  ],
+  "TAJ-S10": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAJ-S11": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TAT-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -398,6 +440,10 @@
   ],
   "TCL-S03": [
    "PATCH /api/clientes/:id {email,nome,observacoes,optInMarketing,telefone}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCL-S04": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
@@ -445,6 +491,22 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TCM-S11": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCM-S12": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCM-S13": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCM-S14": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TCT-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -476,6 +538,10 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout",
    "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {telefone}"
+  ],
+  "TCT-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
   ],
   "TCT-X01": [
    "POST /api/auth/login {email,senha}",
@@ -518,6 +584,10 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TCX-S09": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TCX-X01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -545,6 +615,14 @@
    "POST /api/auth/logout"
   ],
   "TCZ-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCZ-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TCZ-S08": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
@@ -653,6 +731,10 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TDV-S05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TDV-X01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout",
@@ -686,6 +768,30 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TEA-S08": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TEA-S09": [
+   "POST /api/auth/forgot-password {email}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/auth/reset-password {senha,token}"
+  ],
+  "TEA-S10": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TEA-S11": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/auth/reset-password {senha,token}"
+  ],
+  "TEA-S12": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout",
+   "POST /api/public/cervejarias/:slug/pontos-venda/:id/comandas {telefone}"
+  ],
   "TES-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -698,6 +804,14 @@
    "POST /api/operacao/estoque/saida {pontoVendaId,produtoId,quantidade,tipo}"
   ],
   "TES-S03": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TES-S04": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TES-S05": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
@@ -780,6 +894,10 @@
    "POST /api/operacao/comandas/:id/pagamentos {deixarPendente,idempotencyKey,pagamentos:[]}",
    "POST /api/operacao/comandas/:id/pagamentos {deixarPendente,idempotencyKey,pagamentos:[{forma,valor}]}"
   ],
+  "TPG-S16": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TPG-X01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -804,7 +922,35 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TQD-S05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-S08": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-S09": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-X01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TTV-S01": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TTV-S02": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ]
@@ -812,6 +958,8 @@
  "leituras": [
   "/api/admin/cervejarias",
   "/api/admin/metricas/meses",
+  "/api/admin/settings",
+  "/api/admin/settings/backups",
   "/api/auth/me",
   "/api/cervejaria/configuracao-operacional",
   "/api/cervejaria/configuracao-portal-alerta-balcao",
@@ -821,6 +969,7 @@
   "/api/clientes/:id/historico",
   "/api/onboarding/readiness",
   "/api/operacao/agenda/ocorrencias",
+  "/api/operacao/bar",
   "/api/operacao/caixa",
   "/api/operacao/caixa/cardapio",
   "/api/operacao/caixa/sessoes/:id",
@@ -863,10 +1012,13 @@
  "cliques": [
   "click # de :mês · #:# – #:# R$ #,# vendas do turno # comandas atendidas R$ #,#",
   "click # ml R$ #,#",
+  "click # — Ana",
   "click # — Bruno",
+  "click # — Carla",
   "click # — Devolver",
   "click # — Fogo",
   "click # — Nina Portal Servir Solicitou pagamento",
+  "click # — Varanda",
   "click # — Vazia",
   "click #:# Forró Cancelada ›",
   "click #:# Forró Programada ›",
@@ -876,6 +1028,7 @@
   "click + Item",
   "click + Itens",
   "click + Nova Empresa",
+  "click + Novo Atendente",
   "click + Novo agendamento",
   "click + Produto",
   "click Abrir QR Code para comandas",
@@ -883,6 +1036,7 @@
   "click Abrir comanda",
   "click Abrir comanda ›",
   "click Abrir conta",
+  "click Abrir resumo da fila por status",
   "click Abrir sem agendamento",
   "click Adicionar ao pedido",
   "click Adicionar item",
@@ -891,6 +1045,7 @@
   "click Adicionar à venda",
   "click Agenda",
   "click Agendamentos recorrentes (#)",
+  "click Aparência e marca",
   "click Aplicar",
   "click Atendimento (#/#)",
   "click Atendimento e comandas ⌄",
@@ -898,67 +1053,91 @@
   "click Ativar fechamento com pedido pendente na cozinha",
   "click Ativar som de novos pedidos",
   "click Atrasadas",
+  "click Atualizar mesmo assim",
   "click Aumentar Lata QA",
   "click Aumentar quantidade",
   "click Avisar",
   "click Avisar cliente pelo WhatsApp, senha #",
+  "click Backup",
+  "click Backups habilitados",
   "click Bacon QA +R$ #,#",
+  "click Bar",
   "click Bar fila do bar",
+  "click Bar ⌄",
   "click Bebidas QA",
   "click Cadastrar",
+  "click Cadastro de clientes",
   "click Caixa",
+  "click Caixa e turno",
   "click Canceladas (#)",
   "click Cancelar",
   "click Cancelar agendamento",
   "click Cancelar item já entregue",
-  "click Cardápio #",
+  "click Cancelar seleção",
   "click Cardápio :x",
   "click Cardápio QA :x # itens ✓",
   "click Cardápio salvo",
+  "click Cardápios e categorias",
   "click Cartão",
   "click Categorias",
   "click Catálogo (#/#)",
+  "click Chope e torneiras",
   "click Chopes",
   "click Clientes",
+  "click Cobrar e receber",
   "click Cobrar também a conta pendente: R$ #,# Este cliente deve R$ #,# de # conta ant",
   "click Comandas",
+  "click Comandas e vendas",
   "click Combo",
   "click Combo Dupla QA R$ #,#",
   "click Concluir cortesia",
+  "click Config.",
+  "click Configuração do PDV",
+  "click Configurações",
   "click Confirmar cancelamento",
   "click Confirmar encerramento administrativo",
   "click Confirmar envio da mensagem da senha #",
   "click Confirmar exclusão",
   "click Confirmar pendência",
+  "click Contas pendentes",
   "click Continuar editando",
   "click Corrigir",
   "click Cozinha",
   "click Cozinha ⌄",
+  "click Cozinha, bar e TV",
   "click Crédito",
   "click Dashboard e relatórios (#/#)",
   "click Deixar pendente",
+  "click Desativar",
+  "click Desativar Controle de estoque",
   "click Desativar Torneiras de chope",
   "click Desativar empresa",
   "click Desativar som de novos pedidos",
   "click Descartar",
   "click Descartar rascunho",
   "click Dinheiro",
+  "click E-mail (SMTP)",
   "click Editar",
   "click Editar Lia Ramos",
   "click Editar Lia Rocha",
   "click Editar Odete Antiga",
   "click Editar Rosa Lima",
+  "click Editar repetição Noite da IPA",
   "click Editar repetição Quinta do Chope",
   "click Efetuar pagamento · R$ #,#",
+  "click Entrar, instalar e sua conta",
   "click Entregue",
   "click Entregues hoje",
   "click Enviar cobrança",
+  "click Enviar link",
   "click Enviar link por WhatsApp ›",
   "click Enviar número sequencial da comanda pelo WhatsApp",
   "click Enviar pedido",
   "click Enviar resumo da conta pelo WhatsApp",
+  "click Equipe e permissões",
   "click Erro de lançamento. A quantidade não foi consumida. O sistema reverte somente um",
   "click Escuro",
+  "click Esqueci minha senha?",
   "click Estoque",
   "click Excluir",
   "click Fechadas (#)",
@@ -967,6 +1146,8 @@
   "click Geral",
   "click Gerenciar acessos de Caixa QA",
   "click Gerenciar acessos de Garcom QA",
+  "click Habilitar envio de e-mails via SMTP",
+  "click Hambúrguer artesanal da casa com queijo QA + R$ #,#",
   "click Hoje",
   "click Identificar-se novamente",
   "click Iniciar preparo",
@@ -981,17 +1162,22 @@
   "click Limpar busca de produto",
   "click Lista",
   "click Maior valor",
+  "click Mais telas",
+  "click Mais vendidos: Combos",
   "click Mensal",
   "click Mesa #",
+  "click Modo operacional",
   "click Montagem de chope nas Taps",
   "click Montar agora",
   "click Mostrar histórico cancelado/arquivado (#)",
+  "click Mostrar menos turnos",
   "click Mostrar painel do caixa",
   "click Mover Especiais :x para cima",
   "click Mês",
   "click Mês anterior",
   "click Mês atual",
   "click Nova comanda · Ivo",
+  "click O que é o Quiver Tap",
   "click OK",
   "click Ocorrência Agenda QA #/:n/# · #:#–#:#",
   "click Ocultar nesta sessão",
@@ -1005,21 +1191,28 @@
   "click Pausar repetição",
   "click Pedidos (#)",
   "click Pilsen QA #ml: R$ #,# #ml: R$ #,# #ml: R$ #,# · Cardápio :x",
+  "click Portal do cliente",
+  "click Portal do cliente ⌄",
   "click Porção QA + R$ #,#",
   "click Porção QA R$ #,#",
   "click Porção QA R$ #,# # un",
   "click Preparar em pedido separado Cria um pedido próprio quando outros itens do bar fo",
+  "click Primeiro dia, passo a passo",
+  "click Problemas comuns",
   "click Produtos",
+  "click Produtos, opcionais e combos",
   "click Pronto",
   "click Próprios QA",
   "click Próxima",
   "click Próximo mês",
   "click Próximo: Bia Dois ›",
   "click Quadro",
+  "click Quadro e resumo do turno",
   "click Ranking de chope",
   "click Receber este turno",
   "click Receber pagamento",
   "click Recursos do PDV ⌄",
+  "click Redefinir senha",
   "click Registrar recebimento · R$ #,#",
   "click Remover",
   "click Remover Porção QA",
@@ -1037,12 +1230,15 @@
   "click Revisar recebimento · R$ #,#",
   "click Rui Outro (#) # #-# · # visita(s) · R$ #,#",
   "click Rui Sena Antigo Sem telefone Sem telefone · # visita(s) · R$ #,#",
+  "click SSL/TLS (porta #)",
+  "click Sair da tela cheia",
   "click Sair da tela cheia do navegador",
   "click Salvar",
   "click Salvar alterações",
   "click Salvar cardápio",
   "click Salvar chave PIX",
   "click Salvar composição",
+  "click Salvar configurações",
   "click Salvar no cardápio “Cardápio QA :x”",
   "click Salvar ordem",
   "click Sangria",
@@ -1050,26 +1246,38 @@
   "click Selecionar carregados",
   "click Selecionar comandas",
   "click Sem data de término",
+  "click Solicitar pagamento",
   "click Suco :x R$ #,# · Bebidas QA",
   "click Suprimento",
   "click Suprimir painel do caixa",
   "click Só bebidas # itens ✓",
   "click Só neste turno",
   "click Tablet",
+  "click Tela cheia",
   "click Tela cheia do navegador",
   "click Tela de comandas ⌄",
+  "click Tentar de novo",
   "click Tentar novamente",
+  "click Terminar antes",
   "click Tirar uma unidade de Água QA",
   "click Todas",
+  "click Todos os assuntos",
+  "click Torneiras ⌄",
   "click Transformar",
   "click Transformar em combo",
+  "click Unidades",
   "click Unir",
   "click Unir clientes",
   "click Usar restante",
+  "click Venda avulsa",
   "click Vendas avulsas (#)",
   "click Ver detalhes",
+  "click Ver os # mais vendidos",
+  "click Ver os # turnos",
   "click Voltar",
   "click Voltar ao dashboard",
+  "click Voltar ao login",
+  "click Voltar para Comandas",
   "click error-boundary-reload",
   "click operacao-caixa-abrir",
   "click operacao-caixa-abrir-confirmar",
@@ -1085,17 +1293,24 @@
   "click operacao-cozinha-cancelar",
   "click operacao-cozinha-confirmar-cancelamento",
   "click operacao-estoque-ajustar",
+  "click operacao-estoque-ajuste-cancelar",
   "click operacao-estoque-ajuste-confirmar",
   "click operacao-estoque-busca",
+  "click operacao-estoque-minimo",
+  "click operacao-estoque-minimo-cancelar",
   "click operacao-estoque-repor",
+  "click operacao-estoque-repor-cancelar",
   "click operacao-estoque-repor-confirmar",
   "click operacao-estoque-saida",
+  "click operacao-estoque-saida-cancelar",
   "click operacao-estoque-saida-confirmar",
   "click pwa-update-now",
   "click select:Dia da semana domingo segunda-feira terça-feira quarta-feira quinta-feira sexta-",
   "click select:Máximo de pedidos por linha # # # # # A tela usa o menor entre este valor e o qu",
+  "click select:Mês das métricas",
   "click select:Perfil padrão neste dispositivo Automático Leitura ampliada Mais pedidos",
   "click select:Tipo do produto",
+  "click terça-feira, # de dezembro, # agendamentos",
   "click venda-avulsa-pagar",
   "click Água QA + R$ #,#",
   "click Água QA R$ #,#",
@@ -1113,22 +1328,28 @@
  "paginas": [
   "/",
   "/admin/cervejarias",
+  "/admin/configuracoes",
   "/c/:slug/cadastro",
   "/c/:slug/p/:id",
   "/c/:slug/t/trailer-inexistente",
   "/clientes",
   "/clientes/:id",
+  "/clientes/novo",
   "/comandas",
   "/dashboard",
   "/eventos",
+  "/forgot-password",
   "/login",
   "/operacao/agenda",
+  "/operacao/bar",
   "/operacao/caixa",
   "/operacao/catalogo",
   "/operacao/comandas",
   "/operacao/comandas/:id",
   "/operacao/comandas/nova",
   "/operacao/comandas/venda-avulsa",
+  "/operacao/configuracoes",
+  "/operacao/configuracoes/ajuda",
   "/operacao/configuracoes/aparencia",
   "/operacao/configuracoes/equipe",
   "/operacao/configuracoes/operacao",
@@ -1145,8 +1366,14 @@
   "/trailer"
  ],
  "nomesNoCodigo": [
+  "`${item.horaInicio || '—'",
+  "`Mais vendidos: ${MAIS_VENDIDOS[nome]}`",
   "`operacao-${estacao}-confirmar-cancelamento`",
+  "article.title",
+  "collapseText(`${formatTurnoTitulo(turno.abertoEm, turno.fechadoEm)",
+  "collapseText(nomeNoRegistro(row, controlaEstoque), 80)",
   "error-boundary-reload",
+  "item.shortLabel",
   "operacao-caixa-abrir",
   "operacao-caixa-abrir-confirmar",
   "operacao-caixa-corrigir",
@@ -1160,13 +1387,17 @@
   "operacao-cozinha-avancar",
   "operacao-cozinha-cancelar",
   "operacao-estoque-ajustar",
+  "operacao-estoque-ajuste-cancelar",
   "operacao-estoque-ajuste-confirmar",
   "operacao-estoque-busca",
   "operacao-estoque-minimo",
+  "operacao-estoque-minimo-cancelar",
   "operacao-estoque-minimo-confirmar",
   "operacao-estoque-repor",
+  "operacao-estoque-repor-cancelar",
   "operacao-estoque-repor-confirmar",
   "operacao-estoque-saida",
+  "operacao-estoque-saida-cancelar",
   "operacao-estoque-saida-confirmar",
   "pwa-update-now",
   "tipoMovimento === 'SANGRIA' ? 'operacao-caixa-sangria' : 'operacao-caixa-suprimento'",

@@ -20,7 +20,7 @@ export function PaymentDiscountFields({
   disabled?: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-surface-lighter p-4 space-y-3 text-sm">
+    <div className="rounded-2xl bg-surface-lighter px-3.5 py-3 space-y-2 text-sm">
       <div className="flex justify-between text-ink-muted">
         <span>Subtotal</span>
         <span className="tabular-nums">{formatCurrency(subtotal)}</span>
@@ -31,13 +31,13 @@ export function PaymentDiscountFields({
         </label>
         <CurrencyInput
           id={inputId}
-          className="input w-28 text-right tabular-nums py-2"
+          className="input !min-h-11 w-32 text-right tabular-nums !py-1.5"
           value={discountInput}
           onChange={onDiscountChange}
           disabled={disabled}
         />
       </div>
-      <div className="flex justify-between font-medium text-ink border-t border-line pt-3">
+      <div className="flex justify-between font-semibold text-ink border-t border-line pt-2">
         <span>Total com desconto</span>
         <span className="tabular-nums">{formatCurrency(total)}</span>
       </div>
