@@ -204,6 +204,43 @@ test('TES-S04 no celular, Repor, Saída e Ajustar cabem numa linha e a janela mo
   expect(envios, 'só olhar não grava nada').toHaveLength(0);
 });
 
+test('TES-S05 as quatro janelas do estoque têm Cancelar ao lado de confirmar, e cancelar não grava nada', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page, { caixa: false });
+  const envios = escritas(page, '/operacao/estoque');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/estoque', { waitUntil: 'networkidle' });
+  await page.getByRole('combobox', { name: 'Buscar produto pelo nome' }).fill('Lata QA');
+  await page.keyboard.press('Escape');
+  for (const [abrir, titulo, confirmar] of [
+    [/^Repor$/, 'Repor — Lata QA', 'Confirmar reposição'],
+    [/^Saída$/, 'Saída — Lata QA', 'Registrar saída'],
+    [/^Ajustar$/, 'Ajustar — Lata QA', 'Confirmar ajuste'],
+    [/estoque baixo|^Avisar quando/, 'Aviso de estoque — Lata QA', 'Salvar aviso'],
+  ] as const) {
+    await page.getByRole('button', { name: abrir }).first().click();
+    const janela = page.getByRole('dialog', { name: titulo });
+    await janela.getByRole('textbox').first().fill('7');
+    const [cancelar, ok] = [janela.getByRole('button', { name: 'Cancelar', exact: true }), janela.getByRole('button', { name: confirmar })];
+    await expect(ok).toBeInViewport({ ratio: 1 });
+    const [caixaCancelar, caixaOk] = [(await cancelar.boundingBox())!, (await ok.boundingBox())!];
+    expect(caixaCancelar.height, `${titulo}: Cancelar fácil de tocar`).toBeGreaterThanOrEqual(44);
+    expect(caixaCancelar.y, `${titulo}: no celular, "${confirmar}" em cima e Cancelar embaixo`).toBeGreaterThan(caixaOk.y + caixaOk.height - 1);
+    expect(caixaOk.height, `${titulo}: "${confirmar}" numa linha só`).toBeLessThan(caixaCancelar.height + 2);
+    await expect(cancelar, `${titulo}: Cancelar em laranja, como nas outras janelas`).toHaveClass(/touch-btn-orange/);
+    await cancelar.click();
+    await expect(janela).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: /^Repor$/ }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Repor — Lata QA' }).getByRole('textbox').first(), 'cancelar descarta o que foi digitado').toHaveValue('1');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const repor = page.getByRole('dialog', { name: 'Repor — Lata QA' });
+  const lado = await repor.evaluate((el) => ['Cancelar', 'Confirmar reposição'].map((nome) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === nome)!.getBoundingClientRect().top));
+  expect(Math.abs(lado[0] - lado[1]), 'em tela maior, lado a lado').toBeLessThan(2);
+  await repor.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  expect(envios, 'cancelar não grava nada').toHaveLength(0);
+});
+
 test('TDV-S05 no celular, o resumo aparece inteiro, os filtros cabem na tela e os botões são fáceis de tocar', async ({ ops, page }) => {
   await donoNaOperacao(ops, page, { antes: async (t) => {
     await fiado(t, 'Paula Reis', '11987650051', [t.item('lata', 2)]);

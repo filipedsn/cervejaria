@@ -1,0 +1,586 @@
+/*
+ * Quadro (/operacao/dashboard): o resultado do período numa leitura só.
+ * Celular em uma coluna; a partir de 64rem, tabela e duas colunas.
+ */
+
+.quadro {
+  --quadro-fraca: #a9c8f2;
+
+  display: grid;
+  gap: 1rem;
+  padding-bottom: 1.5rem;
+}
+
+[data-theme="dark"] .quadro {
+  --quadro-fraca: #2b6b8a;
+}
+
+.quadro-cartao {
+  min-width: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 1.125rem;
+  background: var(--color-surface);
+  padding: 1rem;
+}
+
+.quadro-cabecalho {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+
+  & h2 {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  & span {
+    display: none;
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+  }
+}
+
+.quadro-nota {
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+}
+
+/* ---------- Topo: seção e período ---------- */
+.quadro-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+}
+
+.quadro-abas {
+  display: inline-grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 0.25rem;
+  border-radius: 0.875rem;
+  background: var(--color-surface-lighter);
+  padding: 0.1875rem;
+
+  & button {
+    min-height: 2.75rem;
+    border-radius: 0.6875rem;
+    color: var(--color-ink-muted);
+    padding-inline: 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+}
+
+.quadro-periodo {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.quadro-mes {
+  display: flex;
+  align-items: center;
+  margin-left: -0.75rem;
+
+  & p {
+    font-weight: 700;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  & button {
+    display: grid;
+    width: 2.75rem;
+    height: 2.75rem;
+    place-items: center;
+    color: var(--color-brand-600);
+  }
+
+  & button:disabled {
+    opacity: 0.3;
+  }
+}
+
+.quadro-intervalo {
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.3;
+
+  & span {
+    display: inline-block;
+    white-space: nowrap;
+  }
+}
+
+.quadro-datas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+
+  & label {
+    min-width: 0;
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+  }
+
+  & button {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Vendas em destaque ---------- */
+.quadro-heroi {
+  display: grid;
+  gap: 1rem;
+}
+
+.quadro-rotulo {
+  color: var(--color-ink-muted);
+  font-size: 0.875rem;
+}
+
+.quadro-grande {
+  margin-block: 0.125rem 0.375rem;
+  font-size: clamp(1.75rem, 10vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.quadro-variacao {
+  display: inline-block;
+  border-radius: 999px;
+  background: var(--color-surface-lighter);
+  color: var(--color-ink-soft);
+  padding: 0.1875rem 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+
+  &[data-tom="subiu"] {
+    background: var(--color-success-soft);
+    color: var(--color-success);
+  }
+
+  &[data-tom="caiu"] {
+    background: var(--color-danger-soft);
+    color: var(--color-danger);
+  }
+}
+
+.quadro-colunas {
+  display: grid;
+  grid-auto-columns: minmax(0.375rem, 1fr);
+  grid-auto-flow: column;
+  gap: 2px;
+  height: 6.75rem;
+  margin-top: 0.5rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  & li {
+    display: flex;
+    min-width: 0;
+    height: 6.75rem;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    color: var(--color-ink-muted);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+  }
+
+  & i {
+    width: 100%;
+    max-width: 1.5rem;
+    flex-shrink: 0;
+    border-radius: 4px 4px 0 0;
+    background: var(--quadro-fraca);
+  }
+
+  & [data-destaque] {
+    color: var(--color-ink);
+    font-weight: 700;
+  }
+
+  & [data-destaque] i {
+    background: var(--color-brand-600);
+  }
+}
+
+/* ---------- Números ---------- */
+.quadro-numeros {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  overflow: hidden;
+  background: var(--color-line);
+  padding: 0;
+
+  & > div {
+    min-width: 0;
+    background: var(--color-surface);
+    padding: 0.8125rem 1rem;
+  }
+
+  & dt {
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+  }
+
+  & dd {
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  & .quadro-dica {
+    color: var(--color-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.3;
+  }
+}
+
+.quadro-outros {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.375rem 1.25rem;
+  padding-block: 0.75rem;
+  font-size: 0.8125rem;
+
+  & > div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 0.5rem;
+  }
+
+  & > div:nth-child(n + 4) {
+    grid-column: 1 / -1;
+  }
+
+  & dt {
+    color: var(--color-ink-muted);
+  }
+
+  & dd {
+    font-weight: 700;
+    white-space: nowrap;
+  }
+}
+
+/* ---------- Barras ---------- */
+.quadro-trilho {
+  height: 0.5rem;
+  border-radius: 0 4px 4px 0;
+  background: var(--color-surface-lighter);
+
+  & i {
+    display: block;
+    height: 100%;
+    border-radius: 0 4px 4px 0;
+    background: var(--quadro-fraca);
+  }
+
+  & i[data-destaque] {
+    background: var(--color-brand-600);
+  }
+}
+
+.quadro-barra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3125rem;
+  padding-block: 0.4375rem;
+  font-size: 0.9375rem;
+
+  & > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  & small {
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+  }
+}
+
+.quadro-dia {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+  padding-block: 0.3125rem;
+  font-size: 0.9375rem;
+
+  & .quadro-trilho {
+    height: 0.875rem;
+    background: none;
+  }
+
+  & b {
+    min-width: 5.75rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  &[data-destaque] :is(span, b) {
+    font-weight: 800;
+  }
+}
+
+/* ---------- Turnos e produtos: linha no celular, tabela no computador ---------- */
+:is(.quadro-turno, .quadro-produto) {
+  display: grid;
+  width: 100%;
+  align-items: center;
+  column-gap: 0.625rem;
+  border-top: 1px solid var(--color-line);
+  padding-block: 0.625rem;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+
+  & small {
+    display: block;
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+  }
+}
+
+/* O ".quadro" na frente vence o display: grid da linha comum. */
+.quadro :is(.quadro-turno-titulos, .quadro-produto-titulos) {
+  display: none;
+}
+
+.quadro-seta {
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-ink-muted);
+}
+
+.quadro-turno {
+  grid-template-columns: minmax(0, 1fr) auto 1rem;
+}
+
+.quadro-turno-titulos + .quadro-turno {
+  border-top: 0;
+}
+
+/* Fechada, a lista mostra 5 turnos no celular e 10 no computador (a primeira linha são os títulos). */
+.quadro-turnos:not([data-todos]) > .quadro-turno:nth-child(n + 7) {
+  display: none;
+}
+
+.quadro-produto {
+  grid-template-columns: minmax(0, 1fr) auto 1rem;
+}
+
+.quadro-produtos > ul > li:first-child > .quadro-produto {
+  border-top: 0;
+}
+
+@media (width < 64rem) {
+  .quadro-produto {
+    & > strong {
+      grid-area: 1 / 1;
+    }
+
+    & > .quadro-p-receita {
+      grid-area: 1 / 2;
+      text-align: right;
+    }
+
+    & > .quadro-p-vendidas {
+      grid-area: 2 / 1;
+    }
+
+    & > .quadro-p-saldo {
+      grid-area: 2 / 2;
+      text-align: right;
+    }
+
+    & > .quadro-p-estoque {
+      grid-area: 3 / 1 / auto / span 2;
+    }
+
+    & > .quadro-seta {
+      grid-area: 1 / 3 / span 2 / auto;
+    }
+
+    & > :is(.quadro-p-vendidas, .quadro-p-saldo, .quadro-p-estoque) {
+      color: var(--color-ink-muted);
+      font-size: 0.8125rem;
+    }
+  }
+}
+
+.quadro-link {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid var(--color-line);
+  margin-bottom: -0.625rem;
+  color: var(--color-brand-600);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* No celular os blocos das duas colunas viram uma fila só, com o dia que rende mais na frente. */
+.quadro-colunado {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+
+  & > div {
+    display: contents;
+  }
+
+  & .quadro-primeiro {
+    order: -1;
+  }
+}
+
+@media (width >= 40rem) {
+  .quadro-numeros {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 64rem) {
+  .quadro {
+    gap: 1.25rem;
+  }
+
+  .quadro-cartao:not(.quadro-numeros, .quadro-outros) {
+    padding: 1.25rem;
+  }
+
+  .quadro-cabecalho span {
+    display: inline;
+  }
+
+  .quadro-periodo {
+    width: auto;
+    gap: 0.75rem;
+  }
+
+  .quadro-mes p {
+    min-width: 9rem;
+  }
+
+  .quadro-datas {
+    grid-template-columns: 12rem 12rem auto;
+    align-items: end;
+    justify-content: end;
+
+    & button {
+      grid-column: auto;
+    }
+  }
+
+  .quadro-heroi {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+    align-items: center;
+    gap: 2.5rem;
+  }
+
+  .quadro-grande {
+    font-size: 3.25rem;
+  }
+
+  .quadro-colunas,
+  .quadro-colunas li {
+    height: 8.75rem;
+  }
+
+  .quadro-numeros > div {
+    padding: 1rem 1.25rem;
+  }
+
+  .quadro-numeros dd:not(.quadro-dica) {
+    font-size: 1.5rem;
+  }
+
+  .quadro-outros {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding: 0.875rem 1.25rem;
+  }
+
+  .quadro-colunado {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.25rem;
+
+    & > div {
+      display: grid;
+      min-width: 0;
+      gap: 1.25rem;
+    }
+  }
+
+  :is(.quadro-turno, .quadro-produto) {
+    font-size: 0.875rem;
+  }
+
+  .quadro :is(.quadro-turno-titulos, .quadro-produto-titulos) {
+    display: grid;
+    border-top: 0;
+    color: var(--color-ink-muted);
+    padding-block: 0.25rem 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+
+    & > span:not(:first-child) {
+      text-align: right;
+    }
+  }
+
+  .quadro-turno-titulos + .quadro-turno,
+  .quadro-produtos > ul > li:first-child > .quadro-produto {
+    border-top: 1px solid var(--color-line);
+  }
+
+  a.quadro-turno:hover,
+  button.quadro-produto:hover {
+    background: var(--color-card-hover);
+  }
+
+  .quadro-turno {
+    grid-template-columns: minmax(0, 1fr) 5.25rem 5.25rem 4.5rem 4.75rem 4.5rem 1rem;
+    column-gap: 0.5rem;
+  }
+
+  .quadro-turno .quadro-por-hora {
+    display: none;
+  }
+
+  .quadro-turnos:not([data-todos]) > .quadro-turno:nth-child(-n + 11) {
+    display: grid;
+  }
+
+  .quadro-produto {
+    grid-template-columns: minmax(0, 1fr) 7rem 9rem 1rem;
+
+    & > :not(strong, :first-child) {
+      text-align: right;
+    }
+  }
+
+  .quadro-produtos[data-estoque] .quadro-produto {
+    grid-template-columns: minmax(0, 1fr) 6rem 8rem 6rem 6rem 5rem 7rem 1rem;
+  }
+}

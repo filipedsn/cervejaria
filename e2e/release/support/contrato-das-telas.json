@@ -811,6 +811,10 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TES-S05": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TPG-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout",
@@ -927,6 +931,18 @@
    "POST /api/auth/logout"
   ],
   "TQD-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-S08": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-S09": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-X01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
@@ -1147,12 +1163,14 @@
   "click Lista",
   "click Maior valor",
   "click Mais telas",
+  "click Mais vendidos: Combos",
   "click Mensal",
   "click Mesa #",
   "click Modo operacional",
   "click Montagem de chope nas Taps",
   "click Montar agora",
   "click Mostrar histórico cancelado/arquivado (#)",
+  "click Mostrar menos turnos",
   "click Mostrar painel do caixa",
   "click Mover Especiais :x para cima",
   "click Mês",
@@ -1247,12 +1265,15 @@
   "click Torneiras ⌄",
   "click Transformar",
   "click Transformar em combo",
+  "click Unidades",
   "click Unir",
   "click Unir clientes",
   "click Usar restante",
   "click Venda avulsa",
   "click Vendas avulsas (#)",
   "click Ver detalhes",
+  "click Ver os # mais vendidos",
+  "click Ver os # turnos",
   "click Voltar",
   "click Voltar ao dashboard",
   "click Voltar ao login",
@@ -1272,11 +1293,16 @@
   "click operacao-cozinha-cancelar",
   "click operacao-cozinha-confirmar-cancelamento",
   "click operacao-estoque-ajustar",
+  "click operacao-estoque-ajuste-cancelar",
   "click operacao-estoque-ajuste-confirmar",
   "click operacao-estoque-busca",
+  "click operacao-estoque-minimo",
+  "click operacao-estoque-minimo-cancelar",
   "click operacao-estoque-repor",
+  "click operacao-estoque-repor-cancelar",
   "click operacao-estoque-repor-confirmar",
   "click operacao-estoque-saida",
+  "click operacao-estoque-saida-cancelar",
   "click operacao-estoque-saida-confirmar",
   "click pwa-update-now",
   "click select:Dia da semana domingo segunda-feira terça-feira quarta-feira quinta-feira sexta-",
@@ -1341,8 +1367,11 @@
  ],
  "nomesNoCodigo": [
   "`${item.horaInicio || '—'",
+  "`Mais vendidos: ${MAIS_VENDIDOS[nome]}`",
   "`operacao-${estacao}-confirmar-cancelamento`",
   "article.title",
+  "collapseText(`${formatTurnoTitulo(turno.abertoEm, turno.fechadoEm)",
+  "collapseText(nomeNoRegistro(row, controlaEstoque), 80)",
   "error-boundary-reload",
   "item.shortLabel",
   "operacao-caixa-abrir",
@@ -1358,13 +1387,17 @@
   "operacao-cozinha-avancar",
   "operacao-cozinha-cancelar",
   "operacao-estoque-ajustar",
+  "operacao-estoque-ajuste-cancelar",
   "operacao-estoque-ajuste-confirmar",
   "operacao-estoque-busca",
   "operacao-estoque-minimo",
+  "operacao-estoque-minimo-cancelar",
   "operacao-estoque-minimo-confirmar",
   "operacao-estoque-repor",
+  "operacao-estoque-repor-cancelar",
   "operacao-estoque-repor-confirmar",
   "operacao-estoque-saida",
+  "operacao-estoque-saida-cancelar",
   "operacao-estoque-saida-confirmar",
   "pwa-update-now",
   "tipoMovimento === 'SANGRIA' ? 'operacao-caixa-sangria' : 'operacao-caixa-suprimento'",
