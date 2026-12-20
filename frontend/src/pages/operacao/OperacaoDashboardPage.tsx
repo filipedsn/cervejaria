@@ -17,7 +17,6 @@ import {
 } from 'recharts';
 import { api, formatCurrency } from '../../lib/api';
 import { PAYMENT_LABELS } from '../../types';
-import { useAuth } from '../../contexts/AuthContext';
 import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
 import { getSocket } from '../../lib/socket';
 import { Loading } from '../../components/Loading';
@@ -107,7 +106,6 @@ function TurnoMetric({ value, label }: { value: string; label: string }) {
 
 export function OperacaoDashboardPage() {
   const queryClient = useQueryClient();
-  const { cervejaria } = useAuth();
   const { contexto } = useOperacaoContexto();
   const [searchParams, setSearchParams] = useSearchParams();
   const aba = useMemo(() => parseAba(searchParams), [searchParams]);
@@ -257,9 +255,8 @@ export function OperacaoDashboardPage() {
   return (
     <div className="space-y-6 pb-6">
       <div>
-        <p className="page-eyebrow">Visão geral</p>
-        <h1 className="page-title">{cervejaria?.nome ?? 'Quadro'}</h1>
-        <p className="page-subtitle">{modo === 'periodo' ? 'Performance no período selecionado' : 'Performance mensal do operacao'}</p>
+        <h1 className="page-title">Quadro</h1>
+        <p className="page-subtitle">{modo === 'periodo' ? 'Resultado do período selecionado' : 'Resultado do mês'}</p>
       </div>
 
       <div
@@ -272,8 +269,8 @@ export function OperacaoDashboardPage() {
           role="tab"
           aria-selected={aba === 'visao'}
           onClick={() => setAba('visao')}
-          className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-            aba === 'visao' ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+          className={`min-h-11 rounded-lg px-3 text-sm font-semibold transition-colors ${
+            aba === 'visao' ? 'aba-aberta' : 'text-ink-muted hover:text-ink'
           }`}
         >
           Visão
@@ -283,8 +280,8 @@ export function OperacaoDashboardPage() {
           role="tab"
           aria-selected={aba === 'produtos'}
           onClick={() => setAba('produtos')}
-          className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-            aba === 'produtos' ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+          className={`min-h-11 rounded-lg px-3 text-sm font-semibold transition-colors ${
+            aba === 'produtos' ? 'aba-aberta' : 'text-ink-muted hover:text-ink'
           }`}
         >
           Produtos
@@ -305,8 +302,8 @@ export function OperacaoDashboardPage() {
                 role="tab"
                 aria-selected={modo === 'mes'}
                 onClick={setModoMes}
-                className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-                  modo === 'mes' ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+                className={`min-h-11 rounded-lg px-3 text-sm font-semibold transition-colors ${
+                  modo === 'mes' ? 'aba-aberta' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 Mês
@@ -316,8 +313,8 @@ export function OperacaoDashboardPage() {
                 role="tab"
                 aria-selected={modo === 'periodo'}
                 onClick={setModoPeriodo}
-                className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-                  modo === 'periodo' ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+                className={`min-h-11 rounded-lg px-3 text-sm font-semibold transition-colors ${
+                  modo === 'periodo' ? 'aba-aberta' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 Intervalo
@@ -329,7 +326,7 @@ export function OperacaoDashboardPage() {
                 <button
                   type="button"
                   onClick={() => goMonth(-1)}
-                  className="touch-btn-secondary min-h-9 min-w-9 shrink-0 px-0 text-base"
+                  className="touch-btn-secondary min-h-11 min-w-11 shrink-0 px-0 text-base"
                   aria-label="Mês anterior"
                 >
                   ◀
@@ -341,7 +338,7 @@ export function OperacaoDashboardPage() {
                   type="button"
                   onClick={() => goMonth(1)}
                   disabled={!canGoNext}
-                  className="touch-btn-secondary min-h-9 min-w-9 shrink-0 px-0 text-base disabled:opacity-30"
+                  className="touch-btn-secondary min-h-11 min-w-11 shrink-0 px-0 text-base disabled:opacity-30"
                   aria-label="Próximo mês"
                 >
                   ▶
@@ -380,7 +377,7 @@ export function OperacaoDashboardPage() {
                 </label>
                 <button
                   type="button"
-                  className="touch-btn-orange min-h-10 shrink-0 px-4 text-sm sm:self-end"
+                  className="touch-btn-primary min-h-10 shrink-0 px-4 text-sm sm:self-end"
                   onClick={aplicarPeriodo}
                 >
                   Aplicar
@@ -396,9 +393,9 @@ export function OperacaoDashboardPage() {
             <button
               type="button"
               onClick={() => setPontoVendaId('all')}
-              className={`min-h-9 rounded-xl px-3 text-sm font-semibold transition-colors ${
+              className={`min-h-11 rounded-xl px-3 text-sm font-semibold transition-colors ${
                 pontoVendaId === 'all'
-                  ? 'bg-brand-600 text-white'
+                  ? 'bg-brand-600 text-on-brand'
                   : 'bg-surface border border-line text-ink-muted'
               }`}
             >
@@ -409,9 +406,9 @@ export function OperacaoDashboardPage() {
                 key={ponto.id}
                 type="button"
                 onClick={() => setPontoVendaId(ponto.id)}
-                className={`min-h-9 max-w-full truncate rounded-xl px-3 text-sm font-semibold transition-colors ${
+                className={`min-h-11 max-w-full truncate rounded-xl px-3 text-sm font-semibold transition-colors ${
                   pontoVendaId === ponto.id
-                    ? 'bg-brand-600 text-white'
+                    ? 'bg-brand-600 text-on-brand'
                     : 'bg-surface border border-line text-ink-muted'
                 }`}
               >

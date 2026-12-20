@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
+import { IconCartao, IconDinheiro, IconPix } from './NavIcons';
 import { Modal } from './Modal';
 import { CurrencyInput } from './CurrencyInput';
 import { formatCurrency } from '../lib/api';
@@ -12,6 +13,7 @@ export type PaymentFormRow = {
 };
 
 const PAYMENT_FORMS: PaymentFormRow['forma'][] = ['PIX', 'DINHEIRO', 'CARTAO'];
+const ICONE_DA_FORMA = { PIX: IconPix, DINHEIRO: IconDinheiro, CARTAO: IconCartao } as const;
 
 export function toPaymentForma(row: PaymentFormRow): 'DINHEIRO' | 'PIX' | 'CARTAO_DEBITO' | 'CARTAO_CREDITO' {
   if (row.forma === 'CARTAO') {
@@ -71,6 +73,7 @@ export function PaymentFormModal({
   allowPartial = false,
   secondaryAction,
   emptyHint,
+  totalNoTopo = true,
 }: {
   open: boolean;
   onClose: () => void;
@@ -91,8 +94,11 @@ export function PaymentFormModal({
   secondaryAction?: React.ReactNode;
   /** Total zero não é cortesia: mostra esta dica e bloqueia a revisão (ex.: nenhum item escolhido). */
   emptyHint?: string;
+  /** O valor a pagar abre a janela; em "Pagar itens" ele vem depois da lista de itens. */
+  totalNoTopo?: boolean;
 }) {
   const [step, setStep] = useState<PaymentStep>('form');
+  const idDoCampo = useId();
   const isEmpty = Boolean(emptyHint) && toCents(total) <= 0;
   const isCourtesy = !isEmpty && toCents(total) <= 0;
   const { informed, remaining, isBalanced } = paymentSummary(paymentForm, total);
@@ -160,6 +166,7 @@ export function PaymentFormModal({
       open={open}
       onClose={handleClose}
       title={modalTitle}
+      aviso={step === 'form' ? undefined : step === 'defer-confirm' ? 'atencao' : 'pagamento'}
       hideHeaderClose
       closeOnBackdrop={false}
       footer={
@@ -191,7 +198,7 @@ export function PaymentFormModal({
             <button type="button" className="touch-btn-orange w-full min-h-14" disabled={isPending} onClick={() => setStep('form')}>
               Voltar
             </button>
-            <button type="button" className="touch-btn-primary w-full min-h-14" disabled={isPending} onClick={onConfirmDefer}>
+            <button type="button" className="touch-btn-primary botao-pendencia w-full min-h-14" disabled={isPending} onClick={onConfirmDefer}>
               {isPending ? 'Processando...' : 'Confirmar pendência'}
             </button>
           </div>
@@ -222,7 +229,7 @@ export function PaymentFormModal({
             ) : null}
             <button
               type="button"
-              className="touch-btn-secondary w-full min-h-14"
+              className="touch-btn-orange w-full min-h-14"
               disabled={isPending}
               onClick={handleClose}
             >
@@ -234,12 +241,14 @@ export function PaymentFormModal({
     >
       {step === 'form' ? (
         <div className="space-y-5">
-          {headerExtra}
+          {!totalNoTopo && headerExtra}
 
           <div className="text-center">
-            <p className="text-sm text-ink-muted">{totalLabel}</p>
-            <p className="text-3xl font-bold text-brand-600 tabular-nums">{formatCurrency(total)}</p>
+            <p className="text-4xl font-extrabold tracking-tight text-ink tabular-nums">{formatCurrency(total)}</p>
+            <p className="mt-1 text-sm text-ink-muted">{totalLabel}</p>
           </div>
+
+          {totalNoTopo && headerExtra}
 
           {isEmpty ? (
             <p className="rounded-xl bg-surface-lighter border border-line p-4 text-center text-sm text-ink-muted">{emptyHint}</p>
@@ -248,39 +257,15 @@ export function PaymentFormModal({
               <p className="font-semibold text-success">Cortesia — sem pagamento</p>
               <p className="text-sm text-ink-muted">O desconto cobre o valor integral da venda.</p>
             </div>
-          ) : (
-          <div className="rounded-xl bg-surface-lighter border border-line p-4 space-y-3">
-            <div className="flex items-center justify-between text-sm">
-              <span className="text-ink-muted">Informado</span>
-              <span className="font-semibold tabular-nums text-ink">{formatCurrency(informed)}</span>
-            </div>
-            <div className="h-2 rounded-full bg-line overflow-hidden">
-              <div
-                className={`h-full transition-all duration-300 ${isBalanced ? 'bg-success' : remaining > 0 ? 'bg-brand-600' : 'bg-danger'}`}
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-            {isBalanced ? (
-              <p className="text-sm font-medium text-center text-success">Pagamento completo</p>
-            ) : remaining > 0 ? (
-              <p className="text-sm font-medium text-center text-orange-dark tabular-nums">
-                Faltam {formatCurrency(remaining)}
-              </p>
-            ) : (
-              <p className="text-sm font-medium text-center text-danger tabular-nums">
-                Excedeu {formatCurrency(Math.abs(remaining))}
-              </p>
-            )}
-          </div>
-          )}
+          ) : null}
 
-          {!isCourtesy && <div className="space-y-3">
+          {!isCourtesy && !isEmpty && <div className="space-y-3">
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
               {paymentForm.length > 1 ? 'Dividir pagamento' : 'Forma de pagamento'}
             </p>
 
             {paymentForm.map((row, i) => (
-              <div key={i} className="rounded-xl border border-line bg-surface p-3 space-y-3">
+              <div key={i} className={paymentForm.length > 1 ? 'rounded-2xl border border-line bg-surface p-3 space-y-3' : 'space-y-3'}>
                 {paymentForm.length > 1 && (
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-ink-faint">Pagamento {i + 1}</span>
@@ -305,12 +290,9 @@ export function PaymentFormModal({
                           tipoCartao: forma === 'CARTAO' ? row.tipoCartao ?? 'DEBITO' : undefined,
                         })
                       }
-                      className={`min-h-11 rounded-xl text-sm font-semibold transition-colors ${
-                        row.forma === forma
-                          ? 'bg-brand-600 text-white'
-                          : 'bg-surface border border-line text-ink-muted'
-                      }`}
+                      className={`forma-pagamento ${row.forma === forma ? 'opcao-escolhida' : ''}`}
                     >
+                      {(() => { const Icone = ICONE_DA_FORMA[forma]; return <Icone className="h-5 w-5 shrink-0" />; })()}
                       {PAYMENT_LABELS[forma]}
                     </button>
                   ))}
@@ -323,11 +305,7 @@ export function PaymentFormModal({
                         key={tipo}
                         type="button"
                         onClick={() => updateRow(i, { tipoCartao: tipo })}
-                        className={`min-h-11 rounded-xl text-sm font-semibold transition-colors ${
-                          row.tipoCartao === tipo
-                            ? 'bg-brand-600 text-white'
-                            : 'bg-surface border border-line text-ink-muted'
-                        }`}
+                        className={`forma-pagamento ${row.tipoCartao === tipo ? 'opcao-escolhida' : ''}`}
                       >
                         {tipo === 'DEBITO' ? 'Débito' : 'Crédito'}
                       </button>
@@ -335,9 +313,13 @@ export function PaymentFormModal({
                   </div>
                 )}
 
+                <div className="space-y-1.5">
+                <label htmlFor={`${idDoCampo}-${i}`} className="block text-sm font-semibold text-ink-soft">Valor recebido</label>
                 <div className="flex gap-2">
                   <CurrencyInput
-                    className="input flex-1"
+                    id={`${idDoCampo}-${i}`}
+                    className="input flex-1 text-lg font-bold tabular-nums"
+                    aria-invalid={!isBalanced && toCents(remaining) < 0}
                     value={row.valor}
                     onChange={(value) => updateRow(i, { valor: value })}
                     placeholder="R$ 0,00"
@@ -346,7 +328,7 @@ export function PaymentFormModal({
                     <button
                       type="button"
                       onClick={() => fillRemaining(i)}
-                      className="shrink-0 min-h-14 px-3 rounded-xl border border-brand-200 bg-brand-50 text-brand-600 text-xs font-semibold active:scale-95"
+                      className="shrink-0 min-h-14 px-3 rounded-2xl bg-brand-50 text-brand-600 text-xs font-semibold leading-tight active:scale-95"
                     >
                       Usar
                       <br />
@@ -354,11 +336,31 @@ export function PaymentFormModal({
                     </button>
                   )}
                 </div>
+                </div>
               </div>
             ))}
+
+            <div className="space-y-2 rounded-2xl bg-surface-lighter px-3.5 py-3" aria-live="polite">
+              <div className="flex items-center justify-between gap-3 text-sm">
+                <span className="text-ink-muted">Informado <strong className="font-semibold tabular-nums text-ink">{formatCurrency(informed)}</strong></span>
+                {isBalanced ? (
+                  <p className="font-semibold text-success">Pagamento completo</p>
+                ) : remaining > 0 ? (
+                  <p className="font-semibold text-orange-dark tabular-nums">Faltam {formatCurrency(remaining)}</p>
+                ) : (
+                  <p className="font-semibold text-danger tabular-nums">Excedeu {formatCurrency(Math.abs(remaining))}</p>
+                )}
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-line">
+                <div
+                  className={`h-full transition-all duration-300 ${isBalanced ? 'bg-success' : remaining > 0 ? 'bg-brand-600' : 'bg-danger'}`}
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+            </div>
           </div>}
 
-          {!isCourtesy && paymentForm.length < 3 && !isBalanced && (
+          {!isCourtesy && !isEmpty && paymentForm.length < 3 && !isBalanced && (
             <button type="button" onClick={addSplit} className="touch-btn-secondary w-full min-h-12 text-sm">
               + Dividir pagamento
             </button>
@@ -374,8 +376,8 @@ export function PaymentFormModal({
           {headerExtra}
 
           <div className="text-center">
-            <p className="text-sm text-ink-muted">{totalLabel}</p>
-            <p className="text-3xl font-bold text-brand-600 tabular-nums">{formatCurrency(total)}</p>
+            <p className="text-4xl font-extrabold tracking-tight text-ink tabular-nums">{formatCurrency(total)}</p>
+            <p className="mt-1 text-sm text-ink-muted">{totalLabel}</p>
           </div>
 
           {isCourtesy ? (
@@ -390,7 +392,7 @@ export function PaymentFormModal({
               return (
                 <div key={i} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
                   <span className="font-medium text-ink">{PAYMENT_LABELS[forma]}</span>
-                  <span className="font-semibold tabular-nums text-brand-600 shrink-0">
+                  <span className="font-semibold tabular-nums text-ink shrink-0">
                     {formatCurrency(valor)}
                   </span>
                 </div>

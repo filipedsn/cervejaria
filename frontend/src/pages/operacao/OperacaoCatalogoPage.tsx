@@ -76,6 +76,9 @@ const FORM_VAZIO = {
   combo: false,
 };
 
+/** Ações de cada produto na lista: área de toque de 44 px. */
+const CLASSE_ACAO = 'catalogo-acao';
+
 const CATEGORIAS_COMIDA = new Set(['Porções', 'Lanches', 'Salgados', 'Doces e sobremesas']);
 
 export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {}) {
@@ -123,6 +126,19 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
   const categoriasVisiveis = categoriasApi.length || categoriasResposta?.catalogoCanonico
     ? categoriasApi.filter((categoria) => categoria !== 'Chope' || contexto.tapsEnabled)
     : [...CATEGORIAS_PRODUTO_OPERACAO, ...(contexto.tapsEnabled ? ['Chope'] : [])];
+
+  const nomeDaCategoria = (produto: ProdutoOperacao) =>
+    categoriasCanonicas.find((categoria) => categoria.id === produto.categoriaPdvId)?.nome
+    ?? (produto.categoria ? normalizeCategoriaProduto(produto.categoria) : 'Sem categoria');
+  // Agrupa pela categoria sem mudar a ordem dos produtos dentro dela; os grupos seguem a ordem salva das categorias.
+  const gruposDoCatalogo = (produtos ?? []).reduce<Array<{ nome: string; itens: ProdutoOperacao[] }>>((grupos, produto) => {
+    const nome = nomeDaCategoria(produto);
+    const grupo = grupos.find((item) => item.nome === nome);
+    if (grupo) grupo.itens.push(produto);
+    else grupos.push({ nome, itens: [produto] });
+    return grupos;
+  }, []).map((grupo, indice) => ({ ...grupo, indice, ordem: categoriasCanonicas.findIndex((categoria) => categoria.nome === grupo.nome) }))
+    .sort((a, b) => (a.ordem < 0 ? Infinity : a.ordem) - (b.ordem < 0 ? Infinity : b.ordem) || a.indice - b.indice);
 
   const fechar = () => {
     setShowModal(false);
@@ -260,8 +276,8 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
   return (
     <div className={`space-y-4 ${podeManterCatalogo && tab === 'catalogo' ? 'page-with-action-bar' : 'pb-2'}`}>
       <div className="min-w-0">
-        <h2 className="text-xl font-bold">Cardápio</h2>
-        <p className="text-sm text-ink-faint">
+        <h1 className="page-title">Cardápio</h1>
+        <p className="page-subtitle">
           {modoAtual === 'evento'
             ? 'Catálogo de produtos e cardápios reutilizáveis em eventos.'
             : 'Catálogo de produtos e templates para os turnos de caixa.'}
@@ -291,13 +307,6 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
 
       {tab === 'catalogo' && (
         <>
-      <div className="min-w-0">
-        <h3 className="text-base font-semibold">Catálogo</h3>
-        <p className="text-sm text-ink-faint">
-          Produtos vendidos por unidade, separados do catálogo de chope.
-        </p>
-      </div>
-
       {produtos?.length === 0 && (
         <EmptyState
           icon="📋"
@@ -306,71 +315,64 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
         />
       )}
 
-      <div className="space-y-2">
-        {produtos?.map((produto) => (
-          <div key={produto.id} className="card-touch py-3">
-            <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                className="min-w-0 flex-1 text-left"
-                disabled={!podeManterCatalogo}
-                onClick={() => podeManterCatalogo && abrirEdicao(produto)}
-              >
-                <p className={`font-semibold truncate ${produto.ativo ? '' : 'text-ink-faint line-through'}`}>
-                  {produto.nome}
-                </p>
-                <p className="flex flex-wrap items-center gap-1.5 text-xs text-ink-faint">
-                  {isChopeOperacao(produto) && produto.precos?.some((preco) => preco.volumeMl > FOOD_UNIT_ML)
-                    ? produto.precos.filter((preco) => preco.volumeMl > FOOD_UNIT_ML).map((preco) => (
-                        <span key={preco.volumeMl}>{preco.volumeMl}ml: {formatCurrency(preco.preco)}</span>
-                      ))
-                    : <span>{produto.combo ? `a partir de ${formatCurrency(produto.precoUnit)}` : formatCurrency(produto.precoUnit)}</span>}
-                  {produto.combo && (
-                    <span className="rounded-full bg-brand-500/10 px-2 py-0.5 font-semibold text-brand-500">combo</span>
-                  )}
-                  {produto.categoria && (
-                    <span>· {categoriasCanonicas.find((categoria) => categoria.id === produto.categoriaPdvId)?.nome ?? normalizeCategoriaProduto(produto.categoria)}</span>
-                  )}
-                  {temCozinha && produto.exigePreparo && produto.estacaoPreparo !== 'BAR' && (
-                    <span className="rounded-full bg-orange/10 px-2 py-0.5 font-semibold text-orange">
-                      cozinha
-                    </span>
-                  )}
-                  {temBar && produto.exigePreparo && produto.estacaoPreparo === 'BAR' && (
-                    <span className="rounded-full bg-violet-500/10 px-2 py-0.5 font-semibold text-violet-400">
-                      bar
-                    </span>
-                  )}
-                  {controlaEstoque && !produto.controlaEstoque && !produto.combo && (
-                    <span className="rounded-full bg-surface-lighter px-2 py-0.5">sem estoque</span>
-                  )}
-                </p>
-              </button>
-              {podeManterCatalogo && (
-                <div className="flex shrink-0 items-center gap-2">
+      <div className="space-y-5">
+        {gruposDoCatalogo.map((grupo) => (
+          <section key={grupo.nome} className="space-y-2" aria-label={grupo.nome}>
+            <h2 className="catalogo-grupo">{grupo.nome} · {grupo.itens.length}</h2>
+            <ul className="catalogo-lista">
+              {grupo.itens.map((produto) => (
+                <li key={produto.id} className="catalogo-item">
                   <button
                     type="button"
-                    className="touch-btn-ghost touch-btn-sm"
-                    onClick={() => alternarAtivo.mutate(produto)}
+                    className="catalogo-item-nome"
+                    disabled={!podeManterCatalogo}
+                    onClick={() => podeManterCatalogo && abrirEdicao(produto)}
                   >
-                    {produto.ativo ? 'Desativar' : 'Ativar'}
+                    <p className={`font-semibold ${produto.ativo ? 'text-ink' : 'text-ink-faint line-through'}`}>
+                      {produto.nome}
+                    </p>
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-muted">
+                      {isChopeOperacao(produto) && produto.precos?.some((preco) => preco.volumeMl > FOOD_UNIT_ML)
+                        ? produto.precos.filter((preco) => preco.volumeMl > FOOD_UNIT_ML).map((preco) => (
+                            <span key={preco.volumeMl}>{preco.volumeMl}ml: {formatCurrency(preco.preco)}</span>
+                          ))
+                        : <span>{produto.combo ? `a partir de ${formatCurrency(produto.precoUnit)}` : formatCurrency(produto.precoUnit)}</span>}
+                      {produto.combo && (
+                        <span className="catalogo-selo bg-brand-50 text-brand-700">combo</span>
+                      )}
+                      {produto.categoria && (
+                        <span>· {categoriasCanonicas.find((categoria) => categoria.id === produto.categoriaPdvId)?.nome ?? normalizeCategoriaProduto(produto.categoria)}</span>
+                      )}
+                      {temCozinha && produto.exigePreparo && produto.estacaoPreparo !== 'BAR' && (
+                        <span className="catalogo-selo bg-orange-soft text-orange-dark">cozinha</span>
+                      )}
+                      {temBar && produto.exigePreparo && produto.estacaoPreparo === 'BAR' && (
+                        <span className="catalogo-selo bg-purple-soft text-purple">bar</span>
+                      )}
+                      {controlaEstoque && !produto.controlaEstoque && !produto.combo && (
+                        <span className="catalogo-selo bg-surface-lighter text-ink-muted">sem estoque</span>
+                      )}
+                    </p>
                   </button>
-                  <button
-                    type="button"
-                    className="touch-btn-ghost touch-btn-sm"
-                    onClick={() => abrirEdicao(produto)}
-                  >
-                    Editar
-                  </button>
-                  {produto.combo ? (
-                    <button type="button" className="touch-btn-ghost touch-btn-sm" onClick={() => setComposicaoProduto(produto)}>Composição</button>
-                  ) : (
-                    <button type="button" className="touch-btn-ghost touch-btn-sm" onClick={() => setOpcionaisProduto(produto)}>Opcionais</button>
+                  {podeManterCatalogo && (
+                    <div className="catalogo-item-acoes">
+                      <button type="button" className={CLASSE_ACAO} onClick={() => alternarAtivo.mutate(produto)}>
+                        {produto.ativo ? 'Desativar' : 'Ativar'}
+                      </button>
+                      <button type="button" className={CLASSE_ACAO} onClick={() => abrirEdicao(produto)}>
+                        Editar
+                      </button>
+                      {produto.combo ? (
+                        <button type="button" className={CLASSE_ACAO} onClick={() => setComposicaoProduto(produto)}>Composição</button>
+                      ) : (
+                        <button type="button" className={CLASSE_ACAO} onClick={() => setOpcionaisProduto(produto)}>Opcionais</button>
+                      )}
+                    </div>
                   )}
-                </div>
-              )}
-            </div>
-          </div>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
       </div>
 
@@ -389,7 +391,6 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
         hideHeaderClose
       >
         <form onSubmit={handleSubmit} className="space-y-4">
-          {error && <div className="alert-error">{error}</div>}
 
           {!editando && (
             <div className="segmented-control" role="group" aria-label="Tipo de cadastro">
@@ -464,7 +465,7 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
                 : ' Depois de salvar, abra “Composição” para dizer o que entra no combo e o preço.'}
             </p>
           ) : categoriaSelecionadaEhChope && !contexto.tapsEnabled ? (
-            <p className="rounded-xl border border-orange-300 bg-orange-50 px-3 py-2 text-sm text-orange-800">Ative “Torneiras de chope” nas configurações para editar este produto.</p>
+            <p className="rounded-xl border border-orange/40 bg-orange-soft px-3 py-2 text-sm text-orange-dark">Ative “Torneiras de chope” nas configurações para editar este produto.</p>
           ) : categoriaSelecionadaEhChope ? (
             <>
               <div>
@@ -476,13 +477,15 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
                 <input className="input" value={form.estilo} onChange={(e) => setForm({ ...form, estilo: e.target.value })} placeholder="Pilsen, IPA, Weiss..." />
               </div>
               <div className="space-y-2">
-                <label className="label">Preços por volume</label>
+                <p className="label">Preços por volume</p>
+                <div className="catalogo-lista">
                 {form.precos.map((item, index) => (
-                  <div key={item.volumeMl} className="flex items-center gap-2">
-                    <span className="w-16 text-ink-muted">{item.volumeMl}ml</span>
-                    <CurrencyInput className="input flex-1" value={item.preco} onChange={(preco) => setForm((atual) => ({ ...atual, precos: atual.precos.map((linha, i) => i === index ? { ...linha, preco } : linha) }))} />
+                  <div key={item.volumeMl} className="flex items-center justify-between gap-3 px-4 py-2.5">
+                    <label htmlFor={`preco-volume-${item.volumeMl}`} className="shrink-0 whitespace-nowrap font-semibold text-ink">{item.volumeMl}ml</label>
+                    <CurrencyInput id={`preco-volume-${item.volumeMl}`} className="input w-36 text-right font-semibold" value={item.preco} onChange={(preco) => setForm((atual) => ({ ...atual, precos: atual.precos.map((linha, i) => i === index ? { ...linha, preco } : linha) }))} />
                   </div>
                 ))}
+                </div>
               </div>
             </>
           ) : (
@@ -542,7 +545,7 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
                   <li>Vendas antigas não mudam. Enquanto a composição não for salva, o combo não pode ser vendido.</li>
                 </ul>
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" className="touch-btn-secondary" onClick={() => setConfirmandoConversao(false)} disabled={converterEmCombo.isPending}>Cancelar</button>
+                  <button type="button" className="touch-btn-orange" onClick={() => setConfirmandoConversao(false)} disabled={converterEmCombo.isPending}>Cancelar</button>
                   <button type="button" className="touch-btn-primary" onClick={() => { setError(''); converterEmCombo.mutate(editando); }} disabled={converterEmCombo.isPending}>
                     {converterEmCombo.isPending ? 'Transformando...' : 'Transformar'}
                   </button>
@@ -553,6 +556,7 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
             )
           )}
 
+          {error && <div className="alert-error" role="alert">{error}</div>}
           <button type="submit" className="touch-btn-primary w-full" disabled={salvar.isPending || (!form.combo && categoriaSelecionadaEhChope && !contexto.tapsEnabled)}>
             {salvar.isPending ? 'Salvando...' : 'Salvar'}
           </button>

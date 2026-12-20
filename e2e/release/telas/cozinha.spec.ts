@@ -1,5 +1,5 @@
-import { expect, test } from '../support/ops';
-import { contarToques, donoNaOperacao, escritas } from './apoio';
+import { expect, test, uniquePhone } from '../support/ops';
+import { contarToques, donoNaOperacao, escritas, irPeloMenu } from './apoio';
 
 test('TCZ-S01 pedido anda pelas etapas na tela e some da fila ao ser entregue', async ({ ops, page }) => {
   const tenant = await donoNaOperacao(ops, page);
@@ -94,14 +94,13 @@ test('TCZ-S05 mudança na cozinha chega ao estoque e à comanda sem recarregar',
   const comanda = await tenant.openComanda(tenant.owner, [tenant.porcaoItem(2)], { identificador: 'Devolver' });
   await page.goto('/operacao/comandas');
   await expect(page.getByText('Devolver').first()).toBeVisible();
-  const menu = page.getByRole('navigation', { name: 'Navegação principal' });
-  await menu.getByRole('link', { name: 'Cozinha' }).click();
+  await irPeloMenu(page, 'Cozinha');
   const cartao = page.getByRole('article').filter({ hasText: 'Devolver', visible: true }).first();
   await cartao.getByRole('button', { name: 'Cancelar pedido' }).click();
   await page.getByRole('button', { name: 'Solicitar cancelamento', exact: true }).click();
   await cartao.getByRole('button', { name: 'Confirmar cancelamento' }).click();
   await expect(cartao).toHaveCount(0);
-  await menu.getByRole('link', { name: 'Comandas' }).click();
+  await irPeloMenu(page, 'Comandas');
   await page.getByText('Devolver').first().click();
   await expect(page).toHaveURL(new RegExp(comanda.id));
   await expect(page.getByText(/R\$\s0,00/).first()).toBeVisible();
@@ -123,4 +122,78 @@ test('TCZ-S06 no tablet deitado, o máximo de colunas escolhido no aparelho vale
   await expect(pedidos).toHaveCount(4);
   const colunasNaTela = () => pedidos.evaluateAll((cartoes) => new Set(cartoes.map((cartao) => Math.round(cartao.getBoundingClientRect().left))).size);
   await expect.poll(colunasNaTela, { message: 'no máximo duas colunas, mesmo com espaço para mais' }).toBe(2);
+});
+
+test('TCZ-S07 no celular, nome longo não esconde a senha nem o tempo, e Voltar e Cancelar pedido ficam separados', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page, { antes: async (t) => {
+    const comanda = await t.openComanda(t.owner, [t.porcaoItem(1)], { identificador: 'Aniversário da turma inteira do escritório central' });
+    await t.advanceKitchen(t.owner, comanda.pedidos[0].id, ['EM_PREPARO']);
+  } });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/cozinha', { waitUntil: 'networkidle' });
+  const cartao = page.getByRole('article').filter({ hasText: 'Aniversário', visible: true }).first();
+  const senha = cartao.getByText(/^Senha \d+$/);
+  await expect(senha).toBeVisible();
+  expect(await senha.evaluate((texto) => texto.scrollWidth <= texto.clientWidth), 'a senha aparece inteira').toBe(true);
+  const tempo = cartao.locator('[aria-label="Tempo em preparando"]');
+  await expect(tempo).toBeVisible();
+  const [caixaCartao, caixaTempo] = [(await cartao.boundingBox())!, (await tempo.boundingBox())!];
+  expect(caixaTempo.x + caixaTempo.width, 'o tempo fica dentro do cartão').toBeLessThanOrEqual(caixaCartao.x + caixaCartao.width);
+  const voltar = cartao.getByRole('button', { name: 'Voltar', exact: true });
+  const cancelar = cartao.getByRole('button', { name: 'Cancelar pedido' });
+  const [caixaVoltar, caixaCancelar] = [(await voltar.boundingBox())!, (await cancelar.boundingBox())!];
+  for (const caixa of [caixaVoltar, caixaCancelar]) expect(caixa.height, 'fácil de tocar: 44 px ou mais').toBeGreaterThanOrEqual(44);
+  expect(caixaVoltar.x + caixaVoltar.width + 24, 'um não encosta no outro').toBeLessThanOrEqual(caixaCancelar.x);
+  await expect(cartao.getByRole('button', { name: 'Pronto', exact: true })).toBeVisible();
+});
+
+test('TCZ-S08 TV da cozinha: cor por etapa, recado escrito no item, janela na tela cheia e saída pelo celular', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page, { antes: async (t) => {
+    await t.configure({ whatsappPedidoProntoEnabled: true, whatsappPedidoProntoNaCozinha: true });
+    const pedir = async (identificador: string, etapas: string[], extras = {}, cliente = {}) => {
+      const comanda = await t.openComanda(t.owner, [t.porcaoItem(2, extras)], { identificador, ...cliente });
+      await t.advanceKitchen(t.owner, comanda.pedidos[0].id, etapas);
+    };
+    await pedir('Mesa Fila', [], { paraViagem: true, observacao: 'sem cebola', opcionais: [{ opcionalId: t.catalog!.opcional.id, quantidade: 1 }] });
+    await pedir('Mesa Fogo', ['EM_PREPARO']);
+    await pedir('Mesa Pronta', ['EM_PREPARO', 'PRONTO'], {}, { clienteNome: 'Mesa Pronta', clienteTelefone: uniquePhone() });
+    await pedir('Mesa Desistiu', ['CANCELAMENTO_PENDENTE']);
+  } });
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto('/operacao/cozinha/tv', { waitUntil: 'networkidle' });
+  const cartao = (nome: string) => page.getByRole('article').filter({ hasText: nome });
+  const corDaFaixa = (nome: string) => cartao(nome).locator('header').evaluate((faixa) => getComputedStyle(faixa).backgroundColor);
+  const faixas = await Promise.all(['Mesa Fila', 'Mesa Fogo', 'Mesa Pronta', 'Mesa Desistiu'].map(corDaFaixa));
+  expect(new Set(faixas).size, 'uma cor por etapa').toBe(4);
+  const topo = page.getByRole('banner');
+  for (const etapa of [/1\s*Na fila\s*2 itens/, /1\s*Em preparo/, /1\s*Prontos\s*2 itens/]) await expect(topo).toContainText(etapa);
+  await expect(topo.getByText(/novos/i), '"Novos" repetia o número da fila').toHaveCount(0);
+  for (const texto of ['Para viagem', /^\+ Bacon QA/, 'Obs: sem cebola']) await expect(cartao('Mesa Fila').getByText(texto, typeof texto === 'string' ? { exact: true } : {})).toBeVisible();
+  for (const botao of await page.getByRole('article').getByRole('button').all()) {
+    const caixa = (await botao.boundingBox())!;
+    expect(Math.min(caixa.width, caixa.height), 'fácil de tocar: 44 px ou mais').toBeGreaterThanOrEqual(44);
+  }
+  await expect(cartao('Mesa Pronta').getByRole('button', { name: 'Avisar' })).toBeVisible();
+
+  // Com a TV em tela cheia, a janela precisa aparecer por cima dela.
+  await page.getByRole('button', { name: 'Tela cheia', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Sair da tela cheia' })).toBeVisible();
+  await page.getByRole('button', { name: 'Abrir resumo da fila por status' }).click();
+  const resumo = page.getByRole('dialog', { name: 'Resumo da fila' });
+  await expect(resumo).toContainText('2× Porção QA');
+  expect(await resumo.evaluate((janela) => {
+    const { left, top, width, height } = janela.getBoundingClientRect();
+    return janela.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+  }), 'a janela está na frente').toBe(true);
+  await resumo.getByRole('button', { name: 'Fechar' }).last().click();
+  await expect(resumo).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sair da tela cheia' }).click();
+  await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate(() => [...document.querySelectorAll('.qt-tv *')].filter((parte) => parte.getBoundingClientRect().right > window.innerWidth + 1).length), 'nada sai para o lado').toBe(0);
+  const sair = page.getByRole('link', { name: 'Modo operacional' });
+  expect((await sair.boundingBox())!.width, 'no celular é só o ícone').toBeLessThanOrEqual(48);
+  await sair.click();
+  await expect(page).toHaveURL(/\/operacao\/cozinha$/);
 });

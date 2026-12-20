@@ -92,18 +92,21 @@ test('reinicia em página um e mantém ordenação e paginação no filtro', asy
 
 test('separa vazio, carregamento e erro de consulta', async ({ page, respostas }) => {
   let fail = false;
+  let liberar = () => {};
+  const resposta = new Promise<void>((resolve) => { liberar = resolve; });
   await openCustomers(page, respostas, async (route) => {
     const q = new URL(route.request().url()).searchParams.get('q') ?? '';
     if (fail) {
       await route.fulfill({ status: 503, json: { error: 'Falha sintética da API' } });
       return;
     }
-    if (q === 'lento') await new Promise((resolve) => setTimeout(resolve, 450));
+    if (q === 'lento') await resposta;
     await route.fulfill({ json: response([]) });
   });
   const search = page.getByPlaceholder('Buscar nome, telefone ou e-mail...');
   await search.fill('lento');
   await expect(page.getByText('Carregando...')).toBeVisible();
+  liberar();
   await expect(page.getByText('Nenhum cliente encontrado')).toBeVisible();
   fail = true;
   await search.fill('falha');

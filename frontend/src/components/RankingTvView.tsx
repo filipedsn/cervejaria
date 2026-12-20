@@ -7,11 +7,12 @@ import { RankingPodium } from './ranking/RankingPodium';
 import { RankingRestGrid } from './ranking/RankingRestGrid';
 import { RankingStatsBar } from './ranking/RankingStatsBar';
 import { QuiverTapSignature } from './ranking/QuiverTapSignature';
+import { RankingToolbarActions } from './ranking/RankingToolbarActions';
 import { RankingUpdatedAt } from './ranking/RankingUpdatedAt';
 import { useRankingLiveIndicator, useRankingSocketConnected } from '../hooks/useRankingSocketConnected';
 
 export interface RankingTvViewProps {
-  kicker: string;
+  kicker?: string;
   title: string;
   subtitle?: string;
   badge?: string;
@@ -71,7 +72,7 @@ export function RankingTvView({
   const breweryLogoUrl = breweryLogoUrlProp ?? cervejaria?.logoUrl ?? null;
 
   const stats = useMemo(() => computeRankingStats(entries), [entries]);
-  const leaderMl = stats?.leaderMl ?? 0;
+  const { leaderMl } = stats;
 
   const syncFullscreen = useCallback(() => {
     setIsNativeFullscreen(!!document.fullscreenElement);
@@ -99,21 +100,22 @@ export function RankingTvView({
         kicker={kicker}
         title={title}
         subtitle={subtitle}
-        badge={badge ?? (updateMode === 'polling' ? 'Atualiza a cada minuto' : undefined)}
+        badge={badge}
         breweryName={breweryName}
         breweryLogoUrl={breweryLogoUrl}
         breweryLogoVersion={cervejaria?.logoVersion ?? cervejaria?.updatedAt}
         isLive={isLive}
-      />
+        periodos={toolbarLeading}
+      >
+        <RankingToolbarActions
+          exitTo={exitTo}
+          exitLabel={exitLabel}
+          isNativeFullscreen={isNativeFullscreen}
+          onToggleNativeFullscreen={toggleNativeFullscreen}
+        />
+      </RankingHeader>
 
-      <RankingStatsBar
-        stats={stats}
-        exitTo={exitTo}
-        exitLabel={exitLabel}
-        isNativeFullscreen={isNativeFullscreen}
-        onToggleNativeFullscreen={toggleNativeFullscreen}
-        toolbarLeading={toolbarLeading}
-      />
+      {entries.length > 0 && !loading && !error && <RankingStatsBar stats={stats} />}
 
       <main className="tap-champions-main">
         {loading ? (
@@ -139,10 +141,8 @@ export function RankingTvView({
       </main>
 
       <footer className="tap-champions-footer">
-        <RankingUpdatedAt lastUpdatedAt={lastUpdatedAt} />
-        <p className="tap-champions-footer-note">
-          Quiver TAP: Transforme consumo em experiência.
-        </p>
+        <RankingUpdatedAt lastUpdatedAt={lastUpdatedAt} ritmo={updateMode === 'polling' ? 'atualiza a cada minuto' : undefined} />
+        <p className="max-lg:hidden">Quiver TAP: Transforme consumo em experiência.</p>
         <QuiverTapSignature />
       </footer>
     </div>

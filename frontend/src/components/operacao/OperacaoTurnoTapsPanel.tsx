@@ -46,11 +46,11 @@ export function OperacaoTurnoTapsPanel({ pontoVendaId }: { pontoVendaId: string 
       <div><p className="font-semibold">Tap {tap.numero}{tap.nome ? ` · ${tap.nome}` : ''}</p><p className="text-sm text-ink-muted">{tap.chopeAtual?.nome ?? 'Sem chope montado'}</p></div>
       <div className="flex gap-2"><select className="input min-w-0 flex-1" value={tap.chopeAtual?.id ?? ''} onChange={(event) => { if (event.target.value) montar.mutate({ tapId: tap.id, produtoId: event.target.value }); else desmontar.mutate(tap.id); }} disabled={montar.isPending || desmontar.isPending}><option value="">Sem chope</option>{chopes.map((produto) => <option key={produto.id} value={produto.id}>{produto.nome}</option>)}</select></div>
     </div>)}
-    {chopes.length === 0 && <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm" role="status">
+    {chopes.length === 0 && <div className="rounded-xl border border-orange/40 bg-orange-soft p-3 text-sm" role="status">
       <p className="font-semibold">Nenhum chope está disponível para montar neste PDV.</p>
       <p className="mt-1 text-ink-muted">Cadastre ou ative produtos de chope no Catálogo. A montagem só lista produtos ativos vinculados a este PDV.</p>
       {canPermission('catalog.manage') ? <Link className="touch-btn-secondary touch-btn-sm mt-2 inline-flex" to="/operacao/catalogo">Abrir Catálogo</Link> : <p className="mt-2 text-ink-faint">Peça a alguém com permissão de gerenciamento do catálogo para fazer essa configuração.</p>}
     </div>}
-    {(montar.error || desmontar.error) && <p className="text-sm text-red-600">{(montar.error instanceof ApiError ? montar.error.message : desmontar.error instanceof ApiError ? desmontar.error.message : 'Não foi possível atualizar o Tap')}</p>}
+    {(montar.error || desmontar.error) && <p className="text-sm text-danger">{(montar.error instanceof ApiError ? montar.error.message : desmontar.error instanceof ApiError ? desmontar.error.message : 'Não foi possível atualizar o Tap')}</p>}
   </section>;
 }

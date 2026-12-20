@@ -86,7 +86,9 @@ test('remover item que está na fila da cozinha marca o selo na comanda e ignora
   await page.goto('/operacao/comandas/comanda-detalhe');
   await page.getByRole('button', { name: 'Remover Hambúrguer teste' }).dblclick();
   await expect(page.locator('small', { hasText: 'Cancelamento solicitado' })).toBeVisible();
-  await expect(page.getByText(/Cancelamento pendente · R\$\s25,00/)).toBeVisible();
+  const item = page.locator('[data-comanda-item-id="item-detalhe"]');
+  await expect(item.getByText('Cancelamento pendente', { exact: true })).toBeVisible();
+  await expect(item.getByText(/^R\$\s25,00$/)).toBeVisible();
   await expect(page.locator('.alert-success')).toHaveCount(0);
   expect(remocoes).toBe(1);
 });

@@ -38,7 +38,7 @@ export function CozinhaVisualSettingsPanel({ estacao = 'cozinha' }: { estacao?: 
   );
 
   return (
-    <section className="space-y-3 rounded-xl border border-line bg-surface-lighter p-3" aria-labelledby={tituloId}>
+    <section className="ajuste-cartao space-y-4 p-4" aria-labelledby={tituloId}>
       <div>
         <h3 id={tituloId} className="font-semibold text-ink">{titulo}</h3>
         <p className="text-sm text-ink-muted">Preferência visual salva neste dispositivo e isolada por empresa e usuário. Não altera permissões nem dados dos pedidos.</p>
@@ -109,7 +109,7 @@ export function CozinhaVisualSettingsPanel({ estacao = 'cozinha' }: { estacao?: 
             to={simulacaoPath}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-brand-500 px-4 text-sm font-semibold text-white hover:bg-brand-600"
+            className="touch-btn-soft ajuste-salvar inline-flex items-center justify-center"
           >
             Abrir simulação
           </Link>

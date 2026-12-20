@@ -19,8 +19,7 @@ const RestCard = memo(function RestCard({
     <article className="tap-champions-rest-card" aria-label={`${entry.posicao}º lugar: ${entry.nome}`}>
       <div className="tap-champions-rest-row">
         <span className="tap-champions-rest-pos" aria-hidden>
-          <span className="tap-champions-rest-pos-hash">#</span>
-          {entry.posicao}
+          {entry.posicao}º
         </span>
         {linkToClientHistory ? (
           <Link className="tap-champions-rest-name ranking-client-link" to={`/clientes/${entry.clienteId}`} title={`Ver histórico de ${entry.nome}`}>
@@ -31,10 +30,9 @@ const RestCard = memo(function RestCard({
         )}
         <span className="tap-champions-rest-volume">{formatLiters(entry.totalMl)}</span>
       </div>
-      <div className="tap-champions-progress mt-2">
+      <div className="tap-champions-progress">
         <div className="tap-champions-progress-fill" style={{ width: `${pct}%` }} />
       </div>
-      <p className="tap-champions-progress-pct">{pct}% do líder</p>
     </article>
   );
 });
@@ -127,12 +125,12 @@ export function RankingRestGrid({ entries, leaderMl, linkToClientHistory = false
 
   return (
     <section className="tap-champions-rest-section">
-      <h2 className="tap-champions-rest-title">Demais colocações</h2>
+      <h2 className="sr-only">Demais colocações</h2>
       <div
         ref={listRef}
-        className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden ranking-tv-scroll pr-1"
+        className="tap-champions-rest-lista ranking-tv-scroll"
       >
-        <div className="tap-champions-rest-grid pb-4">
+        <div className="tap-champions-rest-grid">
           {rest.map((entry) => (
             <RestCard key={entry.clienteId} entry={entry} leaderMl={leaderMl} linkToClientHistory={linkToClientHistory} />
           ))}

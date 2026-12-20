@@ -42,7 +42,7 @@ export function OnboardingSurface() {
         )}
         <div className="mt-5 flex justify-end gap-2">
           {/* The surrounding page already owns the operational CTA. Keep this guide informational. */}
-          {source === 'AUTO' && <button type="button" className="touch-btn-ghost" onClick={dismissAutoOnboarding}>Agora não</button>}
+          {source === 'AUTO' && <button type="button" className="touch-btn-orange" onClick={dismissAutoOnboarding}>Agora não</button>}
           <button type="button" className="btn-primary" onClick={closeOnboarding}>Fechar</button>
         </div>
       </section>

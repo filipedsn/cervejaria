@@ -8,7 +8,6 @@ interface PodiumCardProps {
   entry: RankingEntry;
   leaderMl: number;
   variant: 'first' | 'second' | 'third';
-  orderClass: string;
   linkToClientHistory: boolean;
 }
 
@@ -28,7 +27,6 @@ const PodiumCard = memo(function PodiumCard({
   entry,
   leaderMl,
   variant,
-  orderClass,
   linkToClientHistory,
 }: PodiumCardProps) {
   const pct = leaderPercent(entry.totalMl, leaderMl);
@@ -36,10 +34,9 @@ const PodiumCard = memo(function PodiumCard({
 
   return (
     <article
-      className={`tap-champions-podium-card ${CARD_CLASS[variant]} ${orderClass}`}
+      className={`tap-champions-podium-card ${CARD_CLASS[variant]}`}
       aria-label={`${entry.posicao}º lugar: ${entry.nome}`}
     >
-      {isLeader && <span className="tap-champions-crown" aria-hidden>👑</span>}
       <div className={`tap-champions-medal ${MEDAL_CLASS[variant]}`}>{MEDAL_LABELS[variant]}</div>
       {linkToClientHistory ? (
         <Link className="tap-champions-podium-name ranking-client-link" to={`/clientes/${entry.clienteId}`} title={`Ver histórico de ${entry.nome}`}>
@@ -54,10 +51,11 @@ const PodiumCard = memo(function PodiumCard({
       ) : (
         <p className="tap-champions-podium-label">{pct}% do líder</p>
       )}
-      <div className="tap-champions-progress tap-champions-progress--podium">
-        <div className="tap-champions-progress-fill" style={{ width: `${pct}%` }} />
-      </div>
-      {isLeader && <p className="tap-champions-progress-pct">100%</p>}
+      {!isLeader && (
+        <div className="tap-champions-progress">
+          <div className="tap-champions-progress-fill" style={{ width: `${pct}%` }} />
+        </div>
+      )}
     </article>
   );
 });
@@ -90,7 +88,6 @@ export function RankingPodium({ entries, leaderMl, linkToClientHistory = false }
         entry={byPos.get(2)!}
         leaderMl={leaderMl}
         variant="second"
-        orderClass="tap-champions-podium-order-2"
         linkToClientHistory={linkToClientHistory}
       />,
     );
@@ -102,7 +99,6 @@ export function RankingPodium({ entries, leaderMl, linkToClientHistory = false }
         entry={byPos.get(1)!}
         leaderMl={leaderMl}
         variant="first"
-        orderClass="tap-champions-podium-order-1"
         linkToClientHistory={linkToClientHistory}
       />,
     );
@@ -114,7 +110,6 @@ export function RankingPodium({ entries, leaderMl, linkToClientHistory = false }
         entry={byPos.get(3)!}
         leaderMl={leaderMl}
         variant="third"
-        orderClass="tap-champions-podium-order-3"
         linkToClientHistory={linkToClientHistory}
       />,
     );

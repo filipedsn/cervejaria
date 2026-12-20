@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
+import { confirmar } from '../lib/confirmar';
 import {
   estadoAtualDaTela,
   haAtualizacaoPendente,
@@ -23,9 +24,15 @@ export function PwaUpdateBanner() {
 
   if (!pendente) return null;
 
-  const atualizarAgora = () => {
+  const atualizarAgora = async () => {
     if (!podeRecarregarAgora(estadoAtualDaTela())) {
-      const ok = window.confirm('Há uma venda, cobrança ou edição em andamento nesta tela. Atualizar agora descarta o que não foi salvo. Atualizar mesmo assim?');
+      const ok = await confirmar({
+        titulo: 'Atualizar agora?',
+        mensagem: 'Há uma venda, cobrança ou edição em andamento nesta tela. Atualizar agora descarta o que não foi salvo.',
+        acao: 'Atualizar mesmo assim',
+        voltar: 'Terminar antes',
+        tipo: 'perigo',
+      });
       if (!ok) return;
     }
     window.location.reload();
@@ -33,7 +40,7 @@ export function PwaUpdateBanner() {
 
   return (
     <div
-      className="sticky top-0 z-[90] border-b border-brand-700/30 bg-brand-600 px-4 py-1.5 text-white shadow-sm"
+      className="aviso-versao sticky top-0 z-[90] border-b border-brand-700/30 bg-brand-600 px-4 py-1.5 text-on-brand shadow-sm"
       role="status"
       data-testid="pwa-update-banner"
     >
@@ -41,9 +48,9 @@ export function PwaUpdateBanner() {
         <span>Nova versão disponível</span>
         <button
           type="button"
-          onClick={atualizarAgora}
+          onClick={() => void atualizarAgora()}
           data-audit="pwa-update-now"
-          className="shrink-0 rounded-lg bg-white/15 px-3 py-1 font-semibold active:bg-white/25"
+          className="min-h-11 shrink-0 rounded-xl bg-current/15 px-3 py-1 font-semibold active:bg-current/25"
         >
           Atualizar agora
         </button>

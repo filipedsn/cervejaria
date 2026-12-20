@@ -83,14 +83,14 @@ export function AccountMenu({
         role="dialog"
         aria-modal
         aria-label="Conta"
-        className="relative w-full max-w-lg bg-surface rounded-t-3xl sm:rounded-2xl border border-line animate-slide-up shadow-xl max-h-[92dvh] flex flex-col"
+        className="janela relative w-full max-w-lg bg-surface rounded-t-3xl sm:rounded-2xl border border-line animate-slide-up shadow-xl max-h-[92dvh] flex flex-col"
       >
         <div className="flex justify-center pt-3 pb-1 sm:hidden shrink-0">
-          <div className="w-10 h-1 rounded-full bg-line-soft" aria-hidden />
+          <div className="janela-alca w-10 h-1 rounded-full bg-line-soft" aria-hidden />
         </div>
 
         <div className="shrink-0 px-4 pt-2 pb-3">
-          <h2 className="text-lg font-bold text-ink px-1">Conta</h2>
+          <h2 className="janela-titulo text-lg font-bold text-ink px-1">Conta</h2>
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-4 pb-4">

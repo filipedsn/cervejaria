@@ -8,6 +8,7 @@ import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
 import { usePollInterval } from '../../hooks/usePollInterval';
 import { useAuth } from '../../contexts/AuthContext';
 import { invalidateOnboardingReadiness } from '../../lib/onboarding';
+import { IconSearch } from '../../components/NavIcons';
 import {
   TIPOS_SAIDA_ESTOQUE,
   type SaldoEstoque,
@@ -19,6 +20,21 @@ type Dialogo = 'nenhum' | 'entrada' | 'saida' | 'ajuste';
 
 function parseQuantidadeEstoque(value: string) {
   return Number(value.trim().replace(',', '.'));
+}
+
+function formatarQuantidade(valor: number) {
+  return valor.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+}
+
+/** Saldo atual e o que fica depois do movimento, para a pessoa conferir antes de confirmar. */
+function SaldoDoMovimento({ produto, depois, rotuloDepois = 'Saldo depois' }: { produto: SaldoEstoque | null; depois: number | null; rotuloDepois?: string }) {
+  if (!produto) return null;
+  return (
+    <dl className="estoque-saldo">
+      <div><dt>Saldo atual</dt><dd className={produto.quantidade <= 0 ? 'text-danger' : undefined}>{formatarQuantidade(produto.quantidade)} {produto.unidadeEstoque}</dd></div>
+      <div><dt>{rotuloDepois}</dt><dd>{depois === null ? '—' : `${formatarQuantidade(depois)} ${produto.unidadeEstoque}`}</dd></div>
+    </dl>
+  );
 }
 
 function normalizarBuscaEstoque(value: string) {
@@ -225,8 +241,14 @@ export function OperacaoEstoquePage() {
     );
   }
 
+  const qtd = parseQuantidadeEstoque(quantidade);
+  const qtdValida = quantidade.trim() !== '' && Number.isFinite(qtd) && qtd > 0;
+  const contada = parseQuantidadeEstoque(quantidadeNova);
+  const contadaValida = quantidadeNova.trim() !== '' && Number.isFinite(contada) && contada >= 0;
+
   return (
     <div className="space-y-4 pb-2">
+      <h1 className="page-title">Estoque</h1>
       {pontosVenda.length > 1 && (
         <div>
           <label className="label">Ponto de venda</label>
@@ -253,11 +275,12 @@ export function OperacaoEstoquePage() {
       ) : (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           <div className="relative sm:col-span-2">
-            <label className="label" htmlFor="busca-produto-estoque">Buscar produto pelo nome</label>
+            <label className="sr-only" htmlFor="busca-produto-estoque">Buscar produto pelo nome</label>
             <div className="relative">
+              <IconSearch className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-faint" />
               <input
                 id="busca-produto-estoque"
-                className="input pr-12"
+                className="input estoque-busca"
                 type="text"
                 role="combobox"
                 aria-autocomplete="list"
@@ -265,7 +288,7 @@ export function OperacaoEstoquePage() {
                 aria-controls={mostrarSugestoes ? 'sugestoes-produto-estoque' : undefined}
                 aria-activedescendant={mostrarSugestoes ? `sugestao-produto-estoque-${sugestaoAtiva}` : undefined}
                 autoComplete="off"
-                placeholder="Digite o nome do produto"
+                placeholder="Buscar produto pelo nome"
                 data-audit-search=""
                 value={buscaProduto}
                 onFocus={() => { if (termoBusca) setBuscaAberta(true); }}
@@ -342,26 +365,24 @@ export function OperacaoEstoquePage() {
               <EmptyState title="Nenhum produto encontrado" description="Tente outro nome ou limpe a busca para ver todo o estoque." />
             </div>
           ) : produtosFiltrados.map((item) => (
-            <div key={item.produtoId} className="card-touch h-full space-y-3 py-3">
+            <div key={item.produtoId} className="estoque-item">
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{item.nome}</p>
-                  {item.categoria && (
-                    <p className="text-xs text-ink-faint">{normalizeCategoriaProduto(item.categoria)}</p>
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <p className="truncate font-semibold text-ink">{item.nome}</p>
+                    {item.statusEstoque === 'OUT_OF_STOCK' && <span className="estoque-selo estoque-selo-esgotado">Esgotado</span>}
+                  </div>
+                  <p className="text-sm text-ink-muted">
+                    {[item.categoria ? normalizeCategoriaProduto(item.categoria) : '', item.estoqueMinimo !== null ? `avisa com ${formatarQuantidade(item.estoqueMinimo)}` : ''].filter(Boolean).join(' · ')}
+                  </p>
+                  {item.statusEstoque === 'LOW' && (
+                    <p className="estoque-selo estoque-selo-baixo">Estoque baixo · restam {formatarQuantidade(item.quantidade)} {item.unidadeEstoque}</p>
                   )}
                 </div>
-                <span
-                  className={`shrink-0 text-2xl font-bold ${item.statusEstoque === 'OUT_OF_STOCK' ? 'text-red-600' : ''}`}
-                >
-                  {item.quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {item.unidadeEstoque}
+                <span className={`shrink-0 text-xl font-bold tabular-nums ${item.statusEstoque === 'OUT_OF_STOCK' ? 'text-danger' : 'text-ink'}`}>
+                  {formatarQuantidade(item.quantidade)} {item.unidadeEstoque}
                 </span>
               </div>
-
-              {item.statusEstoque === 'OUT_OF_STOCK' ? (
-                <p className="text-sm font-semibold text-red-600">Esgotado</p>
-              ) : item.statusEstoque === 'LOW' ? (
-                <p className="text-sm font-semibold text-orange-700">Estoque baixo · restam {item.quantidade.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {item.unidadeEstoque}</p>
-              ) : null}
 
               {podeMovimentar && <div className="grid grid-cols-3 gap-2">
                 <button type="button" className="touch-btn-primary touch-btn-sm" onClick={() => abrirEntrada(item)} data-audit="operacao-estoque-repor">
@@ -375,7 +396,7 @@ export function OperacaoEstoquePage() {
                 </button>
               </div>}
               {isDono && (
-                <button type="button" className="touch-btn-secondary touch-btn-sm w-full" onClick={() => abrirMinimo(item)} data-audit="operacao-estoque-minimo">
+                <button type="button" className="estoque-aviso" onClick={() => abrirMinimo(item)} data-audit="operacao-estoque-minimo">
                   {item.estoqueMinimo === null ? 'Definir aviso de estoque baixo' : `Avisar quando chegar a ${item.estoqueMinimo} ${item.unidadeEstoque}`}
                 </button>
               )}
@@ -394,10 +415,12 @@ export function OperacaoEstoquePage() {
           }}
         >
           {erro && <div className="alert-error">{erro}</div>}
+          <SaldoDoMovimento produto={produtoSelecionado} depois={produtoSelecionado && qtdValida ? produtoSelecionado.quantidade + qtd : null} />
           <div>
-            <label className="label">Quantidade ({produtoSelecionado?.unidadeEstoque ?? 'un'})</label>
+            <label className="label" htmlFor="estoque-quantidade-entrada">Quantidade que chegou ({produtoSelecionado?.unidadeEstoque ?? 'un'})</label>
             <input
-              className="input"
+              id="estoque-quantidade-entrada"
+              className="input text-base font-semibold"
               autoFocus
               inputMode={produtoSelecionado?.unidadeEstoque === 'L' ? 'decimal' : 'numeric'}
               value={quantidade}
@@ -405,8 +428,8 @@ export function OperacaoEstoquePage() {
             />
           </div>
           <div>
-            <label className="label">Observação (opcional)</label>
-            <input className="input" value={observacao} onChange={(e) => setObservacao(e.target.value)} />
+            <label className="label" htmlFor={`estoque-observacao-${dialogo}`}>Observação (opcional)</label>
+            <input id={`estoque-observacao-${dialogo}`} className="input" placeholder={dialogo === 'entrada' ? 'Ex.: nota do fornecedor' : undefined} value={observacao} onChange={(e) => setObservacao(e.target.value)} />
           </div>
           <button type="submit" className="touch-btn-primary w-full" disabled={entrada.isPending} data-audit="operacao-estoque-repor-confirmar">
             {entrada.isPending ? 'Salvando...' : 'Confirmar reposição'}
@@ -443,18 +466,20 @@ export function OperacaoEstoquePage() {
               ))}
             </div>
           </div>
+          <SaldoDoMovimento produto={produtoSelecionado} depois={produtoSelecionado && qtdValida ? produtoSelecionado.quantidade - qtd : null} />
           <div>
-            <label className="label">Quantidade ({produtoSelecionado?.unidadeEstoque ?? 'un'})</label>
+            <label className="label" htmlFor="estoque-quantidade-saida">Quantidade que saiu ({produtoSelecionado?.unidadeEstoque ?? 'un'})</label>
             <input
-              className="input"
+              id="estoque-quantidade-saida"
+              className="input text-base font-semibold"
               inputMode={produtoSelecionado?.unidadeEstoque === 'L' ? 'decimal' : 'numeric'}
               value={quantidade}
               onChange={(e) => setQuantidade(e.target.value)}
             />
           </div>
           <div>
-            <label className="label">Observação (opcional)</label>
-            <input className="input" value={observacao} onChange={(e) => setObservacao(e.target.value)} />
+            <label className="label" htmlFor={`estoque-observacao-${dialogo}`}>Observação (opcional)</label>
+            <input id={`estoque-observacao-${dialogo}`} className="input" placeholder={dialogo === 'entrada' ? 'Ex.: nota do fornecedor' : undefined} value={observacao} onChange={(e) => setObservacao(e.target.value)} />
           </div>
           <button type="submit" className="touch-btn-primary w-full" disabled={saida.isPending} data-audit="operacao-estoque-saida-confirmar">
             {saida.isPending ? 'Salvando...' : 'Registrar saída'}
@@ -474,13 +499,15 @@ export function OperacaoEstoquePage() {
           }}
         >
           {erro && <div className="alert-error">{erro}</div>}
-          <p className="text-sm text-ink-faint">
+          <SaldoDoMovimento produto={produtoSelecionado} rotuloDepois="Diferença" depois={produtoSelecionado && contadaValida ? contada - produtoSelecionado.quantidade : null} />
+          <p className="text-sm text-ink-muted">
             {produtoSelecionado?.unidadeEstoque === 'L' ? 'Informe quantos litros existem fisicamente agora.' : 'Informe quantas unidades existem fisicamente agora.'} O sistema calcula a diferença.
           </p>
           <div>
-            <label className="label">Quantidade contada ({produtoSelecionado?.unidadeEstoque ?? 'un'})</label>
+            <label className="label" htmlFor="estoque-quantidade-contada">Quantidade contada ({produtoSelecionado?.unidadeEstoque ?? 'un'})</label>
             <input
-              className="input"
+              id="estoque-quantidade-contada"
+              className="input text-base font-semibold"
               autoFocus
               inputMode={produtoSelecionado?.unidadeEstoque === 'L' ? 'decimal' : 'numeric'}
               value={quantidadeNova}
@@ -488,8 +515,8 @@ export function OperacaoEstoquePage() {
             />
           </div>
           <div>
-            <label className="label">Observação (opcional)</label>
-            <input className="input" value={observacao} onChange={(e) => setObservacao(e.target.value)} />
+            <label className="label" htmlFor={`estoque-observacao-${dialogo}`}>Observação (opcional)</label>
+            <input id={`estoque-observacao-${dialogo}`} className="input" placeholder={dialogo === 'entrada' ? 'Ex.: nota do fornecedor' : undefined} value={observacao} onChange={(e) => setObservacao(e.target.value)} />
           </div>
           <button type="submit" className="touch-btn-primary w-full" disabled={ajuste.isPending} data-audit="operacao-estoque-ajuste-confirmar">
             {ajuste.isPending ? 'Salvando...' : 'Confirmar ajuste'}
