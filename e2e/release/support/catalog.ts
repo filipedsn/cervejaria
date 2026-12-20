@@ -252,6 +252,7 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TAJ-S08', priority: 'P1', title: 'ajustes do PDV no celular: uma lista só, seta que vira, interruptor fácil de acertar e nada fora da tela' },
   { id: 'TAJ-S09', priority: 'P1', title: 'aparência no celular: enviar ao alcance do dedo, aparelho escolhido marcado e erro anunciado' },
   { id: 'TAJ-S10', priority: 'P1', title: 'ajuda: lista de assuntos no celular e no tablet, índice ao lado no computador' },
+  { id: 'TAJ-S11', priority: 'P1', title: 'ajuda: todo assunto abre com as fotos e os atalhos funcionam' },
   { id: 'TTV-S01', priority: 'P1', title: 'ranking na TV mostra o consumo do turno, atualiza sozinho e entra em tela cheia' },
 ];
 

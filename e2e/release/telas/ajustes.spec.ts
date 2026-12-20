@@ -235,7 +235,7 @@ test('TAJ-S10 ajuda: lista de assuntos no celular e no tablet, índice ao lado n
   for (const [largura, altura] of [[360, 740], [820, 1180]] as const) {
     await page.setViewportSize({ width: largura, height: altura });
     await page.goto('/operacao/configuracoes/ajuda', { waitUntil: 'networkidle' });
-    await expect(indice.getByRole('button')).toHaveCount(11);
+    await expect(indice.getByRole('button')).toHaveCount(21);
     await expect(texto).toBeHidden();
     const caixa = indice.getByRole('button', { name: /^Caixa e turno/ });
     expect((await caixa.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -261,4 +261,40 @@ test('TAJ-S10 ajuda: lista de assuntos no celular e no tablet, índice ao lado n
   await expect(voltar).toBeHidden();
   await page.goto('/operacao/configuracoes/ajuda?pagina=comandas', { waitUntil: 'networkidle' });
   await expect(texto.getByRole('heading', { level: 2, name: 'Comandas e vendas' }), 'link direto continua valendo').toBeVisible();
+});
+
+test('TAJ-S11 ajuda: todo assunto abre com as fotos e os atalhos entre assuntos funcionam', async ({ ops, page }) => {
+  test.setTimeout(180_000);
+  await donoNaOperacao(ops, page, { caixa: false });
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/configuracoes/ajuda', { waitUntil: 'networkidle' });
+  const indice = page.getByRole('navigation', { name: 'Índice do manual' });
+  const texto = page.getByRole('article');
+  const total = await indice.getByRole('button').count();
+  const atalhos = new Set<string>();
+  for (let i = 0; i < total; i++) {
+    await indice.getByRole('button').nth(i).click();
+    const titulo = (await texto.getByRole('heading', { level: 2 }).innerText()).trim();
+    expect(titulo, 'o texto do assunto existe').not.toContain('não encontrado');
+    expect((await texto.innerText()).length, `${titulo} ensina de verdade`).toBeGreaterThan(900);
+    const quebradas = await texto.locator('img').evaluateAll((fotos) => Promise.all(fotos.map(async (foto) => {
+      const resposta = await fetch((foto as HTMLImageElement).src);
+      return resposta.ok && resposta.headers.get('content-type')?.startsWith('image/') ? null : (foto as HTMLImageElement).src;
+    })).then((lista) => lista.filter(Boolean)));
+    expect(quebradas, `fotos de ${titulo}`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${titulo}: nada sai para o lado`).toBe(true);
+    for (const link of await texto.getByRole('link').all()) atalhos.add((await link.getAttribute('href')) ?? '');
+    await page.getByRole('button', { name: 'Todos os assuntos' }).click();
+  }
+  expect(atalhos.size).toBeGreaterThan(5);
+  for (const atalho of [...atalhos].filter((href) => href.includes('pagina='))) {
+    await page.goto(atalho, { waitUntil: 'domcontentloaded' });
+    await expect(texto, `${atalho} leva a um assunto que existe`).toBeVisible();
+  }
+
+  await page.goto('/operacao/configuracoes/ajuda?pagina=comandas', { waitUntil: 'networkidle' });
+  await page.evaluate(() => { (window as unknown as { mesmaPagina: boolean }).mesmaPagina = true; });
+  await texto.getByRole('link', { name: 'Portal do cliente' }).first().click();
+  await expect(texto.getByRole('heading', { level: 2, name: 'Portal do cliente' })).toBeInViewport();
+  expect(await page.evaluate(() => (window as unknown as { mesmaPagina?: boolean }).mesmaPagina), 'o atalho não recarrega o app').toBe(true);
 });

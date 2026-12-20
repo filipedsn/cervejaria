@@ -127,6 +127,8 @@ const QUEBRAS = [
   ['etapa4-aju-itens-apagado', 'pages/operacao/OperacaoComandaDetailPage.tsx', 'touch-btn-primary comanda-acao-itens', 'touch-btn-soft comanda-acao-itens', 'TCM-S14'],
   ['etapa4-aju-sem-lista', 'components/ManualWikiPanel.tsx', "data-aberto={escolhido ? 'texto' : 'lista'}", 'data-aberto="texto"', 'TAJ-S10'],
   ['etapa4-aju-voltar-do-aparelho', 'components/ManualWikiPanel.tsx', 'replace: escolhido !== null', 'replace: true', 'TAJ-S10'],
+  ['etapa4-aju-atalho-recarrega', 'components/ManualWikiPanel.tsx', "<Link to={href ?? ''}>{children}</Link>", '<a href={href}>{children}</a>', 'TAJ-S11'],
+  ['etapa4-aju-foto-apagada', 'content/manual/comandas.md', 'screenshots/comanda.webp', 'screenshots/comanda-antiga.webp', 'TAJ-S11'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

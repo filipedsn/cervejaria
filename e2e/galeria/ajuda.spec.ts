@@ -33,6 +33,8 @@ test('galeria da ajuda', async ({ ops, page, evidence }, info) => {
     for (const [nome, rota, inteira] of [
       ['01 ajuda', '/operacao/configuracoes/ajuda', true],
       ['02 caixa e turno', '/operacao/configuracoes/ajuda?pagina=caixa', true],
+      ['04 equipe', '/operacao/configuracoes/ajuda?pagina=equipe', true],
+      ['05 comandas', '/operacao/configuracoes/ajuda?pagina=comandas', true],
       ['03 problemas comuns', '/operacao/configuracoes/ajuda?pagina=problemas', true],
       ['04 comanda', `/operacao/comandas/${cheia}`, false],
       ['05 comanda vazia', `/operacao/comandas/${vazia}`, false],

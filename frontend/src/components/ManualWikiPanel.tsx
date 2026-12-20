@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   isManualSlug,
   MANUAL_ARTICLES,
@@ -121,6 +121,7 @@ export function ManualWikiPanel() {
                 <table>{children}</table>
               </div>
             ),
+            a: ({ href, children }) => <Link to={href ?? ''}>{children}</Link>,
             img: ({ src, alt }) => (
               <span className="ajuda-foto">
                 <img src={src} alt={alt ?? ''} loading="lazy" />
