@@ -51,7 +51,7 @@ for (const width of [390, 768]) {
     await expect(lanche.getByText(/R\$\s22,50/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Voltar às comandas' })).toBeVisible();
     await page.getByRole('button', { name: 'Adicionar um Água' }).click();
-    await expect(page.getByRole('button', { name: /Fechar Comanda.*R\$\s88,50/ })).toBeVisible();
+    await expect(page.locator('.mobile-action-bar').getByText(/^R\$\s88,50$/)).toBeVisible();
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'sem rolagem lateral').toBeLessThanOrEqual(0);
     const ultimo = page.getByText('Porção grande de batata com alecrim e páprica');

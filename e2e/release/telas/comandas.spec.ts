@@ -315,3 +315,30 @@ test('TCM-S13 o caixa aparece numa frase só, com Nova comanda e Venda avulsa lo
   await expect(page.getByText('Gaveta', { exact: true })).toBeVisible();
   await expect(page.getByText(/turno ainda em andamento/), 'com o painel aberto também é uma vez só').toHaveCount(1);
 });
+
+test('TCM-S14 na comanda, total, "+ Itens" em destaque e Fechar Comanda cabem numa barra baixa', async ({ ops, page }) => {
+  let id = '';
+  await donoNaOperacao(ops, page, { antes: async (t) => { id = (await t.openComanda(t.owner, [t.item('agua', 3)], contar('Destaque'))).id; } });
+  for (const [largura, altura] of [[320, 640], [390, 844], [1280, 800]] as const) {
+    await page.setViewportSize({ width: largura, height: altura });
+    await page.goto(`/operacao/comandas/${id}`, { waitUntil: 'networkidle' });
+    const itens = page.getByRole('button', { name: '+ Itens', exact: true });
+    const fechar = page.getByRole('button', { name: 'Fechar Comanda', exact: true });
+    const barra = page.locator('.mobile-action-bar');
+    const total = barra.getByText(reais(15));
+    await expect(total, `${largura}: o valor aparece uma vez só`).toHaveCount(1);
+    const [t, a, b, c] = await Promise.all([total, itens, fechar, barra].map(async (alvo) => (await alvo.boundingBox())!));
+    expect(c!.height, `${largura}: barra baixa`).toBeLessThanOrEqual(76);
+    expect(t!.x + t!.width, `${largura}: total não encosta no botão`).toBeLessThanOrEqual(a!.x - 8);
+    expect(a!.x + a!.width, `${largura}: itens vem antes de fechar`).toBeLessThan(b!.x);
+    expect(a!.width, `${largura}: itens é o maior`).toBeGreaterThan(b!.width);
+    for (const [botao, caixa] of [[itens, a!], [fechar, b!]] as const) {
+      expect(caixa.height, `${largura}: fácil de tocar`).toBeGreaterThanOrEqual(48);
+      expect(await botao.evaluate((el) => Math.max(el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight)), `${largura}: texto inteiro`).toBeLessThanOrEqual(0);
+    }
+    await expect(itens, 'é ele que recebe a cor cheia').toHaveClass(/touch-btn-primary/);
+    await expect(fechar).toHaveClass(/touch-btn-soft/);
+  }
+  await page.getByRole('button', { name: '+ Itens', exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});

@@ -226,3 +226,39 @@ test('TAJ-S09 aparência no celular: enviar ao alcance do dedo, aparelho escolhi
   await expect(page.getByRole('alert')).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
 });
+
+test('TAJ-S10 ajuda: lista de assuntos no celular e no tablet, índice ao lado no computador', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page, { caixa: false });
+  const indice = page.getByRole('navigation', { name: 'Índice do manual' });
+  const texto = page.getByRole('article');
+  const voltar = page.getByRole('button', { name: 'Todos os assuntos' });
+  for (const [largura, altura] of [[360, 740], [820, 1180]] as const) {
+    await page.setViewportSize({ width: largura, height: altura });
+    await page.goto('/operacao/configuracoes/ajuda', { waitUntil: 'networkidle' });
+    await expect(indice.getByRole('button')).toHaveCount(11);
+    await expect(texto).toBeHidden();
+    const caixa = indice.getByRole('button', { name: /^Caixa e turno/ });
+    expect((await caixa.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await indice.getByRole('button', { name: /^Problemas comuns/ }).click();
+    await expect(page).toHaveURL(/pagina=problemas/);
+    await expect(texto.getByRole('heading', { level: 2, name: 'Problemas comuns' }), 'abre do começo do texto').toBeInViewport();
+    await expect(indice).toBeHidden();
+    await voltar.click();
+    await expect(indice).toBeVisible();
+    await caixa.click();
+    await expect(texto.getByRole('heading', { level: 2, name: 'Caixa e turno' })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+    await page.goBack();
+    await expect(indice, 'o voltar do aparelho volta para a lista').toBeVisible();
+  }
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/operacao/configuracoes/ajuda', { waitUntil: 'networkidle' });
+  await expect(texto.getByRole('heading', { level: 2, name: 'O que é o Quiver Tap' })).toBeVisible();
+  await indice.getByRole('button', { name: 'Estoque' }).click();
+  await expect(texto.getByRole('heading', { level: 2, name: 'Estoque' })).toBeVisible();
+  await expect(indice.getByRole('button', { name: 'Estoque' })).toHaveAttribute('aria-current', 'page');
+  await expect(voltar).toBeHidden();
+  await page.goto('/operacao/configuracoes/ajuda?pagina=comandas', { waitUntil: 'networkidle' });
+  await expect(texto.getByRole('heading', { level: 2, name: 'Comandas e vendas' }), 'link direto continua valendo').toBeVisible();
+});

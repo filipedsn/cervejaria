@@ -70,7 +70,6 @@ const QUEBRAS = [
   ['etapa3-mais-perde-uma-tela', 'components/NavIcons.tsx', 'demais: itens.slice(MAXIMO_NA_BARRA - 1)', 'demais: itens.slice(MAXIMO_NA_BARRA)', 'TEA-S08', 'mobile'],
   ['etapa3-mais-nao-fecha', 'components/BarraNavegacao.tsx', '                onClick={fecharMais}\n', '', 'TEA-S08', 'mobile'],
   ['etapa3-mais-nao-marca-a-tela', 'components/BarraNavegacao.tsx', 'classesDoItem(demais.some(estaAtivo))', 'classesDoItem(false)', 'TEA-S01', 'mobile'],
-  ['etapa4-botao-cobre-ultimo-cartao', 'pages/operacao/OperacaoComandasPage.tsx', "botaoFlutuante ? 'pb-20 md:pb-2' : 'pb-2'", "'pb-2'", 'TCM-S11'],
   ['etapa4-clique-fora-do-nome', 'pages/operacao/OperacaoComandasPage.tsx', 'className="comanda-card-abrir flex', 'className="flex', 'TCM-S11'],
   ['etapa4-some-mais-itens', DETALHE, '{aberta && podeOperarComanda && (', '{aberta && !temItens && podeOperarComanda && (', 'TPG-S02'],
   ['etapa4-cancelar-nao-sai-da-escolha', 'pages/operacao/OperacaoComandasPage.tsx', 'aria-label="Cancelar seleção" onClick={exitSelectMode}', 'aria-label="Cancelar seleção" onClick={() => setGroupError(\'\')}', 'TCM-S12'],
@@ -125,6 +124,9 @@ const QUEBRAS = [
   ['etapa4-topo-frase-repetida', 'components/operacao/PainelCaixaOperacao.tsx', ' && !painelCompactoAberto;', ';', 'TCM-S13'],
   ['etapa4-topo-botao-flutuando', 'pages/operacao/OperacaoComandasPage.tsx', 'to="/operacao/comandas/nova" className={`touch-btn-primary ${caixaAberto', 'to="/operacao/comandas/nova" className={`touch-btn-primary botao-flutuante ${caixaAberto', 'TCM-S13'],
   ['etapa4-topo-sem-o-evento', 'components/operacao/PainelCaixaOperacao.tsx', '{textoOcorrencia && <span', '{false && <span', 'DSH-S06'],
+  ['etapa4-aju-itens-apagado', 'pages/operacao/OperacaoComandaDetailPage.tsx', 'touch-btn-primary comanda-acao-itens', 'touch-btn-soft comanda-acao-itens', 'TCM-S14'],
+  ['etapa4-aju-sem-lista', 'components/ManualWikiPanel.tsx', "data-aberto={escolhido ? 'texto' : 'lista'}", 'data-aberto="texto"', 'TAJ-S10'],
+  ['etapa4-aju-voltar-do-aparelho', 'components/ManualWikiPanel.tsx', 'replace: escolhido !== null', 'replace: true', 'TAJ-S10'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

@@ -1810,3 +1810,341 @@ ul.caixa-lista > li + li {
     column-gap: 2rem;
   }
 }
+
+/* Comanda aberta: lançar item é o que mais se faz; fechar continua ao lado. No celular a barra é baixa. */
+/* A página reserva no fim só o que a barra de uma linha ocupa. */
+.comanda-barra-baixa {
+  --action-bar-height: 5.5rem;
+}
+
+.mobile-action-bar > .comanda-barra {
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 0.5rem;
+}
+
+.comanda-barra > * {
+  margin: 0;
+}
+
+.mobile-action-bar > .comanda-barra-unica {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.75rem;
+}
+
+.comanda-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.comanda-barra-unica > .comanda-total {
+  display: block;
+}
+
+.comanda-barra-unica > .comanda-total p {
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+}
+
+.comanda-barra-unica > .comanda-total > p {
+  font-size: clamp(1.125rem, 5.4vw, 1.375rem);
+  line-height: 1.625rem;
+}
+
+.comanda-acoes {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.comanda-acoes > button {
+  padding: 0.25rem 0.375rem;
+  line-height: 1.2;
+}
+
+.comanda-acoes > .comanda-acao-itens {
+  flex-grow: 1.25;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (width >= 40rem) {
+  .mobile-action-bar > .comanda-barra {
+    grid-template-columns: auto minmax(0, 25rem);
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .comanda-total,
+  .comanda-barra-unica > .comanda-total {
+    display: flex;
+    justify-content: flex-start;
+    gap: 1.25rem;
+  }
+
+  .comanda-barra-unica > .comanda-total > p {
+    font-size: 1.5rem;
+  }
+}
+
+/* Configurações, aba Ajuda */
+.ajuda-indice,
+.ajuda-texto {
+  min-width: 0;
+  outline: none;
+  scroll-margin-top: 5rem;
+}
+
+.ajuda-indice {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.ajuda[data-aberto="texto"] > .ajuda-indice,
+.ajuda[data-aberto="lista"] > .ajuda-texto {
+  display: none;
+}
+
+.ajuda-grupo {
+  margin-bottom: 0.5rem;
+  padding-inline: 0.25rem;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.ajuda-lista {
+  overflow: hidden;
+  border: 1px solid var(--color-line);
+  border-radius: 1.125rem;
+  background: var(--color-surface);
+}
+
+.ajuda-lista > li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.ajuda-item {
+  display: flex;
+  width: 100%;
+  min-height: 3.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  color: var(--color-ink);
+  text-align: left;
+}
+
+.ajuda-item:focus-visible {
+  outline: 2px solid var(--color-brand-600);
+  outline-offset: -2px;
+}
+
+.ajuda-item-titulo {
+  display: block;
+  font-weight: 600;
+}
+
+.ajuda-item-resumo {
+  display: block;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.ajuda-item-seta {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  color: var(--color-ink-muted);
+}
+
+.ajuda-voltar {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: -0.375rem;
+  padding-right: 0.5rem;
+  color: var(--color-brand-700);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.ajuda-texto {
+  color: var(--color-ink);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+
+  & h2 {
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
+  & h3 {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 1.125rem;
+    font-weight: 700;
+  }
+
+  & h4 {
+    margin: 1rem 0 0.5rem;
+    font-weight: 700;
+  }
+
+  & p {
+    margin-bottom: 0.75rem;
+  }
+
+  & .ajuda-resumo {
+    margin: 0.25rem 0 1rem;
+    color: var(--color-ink-muted);
+    font-size: 0.9375rem;
+  }
+
+  & ul {
+    margin-bottom: 1rem;
+    padding-left: 1.25rem;
+    list-style: disc;
+  }
+
+  & ul > li + li {
+    margin-top: 0.375rem;
+  }
+
+  & ol {
+    display: grid;
+    gap: 0.625rem;
+    margin-bottom: 1rem;
+  }
+
+  & ol > li {
+    position: relative;
+    min-height: 1.75rem;
+    padding-left: 2.5rem;
+    counter-increment: passo;
+  }
+
+  & ol > li::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    width: 1.75rem;
+    height: 1.75rem;
+    place-items: center;
+    border-radius: 999px;
+    background: var(--color-brand-50);
+    color: var(--color-brand-700);
+    content: counter(passo);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  & strong {
+    font-weight: 700;
+  }
+
+  & blockquote {
+    margin-block: 1rem;
+    border-radius: 1rem;
+    background: var(--color-success-soft);
+    padding: 0.75rem 0.875rem;
+    font-size: 0.9375rem;
+    line-height: 1.45;
+  }
+
+  & blockquote > p:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.ajuda-tabela {
+  margin-bottom: 1rem;
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  font-size: 0.9375rem;
+
+  & table {
+    min-width: 100%;
+    text-align: left;
+  }
+
+  & th,
+  & td {
+    padding: 0.5rem 0.75rem;
+    overflow-wrap: normal;
+  }
+
+  & tr + tr,
+  & tbody > tr {
+    border-top: 1px solid var(--color-line);
+  }
+}
+
+.ajuda-foto {
+  display: block;
+  margin-block: 1rem;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+
+  & img {
+    width: auto;
+    max-width: 100%;
+    max-height: 28rem;
+    margin: 0 auto 0.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: 1rem;
+  }
+}
+
+@media (width >= 64rem) {
+  .ajuda {
+    display: grid;
+    grid-template-columns: 17rem minmax(0, 1fr);
+    align-items: start;
+    gap: 1.5rem;
+  }
+
+  .ajuda[data-aberto] > .ajuda-indice {
+    display: grid;
+  }
+
+  .ajuda[data-aberto] > .ajuda-texto {
+    display: block;
+    border: 1px solid var(--color-line);
+    border-radius: 1.125rem;
+    background: var(--color-surface);
+    padding: 1.5rem 1.75rem;
+  }
+
+  .ajuda-texto > * {
+    max-width: 42rem;
+  }
+
+  .ajuda-voltar,
+  .ajuda-item-resumo,
+  .ajuda-item-seta {
+    display: none;
+  }
+
+  .ajuda-item {
+    min-height: 2.75rem;
+    padding-block: 0.375rem;
+    font-size: 0.9375rem;
+  }
+
+  .ajuda-item[aria-current] {
+    background: var(--color-brand-50);
+    color: var(--color-brand-700);
+  }
+}

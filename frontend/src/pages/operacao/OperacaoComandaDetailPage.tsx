@@ -697,6 +697,8 @@ export function OperacaoComandaDetailPage() {
   const descontoValor = parseCurrencyInput(descontoInput);
   const totalComDesconto = Math.max(0, comanda.subtotal - descontoValor);
   const pagoParcial = comanda.pago ?? 0;
+  // Total e botões numa linha só, para sobrar tela no celular. Com texto a mais (pago em parte, sem consumo, espera), são duas.
+  const barraEmUmaLinha = temItens && pagoParcial <= 0 && (!cozinhaPendente || permitirFecharComCozinhaPendente);
   // TAP-232: o fechamento cobra o que falta; o que foi pago escolhendo itens já está no caixa.
   const avisoPendencia = aberta ? avisoPendenciasCliente(comanda.pendenciasCliente, formatCurrency) : null;
   const podeCobrarPendencia = Boolean(avisoPendencia) && canPermission('debt.receive');
@@ -755,7 +757,7 @@ export function OperacaoComandaDetailPage() {
   );
 
   return (
-    <div className={`space-y-4 ${hasActionBar ? 'page-with-action-bar' : 'pb-2'}`}>
+    <div className={`space-y-4 ${hasActionBar ? 'page-with-action-bar' : 'pb-2'} ${aberta && barraEmUmaLinha ? 'comanda-barra-baixa' : ''}`}>
       {caixaQuery.isError && <div role="alert" className="alert-error">Nao foi possivel consultar o caixa. A tela nao pode confirmar se ha um turno ativo.</div>}
       <header className="space-y-2">
         <button
@@ -1192,8 +1194,8 @@ export function OperacaoComandaDetailPage() {
       )}
 
       {aberta && (
-        <MobileActionBar className="sm:flex sm:items-center sm:justify-between sm:gap-6 sm:space-y-0">
-          <div className="flex items-center justify-between gap-3 sm:justify-start sm:gap-5">
+        <MobileActionBar className={`comanda-barra ${barraEmUmaLinha ? 'comanda-barra-unica' : ''}`}>
+          <div className="comanda-total">
             <div className="min-w-0 text-sm text-ink-muted">
               <p>Total · {totalItens === 1 ? '1 item' : `${totalItens} itens`}</p>
               {pagoParcial > 0 && (
@@ -1205,11 +1207,11 @@ export function OperacaoComandaDetailPage() {
             </div>
             <p className="shrink-0 text-2xl font-bold leading-7 tabular-nums text-ink">{formatCurrency(totalParcialComanda)}</p>
           </div>
-          <div className="flex gap-2 sm:min-w-[24rem]">
+          <div className="comanda-acoes">
             {aberta && podeOperarComanda && (
               <button
                 type="button"
-                className={temItens ? 'touch-btn-soft shrink-0' : 'touch-btn-primary order-last flex-1'}
+                className={`touch-btn-primary comanda-acao-itens min-w-0 flex-1 ${temItens ? '' : 'order-last'}`}
                 onClick={() => {
                   setErro('');
                   setItensAdicionadosMessage('');
@@ -1221,8 +1223,8 @@ export function OperacaoComandaDetailPage() {
               </button>
             )}
             {podeFechar && (
-              <button type="button" className="touch-btn-primary min-w-0 flex-1 whitespace-nowrap !px-2" onClick={openPayment} disabled={!podeFecharComanda || !podeReceber || (cozinhaPendente && !configuracaoFechamentoCarregada)} data-audit="operacao-comanda-fechar">
-                Fechar Comanda · {formatCurrency(faltaPagar)}
+              <button type="button" className={`${podeOperarComanda ? 'touch-btn-soft' : 'touch-btn-primary'} comanda-acao-fechar min-w-0 flex-1`} onClick={openPayment} disabled={!podeFecharComanda || !podeReceber || (cozinhaPendente && !configuracaoFechamentoCarregada)} data-audit="operacao-comanda-fechar">
+                Fechar Comanda
               </button>
             )}
             {temItens && cozinhaPendente && !permitirFecharComCozinhaPendente && (
