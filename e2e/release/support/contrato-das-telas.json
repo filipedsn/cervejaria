@@ -346,6 +346,15 @@
    "POST /api/auth/logout",
    "POST /api/operacao/agenda/agendamentos {data,diaSemana,fim,horaFim,horaInicio,local,nome,repetirSemanalmente,requestId}"
   ],
+  "TAG-S08": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TAG-S09": [
+   "PATCH /api/operacao/agenda/agendas/:id {diaSemana,horaFim,horaInicio,local,nome,ultimaData}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TAG-X01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
@@ -1037,6 +1046,7 @@
   "click Editar Lia Rocha",
   "click Editar Odete Antiga",
   "click Editar Rosa Lima",
+  "click Editar repetição Noite da IPA",
   "click Editar repetição Quinta do Chope",
   "click Efetuar pagamento · R$ #,#",
   "click Entregue",
@@ -1196,6 +1206,7 @@
   "click select:Máximo de pedidos por linha # # # # # A tela usa o menor entre este valor e o qu",
   "click select:Perfil padrão neste dispositivo Automático Leitura ampliada Mais pedidos",
   "click select:Tipo do produto",
+  "click terça-feira, # de dezembro, # agendamentos",
   "click venda-avulsa-pagar",
   "click Água QA + R$ #,#",
   "click Água QA R$ #,#",
@@ -1248,6 +1259,7 @@
   "/trailer"
  ],
  "nomesNoCodigo": [
+  "`${item.horaInicio || '—'",
   "`operacao-${estacao}-confirmar-cancelamento`",
   "error-boundary-reload",
   "item.shortLabel",
