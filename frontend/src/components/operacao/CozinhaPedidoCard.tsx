@@ -27,6 +27,9 @@ const BADGE: Record<string, { classe: string; label: string; tvClasse: string }>
   CANCELADO: { classe: 'badge-inactive', label: 'Cancelado', tvClasse: 'cozinha-tv-card--cancelamento' },
 };
 
+const textoDosOpcionais = (item: PedidoCozinha['itens'][number]) =>
+  item.opcionais?.map((o) => '+ ' + (o.quantidade > 1 ? o.quantidade + '× ' : '') + o.nome).join(', ');
+
 interface Props {
   pedido: PedidoCozinha;
   fragment?: CozinhaPedidoFragmento;
@@ -93,69 +96,59 @@ export function CozinhaPedidoCard({
     return (
       <article {...measurementAttrs} data-kitchen-order-id={pedido.id} data-kitchen-order-part={`${fragmento.part}/${fragmento.total}`} style={layoutStyle} className={'cozinha-tv-card ' + badge.tvClasse}>
         {rotuloFragmento && <p className="cozinha-tv-card-continuation">{rotuloFragmento}</p>}
-        <div className="cozinha-tv-card-header">
-          <div className="min-w-0">
-            <div className="cozinha-tv-card-position-row">
-              {mostrarFila && indice != null && fragmento.isFirst && (
-                <p className="cozinha-tv-card-pos">#{indice + 1}</p>
-              )}
-              <div className="cozinha-tv-card-timer-wrap">
-                {measurement ? <span className="cozinha-tv-card-timer">00:00</span> : <PedidoElapsedTimer
-                  startedAt={timerStartedAt}
-                  stoppedAt={pedido.entregueEm}
-                  className="cozinha-tv-card-timer"
-                  ariaLabel={
-                    pedido.entregueEm ? 'Tempo total até a entrega' : 'Tempo em ' + badge.label.toLowerCase()
-                  }
-                />}
-              </div>
-            </div>
+        <header className="cozinha-tv-card-header">
+          <div className="cozinha-tv-card-linha">
             <p className="cozinha-tv-card-comanda">{rotuloComanda(pedido.comanda)}</p>
+            {measurement ? <span className="cozinha-tv-card-timer">00:00</span> : <PedidoElapsedTimer
+              startedAt={timerStartedAt}
+              stoppedAt={pedido.entregueEm}
+              className="cozinha-tv-card-timer"
+              ariaLabel={
+                pedido.entregueEm ? 'Tempo total até a entrega' : 'Tempo em ' + badge.label.toLowerCase()
+              }
+            />}
           </div>
-          <div className="cozinha-tv-card-header-badges">
+          <div className="cozinha-tv-card-linha cozinha-tv-card-linha--menor">
+            <p>
+              {mostrarFila && indice != null && fragmento.isFirst && <>#{indice + 1} · </>}
+              <span className="cozinha-tv-card-senha">Senha {pedido.numero}</span>
+            </p>
             <span className="cozinha-tv-card-badge">{badge.label}</span>
-            <p className="cozinha-tv-card-senha">Senha {pedido.numero}</p>
           </div>
-        </div>
+        </header>
 
         <div className="cozinha-tv-card-meta">
-          <span className="cozinha-tv-card-created">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
-            {new Date(pedido.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-          </span>
-          <span className="cozinha-tv-card-count">
-            {quantidadeItens} {quantidadeItens === 1 ? 'item' : 'itens'}
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12" /><circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" /></svg>
-          </span>
+          <span>Pedido às {new Date(pedido.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</span>
+          <span>{quantidadeItens} {quantidadeItens === 1 ? 'item' : 'itens'}</span>
         </div>
 
         <ul className="cozinha-tv-card-itens">
           {itensVisiveis.map((item) => (
             <li key={item.id} data-kitchen-item-id={item.id} className={item.cancelamentoPendente ? 'cozinha-tv-card-item--cancelamento' : ''}>
-              <div className="cozinha-tv-card-item-heading">
               <span className="cozinha-tv-card-qtd">{item.quantidade}×</span>
-              <span className="cozinha-tv-card-nome">{item.nome}</span>
-                {item.cancelamentoPendente && <span className="inline-flex min-h-7 shrink-0 items-center rounded-full border border-orange/40 bg-orange-soft px-2 text-xs font-semibold text-orange-dark">Cancelamento solicitado</span>}
-                {item.paraViagem && <span className="cozinha-tv-card-item-travel" title="Para viagem" aria-label="Para viagem"><IconShoppingBag className="h-5 w-5" /></span>}
-                {item.cancelamentoPendente && pedido.status !== 'CANCELAMENTO_PENDENTE' && onConfirmarCancelamentoItem ? (
-                  <button type="button" className="cozinha-tv-card-btn cozinha-tv-card-btn-danger" disabled={disabled || measurement} onClick={() => onConfirmarCancelamentoItem(item.id)}>
-                    Confirmar cancelamento
-                  </button>
-                ) : onCancelarItem && (
-                  <button
-                    type="button"
-                    className="cozinha-tv-card-item-cancel"
-                    disabled={disabled || measurement}
-                    aria-label={`Cancelar ${item.nome}`}
-                    onClick={() => onCancelarItem(item.id)}
-                  >
-                    <IconTrash className="w-4 h-4" />
-                  </button>
-                )}
+              <div className="min-w-0">
+                <p className="cozinha-tv-card-nome">{item.nome}</p>
+                {item.cancelamentoPendente && <p className="cozinha-tv-card-item-cancelando">Cancelamento solicitado</p>}
+                {item.paraViagem && <p className="cozinha-tv-card-item-viagem" title="Para viagem"><IconShoppingBag className="h-5 w-5 shrink-0" />Para viagem</p>}
+                {item.comboNome ? <p className="cozinha-tv-card-item-detalhe">Combo: {item.comboNome}</p> : null}
+                {item.opcionais?.length ? <p className="cozinha-tv-card-item-detalhe">{textoDosOpcionais(item)}</p> : null}
+                {item.observacao ? <p className="cozinha-tv-card-item-observacao">Obs: {item.observacao}</p> : null}
               </div>
-                {item.comboNome ? <small className="cozinha-tv-card-item-details cozinha-tv-card-item-options"><strong>Combo:</strong> <span>{item.comboNome}</span></small> : null}
-                {item.opcionais?.length ? <small className="cozinha-tv-card-item-details cozinha-tv-card-item-options"><strong>Opcionais:</strong> <span>{item.opcionais.map((o) => (o.quantidade > 1 ? o.quantidade + '× ' : '') + o.nome).join(', ')}</span></small> : null}
-                {item.observacao ? <small className="cozinha-tv-card-item-details cozinha-tv-card-item-observation"><strong>Observação:</strong><span>{item.observacao}</span></small> : null}
+              {item.cancelamentoPendente && pedido.status !== 'CANCELAMENTO_PENDENTE' && onConfirmarCancelamentoItem ? (
+                <button type="button" className="cozinha-tv-card-btn cozinha-tv-card-btn-confirmar" disabled={disabled || measurement} onClick={() => onConfirmarCancelamentoItem(item.id)}>
+                  Confirmar cancelamento
+                </button>
+              ) : onCancelarItem && (
+                <button
+                  type="button"
+                  className="cozinha-tv-card-item-cancel"
+                  disabled={disabled || measurement}
+                  aria-label={`Cancelar ${item.nome}`}
+                  onClick={() => onCancelarItem(item.id)}
+                >
+                  <IconTrash className="h-5 w-5" />
+                </button>
+              )}
             </li>
           ))}
         </ul>
@@ -169,7 +162,7 @@ export function CozinhaPedidoCard({
             </button>
           )}
           {pedido.status === 'CANCELAMENTO_PENDENTE' && onConfirmarCancelamento && (
-            <button type="button" className="cozinha-tv-card-btn cozinha-tv-card-btn-danger" disabled={disabled || measurement} onClick={onConfirmarCancelamento}>
+            <button type="button" className="cozinha-tv-card-btn cozinha-tv-card-btn-confirmar" disabled={disabled || measurement} onClick={onConfirmarCancelamento}>
               Confirmar cancelamento
             </button>
           )}
@@ -197,14 +190,14 @@ export function CozinhaPedidoCard({
           {podeCancelar && STATUS_CANCELAVEIS.includes(pedido.status) && onCancelar && (
             <button
               type="button"
-              className="cozinha-tv-card-btn cozinha-tv-card-btn-danger cozinha-tv-card-btn-icon"
+              className="cozinha-tv-card-btn cozinha-tv-card-btn-danger"
               disabled={disabled || measurement}
               data-audit="operacao-cozinha-cancelar"
               aria-label="Cancelar pedido"
               title="Cancelar pedido"
               onClick={onCancelar}
             >
-              <IconTrash className="w-5 h-5" />
+              <IconTrash className="h-6 w-6" />
             </button>
           )}
         </div>}
@@ -214,7 +207,7 @@ export function CozinhaPedidoCard({
 
   const detalhesDoItem = (item: PedidoCozinha['itens'][number]) => [
     item.comboNome ? `Combo: ${item.comboNome}` : null,
-    item.opcionais?.length ? item.opcionais.map((o) => '+ ' + (o.quantidade > 1 ? o.quantidade + '× ' : '') + o.nome).join(', ') : null,
+    item.opcionais?.length ? textoDosOpcionais(item) : null,
     item.paraViagem ? 'Para viagem' : null,
   ].filter(Boolean).join(' · ');
   const temAcaoSecundaria = Boolean((volta && onVoltar) || (podeCancelar && STATUS_CANCELAVEIS.includes(pedido.status) && onCancelar));

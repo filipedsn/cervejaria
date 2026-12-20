@@ -1,6 +1,6 @@
 /*
  * Peças do app: botões, campos, janelas e avisos (forma e tamanho; as cores ficam em paleta.css).
- * Mesmo alcance da paleta: TV, portal do cliente e login não mudam.
+ * Mesmo alcance da paleta: portal do cliente e login não mudam.
  */
 
 @keyframes aviso-surge {
@@ -10,7 +10,7 @@
   }
 }
 
-:root:not(:has(.qt-tv, .portal-shell, .login-shell)) {
+:root:not(:has(.portal-shell, .login-shell)) {
   --cor-aviso: #0b1726;
   --cor-aviso-texto: #eef3f8;
 
@@ -256,7 +256,8 @@
   }
 }
 
-:root[data-theme="dark"]:not(:has(.qt-tv, .portal-shell, .login-shell)) {
+:root[data-theme="dark"]:not(:has(.portal-shell, .login-shell)),
+:root:has(.qt-tv) {
   --cor-aviso: #eef3f8;
   --cor-aviso-texto: #0b1726;
 
@@ -339,12 +340,12 @@
 }
 
 /* A servir: borda laranja sempre, fundo que pisca. */
-:root:not(:has(.qt-tv, .portal-shell, .login-shell)) .card-touch.comanda-servir-alerta {
+:root:not(:has(.portal-shell, .login-shell)) .card-touch.comanda-servir-alerta {
   border-color: var(--color-orange);
   animation: comanda-servir 1.2s ease-in-out infinite;
 }
 
-:root:not(:has(.qt-tv, .portal-shell, .login-shell)) .card-touch.opcao-escolhida {
+:root:not(:has(.portal-shell, .login-shell)) .card-touch.opcao-escolhida {
   background: var(--color-brand-50);
   border-color: var(--color-brand-600);
 }
@@ -354,7 +355,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root:not(:has(.qt-tv, .portal-shell, .login-shell)) .card-touch.comanda-servir-alerta {
+  :root:not(:has(.portal-shell, .login-shell)) .card-touch.comanda-servir-alerta {
     animation: none;
     background: var(--color-orange-soft);
   }

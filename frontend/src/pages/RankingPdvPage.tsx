@@ -219,13 +219,12 @@ export function RankingPdvPage({ tv: _tv = true }: { tv?: boolean }) {
     : `Ainda não há consumo registrado em ${contextLabel}.`;
 
   const toolbarLeading = availableScopes.length > 0 ? (
-    <div className="ranking-operational-scopes-quiet ranking-tv-scopes" role="group" aria-label="Período do ranking">
+    <div className="tap-champions-periodos" role="group" aria-label="Período do ranking">
       {availableScopes.map((scope) => (
         <button
           key={scope}
           type="button"
           aria-pressed={escopo === scope}
-          className={`ranking-operational-scope-btn ${escopo === scope ? 'is-active' : ''}`}
           onClick={() => updateParams({ escopo: scope })}
         >
           {scope === 'turno' ? 'Turno' : scope === 'dia' ? 'Dia' : scope === 'mensal' ? 'Mensal' : 'Geral'}
@@ -236,7 +235,6 @@ export function RankingPdvPage({ tv: _tv = true }: { tv?: boolean }) {
 
   return (
     <RankingTvView
-      kicker="Consumo no PDV"
       title="Ranking de chope"
       subtitle={title}
       exitTo="/operacao/comandas"

@@ -499,3 +499,22 @@ export function isOperacaoNavActive(path: string, current: string, exact?: boole
   if (exact) return current === path;
   return current.startsWith(path);
 }
+
+/** Porta com seta: sair da TV e voltar à tela normal. */
+export function IconSair({ className = 'w-6 h-6', strokeWidth = 2 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 17l5-5-5-5M21 12H9" />
+    </svg>
+  );
+}
+
+export function IconTelaCheia({ className = 'w-6 h-6', strokeWidth = 2, ativa = false }: IconProps & { ativa?: boolean }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" aria-hidden>
+      <path d={ativa
+        ? 'M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4'
+        : 'M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4'} />
+    </svg>
+  );
+}

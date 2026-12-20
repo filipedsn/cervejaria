@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, loginPage, seed, strongPassword, test, todayIso, uniquePhone, uniqueSuffix } from '../support/ops';
-import { donoNaOperacao, escritas, janela } from './apoio';
+import { abrirCaixaComAgenda, donoNaOperacao, escritas, janela } from './apoio';
 
 const campo = (onde: ReturnType<Page['getByRole']>, rotulo: string) => onde.getByLabel(rotulo, { exact: true });
 
@@ -130,4 +130,36 @@ test('TAD-S02 administração: cartões no celular, tabela no computador e confi
   await expect(linha.getByRole('button', { name: 'Editar' })).toBeVisible();
   await expect(cartao, 'no computador é só a tabela').toBeHidden();
   await nadaSai('tabela');
+});
+
+test('TTV-S02 ranking no celular: rodapé não cobre a lista, pódio em destaque e período fácil de tocar', async ({ ops, page }) => {
+  const nomes = ['Primeira', 'Segunda', 'Terceira', 'Quarta', 'Quinta', 'Sexta', 'Sétima', 'Oitava', 'Nona', 'Décima'].map((nome) => `${nome} Caneca`);
+  let endereco = '';
+  await donoNaOperacao(ops, page, { caixa: false, antes: async (t) => {
+    endereco = await abrirCaixaComAgenda(t);
+    for (const [i, clienteNome] of nomes.entries()) await t.openComanda(t.owner, [t.chopeItem(300, nomes.length + 1 - i)], { clienteNome, clienteTelefone: uniquePhone() });
+  } });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const tela of [{ width: 390, height: 844 }, { width: 360, height: 600 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(tela);
+    await page.goto(endereco, { waitUntil: 'networkidle' });
+    const lugar = (i: number) => page.getByRole('article', { name: `${i + 1}º lugar: ${nomes[i]}` });
+    await expect(lugar(0)).toContainText('Líder do ranking');
+    await expect(page.getByText('3,30 L', { exact: true }), 'o consumo do líder aparece uma vez só').toHaveCount(1);
+    await expect(lugar(1)).toContainText('91% do líder');
+    await expect(lugar(3)).toContainText(/4º\s*Quarta Caneca\s*2,40 L/);
+    await expect(page.getByRole('region', { name: 'Indicadores do ranking' })).toContainText(/10\s*participantes.*19,5 L\s*consumidos.*0,30 L.*do 1º para o 2º/);
+    await lugar(9).scrollIntoViewIfNeeded();
+    const [ultimo, rodape] = [(await lugar(9).boundingBox())!, (await page.getByRole('contentinfo').boundingBox())!];
+    expect(ultimo.y + ultimo.height, 'a última posição aparece inteira, acima do rodapé').toBeLessThanOrEqual(rodape.y);
+    expect(rodape.y + rodape.height, 'o rodapé cabe na tela').toBeLessThanOrEqual(tela.height);
+    const periodos = page.getByRole('group', { name: 'Período do ranking' }).getByRole('button');
+    await expect(periodos).toHaveText(['Turno', 'Dia', 'Mensal', 'Geral']);
+    for (const periodo of await periodos.all()) {
+      expect((await periodo.boundingBox())!.height, 'fácil de tocar').toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => [...document.querySelectorAll('.qt-tv *')].filter((parte) => parte.getBoundingClientRect().right > window.innerWidth + 1).length), 'nada sai para o lado').toBe(0);
+  }
+  await page.getByRole('link', { name: 'Voltar para Comandas' }).click();
+  await expect(page).toHaveURL(/\/operacao\/comandas/);
 });

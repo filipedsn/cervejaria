@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
-import { expect, loginPage, type Ops, type Tenant } from '../support/ops';
+import { expect, loginPage, todayIso, type Ops, type Tenant } from '../support/ops';
 
 /** Dono na tela, com caixa aberto e catálogo pronto: o ponto de partida da maioria dos cenários. */
 export async function donoNaOperacao(ops: Ops, page: Page, opcoes: { antes?: (tenant: Tenant) => Promise<unknown>; caixa?: boolean; preferencias?: Record<string, unknown> } = {}) {
@@ -9,6 +10,18 @@ export async function donoNaOperacao(ops: Ops, page: Page, opcoes: { antes?: (te
   await opcoes.antes?.(tenant);
   await loginPage(page, tenant.ownerEmail, tenant.ownerPassword);
   return tenant;
+}
+
+/** Abre o caixa ligado a uma agenda de hoje e devolve o endereço do ranking, com os quatro períodos. */
+export async function abrirCaixaComAgenda(tenant: Tenant) {
+  const [o, dia] = [tenant.owner, todayIso()];
+  const agenda = await o.expect(o.post('/api/operacao/agenda/agendas', { nome: 'Quinta do Chope', diaSemana: new Date(`${dia}T00:00:00Z`).getUTCDay(), primeiraData: dia, ultimaData: dia, horaInicio: '18:00', horaFim: '23:00' }), 201, 'agenda');
+  await o.expect(o.post(`/api/operacao/agenda/agendas/${agenda.id}/retomar`, { requestId: randomUUID(), aPartirDe: dia }), 200, 'gerar ocorrência');
+  const { ocorrencias } = await o.expect(o.get(`/api/operacao/agenda/ocorrencias?inicio=${dia}&fim=${dia}`), 200, 'ocorrências');
+  const ocorrenciaId = ocorrencias.find((item: { agendaId: string }) => item.agendaId === agenda.id).id;
+  await o.expect(o.post('/api/operacao/caixa/abrir', { pontoVendaId: tenant.pointId, trocoInicial: 100, cardapioId: tenant.catalog!.cardapioId, ocorrenciaId }), 201, 'abrir caixa da agenda');
+  const sessao = (await tenant.cashState()).sessao.id;
+  return `/operacao/ranking/tv?pontoVendaId=${tenant.pointId}&dia=${dia}&sessaoCaixaId=${sessao}&ocorrenciaId=${ocorrenciaId}&agendaId=${agenda.id}`;
 }
 
 /** Texto em reais como a tela escreve (espaço não separável). */

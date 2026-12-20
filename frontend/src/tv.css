@@ -1,0 +1,1448 @@
+/*
+ * TVs: cozinha, bar e ranking. Sempre no escuro, com as cores da paleta.
+ *
+ * As medidas do começo são as da TV. Tela de até 1366 px (tablet e notebook) e celular só trocam
+ * as variáveis e o que muda de lugar.
+ */
+
+:root:has(.qt-tv) {
+  color-scheme: dark;
+}
+
+html:has(.qt-tv),
+body:has(.qt-tv),
+#root:has(.qt-tv) {
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.qt-tv {
+  --cor-faixa: #0d1622;
+  --cor-prata: #c3ccd6;
+  --cor-ouro: #f5c451;
+  --cor-bronze: #d08a58;
+  --tv-margem: 1.5rem;
+
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.qt-tv:fullscreen {
+  height: 100%;
+}
+
+/* ---------- Botões do topo ---------- */
+.tv-botao {
+  display: inline-flex;
+  flex-shrink: 0;
+  min-width: 3.25rem;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color 0.15s;
+}
+
+.tv-botao:hover {
+  background: var(--color-surface-lighter);
+}
+
+.tv-botao--icone {
+  padding: 0;
+}
+
+.tv-botao--ligado {
+  border-color: transparent;
+  background: var(--color-brand-50);
+  color: var(--color-brand-700);
+}
+
+.tv-botao--aviso,
+.tv-botao--sair {
+  border-color: transparent;
+  background: var(--color-orange-soft);
+  color: var(--color-orange);
+}
+
+.tv-botao:is(.tv-botao--aviso, .tv-botao--sair):hover {
+  background: color-mix(in srgb, var(--color-orange) 14%, var(--color-orange-soft));
+}
+
+.tv-botao--ligado:hover {
+  background: var(--color-brand-100);
+}
+
+.tv-botao--sair:has(span) svg {
+  display: none;
+}
+
+.qt-tv :is(a, button):focus-visible {
+  outline: 2px solid var(--color-brand-400);
+  outline-offset: 2px;
+}
+
+/* ---------- Cozinha e bar ---------- */
+.qt-cozinha-tv {
+  --cozinha-card-min: 21.5rem;
+  --tv-mesa: 1.6875rem;
+  --tv-senha: 1rem;
+  --tv-info: 0.9375rem;
+  --tv-qtd: 1.5625rem;
+  --tv-item: 1.375rem;
+  --tv-detalhe: 1.0625rem;
+  --tv-acao: 3.625rem;
+  --tv-acao-texto: 1.3125rem;
+  --tv-espaco: 1rem;
+}
+
+.cozinha-tv-shell {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.cozinha-tv-header,
+.tap-champions-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.125rem var(--tv-margem);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--cor-faixa);
+}
+
+.cozinha-tv-estacao {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 0.875rem;
+}
+
+.cozinha-tv-estacao-icone {
+  display: grid;
+  width: 3.25rem;
+  height: 3.25rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 1rem;
+  background: var(--color-brand-50);
+  color: var(--color-brand-700);
+}
+
+.qt-bar-tv .cozinha-tv-estacao-icone {
+  background: var(--color-purple-soft);
+  color: var(--color-purple);
+}
+
+.cozinha-tv-eyebrow {
+  overflow: hidden;
+  font-size: 1.875rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cozinha-tv-title {
+  overflow: hidden;
+  color: var(--color-ink-muted);
+  font-size: 1.0625rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cozinha-tv-header-meta,
+.cozinha-tv-stats {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.cozinha-tv-stat {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 1.125rem;
+  border-radius: 1rem;
+  background: var(--color-surface-lighter);
+  color: var(--color-brand-700);
+}
+
+.cozinha-tv-stat--preparo {
+  background: var(--color-orange-soft);
+  color: var(--color-orange);
+}
+
+.cozinha-tv-stat--pronto {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.cozinha-tv-stat-value {
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cozinha-tv-stat-label {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.cozinha-tv-stat-label small {
+  display: block;
+  color: var(--color-ink-soft);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.cozinha-tv-demo-badge {
+  color: var(--color-ink-muted);
+  font-size: 0.875rem;
+}
+
+.cozinha-tv-hint {
+  flex-shrink: 0;
+  padding: 0.5rem var(--tv-margem);
+  background: var(--color-orange-soft);
+  color: var(--color-orange);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.cozinha-tv-empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+}
+
+.qt-cozinha-tv .cozinha-tv-pager {
+  gap: 0;
+}
+
+.qt-cozinha-tv .cozinha-tv-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--cozinha-card-min)), 1fr));
+  gap: 0.875rem;
+  padding: 1rem var(--tv-margem);
+}
+
+/* Tablet: o número de colunas vem da tela, e cada coluna corre sozinha. */
+.qt-cozinha-tv .cozinha-tv-grid-columns {
+  grid-template-columns: repeat(var(--cozinha-grid-columns), minmax(0, 1fr));
+  align-items: start;
+}
+
+.cozinha-tv-grid-column {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.qt-cozinha-tv .cozinha-tv-pager-bar {
+  padding: 0.625rem;
+  border-top: 1px solid var(--color-line);
+  background: var(--cor-faixa);
+}
+
+.qt-cozinha-tv .cozinha-tv-pager-bar p {
+  font-size: 1rem;
+}
+
+.qt-cozinha-tv .cozinha-tv-pager-bar p span {
+  display: inline;
+  font-size: 1em;
+}
+
+.cozinha-tv-card {
+  --cor-etapa: var(--color-line);
+  --cor-etapa-fundo: var(--color-surface-lighter);
+  --cor-etapa-texto: var(--color-ink-soft);
+
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow: hidden;
+  padding-bottom: 0.875rem;
+  border: 2px solid var(--cor-etapa);
+  border-radius: 1.25rem;
+  background: var(--color-surface);
+}
+
+.cozinha-tv-card--recebido {
+  --cor-etapa: var(--color-brand-600);
+  --cor-etapa-fundo: var(--color-brand-50);
+  --cor-etapa-texto: var(--color-brand-700);
+  animation: cozinha-tv-pulse 2s ease-in-out infinite;
+}
+
+.cozinha-tv-card--preparo {
+  --cor-etapa: color-mix(in srgb, var(--color-orange) 45%, var(--color-surface));
+  --cor-etapa-fundo: var(--color-orange-soft);
+  --cor-etapa-texto: var(--color-orange);
+}
+
+.cozinha-tv-card--pronto {
+  --cor-etapa: color-mix(in srgb, var(--color-success) 50%, var(--color-surface));
+  --cor-etapa-fundo: var(--color-success-soft);
+  --cor-etapa-texto: var(--color-success);
+}
+
+.cozinha-tv-card--cancelamento {
+  --cor-etapa: var(--color-danger);
+  --cor-etapa-fundo: var(--color-danger-soft);
+  --cor-etapa-texto: var(--color-danger);
+}
+
+.cozinha-tv-card--entregue {
+  opacity: 0.55;
+}
+
+@keyframes cozinha-tv-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(60, 200, 240, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(60, 200, 240, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cozinha-tv-card--recebido {
+    animation: none;
+    box-shadow: 0 0 0 4px rgba(60, 200, 240, 0.2);
+  }
+}
+
+.qt-cozinha-tv .cozinha-tv-card-continuation {
+  margin: 0;
+  padding: 0.5rem var(--tv-espaco) 0;
+}
+
+.cozinha-tv-card-header {
+  padding: 0.625rem var(--tv-espaco);
+  background: var(--cor-etapa-fundo);
+}
+
+.cozinha-tv-card-linha {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.125rem 0.625rem;
+  font-size: var(--tv-mesa);
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.cozinha-tv-card-linha--menor {
+  flex-wrap: wrap;
+  color: var(--color-ink-soft);
+  font-size: var(--tv-senha);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.cozinha-tv-card-comanda {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cozinha-tv-card-timer,
+.cozinha-tv-card-badge {
+  flex-shrink: 0;
+  color: var(--cor-etapa-texto);
+  font-weight: 700;
+}
+
+.cozinha-tv-card-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem var(--tv-espaco) 0.125rem;
+  color: var(--color-ink-muted);
+  font-size: var(--tv-info);
+}
+
+.cozinha-tv-card-itens {
+  padding: 0 var(--tv-espaco);
+}
+
+.cozinha-tv-card-itens li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 0.625rem;
+  padding: 0.5625rem 0;
+  font-size: var(--tv-detalhe);
+  line-height: 1.35;
+}
+
+.cozinha-tv-card-itens li + li {
+  border-top: 1px solid var(--color-line);
+}
+
+.cozinha-tv-card-qtd {
+  min-width: 2.25rem;
+  font-size: var(--tv-qtd);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.cozinha-tv-card-nome {
+  font-size: var(--tv-item);
+  font-weight: 650;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.cozinha-tv-card-item-detalhe {
+  color: var(--color-ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.cozinha-tv-card-item-observacao,
+.cozinha-tv-card-item-viagem {
+  color: var(--color-orange);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.cozinha-tv-card-item-viagem {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.cozinha-tv-card-item-cancelando {
+  color: var(--color-danger);
+  font-weight: 650;
+}
+
+.cozinha-tv-card-itens .cozinha-tv-card-item--cancelamento {
+  margin: 0.25rem -0.5rem;
+  padding-inline: 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--color-danger) 45%, transparent);
+  border-radius: 0.875rem;
+  background: var(--color-danger-soft);
+}
+
+.cozinha-tv-card-itens .cozinha-tv-card-btn {
+  grid-column: 1 / -1;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.cozinha-tv-card-item-cancel {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin: -0.375rem -0.625rem -0.375rem 0;
+  place-items: center;
+  border-radius: 0.75rem;
+  color: var(--color-ink-muted);
+}
+
+.cozinha-tv-card-item-cancel:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.cozinha-tv-card-obs {
+  margin: 0.25rem var(--tv-espaco) 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  background: var(--color-orange-soft);
+  color: var(--color-orange);
+  font-size: var(--tv-detalhe);
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cozinha-tv-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: auto;
+  padding: 0.75rem var(--tv-espaco) 0;
+}
+
+.cozinha-tv-card-btn {
+  display: inline-flex;
+  min-height: var(--tv-acao);
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0 1.125rem;
+  border-radius: 1rem;
+  font-size: var(--tv-acao-texto);
+  font-weight: 700;
+  line-height: 1.15;
+  transition: background-color 0.15s;
+}
+
+.cozinha-tv-card-btn:disabled,
+.cozinha-tv-card-item-cancel:disabled {
+  opacity: 0.5;
+}
+
+.cozinha-tv-card-btn-primary {
+  flex: 1;
+  background: var(--color-brand-600);
+  color: var(--color-on-brand);
+}
+
+.cozinha-tv-card-btn-primary:hover:not(:disabled) {
+  background: var(--color-brand-500);
+}
+
+.cozinha-tv-card-btn-whatsapp {
+  flex: 1 0 100%;
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.cozinha-tv-card-btn-ghost {
+  background: var(--color-orange-soft);
+  color: var(--color-orange);
+  font-size: calc(var(--tv-acao-texto) * 0.87);
+}
+
+.cozinha-tv-card-btn-danger {
+  width: var(--tv-acao);
+  padding: 0;
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.cozinha-tv-card-btn-confirmar {
+  flex: 1;
+  background: var(--color-danger);
+  color: #2a0808;
+}
+
+/* Tamanho escolhido em Configurações. */
+.cozinha-tv-profile-ampliada {
+  --tv-qtd: 1.875rem;
+  --tv-item: 1.6875rem;
+  --tv-detalhe: 1.25rem;
+}
+
+.cozinha-tv-profile-mais-pedidos {
+  --tv-espaco: 0.75rem;
+
+  & .cozinha-tv-card-itens li {
+    padding-block: 0.3125rem;
+  }
+
+  & .cozinha-tv-card-header {
+    padding-block: 0.375rem;
+  }
+}
+
+/* Resumo da fila: as etapas lado a lado. */
+.cozinha-tv-resumo {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.875rem;
+}
+
+.cozinha-tv-resumo-vazio {
+  color: var(--color-ink-muted);
+  font-weight: 600;
+}
+
+.cozinha-tv-resumo-secao {
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background: var(--color-surface-lighter);
+}
+
+.cozinha-tv-resumo-secao-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1.125rem;
+  background: var(--color-brand-50);
+  color: var(--color-brand-700);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.cozinha-tv-resumo-secao-header span {
+  flex-shrink: 0;
+}
+
+.cozinha-tv-resumo-secao--preparo .cozinha-tv-resumo-secao-header {
+  background: var(--color-orange-soft);
+  color: var(--color-orange);
+}
+
+.cozinha-tv-resumo-secao--pronto .cozinha-tv-resumo-secao-header {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.cozinha-tv-resumo-secao--cancelamento .cozinha-tv-resumo-secao-header {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.cozinha-tv-resumo-itens {
+  padding: 0.5rem 1.125rem 0.75rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.cozinha-tv-resumo-itens li {
+  display: flex;
+  gap: 0.5rem;
+  padding-block: 0.3125rem;
+}
+
+.cozinha-tv-resumo-itens b {
+  min-width: 2.25rem;
+  font-weight: 800;
+}
+
+@media (width > 1366px) {
+  .janela:has(.cozinha-tv-resumo) {
+    max-width: 77.5rem;
+  }
+
+  :is(.cozinha-tv-resumo-secao-header, .cozinha-tv-resumo-itens) {
+    font-size: 1.375rem;
+  }
+}
+
+/* ---------- Ranking ---------- */
+.tap-champions {
+  --tv-margem: 2rem;
+
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.brewery-brand {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.brewery-logo {
+  width: auto;
+  max-width: 11rem;
+  height: 4.5rem;
+  object-fit: contain;
+}
+
+.brewery-logo-fallback {
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  place-items: center;
+  border-radius: 1.125rem;
+  background: var(--color-surface-lighter);
+  color: var(--color-brand-700);
+  font-size: 1.375rem;
+  font-weight: 800;
+}
+
+.tap-champions-titulos {
+  min-width: 0;
+  flex: 1;
+}
+
+.tap-champions-selos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-ink-muted);
+  font-size: 0.875rem;
+}
+
+.tap-champions-selo {
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  background: var(--color-surface-lighter);
+  color: var(--color-ink-soft);
+  font-weight: 600;
+}
+
+.tap-champions-selo--vivo {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.tap-champions-title {
+  overflow: hidden;
+  font-size: 2.25rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tap-champions-subtitle {
+  overflow: hidden;
+  color: var(--color-ink-muted);
+  font-size: 1.1875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tap-champions-acoes {
+  display: flex;
+  gap: 0.625rem;
+}
+
+.tap-champions-periodos {
+  display: flex;
+  padding: 0.25rem;
+  border-radius: 1rem;
+  background: var(--color-surface-lighter);
+}
+
+.tap-champions-periodos button {
+  min-height: 2.75rem;
+  padding: 0 1.125rem;
+  border-radius: 0.8125rem;
+  color: var(--color-ink-soft);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.tap-champions-periodos button[aria-pressed="true"] {
+  background: var(--color-brand-600);
+  color: var(--color-on-brand);
+}
+
+.tap-champions-stats {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 2.5rem;
+  padding: 0.875rem var(--tv-margem);
+  color: var(--color-ink-soft);
+  font-size: 1.25rem;
+}
+
+.tap-champions-stats strong {
+  margin-right: 0.25rem;
+  color: var(--color-ink);
+  font-size: 1.75rem;
+}
+
+.tap-champions-main {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.tap-champions-podium {
+  display: grid;
+  width: 100%;
+  flex-shrink: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 1.125rem;
+  padding: 0.375rem var(--tv-margem) 1.125rem;
+}
+
+.tap-champions-podium--double {
+  max-width: 80rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  margin-inline: auto;
+}
+
+.tap-champions-podium--single {
+  max-width: 48rem;
+  grid-template-columns: minmax(0, 1fr);
+  margin-inline: auto;
+}
+
+.tap-champions-podium-card {
+  min-width: 0;
+  padding: 1.25rem 1.5rem;
+  border: 2px solid var(--color-line);
+  border-radius: 1.625rem;
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.tap-champions-medal {
+  display: grid;
+  width: 3.75rem;
+  height: 3.75rem;
+  margin: 0 auto 0.5rem;
+  place-items: center;
+  border-radius: 999px;
+  color: #141005;
+  font-size: 1.75rem;
+  font-weight: 800;
+}
+
+.tap-champions-medal--gold {
+  background: var(--cor-ouro);
+}
+
+.tap-champions-medal--silver {
+  background: var(--cor-prata);
+}
+
+.tap-champions-medal--bronze {
+  background: var(--cor-bronze);
+}
+
+.tap-champions-podium-name {
+  display: block;
+  overflow: hidden;
+  font-size: 2.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tap-champions-podium-volume {
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.tap-champions-podium-label {
+  color: var(--color-ink-muted);
+  font-size: 1.125rem;
+}
+
+.tap-champions-podium-card--first {
+  padding-block: 1.625rem;
+  border-color: var(--cor-ouro);
+  background: linear-gradient(180deg, #2b2410, var(--color-surface) 70%);
+
+  & .tap-champions-medal {
+    width: 4.75rem;
+    height: 4.75rem;
+    font-size: 2.375rem;
+  }
+
+  & .tap-champions-podium-name {
+    font-size: 2.875rem;
+  }
+
+  & .tap-champions-podium-volume {
+    color: var(--cor-ouro);
+    font-size: 4.5rem;
+  }
+
+  & .tap-champions-podium-label {
+    color: var(--cor-ouro);
+    font-size: 1.25rem;
+    font-weight: 600;
+  }
+}
+
+.tap-champions-progress {
+  height: 0.5rem;
+  margin-top: 0.75rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-line);
+}
+
+.tap-champions-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--color-brand-600);
+}
+
+.tap-champions-rest-section {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.tap-champions-rest-lista {
+  min-height: 0;
+  flex: 1;
+  overflow: hidden auto;
+  padding: 0 var(--tv-margem);
+}
+
+.tap-champions-rest-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+}
+
+.tap-champions-rest-card {
+  min-width: 0;
+  padding: 0.875rem 1.125rem;
+  border: 1px solid var(--color-line);
+  border-radius: 1.125rem;
+  background: var(--color-surface);
+}
+
+.tap-champions-rest-row {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  font-size: 1.6875rem;
+  line-height: 1.25;
+}
+
+.tap-champions-rest-pos {
+  min-width: 3rem;
+  color: var(--color-ink-muted);
+  font-size: 0.89em;
+  font-weight: 800;
+}
+
+.tap-champions-rest-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tap-champions-rest-volume {
+  font-weight: 800;
+}
+
+.tap-champions-rest-card .tap-champions-progress {
+  height: 0.375rem;
+  margin-top: 0.625rem;
+}
+
+.tap-champions-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  color: var(--color-ink-muted);
+  text-align: center;
+}
+
+.tap-champions-empty-title {
+  max-width: 42rem;
+  margin-top: 1rem;
+  color: var(--color-ink-soft);
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+
+.tap-champions-footer {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 0.75rem var(--tv-margem) max(0.75rem, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--color-line);
+  background: var(--cor-faixa);
+  color: var(--color-ink-muted);
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+/* ---------- Tablet e notebook ---------- */
+@media (width <= 1366px) {
+  .qt-tv {
+    --tv-margem: 0.875rem;
+  }
+
+  .tap-champions {
+    --tv-margem: 1rem;
+  }
+
+  .tv-botao {
+    min-width: 3rem;
+    min-height: 3rem;
+    padding-inline: 0.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .tv-botao--icone {
+    padding: 0;
+  }
+
+  .cozinha-tv-header,
+  .tap-champions-header {
+    gap: 0.75rem;
+    padding-block: 0.75rem;
+  }
+
+  .cozinha-tv-header-meta,
+  .cozinha-tv-stats,
+  .tap-champions-acoes {
+    gap: 0.5rem;
+  }
+
+  .qt-cozinha-tv {
+    --cozinha-card-min: 16.5rem;
+    --tv-mesa: 1.375rem;
+    --tv-senha: 0.875rem;
+    --tv-info: 0.875rem;
+    --tv-qtd: 1.3125rem;
+    --tv-item: 1.125rem;
+    --tv-detalhe: 0.9375rem;
+    --tv-acao: 3.25rem;
+    --tv-acao-texto: 1.125rem;
+    --tv-espaco: 0.75rem;
+  }
+
+  .cozinha-tv-profile-ampliada {
+    --tv-qtd: 1.5625rem;
+    --tv-item: 1.375rem;
+    --tv-detalhe: 1.0625rem;
+  }
+
+  .cozinha-tv-estacao-icone {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.875rem;
+  }
+
+  .cozinha-tv-eyebrow {
+    font-size: 1.375rem;
+  }
+
+  .cozinha-tv-title {
+    font-size: 0.875rem;
+  }
+
+  .cozinha-tv-stat {
+    gap: 0.5rem;
+    padding: 0.375rem 0.75rem;
+  }
+
+  .cozinha-tv-stat-value {
+    font-size: 1.6875rem;
+  }
+
+  .cozinha-tv-stat-label {
+    font-size: 0.875rem;
+  }
+
+  .cozinha-tv-stat-label small {
+    font-size: 0.8125rem;
+  }
+
+  .qt-cozinha-tv .cozinha-tv-grid {
+    gap: 0.75rem;
+    padding-block: 0.75rem;
+  }
+
+  .qt-cozinha-tv .cozinha-tv-pager-bar {
+    padding: 0.5rem;
+  }
+
+  .qt-cozinha-tv .cozinha-tv-pager-bar p {
+    font-size: 0.875rem;
+  }
+
+  .cozinha-tv-card {
+    padding-bottom: 0.75rem;
+  }
+
+  .cozinha-tv-card-meta {
+    padding-top: 0.5rem;
+  }
+
+  .cozinha-tv-card-itens li {
+    padding-block: 0.5rem;
+  }
+
+  .cozinha-tv-card-actions {
+    padding-top: 0.625rem;
+  }
+
+  .cozinha-tv-card-qtd {
+    min-width: 1.75rem;
+  }
+
+  .cozinha-tv-card-btn {
+    padding-inline: 0.875rem;
+  }
+
+  .cozinha-tv-card-btn-danger {
+    padding: 0;
+  }
+
+  .brewery-logo {
+    max-width: 8rem;
+    height: 3.25rem;
+  }
+
+  .brewery-logo-fallback {
+    width: 3rem;
+    height: 3rem;
+    border-radius: 0.875rem;
+    font-size: 1.0625rem;
+  }
+
+  .tap-champions-title {
+    font-size: 1.625rem;
+  }
+
+  .tap-champions-subtitle {
+    font-size: 0.9375rem;
+  }
+
+  .tap-champions-periodos button {
+    padding-inline: 0.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .tap-champions-stats {
+    padding-block: 0.625rem;
+    font-size: 1rem;
+  }
+
+  .tap-champions-stats strong {
+    font-size: 1.375rem;
+  }
+
+  .tap-champions-podium {
+    gap: 0.75rem;
+    padding-bottom: 0.875rem;
+  }
+
+  .tap-champions-podium-card {
+    padding: 0.875rem 1rem;
+    border-radius: 1.375rem;
+  }
+
+  .tap-champions-medal {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-bottom: 0.25rem;
+    font-size: 1.375rem;
+  }
+
+  .tap-champions-podium-name {
+    font-size: 1.5rem;
+  }
+
+  .tap-champions-podium-volume {
+    font-size: 2rem;
+  }
+
+  .tap-champions-podium-label {
+    font-size: 0.9375rem;
+  }
+
+  .tap-champions-podium-card--first {
+    padding-block: 1rem;
+
+    & .tap-champions-medal {
+      width: 3.25rem;
+      height: 3.25rem;
+      font-size: 1.625rem;
+    }
+
+    & .tap-champions-podium-name {
+      font-size: 1.875rem;
+    }
+
+    & .tap-champions-podium-volume {
+      font-size: 2.875rem;
+    }
+
+    & .tap-champions-podium-label {
+      font-size: 1rem;
+    }
+  }
+
+  .tap-champions-rest-row {
+    gap: 0.625rem;
+    font-size: 1.25rem;
+  }
+
+  .tap-champions-rest-pos {
+    min-width: 2.25rem;
+  }
+
+  .tap-champions-footer {
+    padding-top: 0.5rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* Tela estreita: "Modo operacional" vira ícone e o logotipo do Quiver sai. */
+@media (width < 64rem) {
+  .tv-botao--sair:has(span) {
+    padding: 0;
+
+    & svg {
+      display: block;
+    }
+
+    & span {
+      display: none;
+    }
+  }
+
+  .quiver-tap-brand {
+    display: none;
+  }
+
+  .tap-champions-rest-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Tela baixa (celular deitado): o ranking inteiro rola, em vez de só a lista. */
+@media (height < 36rem) {
+  .tap-champions-main {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .tap-champions-rest-lista {
+    overflow: visible;
+  }
+}
+
+/* ---------- Celular ---------- */
+@media (width < 40rem) {
+  .tap-champions {
+    --tv-margem: 0.875rem;
+  }
+
+  .tv-botao {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    border-radius: 0.875rem;
+  }
+
+  .cozinha-tv-header,
+  .tap-champions-header {
+    flex-wrap: wrap;
+    gap: 0.625rem;
+    padding-block: 0.625rem;
+  }
+
+  .cozinha-tv-header-meta,
+  .tap-champions-acoes {
+    gap: 0.375rem;
+  }
+
+  .cozinha-tv-estacao-icone {
+    display: none;
+  }
+
+  .cozinha-tv-eyebrow {
+    font-size: 1.3125rem;
+  }
+
+  .cozinha-tv-stats {
+    display: grid;
+    width: 100%;
+    order: 1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .cozinha-tv-stat {
+    padding: 0.4375rem 0.625rem;
+    border-radius: 0.875rem;
+  }
+
+  .cozinha-tv-stat-value {
+    font-size: 1.5625rem;
+  }
+
+  .cozinha-tv-stat-label {
+    font-size: 0.8125rem;
+  }
+
+  .cozinha-tv-stat-label small {
+    font-size: 0.75rem;
+  }
+
+  .qt-cozinha-tv {
+    --tv-item: 1.1875rem;
+    --tv-espaco: 0.875rem;
+  }
+
+  .brewery-logo {
+    max-width: 5rem;
+    height: 2.625rem;
+  }
+
+  .brewery-logo-fallback {
+    width: 2.625rem;
+    height: 2.625rem;
+    font-size: 0.9375rem;
+  }
+
+  .tap-champions-title {
+    font-size: 1.25rem;
+  }
+
+  .tap-champions-subtitle {
+    font-size: 0.8125rem;
+  }
+
+  .tap-champions-periodos {
+    width: 100%;
+    order: 1;
+  }
+
+  .tap-champions-periodos button {
+    flex: 1;
+    padding-inline: 0;
+  }
+
+  .tap-champions-stats {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 0.75rem;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+  }
+
+  .tap-champions-stats strong {
+    display: block;
+    font-size: 1.1875rem;
+  }
+
+  .tap-champions-podium {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.625rem;
+    padding-top: 0;
+    padding-bottom: 0.625rem;
+  }
+
+  .tap-champions-podium-card {
+    padding: 0.75rem;
+    border-radius: 1.25rem;
+  }
+
+  .tap-champions-podium-card--first,
+  .tap-champions-podium:not(:has(.tap-champions-podium-card--third)) .tap-champions-podium-card {
+    grid-column: 1 / -1;
+  }
+
+  .tap-champions-podium-card--first {
+    order: -1;
+  }
+
+  .tap-champions-medal {
+    width: 2.375rem;
+    height: 2.375rem;
+    font-size: 1.1875rem;
+  }
+
+  .tap-champions-podium-name {
+    font-size: 1.1875rem;
+  }
+
+  .tap-champions-podium-volume {
+    font-size: 1.625rem;
+  }
+
+  .tap-champions-podium-label {
+    font-size: 0.875rem;
+  }
+
+  .tap-champions-podium-card--first {
+    & .tap-champions-medal {
+      width: 2.875rem;
+      height: 2.875rem;
+      font-size: 1.4375rem;
+    }
+
+    & .tap-champions-podium-name {
+      font-size: 1.5625rem;
+    }
+
+    & .tap-champions-podium-volume {
+      font-size: 2.5rem;
+    }
+
+    & .tap-champions-podium-label {
+      font-size: 0.875rem;
+    }
+  }
+
+  .tap-champions-podium-card .tap-champions-progress {
+    height: 0.375rem;
+    margin-top: 0.5rem;
+  }
+
+  .tap-champions-rest-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+
+  .tap-champions-rest-card {
+    padding: 0.625rem 0.875rem;
+    border-radius: 1rem;
+  }
+
+  .tap-champions-rest-row {
+    font-size: 1.125rem;
+  }
+
+  .tap-champions-rest-pos {
+    min-width: 2.125rem;
+  }
+
+  .tap-champions-rest-card .tap-champions-progress {
+    height: 0.3125rem;
+    margin-top: 0.4375rem;
+  }
+
+  .tap-champions-footer {
+    font-size: 0.75rem;
+  }
+}
+
+/* Celular baixo: com o pódio na tela não sobra altura para a lista rolar sozinha. */
+@media (width < 40rem) and (height < 43rem) {
+  .tap-champions-main {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .tap-champions-rest-lista {
+    overflow: visible;
+  }
+}

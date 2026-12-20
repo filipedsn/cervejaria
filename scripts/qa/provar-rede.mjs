@@ -136,6 +136,13 @@ const QUEBRAS = [
   ['etapa4-adm-inativa-calada', 'pages/AdminCervejariasPage.tsx', '{!c.ativo && <span className="admin-selo admin-selo-perigo">', '{false && <span className="admin-selo admin-selo-perigo">', 'TAD-S02'],
   ['etapa4-adm-interruptor-morto', 'pages/AdminConfiguracoesPage.tsx', 'enabled: !backup.enabled', 'enabled: backup.enabled', 'TAD-S02'],
   ['etapa4-adm-sem-tema-no-celular', 'pages/AdminConfiguracoesPage.tsx', 'admin-bloco md:hidden', 'admin-bloco hidden', 'TAD-S02'],
+  ['etapa5-tv-janela-atras', 'pages/operacao/OperacaoCozinhaTvPage.tsx', 'document.documentElement.requestFullscreen', "document.querySelector('.qt-tv')?.requestFullscreen", 'TCZ-S08'],
+  ['etapa5-tv-sair-sem-nome', 'pages/operacao/OperacaoCozinhaTvPage.tsx', 'aria-label="Modo operacional"', 'aria-label="Sair"', 'TCZ-S08'],
+  ['etapa5-tv-viagem-so-icone', 'components/operacao/CozinhaPedidoCard.tsx', 'shrink-0" />Para viagem</p>', 'shrink-0" /></p>', 'TCZ-S08'],
+  ['etapa5-tv-etapas-iguais', 'components/operacao/CozinhaPedidoCard.tsx', "'cozinha-tv-card ' + badge.tvClasse", "'cozinha-tv-card '", 'TCZ-S08'],
+  ['etapa5-tv-lider-repetido', 'components/ranking/RankingStatsBar.tsx', 'formatLiters(stats.gapMl)', 'formatLiters(stats.leaderMl)', 'TTV-S02'],
+  ['etapa5-tv-rodape-cortado', 'components/RankingTvView.tsx', 'max-lg:hidden">Quiver TAP:', 'max-sm:hidden">Quiver TAP:', 'TTV-S02'],
+  ['etapa5-tv-sair-do-ranking', 'components/ranking/RankingToolbarActions.tsx', 'aria-label={exitLabel}', 'aria-label="Sair"', 'TTV-S02'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

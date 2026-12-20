@@ -181,6 +181,7 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TCZ-S05', priority: 'P1', title: 'mudança na cozinha chega ao estoque e à comanda sem recarregar' },
   { id: 'TCZ-S06', priority: 'P1', title: 'no tablet deitado, o máximo de colunas escolhido no aparelho vale na TV da cozinha' },
   { id: 'TCZ-S07', priority: 'P1', title: 'no celular, nome longo não esconde a senha nem o tempo, e Voltar e Cancelar pedido ficam separados' },
+  { id: 'TCZ-S08', priority: 'P1', title: 'TV da cozinha: cor por etapa, recado escrito no item, janela na tela cheia e saída pelo celular' },
   { id: 'TDR-S01', priority: 'P1', title: 'cliente pede a conta no portal: selo na lista, aviso na comanda e resolver' },
   { id: 'TDR-S02', priority: 'P1', title: 'conta pendente do cliente aparece na comanda e pode ser cobrada junto' },
   { id: 'TDR-S03', priority: 'P1', title: 'combo com escolha: só lança completo, respeita o limite e envia as opções certas' },
@@ -256,6 +257,7 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TAD-S02', priority: 'P1', title: 'administração: cartões no celular, tabela no computador e configurações completas' },
   { id: 'TEA-S12', priority: 'P1', title: 'Voltar e Cancelar são laranja no app e no portal; excluir continua vermelho' },
   { id: 'TTV-S01', priority: 'P1', title: 'ranking na TV mostra o consumo do turno, atualiza sozinho e entra em tela cheia' },
+  { id: 'TTV-S02', priority: 'P1', title: 'ranking no celular: rodapé não cobre a lista, pódio em destaque e período fácil de tocar' },
 ];
 
 export const CATALOG_BY_ID = new Map(RELEASE_CATALOG.map((item) => [item.id, item]));
