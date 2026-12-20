@@ -1,0 +1,95 @@
+# Gateway de APM (PRD, VPS) — EDOT Collector 9.5.5, só traces. Par de otel-apm-gateway-config.yml (DEV).
+#
+# Por que existe: a tela de APM do Kibana (serviços, transações, waterfall) não lê span OTel cru.
+# Ela precisa de dois componentes que só existem na distribuição Elastic do coletor (EDOT), não na
+# contrib que roda em `otel-collector-config.yml`:
+#   - processador `elasticapm`: marca cada span como transação ou span (processor.event,
+#     transaction.*, span.*); sem isso /internal/apm/has_data responde false e o waterfall não abre;
+#   - conector `elasticapm`: gera as métricas agregadas (metrics-service_summary.*.otel-*,
+#     metrics-service_transaction.*, metrics-transaction.*, metrics-service_destination.*) que
+#     alimentam a lista de serviços, a vazão, a latência e o mapa de serviços.
+# A contrib (otel-collector-config.prd.yml) continua com logs, métricas, checagens e logs do host
+# (o EDOT 9.5.5 não traz `tcpcheck`) e manda os traces para cá já com namespace, filtro de ambiente
+# e dataset aplicados.
+#
+# Ordem (igual ao exemplo oficial otel_samples/tbs_gateway.yml da imagem): o conector vê TODOS os
+# traces e só depois vem a amostragem na cauda. Assim vazão e latência do APM contam todas as
+# requisições, e o volume de traces gravados continua o mesmo de antes (mesmas políticas).
+#
+# Só escuta na rede interna do Docker (sem porta publicada no host).
+
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+connectors:
+  elasticapm: {}
+  forward/amostragem: {}
+
+processors:
+  elasticapm: {}
+
+  # Mesmas políticas que a contrib de PRD aplicava antes (TAP-209); só mudaram de lugar.
+  tail_sampling:
+    decision_wait: 10s
+    # Com 100% das requisições, folga para os traces que esperam a decisão (10 s).
+    num_traces: 1000
+    expected_new_traces_per_sec: 10
+    policies:
+      # Checagens de saúde: sem trace. A disponibilidade já vem do httpcheck e dos alertas de ready;
+      # `drop` vence erro e lentidão. (As métricas do APM ainda contam essas requisições.)
+      - name: sem-checagem-de-saude
+        type: drop
+        drop:
+          drop_sub_policy:
+            - name: rotas-de-saude
+              type: string_attribute
+              string_attribute:
+                key: http.route
+                values: [/api/ready, /api/health]
+      - name: errors
+        type: status_code
+        status_code:
+          status_codes: [ERROR]
+      - name: slow
+        type: latency
+        latency:
+          threshold_ms: 500
+      # 100%: toda transação fica registrada (tráfego baixo; retenção de traces PRD é de 7 dias).
+      - name: probabilistic
+        type: probabilistic
+        probabilistic:
+          sampling_percentage: 100
+
+  batch:
+    timeout: 5s
+    send_batch_size: 256
+  batch/metricas:
+    # 0: não divide uma requisição de métricas (recomendação do exemplo oficial).
+    send_batch_max_size: 0
+    timeout: 5s
+
+exporters:
+  elasticsearch:
+    endpoint: ${env:ELASTICSEARCH_URL}
+    # Mesma chave só de escrita da contrib de PRD (roles/quiver-collector-prd-key.json): cobre metrics-*.
+    api_key: ${env:ELASTIC_API_KEY}
+    mapping:
+      mode: otel
+
+service:
+  pipelines:
+    traces/1-enriquecer:
+      receivers: [otlp]
+      processors: [elasticapm]
+      exporters: [elasticapm, forward/amostragem]
+    traces/2-amostrar:
+      receivers: [forward/amostragem]
+      processors: [tail_sampling, batch]
+      exporters: [elasticsearch]
+    metrics/apm-agregadas:
+      receivers: [elasticapm]
+      processors: [batch/metricas]
+      exporters: [elasticsearch]

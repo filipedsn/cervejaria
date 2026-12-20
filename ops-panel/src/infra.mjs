@@ -61,6 +61,7 @@ const CONTAINERS = {
   'cervejaria-api': { label: 'Sistema (API)', role: 'O Tap Quiver que os clientes usam', essential: true },
   'cervejaria-db': { label: 'Banco de dados', role: 'Postgres com os dados dos clientes', essential: true },
   'quiver-edot-collector-prd': { label: 'Coletor de observabilidade', role: 'Leva logs e métricas ao Elasticsearch' },
+  'quiver-edot-apm-gateway-prd': { label: 'Gateway de APM', role: 'Prepara os traces para a tela de APM do Kibana' },
   elasticsearch: { label: 'Elasticsearch', role: 'Guarda logs e métricas do site' },
   kibana: { label: 'Kibana', role: 'Telas para consultar logs e métricas' },
 };
