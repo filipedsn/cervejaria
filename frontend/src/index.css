@@ -4,6 +4,7 @@
 @import "./portal.css";
 @import "./administracao.css";
 @import "./tv.css";
+@import "./quadro.css";
 /* "dark:" segue o tema escolhido no app, não o do celular. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
@@ -59,8 +60,6 @@
   --alert-active-bg: #ffedd5;
   --alert-active-border: #fdba74;
   --alert-active-text: #ea580c;
-  --color-chart-primary: var(--color-brand-600);
-  --color-chart-primary-active: var(--color-brand-500);
 }
 
 [data-theme="dark"] {
@@ -119,8 +118,6 @@
   --alert-active-border: rgba(249, 115, 22, 0.4);
   --alert-active-text: #fb923c;
 
-  --color-chart-primary: #0ea5e9;
-  --color-chart-primary-active: #38bdf8;
 }
 
 [data-theme="dark"] body {
@@ -215,8 +212,7 @@ body.auth-screen {
 [data-theme="dark"] .card,
 [data-theme="dark"] .card-touch,
 [data-theme="dark"] .settings-card,
-[data-theme="dark"] .metric-card,
-[data-theme="dark"] .dashboard-kpi-card {
+[data-theme="dark"] .metric-card {
   background: var(--color-card);
   border-color: var(--color-elevated-border);
   box-shadow:
@@ -592,7 +588,6 @@ select.input {
   @apply text-brand-200;
 }
 
-[data-theme="dark"] .dashboard-kpi-value,
 [data-theme="dark"] .metric-value {
   @apply text-ink;
 }
@@ -777,29 +772,8 @@ select.input {
   @apply text-danger;
 }
 
-.chart-bar-fill {
-  @apply h-full rounded-full bg-gradient-to-r from-brand-600 to-brand-400;
-}
-
-[data-theme="dark"] .chart-bar-fill {
-  background: linear-gradient(to right, #0284c7, #38bdf8);
-}
-
 .metric-card {
   @apply bg-surface rounded-[1.25rem] border border-line shadow-sm py-4 px-4 min-h-[5.25rem] flex flex-col items-center justify-center text-center gap-1.5;
-}
-
-.dashboard-kpi-card {
-  @apply bg-surface rounded-[1.25rem] border border-line shadow-sm py-3 px-3.5 sm:px-4 min-h-[6.25rem] min-w-0 flex flex-col gap-1 @container;
-}
-
-.dashboard-kpi-value {
-  @apply font-bold text-brand-600 tabular-nums leading-none tracking-tight;
-  font-size: clamp(1.05rem, 7.5cqi, 1.625rem);
-}
-
-.dashboard-kpi-trend-slot {
-  @apply min-h-[1.125rem] text-xs font-semibold;
 }
 
 .metric-value {

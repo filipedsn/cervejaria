@@ -117,8 +117,6 @@
   --pedido-pulse-bg: var(--color-surface);
   --pedido-pulse-border-mid: var(--color-orange);
   --pedido-pulse-bg-mid: var(--color-orange-soft);
-  --color-chart-primary: var(--color-brand-600);
-  --color-chart-primary-active: var(--color-brand-500);
 
   & body {
     background: var(--color-canvas);
@@ -148,8 +146,7 @@
   & .card,
   & .card-touch,
   & .settings-card,
-  & .metric-card,
-  & .dashboard-kpi-card {
+  & .metric-card {
     box-shadow: var(--sombra-cartao);
   }
 
@@ -290,8 +287,7 @@
     color: var(--color-ink-muted);
   }
 
-  & .metric-value,
-  & .dashboard-kpi-value {
+  & .metric-value {
     color: var(--color-ink);
   }
 
@@ -320,10 +316,6 @@
     color: var(--color-ink);
   }
 
-  & .chart-bar-fill {
-    background: var(--color-brand-600);
-  }
-
   & .text-link {
     color: var(--color-brand-600);
   }
@@ -338,8 +330,7 @@
   & .card,
   & .card-touch,
   & .settings-card,
-  & .metric-card,
-  & .dashboard-kpi-card {
+  & .metric-card {
     border-color: var(--color-line);
   }
 

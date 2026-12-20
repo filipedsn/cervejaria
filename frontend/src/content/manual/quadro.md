@@ -8,6 +8,8 @@ O **Quadro** mostra o resultado da operação. Vê quem é dono ou tem o acesso 
 
 Use **Mês** e as setas, ou **Intervalo** para datas livres. No intervalo, escolha as datas e toque em **Aplicar**.
 
+Quem tem mais de um ponto de venda escolhe entre **Todos** e cada ponto.
+
 ## Entender os números
 
 | Número | O que é |
@@ -23,7 +25,20 @@ Use **Mês** e as setas, ou **Intervalo** para datas livres. No intervalo, escol
 
 > **Vendas** e **Recebido** podem ser diferentes, e está certo. O fiado de hoje entra em vendas agora e em recebido só quando o cliente pagar.
 
-Mais abaixo estão os turnos do mês, a evolução por semana, as formas de pagamento, os produtos mais vendidos e a receita por funcionário.
+> **Vs mês anterior** compara com o mês passado **inteiro**. Enquanto o mês não termina, é normal estar abaixo.
+
+## Os quadros de baixo
+
+| Quadro | O que mostra |
+| --- | --- |
+| **Receita mês a mês** | O ano todo. Toque em um mês para ver o valor |
+| **Qual dia rende mais** | A média de vendas por turno em cada dia da semana. Conta o dia em que o turno abriu |
+| **Turnos encerrados** | Os mais recentes primeiro. **Ver os turnos** abre a lista inteira; toque em um para ver o resumo |
+| **Mais vendidos** | **Produtos**, **Combos** ou **Opcionais**. Abra a lista para ver quanto saiu solto e quanto saiu em combo |
+| **Recebimentos por forma** | Pix, cartão e dinheiro |
+| **Evolução semanal** | Vendas e comandas de cada semana |
+| **Comparativo por ponto de venda** | Só aparece para quem tem mais de um ponto |
+| **Receita × funcionário** | Quem fechou a conta |
 
 ## Aba Produtos
 
@@ -51,8 +66,8 @@ Tudo aqui é só para consulta. Nada pode ser alterado depois que o turno fecha.
 
 | Quero saber… | Olhe |
 | --- | --- |
-| Qual dia rende mais? | Turnos encerrados: compare a **receita por hora** |
-| O que devo repor sempre? | Produtos mais vendidos |
+| Qual dia rende mais? | **Qual dia rende mais** |
+| O que devo repor sempre? | **Mais vendidos** |
 | O que posso tirar do cardápio? | Aba Produtos, por Receita, com zerados |
 | Quanto tenho na rua? | **Em aberto hoje**, no pendente |
 | O caixa bateu? | Resumo do turno, Conferência de fechamento |

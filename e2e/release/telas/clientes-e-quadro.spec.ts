@@ -1,6 +1,7 @@
 import { expect, test } from '../support/ops';
 import { prismaClient } from '../support/fixtures';
-import { donoNaOperacao, escritas, janela, reais } from './apoio';
+import { comQuadroCheio } from '../support/quadro-exemplo';
+import { derrubar, donoNaOperacao, escritas, janela, reais } from './apoio';
 
 test('TCL-S01 tocar no cliente abre a ficha; o lápis abre já em edição', async ({ ops, page }) => {
   await donoNaOperacao(ops, page, { caixa: false, antes: async (t) => { await t.owner.expect(t.owner.post('/api/clientes', { nome: 'Lia Rocha', telefone: '11987650071' }), 201, 'cliente'); } });
@@ -223,4 +224,85 @@ test('TQD-S07 espelho da comanda: palavras no lugar de códigos e itens à vista
   const item = (await espelho.getByText('Pilsen QA', { exact: true }).boundingBox())!;
   const rodape = (await espelho.getByRole('button', { name: 'Fechar' }).boundingBox())!;
   expect(item.y + item.height, 'o primeiro item aparece sem rolar').toBeLessThan(rodape.y);
+});
+
+test('TQD-S08 quadro cheio: turnos recentes primeiro, dia que rende mais e mais vendidos', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page);
+  await comQuadroCheio(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/dashboard', { waitUntil: 'networkidle' });
+  const main = page.getByRole('main');
+  const turnos = main.locator('a[href^="/operacao/turnos/"]');
+  await expect(turnos.filter({ visible: true }), 'no celular, cinco').toHaveCount(5);
+  await expect(turnos.first(), 'o mais recente em cima, no dia em que abriu').toContainText(/Sex, 20 nov.*18:00 – 00:40.*R\$\s2\.600,00/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+
+  // Três quartas: 3.000, 3.200 e 3.400. Vale a média, não a soma nem o maior turno.
+  const dias = main.getByRole('heading', { name: 'Qual dia rende mais' }).locator('xpath=ancestor::section').getByRole('listitem');
+  await expect(dias).toHaveText([/Ter.*1\.200,00/, /Qua.*3\.200,00/, /Qui.*1\.600,00/, /Sex.*2\.800,00/, /Sáb.*2\.100,00/]);
+  await expect(main.locator('.quadro-dia[data-destaque]')).toHaveText(/^Qua/);
+
+  await main.getByRole('button', { name: 'Ver os 12 turnos' }).click();
+  await expect(turnos.filter({ visible: true })).toHaveCount(12);
+  await main.getByRole('button', { name: 'Mostrar menos turnos' }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(turnos.filter({ visible: true }), 'no computador, dez').toHaveCount(10);
+
+  const vendidos = main.getByRole('heading', { name: 'Mais vendidos' }).locator('xpath=ancestor::section');
+  await expect(vendidos.getByRole('listitem')).toHaveCount(5);
+  await vendidos.getByRole('button', { name: 'Ver os 8 mais vendidos' }).click();
+  await expect(vendidos.getByRole('listitem')).toHaveCount(8);
+  await expect(vendidos.getByRole('listitem').first()).toContainText(/646 soltas \(R\$\s8\.040,00\) · 96 em combo \(R\$\s864,00\)/);
+  await vendidos.getByRole('button', { name: 'Combos' }).click();
+  await expect(vendidos.getByRole('listitem').first()).toContainText(/Balde com 5.*R\$\s1\.700,00.*34 combos/);
+
+  await expect(main.getByText(/▼ 49% vs mês anterior/), 'mês em andamento não é alarme').not.toHaveAttribute('data-tom', /.+/);
+  const valorTocado = main.getByTestId('quadro-coluna-aberta');
+  await expect(valorTocado, 'o mês da tela já tem o valor grande ao lado').toHaveText('Toque em um mês para ver o valor.');
+  await main.locator('.quadro-colunas li').first().click();
+  await expect(valorTocado).toHaveText(/^Janeiro: R\$\s[\d.]+,00 · \d+ vendas$/);
+  await expect(turnos.first(), 'leva ao resumo do turno').toHaveAttribute('href', '/operacao/turnos/turno-20');
+
+  await page.goto('/operacao/dashboard?modo=periodo&de=2026-11-01&ate=2026-11-20', { waitUntil: 'networkidle' });
+  await expect(valorTocado, 'no intervalo, o melhor dia já vem com o valor').toHaveText(/^18\/11: R\$\s3\.400,00 · 58 vendas$/);
+});
+
+test('TQD-S09 aba Produtos: busca, ordem e palavras inteiras no celular; tabela no computador', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page);
+  await comQuadroCheio(page);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/dashboard?aba=produtos', { waitUntil: 'networkidle' });
+  const main = page.getByRole('main');
+  const linha = (nome: RegExp) => main.getByRole('listitem').filter({ hasText: nome });
+  const textoDe = (nome: RegExp) => linha(nome).getByRole('button').evaluate((el) => (el as HTMLElement).innerText.replace(/\s+/g, ' '));
+  expect(await textoDe(/Pilsen/)).toBe('Pilsen 500 ml 742 un vendidas R$ 8.904,00 Entradas 804 · Baixas 742 · Outros 4 Saldo 61,5');
+  expect(await textoDe(/Refrigerante/), 'saldo zero aparece').toContain('Saldo 0');
+  expect(await textoDe(/Couvert/), 'sem controle de estoque não inventa saldo').not.toContain('Saldo');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+  for (const alvo of [main.getByRole('button', { name: 'Receita' }), main.getByRole('button', { name: 'Unidades' }), linha(/Água/).getByRole('button')]) {
+    expect((await alvo.boundingBox())!.height, '44 px ou mais').toBeGreaterThanOrEqual(44);
+  }
+  await expect(main.getByRole('listitem').nth(1)).toContainText('IPA');
+  await main.getByRole('button', { name: 'Unidades' }).click();
+  await main.getByRole('searchbox', { name: 'Buscar produto' }).fill('a');
+  await expect(main.getByRole('listitem').first()).toContainText('IPA');
+  await main.getByRole('searchbox', { name: 'Buscar produto' }).fill('água');
+  await expect(main.getByRole('listitem')).toHaveCount(1);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  expect(await textoDe(/Água/), 'no computador, uma coluna para cada número').toBe('Água sem gás 210 R$ 1.050,00 294 210 0 84');
+  const [titulo, valor] = [main.getByText('Saldo atual', { exact: true }), linha(/Água/).locator('.quadro-p-saldo')];
+  const borda = async (alvo: typeof titulo) => { const caixa = (await alvo.boundingBox())!; return caixa.x + caixa.width; };
+  expect(Math.abs(await borda(titulo) - await borda(valor)), 'o número fica embaixo do título').toBeLessThanOrEqual(1);
+});
+
+test('TQD-X01 quadro fora do ar avisa e tenta de novo em vez de carregar para sempre', async ({ ops, page, evidence }) => {
+  await donoNaOperacao(ops, page);
+  await evidence.checkpoint();
+  const religar = await derrubar(page, /\/api\/operacao\/dashboard\?/);
+  await page.goto('/operacao/dashboard');
+  await expect(page.getByText('Não foi possível carregar o quadro.')).toBeVisible({ timeout: 20_000 });
+  await religar();
+  await page.getByRole('button', { name: 'Tentar novamente' }).click();
+  await expect(cartaoKpi(page, 'Recebido no período')).toContainText(reais(0));
 });
