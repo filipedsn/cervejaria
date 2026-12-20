@@ -892,6 +892,14 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TQD-S06": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
+  "TQD-S07": [
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TTV-S01": [
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
