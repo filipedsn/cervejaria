@@ -78,7 +78,7 @@ export function OperacaoDashboardProdutosTab({ dashboardQuery, pontoParam }: Pro
         <div className="flex flex-wrap items-start gap-3">
           <button
             type="button"
-            className="touch-btn-secondary touch-btn-sm"
+            className="touch-btn-orange touch-btn-sm"
             onClick={() => {
               setProdutoId(null);
               setDiaAberto(null);
@@ -182,7 +182,7 @@ export function OperacaoDashboardProdutosTab({ dashboardQuery, pontoParam }: Pro
                 aria-pressed={ordenar === 'receita'}
                 onClick={() => setOrdenar('receita')}
                 className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-                  ordenar === 'receita' ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+                  ordenar === 'receita' ? 'aba-aberta' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 Receita
@@ -192,7 +192,7 @@ export function OperacaoDashboardProdutosTab({ dashboardQuery, pontoParam }: Pro
                 aria-pressed={ordenar === 'quantidade'}
                 onClick={() => setOrdenar('quantidade')}
                 className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-                  ordenar === 'quantidade' ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'
+                  ordenar === 'quantidade' ? 'aba-aberta' : 'text-ink-muted hover:text-ink'
                 }`}
               >
                 Unidades

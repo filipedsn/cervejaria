@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, assetUrl, formatCurrency } from '../lib/api';
@@ -10,7 +10,7 @@ import { formatPersonNameInput } from '../lib/person-name';
 import { Loading } from '../components/Loading';
 import { PortalBackground } from '../components/PortalBackground';
 import { Modal } from '../components/Modal';
-import { IconChefHat, IconClipboard, IconPackage, IconPlus } from '../components/NavIcons';
+import { IconBeerTap, IconCadeado, IconChefHat, IconClipboard, IconPackage, IconPlus, IconQr, IconRelogio } from '../components/NavIcons';
 import {
   CATEGORIAS_PRODUTO_OPERACAO,
   normalizeCategoriaProduto,
@@ -139,16 +139,40 @@ type PdvCartItem = {
 const chaveProduto = (product: PdvProduct) => `${product.id}:${product.volumeMl ?? 0}`;
 const nomeProduto = (product: PdvProduct) => ((product.volumeMl ?? 0) > 1 ? `${product.nome} ${product.volumeMl} ml` : product.nome);
 
-function ReceiptIcon() {
-  return <svg aria-hidden="true" viewBox="0 0 32 32" className="portal-login-icon portal-login-icon--receipt"><path d="M9 4h14v23l-3.5-2.5L16 27l-3.5-2.5L9 27V4Z" /><path d="M12.5 10h7M12.5 14h7M12.5 18h5" /></svg>;
-}
+/** A cor do status só reforça: o texto continua dizendo tudo. */
+const CLASSE_DO_STATUS: Record<string, string> = {
+  Entregue: 'portal-pdv-situacao--pronto',
+  Pronto: 'portal-pdv-situacao--pronto',
+  'Na fila': 'portal-pdv-situacao--espera',
+  Solicitado: 'portal-pdv-situacao--espera',
+};
+
+/** "a partir de": o menor preço entre os volumes à venda. */
+const menorPreco = (chope: PdvChope) => {
+  const precos = chope.produto.precos.map((opcao) => opcao.preco).filter((preco) => preco > 0);
+  return precos.length ? Math.min(...precos) : null;
+};
 
 function UserIcon() {
-  return <svg aria-hidden="true" viewBox="0 0 32 32" className="portal-login-field-icon"><circle cx="16" cy="10" r="5" /><path d="M7 27c.8-5.2 3.7-8 9-8s8.2 2.8 9 8" /></svg>;
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="portal-login-field-icon" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5c.7-4 3.4-6 7.5-6s6.8 2 7.5 6" /></svg>;
 }
 
 function PhoneIcon() {
-  return <svg aria-hidden="true" viewBox="0 0 32 32" className="portal-login-field-icon"><path d="M9 5.5 13 4l3 7-3 2c1.3 3 3 4.7 6 6l2-3 7 3-1.5 4c-.5 1.4-2 2.2-3.4 1.8C14 22.6 8.4 17 6.2 7.9 5.8 6.5 7.6 6 9 5.5Z" /></svg>;
+  return <svg aria-hidden="true" viewBox="0 0 24 24" className="portal-login-field-icon" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 16.5v2.7a1.8 1.8 0 0 1-2 1.8A17.8 17.8 0 0 1 3 5a1.8 1.8 0 0 1 1.8-2h2.7a1.8 1.8 0 0 1 1.8 1.5l.6 2.7a1.8 1.8 0 0 1-.5 1.7L8.3 10a14.4 14.4 0 0 0 5.7 5.7l1.1-1.1a1.8 1.8 0 0 1 1.7-.5l2.7.6a1.8 1.8 0 0 1 1.5 1.8Z" /></svg>;
+}
+
+function IconeCerto() {
+  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>;
+}
+
+/** Aviso no lugar da comanda (fechado, sessão recusada, QR inválido): ícone num círculo e o que fazer. */
+function AvisoDoPortal({ icone, role, children }: { icone: ReactNode; role?: 'status' | 'alert'; children: ReactNode }) {
+  return (
+    <div className="portal-login-card portal-aviso" role={role}>
+      <span className="portal-aviso-icone">{icone}</span>
+      {children}
+    </div>
+  );
 }
 
 function isPortalCaixaFechadoError(error: unknown) {
@@ -159,18 +183,11 @@ function isPortalCaixaFechadoError(error: unknown) {
 
 function PortalFechadoCard({ nomeEstabelecimento }: { nomeEstabelecimento: string }) {
   return (
-    <div className="portal-login-card portal-login-card--closed text-center space-y-3" role="status">
-      <div className="portal-login-heading justify-center">
-        <ReceiptIcon />
-        <div>
-          <h1>No momento não estamos aberto</h1>
-          <p>O atendimento neste caixa está encerrado agora.</p>
-        </div>
-      </div>
-      <p className="portal-pdv-muted leading-relaxed">
-        Volte mais tarde ou fale com a equipe de {nomeEstabelecimento}.
-      </p>
-    </div>
+    <AvisoDoPortal icone={<IconRelogio className="h-8 w-8" />} role="status">
+      <h1>No momento não estamos aberto</h1>
+      <p>O atendimento neste caixa está encerrado agora.</p>
+      <p>Volte mais tarde ou fale com a equipe de {nomeEstabelecimento}.</p>
+    </AvisoDoPortal>
   );
 }
 
@@ -181,28 +198,19 @@ function PortalSessaoRecusadaCard({ comandaEncerrada, itensNaoEnviados, nomeEsta
   onIdentificar: () => void;
 }) {
   return (
-    <div className="portal-login-card text-center space-y-3" role="alert">
-      <div className="portal-login-heading justify-center">
-        <ReceiptIcon />
-        <div>
-          <h1>{comandaEncerrada ? 'Sua comanda foi encerrada' : 'Sua sessão expirou'}</h1>
-          <p>
-            {comandaEncerrada
-              ? 'Para pedir de novo, identifique-se e abra outra comanda.'
-              : 'Identifique-se para voltar à sua comanda.'}
-          </p>
-        </div>
-      </div>
-      {itensNaoEnviados && (
-        <p className="portal-pdv-muted leading-relaxed">Os itens que você ainda não tinha enviado não foram pedidos.</p>
-      )}
-      <p className="portal-pdv-muted leading-relaxed">
-        Dúvidas sobre a conta? Fale com a equipe de {nomeEstabelecimento}.
+    <AvisoDoPortal icone={comandaEncerrada ? <IconClipboard className="h-8 w-8" /> : <IconCadeado className="h-8 w-8" />} role="alert">
+      <h1>{comandaEncerrada ? 'Sua comanda foi encerrada' : 'Sua sessão expirou'}</h1>
+      <p>
+        {comandaEncerrada
+          ? 'Para pedir de novo, identifique-se e abra outra comanda.'
+          : 'Identifique-se para voltar à sua comanda.'}
       </p>
+      {itensNaoEnviados && <p>Os itens que você ainda não tinha enviado não foram pedidos.</p>}
+      <p>Dúvidas sobre a conta? Fale com a equipe de {nomeEstabelecimento}.</p>
       <button type="button" className="portal-login-submit" onClick={onIdentificar}>
         Identificar-se novamente
       </button>
-    </div>
+    </AvisoDoPortal>
   );
 }
 
@@ -486,12 +494,22 @@ export function PortalPdvPage() {
 
   const background = assetUrl(info.data?.cervejaria.portalBackgroundUrl);
 
-  if (info.isLoading) return <Loading fullScreen />;
+  if (info.isLoading) {
+    return (
+      <div className="portal-background-host portal-shell min-h-screen grid place-items-center p-4">
+        <PortalBackground />
+        <Loading />
+      </div>
+    );
+  }
   if (!info.data) {
     return (
       <div className="portal-background-host portal-shell min-h-screen grid place-items-center p-4">
         <PortalBackground />
-        <p className="portal-login-card text-center">Este QR Code não é válido.</p>
+        <AvisoDoPortal icone={<IconQr className="h-8 w-8" />}>
+          <h1>Este QR Code não é válido.</h1>
+          <p>Ele pode ser antigo ou de outro caixa. Peça à equipe o QR atualizado.</p>
+        </AvisoDoPortal>
       </div>
     );
   }
@@ -509,12 +527,16 @@ export function PortalPdvPage() {
           {info.data.cervejaria.logoUrl ? (
             <img
               src={assetUrl(info.data.cervejaria.logoUrl) ?? undefined}
-              alt={info.data.cervejaria.nome}
+              alt=""
               className="portal-login-logo"
             />
           ) : (
-            <div className="portal-login-logo-fallback">{info.data.cervejaria.nome}</div>
+            <span className="portal-login-logo-fallback"><IconBeerTap className="h-7 w-7" /></span>
           )}
+          <div className="portal-login-casa">
+            <strong>{info.data.cervejaria.nome}</strong>
+            <span>{info.data.pontoVenda.nome}</span>
+          </div>
         </div>
 
         {caixaFechado ? (
@@ -546,15 +568,12 @@ export function PortalPdvPage() {
               <div className="portal-pdv-orders">
                 <h3>Escolha seus itens</h3>
                 {catalogTabs.length > 0 ? (
-                  <div
-                    className="segmented-control grid mb-4"
-                    style={{ gridTemplateColumns: `repeat(${catalogTabs.length}, minmax(0, 1fr))` }}
-                  >
+                  <div className="portal-pdv-categorias">
                     {catalogTabs.map((tab) => (
                       <button
                         key={tab.id}
                         type="button"
-                        className={`segmented-control-btn ${catalogTabAtiva === tab.id ? 'segmented-control-btn-active' : 'segmented-control-btn-inactive'}`}
+                        aria-pressed={catalogTabAtiva === tab.id}
                         onClick={() => {
                           setCatalogTab(tab.id);
                           if (tab.id !== ABA_CHOPES) {
@@ -570,15 +589,17 @@ export function PortalPdvPage() {
                   </div>
                 ) : null}
                 {catalogTabAtiva === ABA_CHOPES && chopesCardapio.length > 0 ? (
-                  <div className="portal-pdv-chope">
-                    <section>
-                      <h4 className="portal-pdv-section-label">Escolha a Tap</h4>
-                      <div className="portal-pdv-chope-taps">
-                        {chopesCardapio.map((chope) => {
-                          const selecionada = tapSelecionada?.tapId === chope.tapId;
-                          return (
+                  <section>
+                    <h4 className="portal-pdv-section-label">
+                      {tapSelecionada ? 'Escolha a Tap' : 'Toque em uma Tap para escolher o volume.'}
+                    </h4>
+                    <div className="portal-pdv-chope-taps">
+                      {chopesCardapio.map((chope) => {
+                        const selecionada = tapSelecionada?.tapId === chope.tapId;
+                        const aPartirDe = menorPreco(chope);
+                        return (
+                          <div key={chope.tapId} className={`portal-pdv-chope-linha${selecionada ? ' portal-pdv-chope-linha--aberta' : ''}`}>
                             <button
-                              key={chope.tapId}
                               type="button"
                               aria-pressed={selecionada}
                               aria-label={`Selecionar Tap ${String(chope.tapNumero).padStart(2, '0')}, ${chope.produto.nome}`}
@@ -586,84 +607,86 @@ export function PortalPdvPage() {
                               onClick={() => selecionarTapPortal(chope.tapId)}
                             >
                               <span className="portal-pdv-chope-tap-badge">
+                                <small>TAP</small>
                                 {String(chope.tapNumero).padStart(2, '0')}
                               </span>
                               <span className="portal-pdv-chope-tap-name">{chope.produto.nome}</span>
+                              {aPartirDe !== null && (
+                                <span className="portal-pdv-chope-tap-preco">a partir de <b>{formatCurrency(aPartirDe)}</b></span>
+                              )}
                             </button>
-                          );
-                        })}
-                      </div>
-                    </section>
-                    {tapSelecionada ? (
-                      <>
-                        <section>
-                          <h4 className="portal-pdv-section-label">Volume</h4>
-                          <div className="portal-pdv-chope-volumes">
-                            {tapSelecionada.produto.precos.map((opcao) => {
-                              const ativo = volumeChopeMl === opcao.volumeMl;
-                              return (
+                            {selecionada && tapSelecionada ? (
+                              <div className="portal-pdv-chope-detalhe">
+                                <section>
+                                  <h4 className="portal-pdv-section-label">Volume</h4>
+                                  <div className="portal-pdv-chope-volumes">
+                                    {tapSelecionada.produto.precos.map((opcao) => {
+                                      const ativo = volumeChopeMl === opcao.volumeMl;
+                                      return (
+                                        <button
+                                          key={`${tapSelecionada.tapId}-${opcao.volumeMl}`}
+                                          type="button"
+                                          aria-pressed={ativo}
+                                          className="portal-pdv-chope-volume"
+                                          onClick={() => setVolumeChopeMl(opcao.volumeMl)}
+                                        >
+                                          <span className="portal-pdv-chope-volume-ml">{opcao.volumeMl} ml</span>
+                                          <span className="portal-pdv-chope-volume-price">{formatCurrency(opcao.preco)}</span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </section>
+                                {volumeChopeSelecionado ? (
+                                  <div className="portal-pdv-chope-preview">
+                                    <div className="portal-pdv-chope-preview-copy">
+                                      <strong>
+                                        {tapSelecionada.produto.nome} {volumeChopeSelecionado.volumeMl} ml
+                                      </strong>
+                                      <small>Tap {tapSelecionada.tapNumero}</small>
+                                      <small>{formatCurrency(volumeChopeSelecionado.preco)} cada</small>
+                                    </div>
+                                    <div className="portal-pdv-chope-preview-total">
+                                      <span>Total</span>
+                                      <strong>{formatCurrency(volumeChopeSelecionado.preco * quantidadeChope)}</strong>
+                                    </div>
+                                  </div>
+                                ) : null}
+                                <section className="portal-pdv-chope-qty">
+                                  <span>Quantidade</span>
+                                  <div className="portal-pdv-chope-qty-controls">
+                                    <button
+                                      type="button"
+                                      aria-label="Diminuir quantidade"
+                                      onClick={() => setQuantidadeChope((atual) => Math.max(1, atual - 1))}
+                                    >
+                                      −
+                                    </button>
+                                    <strong>{quantidadeChope}</strong>
+                                    <button
+                                      type="button"
+                                      aria-label="Aumentar quantidade"
+                                      onClick={() => setQuantidadeChope((atual) => atual + 1)}
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                </section>
                                 <button
-                                  key={`${tapSelecionada.tapId}-${opcao.volumeMl}`}
                                   type="button"
-                                  aria-pressed={ativo}
-                                  className="portal-pdv-chope-volume"
-                                  onClick={() => setVolumeChopeMl(opcao.volumeMl)}
+                                  className="portal-pdv-chope-add"
+                                  disabled={!podeAdicionarChope}
+                                  onClick={adicionarChopeAoCarrinho}
                                 >
-                                  <span className="portal-pdv-chope-volume-ml">{opcao.volumeMl} ml</span>
-                                  <span className="portal-pdv-chope-volume-price">{formatCurrency(opcao.preco)}</span>
+                                  Adicionar ao pedido
                                 </button>
-                              );
-                            })}
+                              </div>
+                            ) : null}
                           </div>
-                        </section>
-                        {volumeChopeSelecionado ? (
-                          <div className="portal-pdv-chope-preview">
-                            <div className="portal-pdv-chope-preview-copy">
-                              <strong>
-                                {tapSelecionada.produto.nome} {volumeChopeSelecionado.volumeMl} ml
-                              </strong>
-                              <small>Tap {tapSelecionada.tapNumero}</small>
-                              <small>{formatCurrency(volumeChopeSelecionado.preco)} cada</small>
-                            </div>
-                            <div className="portal-pdv-chope-preview-total">
-                              <span>Total</span>
-                              <strong>{formatCurrency(volumeChopeSelecionado.preco * quantidadeChope)}</strong>
-                            </div>
-                          </div>
-                        ) : null}
-                        <section className="portal-pdv-chope-qty">
-                          <span>Quantidade</span>
-                          <div className="portal-pdv-chope-qty-controls">
-                            <button
-                              type="button"
-                              aria-label="Diminuir quantidade"
-                              onClick={() => setQuantidadeChope((atual) => Math.max(1, atual - 1))}
-                            >
-                              −
-                            </button>
-                            <strong>{quantidadeChope}</strong>
-                            <button
-                              type="button"
-                              aria-label="Aumentar quantidade"
-                              onClick={() => setQuantidadeChope((atual) => atual + 1)}
-                            >
-                              +
-                            </button>
-                          </div>
-                        </section>
-                        <button
-                          type="button"
-                          className="portal-pdv-chope-add"
-                          disabled={!podeAdicionarChope}
-                          onClick={adicionarChopeAoCarrinho}
-                        >
-                          Adicionar ao pedido
-                        </button>
-                      </>
-                    ) : (
-                      <p className="portal-pdv-muted">Toque em uma Tap para escolher o volume.</p>
-                    )}
-                  </div>
+                        );
+                      })}
+                    </div>
+                  </section>
                 ) : catalogTabAtiva ? (
                   <div className="portal-pdv-product-grid">
                     {(produtosPorCategoria.find(([categoria]) => categoria === catalogTabAtiva)?.[1] ?? []).map((product) => (
@@ -679,32 +702,34 @@ export function PortalPdvPage() {
                   <p className="portal-pdv-muted">Nenhum item disponível neste caixa.</p>
                 )}
                 {cartDockVisible ? (
-                  <div className="portal-pdv-cart portal-pdv-cart--dock">
-                    <div>
+                  <div className="portal-pdv-cart">
+                    <div className="portal-pdv-cart-topo">
                       <strong>Novo pedido</strong>
                       <span>R$ {cartTotal.toFixed(2).replace('.', ',')}</span>
                     </div>
-                    {cart.map((item) => {
-                      const detalhes = [...item.opcionais.map((option) => option.nome), item.paraViagem ? 'Para levar' : '', item.observacao].filter(Boolean).join(' · ');
-                      return (
-                        <div className="portal-pdv-cart-item" key={item.chave}>
-                          <span className="portal-pdv-cart-item-copy">
-                            <strong>{item.nome}</strong>
-                            {detalhes ? <small>{detalhes}</small> : null}
-                          </span>
-                          <div className="portal-pdv-quantity" aria-label={`Quantidade de ${item.nome}`}>
-                            <button type="button" aria-label={`Diminuir ${item.nome}`} onClick={() => changeQuantity(item.chave, -1)}>−</button>
-                            <strong>{item.quantidade}</strong>
-                            <button type="button" aria-label={`Aumentar ${item.nome}`} onClick={() => changeQuantity(item.chave, 1)}>+</button>
+                    <div className="portal-pdv-cart-itens">
+                      {cart.map((item) => {
+                        const detalhes = [...item.opcionais.map((option) => option.nome), item.paraViagem ? 'Para levar' : '', item.observacao].filter(Boolean).join(' · ');
+                        return (
+                          <div className="portal-pdv-cart-item" key={item.chave}>
+                            <span className="portal-pdv-cart-item-copy">
+                              <strong>{item.nome}</strong>
+                              {detalhes ? <small>{detalhes}</small> : null}
+                            </span>
+                            <div className="portal-pdv-quantity" aria-label={`Quantidade de ${item.nome}`}>
+                              <button type="button" aria-label={`Diminuir ${item.nome}`} onClick={() => changeQuantity(item.chave, -1)}>−</button>
+                              <strong>{item.quantidade}</strong>
+                              <button type="button" aria-label={`Aumentar ${item.nome}`} onClick={() => changeQuantity(item.chave, 1)}>+</button>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
                     <div className="portal-pdv-cart-actions">
                       <button type="button" className="portal-pdv-cart-cancel" onClick={() => setCart([])} disabled={enviarPedido.isPending}>
                         Cancelar
                       </button>
-                      <button type="button" onClick={() => enviarPedido.mutate(cart)} disabled={enviarPedido.isPending}>
+                      <button type="button" className="portal-pdv-cart-enviar" onClick={() => enviarPedido.mutate(cart)} disabled={enviarPedido.isPending}>
                         {enviarPedido.isPending ? 'Enviando...' : 'Enviar pedido'}
                       </button>
                     </div>
@@ -722,14 +747,10 @@ export function PortalPdvPage() {
             {menuTab === 'resumo' && (
               <div className="portal-pdv-summary">
                 <h3>Pedidos enviados</h3>
-                <div className="portal-pdv-account-totals">
-                  <div><span>Consumido</span><strong>R$ {totalConsumido.toFixed(2).replace('.', ',')}</strong></div>
-                  <div><span>Valor em aberto</span><strong>R$ {valorEmAberto.toFixed(2).replace('.', ',')}</strong></div>
-                </div>
                 {displayedComanda?.pedidos?.length ? displayedComanda.pedidos.map((pedido) => (
                   <article key={pedido.id}>
                     <strong>Pedido #{pedido.numero}</strong>
-                    <span>{rotuloStatusPortal(pedido)}</span>
+                    <span className={CLASSE_DO_STATUS[rotuloStatusPortal(pedido)]}>{rotuloStatusPortal(pedido)}</span>
                     {itensValidos(pedido.itens).map((item, index) => (
                       <p key={`${item.nome}-${index}`}>
                         {item.quantidade}x {item.nome}
@@ -739,20 +760,25 @@ export function PortalPdvPage() {
                       </p>
                     ))}
                   </article>
-                )) : <p>Nenhum pedido enviado ainda.</p>}
-                <p className="portal-pdv-no-close">O fechamento e o pagamento são feitos pela equipe do caixa.</p>
+                )) : <p className="portal-pdv-muted">Nenhum pedido enviado ainda.</p>}
+                <div className="portal-pdv-account-totals">
+                  <div><span>Consumido</span><strong>R$ {totalConsumido.toFixed(2).replace('.', ',')}</strong></div>
+                  <div><span>Valor em aberto</span><strong>R$ {valorEmAberto.toFixed(2).replace('.', ',')}</strong></div>
+                </div>
                 <button
                   type="button"
                   className="portal-pdv-payment-request"
                   disabled={Boolean(displayedComanda?.solicitacaoPagamentoEm) || solicitarPagamento.isPending}
                   onClick={() => solicitarPagamento.mutate()}
                 >
+                  {displayedComanda?.solicitacaoPagamentoEm && <IconeCerto />}
                   {displayedComanda?.solicitacaoPagamentoEm
                     ? 'Pagamento solicitado · aguarde a equipe'
                     : solicitarPagamento.isPending
                       ? 'Solicitando...'
                       : 'Solicitar pagamento'}
                 </button>
+                <p className="portal-pdv-no-close">O fechamento e o pagamento são feitos pela equipe do caixa.</p>
                 {solicitarPagamento.error && <div role="alert" className="alert-error">Não foi possível solicitar atendimento.</div>}
               </div>
             )}
@@ -766,11 +792,8 @@ export function PortalPdvPage() {
             }}
           >
             <div className="portal-login-heading">
-              <ReceiptIcon />
-              <div>
-                <h1>Abrir comanda</h1>
-                <p>Informe seus dados para abrir sua comanda neste caixa.</p>
-              </div>
+              <h1>Abrir comanda</h1>
+              <p>Informe seus dados para abrir sua comanda neste caixa.</p>
             </div>
             {abrir.error && !isPortalCaixaFechadoError(abrir.error) && (
               <div className="alert-error" role="alert">
@@ -780,45 +803,51 @@ export function PortalPdvPage() {
               </div>
             )}
             <label htmlFor="portal-pdv-telefone" className="portal-login-field">
-              <span><PhoneIcon />Telefone</span>
-              <input
-                id="portal-pdv-telefone"
-                className="portal-login-input"
-                type="tel"
-                inputMode="numeric"
-                placeholder="(XX) XXXXX-XXXX"
-                value={telefone}
-                onChange={(e) => {
-                  const formatted = formatPhone(e.target.value);
-                  const digits = formatted.replace(/\D/g, '');
-                  setTelefone(formatted);
-                  if (digits !== lastLookupPhone.current) setClienteConhecido(false);
-                  if (digits.length < 10) {
-                    lastLookupPhone.current = '';
-                  } else if ((digits.length === 10 || digits.length === 11) && digits !== lastLookupPhone.current) {
-                    lastLookupPhone.current = digits;
-                    buscarCliente.mutate(digits);
-                  }
-                }}
-                required
-                autoComplete="tel"
-              />
+              <span>Telefone</span>
+              <span className="portal-login-campo">
+                <PhoneIcon />
+                <input
+                  id="portal-pdv-telefone"
+                  className="portal-login-input"
+                  type="tel"
+                  inputMode="numeric"
+                  placeholder="(XX) XXXXX-XXXX"
+                  value={telefone}
+                  onChange={(e) => {
+                    const formatted = formatPhone(e.target.value);
+                    const digits = formatted.replace(/\D/g, '');
+                    setTelefone(formatted);
+                    if (digits !== lastLookupPhone.current) setClienteConhecido(false);
+                    if (digits.length < 10) {
+                      lastLookupPhone.current = '';
+                    } else if ((digits.length === 10 || digits.length === 11) && digits !== lastLookupPhone.current) {
+                      lastLookupPhone.current = digits;
+                      buscarCliente.mutate(digits);
+                    }
+                  }}
+                  required
+                  autoComplete="tel"
+                />
+              </span>
             </label>
             {clienteConhecido ? (
-              <p className="portal-login-hint" role="status">Telefone já cadastrado. É só abrir a comanda.</p>
+              <p className="portal-login-hint" role="status"><IconeCerto />Telefone já cadastrado. É só abrir a comanda.</p>
             ) : (
               <label htmlFor="portal-pdv-nome" className="portal-login-field">
-                <span><UserIcon />Nome</span>
-                <input
-                  id="portal-pdv-nome"
-                  className="portal-login-input"
-                  placeholder={buscarCliente.isPending ? 'Buscando cliente...' : 'Digite seu nome'}
-                  value={nome}
-                  onChange={(e) => setNome(formatPersonNameInput(e.target.value))}
-                  required
-                  minLength={2}
-                  autoComplete="name"
-                />
+                <span>Nome</span>
+                <span className="portal-login-campo">
+                  <UserIcon />
+                  <input
+                    id="portal-pdv-nome"
+                    className="portal-login-input"
+                    placeholder={buscarCliente.isPending ? 'Buscando cliente...' : 'Digite seu nome'}
+                    value={nome}
+                    onChange={(e) => setNome(formatPersonNameInput(e.target.value))}
+                    required
+                    minLength={2}
+                    autoComplete="name"
+                  />
+                </span>
               </label>
             )}
             <button className="portal-login-submit" disabled={abrir.isPending}>

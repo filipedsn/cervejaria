@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { api, formatCurrency } from '../../lib/api';
-import { FORMAS_PAGAMENTO, rotuloComanda, type ComandaOperacao } from '../../lib/operacao';
+import { FORMAS_PAGAMENTO, rotuloComanda, rotuloStatusPedido, type ComandaOperacao, type StatusPedido } from '../../lib/operacao';
 import { Modal } from '../Modal';
 
 interface ItemEspelho {
@@ -53,40 +53,42 @@ function statusComanda(status: string): string {
   return status;
 }
 
+const TIPO_COMANDA: Record<string, string> = { APELIDO: 'Nome', MESA: 'Mesa', FICHA: 'Ficha' };
+
+// O turno já fechou: "Na fila", o rótulo da cozinha, enganaria aqui.
+const situacaoPedido = (status: StatusPedido) => (status === 'RECEBIDO' ? 'Recebido' : rotuloStatusPedido(status));
+
 function LinhaItem({ item, cancelado = false }: { item: ItemEspelho; cancelado?: boolean }) {
   const adicionais = item.opcionais ?? [];
   const valorAdicionais = adicionais.reduce((sum, adicional) => sum + adicional.precoAdicional * adicional.quantidade, 0);
   const precoBaseSnapshot = item.precoUnit - valorAdicionais;
   return (
-    <div className={`rounded-xl border p-3 ${cancelado ? 'border-red-500/30 bg-red-500/5' : 'border-line bg-surface'}`}>
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-semibold break-words">{item.nome || 'Nome não registrado'}{cancelado && <span className="ml-2 text-xs font-bold uppercase text-red-600">Cancelado</span>}</p>
-          <p className="mt-1 text-xs text-ink-faint">
-            {item.quantidade} un.
-            {item.volumeMl > 0 ? ` · ${item.volumeMl} ml` : ''}
-            {item.tapId ? ` · Tap ${item.tapId}` : ''}
-            {` · Unitário ${formatCurrency(precoBaseSnapshot)}`}
+    <div className="turno-linha items-start">
+      <div className="min-w-0">
+        <p className="break-words">{item.nome || 'Nome não registrado'}{cancelado && <span className="turno-selo turno-selo-erro ml-2">Cancelado</span>}</p>
+        <p className="turno-detalhe">
+          {item.quantidade} un.
+          {item.volumeMl > 0 ? ` · ${item.volumeMl} ml` : ''}
+          {` · Unitário ${formatCurrency(precoBaseSnapshot)}`}
+        </p>
+        {adicionais.map((adicional, index) => (
+          <p key={`${adicional.nome}:${index}`} className="turno-detalhe">
+            Adicional: {adicional.nome}{adicional.quantidade > 1 ? ` × ${adicional.quantidade}` : ''} · {formatCurrency(adicional.precoAdicional * adicional.quantidade)}
           </p>
-          {adicionais.length > 0 && (
-            <ul className="mt-2 space-y-1 text-xs text-ink-muted">
-              {adicionais.map((adicional, index) => (
-                <li key={`${adicional.nome}:${index}`}>
-                  Adicional: {adicional.nome}{adicional.quantidade > 1 ? ` × ${adicional.quantidade}` : ''} · {formatCurrency(adicional.precoAdicional * adicional.quantidade)}
-                </li>
-              ))}
-            </ul>
-          )}
-          {item.cancelamentoPendenteEm && <p className="mt-2 text-xs text-amber-700">Cancelamento pendente registrado em {dataHora(item.cancelamentoPendenteEm)}</p>}
-        </div>
-        <p className="shrink-0 text-right font-semibold tabular-nums">{formatCurrency(item.subtotal)}</p>
+        ))}
+        {item.cancelamentoPendenteEm && <p className="turno-detalhe turno-detalhe-atencao">Cancelamento pendente registrado em {dataHora(item.cancelamentoPendenteEm)}</p>}
       </div>
+      <p className="turno-valor font-bold">{formatCurrency(item.subtotal)}</p>
     </div>
   );
 }
 
 function Campo({ label, value }: { label: string; value: string }) {
-  return <div className="min-w-0"><dt className="text-xs text-ink-faint">{label}</dt><dd className="mt-0.5 break-words text-sm font-medium">{value}</dd></div>;
+  return <div><dt>{label}</dt><dd>{value}</dd></div>;
+}
+
+function Valor({ label, value, destaque = false }: { label: string; value: number; destaque?: boolean }) {
+  return <div className={`turno-linha ${destaque ? 'font-bold' : ''}`}><dt>{label}</dt><dd className="turno-valor">{formatCurrency(value)}</dd></div>;
 }
 
 export function ComandaEspelhoTurnoModal({
@@ -134,7 +136,7 @@ export function ComandaEspelhoTurnoModal({
       hideHeaderClose
       closeOnBackdrop={false}
       wide
-      footer={<button type="button" className="touch-btn-secondary min-h-12 w-full" onClick={onClose}>Fechar</button>}
+      footer={<button type="button" className="touch-btn-orange min-h-12 w-full" onClick={onClose}>Fechar</button>}
     >
       {isLoading ? (
         <p className="py-8 text-center text-sm text-ink-faint" role="status">Carregando comanda…</p>
@@ -145,18 +147,26 @@ export function ComandaEspelhoTurnoModal({
         </div>
       ) : (
         <div className="space-y-5 pb-1">
-          <section className="rounded-xl border border-line bg-surface-lighter p-4">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h3 className="text-lg font-bold">{rotuloComanda(data) || 'Comanda sem identificação'}</h3>
-                <p className="mt-1 text-sm text-ink-muted">
-                  {data.numero != null ? `Nº ${data.numero}` : 'Número não registrado'} · {statusComanda(data.status)}
-                </p>
+          <section className="space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="break-words text-lg font-bold leading-tight">{rotuloComanda(data) || 'Comanda sem identificação'}</h3>
+                <p className="text-sm text-ink-muted">{data.numero != null ? `Nº ${data.numero}` : 'Número não registrado'}</p>
               </div>
-              <span className="rounded-full border border-line px-3 py-1 text-xs font-semibold">{statusComanda(data.status)}</span>
+              <span className={`turno-selo ${data.status === 'FECHADA' ? 'turno-selo-ok' : data.status === 'CANCELADA' ? 'turno-selo-erro' : ''}`}>{statusComanda(data.status)}</span>
             </div>
-            <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Campo label="Tipo" value={data.tipo === 'AVULSA' ? 'Venda avulsa' : `Comanda · ${data.tipo}`} />
+            {data.contextoTurno === 'CANCELAMENTO_TURNO' && (
+              <p className="turno-aviso turno-aviso-erro">
+                Comanda cancelada com vínculo explícito ao turno. Não entra nos indicadores nem nos totais de vendas.
+              </p>
+            )}
+            {data.contextoTurno === 'RECEBIMENTO_DIVIDA_ANTERIOR' && (
+              <p className="turno-aviso turno-aviso-info">
+                Comanda de período anterior, aberta aqui porque há um pagamento de dívida registrado neste turno. O recebimento não a transforma em venda originada neste caixa.
+              </p>
+            )}
+            <dl className="turno-dados">
+              <Campo label="Tipo" value={data.tipo === 'AVULSA' ? 'Venda avulsa' : `Comanda · ${TIPO_COMANDA[data.tipo] ?? data.tipo}`} />
               <Campo label="Cliente" value={data.cliente?.nome ?? 'Não registrado'} />
               <Campo label="PDV" value={data.pontoVenda?.nome ?? 'Não registrado'} />
               <Campo label="Aberta em" value={dataHora(data.createdAt)} />
@@ -164,71 +174,70 @@ export function ComandaEspelhoTurnoModal({
               <Campo label="Turno" value={data.turno ? `${dataHora(data.turno.abertoEm)} – ${dataHora(data.turno.fechadoEm)}` : 'Não registrado'} />
               <Campo label="Agendamento" value={data.agendamento ? `${data.agendamento.nome} · ${dataLocal(data.agendamento.data)} · ${data.agendamento.horaInicio}${data.agendamento.horaFim ? `–${data.agendamento.horaFim}` : ''}${data.agendamento.agendaNome ? ` · ${data.agendamento.agendaNome}` : ''}` : 'Não registrado'} />
             </dl>
-            {data.contextoTurno === 'CANCELAMENTO_TURNO' && (
-              <p className="mt-3 rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-700">
-                Comanda cancelada com vínculo explícito ao turno. Não entra nos indicadores nem nos totais de vendas.
-              </p>
-            )}
-            {data.contextoTurno === 'RECEBIMENTO_DIVIDA_ANTERIOR' && (
-              <p className="mt-3 rounded-lg border border-blue-500/30 bg-blue-500/5 p-3 text-sm text-ink-muted">
-                Comanda de período anterior, aberta aqui porque há um pagamento de dívida registrado neste turno. O recebimento não a transforma em venda originada neste caixa.
-              </p>
-            )}
           </section>
 
-          <section className="space-y-3">
-            <h3 className="section-label">Itens registrados</h3>
-            {itensAvulsosAtivos.length > 0 && <div className="space-y-2">{itensAvulsosAtivos.map((item) => <LinhaItem key={item.id} item={item} />)}</div>}
+          <section className="space-y-2">
+            <h3 className="turno-titulo">Itens registrados</h3>
+            {itensAvulsosAtivos.length > 0 && <div className="turno-cartao turno-lista">{itensAvulsosAtivos.map((item) => <LinhaItem key={item.id} item={item} />)}</div>}
             {data.pedidos.map((pedido) => {
               const ativos = pedido.itens.map(formatarItem).filter(ativo);
               return ativos.length > 0 ? (
-                <div key={pedido.id} className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-ink-faint">Pedido {pedido.numero} · {pedido.status}</p>
-                  {ativos.map((item) => <LinhaItem key={item.id} item={item} />)}
+                <div key={pedido.id} className="space-y-1">
+                  <p className="turno-nota">Pedido {pedido.numero} · {situacaoPedido(pedido.status)}</p>
+                  <div className="turno-cartao turno-lista">{ativos.map((item) => <LinhaItem key={item.id} item={item} />)}</div>
                 </div>
               ) : null;
             })}
-            {itensAvulsosAtivos.length === 0 && data.pedidos.every((pedido) => pedido.itens.every((item) => !ativo(formatarItem(item)))) && itensCancelados.length + canceladosSemPedido.length === 0 && <p className="text-sm text-ink-faint">Nenhum item registrado.</p>}
+            {itensAvulsosAtivos.length === 0 && data.pedidos.every((pedido) => pedido.itens.every((item) => !ativo(formatarItem(item)))) && itensCancelados.length + canceladosSemPedido.length === 0 && <p className="turno-vazio">Nenhum item registrado.</p>}
             {(itensCancelados.length > 0 || canceladosSemPedido.length > 0 || cancelamentosParciais.length > 0) && (
               <div className="space-y-2 pt-2">
-                <h4 className="text-sm font-semibold text-red-700 dark:text-red-300">Itens cancelados (fora do total líquido)</h4>
-                {[...canceladosSemPedido, ...itensCancelados].map((item) => <LinhaItem key={`cancelado:${item.id}`} item={item} cancelado />)}
-                {cancelamentosParciais.map((cancelamento, index) => (
-                  <div key={`cancelamento-parcial:${cancelamento.createdAt}:${index}`} className="rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-sm">
-                    <p className="font-semibold">Cancelamento parcial · {cancelamento.nome || 'Nome não registrado'}</p>
-                    <p className="mt-1 text-xs text-ink-faint">{cancelamento.quantidade} un.{cancelamento.volumeMl > 0 ? ` · ${cancelamento.volumeMl} ml` : ''} · {formatCurrency(cancelamento.valorRetirado)} · {dataHora(cancelamento.createdAt)}</p>
-                  </div>
-                ))}
+                <h4 className="turno-titulo text-danger">Itens cancelados (fora do total líquido)</h4>
+                <div className="turno-cartao turno-lista">
+                  {[...canceladosSemPedido, ...itensCancelados].map((item) => <LinhaItem key={`cancelado:${item.id}`} item={item} cancelado />)}
+                  {cancelamentosParciais.map((cancelamento, index) => (
+                    <div key={`cancelamento-parcial:${cancelamento.createdAt}:${index}`} className="turno-linha items-start">
+                      <div className="min-w-0">
+                        <p className="break-words">{cancelamento.nome || 'Nome não registrado'}<span className="turno-selo turno-selo-erro ml-2">Cancelamento parcial</span></p>
+                        <p className="turno-detalhe">{cancelamento.quantidade} un.{cancelamento.volumeMl > 0 ? ` · ${cancelamento.volumeMl} ml` : ''} · {dataHora(cancelamento.createdAt)}</p>
+                      </div>
+                      <p className="turno-valor font-bold">{formatCurrency(cancelamento.valorRetirado)}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </section>
 
-          <section className="rounded-xl border border-line p-4">
-            <h3 className="section-label">Resumo financeiro</h3>
-            <dl className="mt-3 space-y-2 text-sm">
-              <div className="flex justify-between gap-3"><dt className="text-ink-muted">Subtotal</dt><dd className="tabular-nums">{formatCurrency(data.subtotal)}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-ink-muted">Descontos</dt><dd className="tabular-nums">{formatCurrency(data.desconto)}</dd></div>
-              <div className="flex justify-between gap-3 border-t border-line pt-2 font-bold"><dt>Total líquido</dt><dd className="tabular-nums">{formatCurrency(data.total)}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-ink-muted">Recebido</dt><dd className="tabular-nums">{formatCurrency(totalRecebido)}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-ink-muted">Saldo pendente</dt><dd className="tabular-nums">{formatCurrency(data.valorEmAberto)}</dd></div>
+          <section className="space-y-2">
+            <h3 className="turno-titulo">Resumo financeiro</h3>
+            <dl className="turno-cartao turno-lista">
+              <Valor label="Subtotal" value={data.subtotal} />
+              <Valor label="Descontos" value={data.desconto} />
+              <Valor label="Total líquido" value={data.total} destaque />
+              <Valor label="Recebido" value={totalRecebido} />
+              <Valor label="Saldo pendente" value={data.valorEmAberto} />
             </dl>
           </section>
 
           <section className="space-y-2">
-            <h3 className="section-label">Pagamentos</h3>
-            {data.pagamentos.length === 0 ? <p className="text-sm text-ink-faint">Sem pagamento registrado</p> : data.pagamentos.map((pagamento) => {
-              const classificacao = pagamento.classificacaoTurno === 'NESTE_TURNO'
-                ? 'Recebido neste turno'
-                : pagamento.classificacaoTurno === 'DEPOIS_DO_TURNO'
-                  ? 'Recebido depois do turno'
-                  : 'Contexto do caixa não registrado';
-              return (
-                <div key={pagamento.id} className="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-line p-3">
-                  <div><p className="font-medium">{formaPagamento(pagamento.forma)}</p><p className="mt-1 text-xs text-ink-faint">{dataHora(pagamento.pagoEm)} · {classificacao}</p></div>
-                  <p className="font-semibold tabular-nums">{formatCurrency(pagamento.valor)}</p>
-                </div>
-              );
-            })}
+            <h3 className="turno-titulo">Pagamentos</h3>
+            {data.pagamentos.length === 0 ? <p className="turno-vazio">Sem pagamento registrado</p> : (
+              <div className="turno-cartao turno-lista">
+                {data.pagamentos.map((pagamento) => {
+                  const classificacao = pagamento.classificacaoTurno === 'NESTE_TURNO'
+                    ? 'Recebido neste turno'
+                    : pagamento.classificacaoTurno === 'DEPOIS_DO_TURNO'
+                      ? 'Recebido depois do turno'
+                      : 'Contexto do caixa não registrado';
+                  return (
+                    <div key={pagamento.id} className="turno-linha items-start">
+                      <div className="min-w-0"><p>{formaPagamento(pagamento.forma)}</p><p className="turno-detalhe">{dataHora(pagamento.pagoEm)} · {classificacao}</p></div>
+                      <p className="turno-valor font-bold">{formatCurrency(pagamento.valor)}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
         </div>
       )}

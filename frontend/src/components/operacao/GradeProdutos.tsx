@@ -69,25 +69,30 @@ export function GradeProdutos({
                 : produto;
 
               return (
+                <div key={`${produto.id}:${volumeMenu}`} className="relative flex">
                 <button
-                  key={`${produto.id}:${volumeMenu}`}
                   type="button"
                   disabled={esgotado}
                   onClick={() => onSelecionar(produtoSelecionado)}
-                  className={`card-touch flex min-h-20 flex-col justify-between gap-1 py-3 text-left ${
-                    esgotado ? 'opacity-50' : ''
-                  }`}
+                  className={`card-touch flex min-h-20 min-w-0 flex-1 flex-col justify-between gap-1 !rounded-2xl !px-3.5 !py-3 text-left ${
+                    noCarrinho > 0 ? 'opcao-escolhida' : ''
+                  } ${esgotado ? 'opacity-50' : ''}`}
                 >
-                  <span className="font-semibold leading-tight">{produto.nome}{volumeMenu > 1 ? ` (${volumeMenu} ml)` : ''}</span>
+                  <span className={`font-semibold leading-tight text-ink ${noCarrinho > 0 && !chope ? 'pr-10' : ''}`}>{produto.nome}{volumeMenu > 1 ? ` (${volumeMenu} ml)` : ''}</span>
                   <div className="flex items-baseline justify-between gap-2">
-                    <span className="text-sm text-ink-faint">{formatCurrency(precoDisplay)}</span>
+                    <span className="text-sm font-semibold text-ink-soft">{formatCurrency(precoDisplay)}</span>
                     {esgotado ? (
-                      <span className="text-xs font-semibold text-red-600">Esgotado</span>
+                      <span className="text-xs font-semibold text-danger">Esgotado</span>
                     ) : baixo ? (
-                      <span className="text-xs font-semibold text-orange-700">Estoque baixo · {saldo.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {saldoEstoque?.unidadeEstoque ?? 'un'}</span>
+                      <span className="text-xs font-semibold text-orange-dark">Estoque baixo · {saldo.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {saldoEstoque?.unidadeEstoque ?? 'un'}</span>
                       ) : saldo !== null ? <span className="text-xs font-semibold text-ink-faint">{saldo.toLocaleString('pt-BR', { maximumFractionDigits: 3 })} {saldoEstoque?.unidadeEstoque ?? 'un'}</span> : null}
                   </div>
                 </button>
+                {/* Fora do botão: o nome do produto no clique não muda conforme a quantidade. */}
+                {noCarrinho > 0 && !chope && (
+                  <span className="pointer-events-none absolute right-2.5 top-2.5 rounded-full bg-brand-600 px-2 py-0.5 text-xs font-bold text-on-brand">{noCarrinho} ×</span>
+                )}
+                </div>
               );
             })}
           </div>

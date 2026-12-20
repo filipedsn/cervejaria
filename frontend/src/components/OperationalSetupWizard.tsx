@@ -92,7 +92,7 @@ export function OperationalSetupWizard() {
         </button>
       ) : (
         <div className="grid grid-cols-2 gap-3">
-          {confirmedLegacy && <button type="button" className="touch-btn-secondary w-full" disabled={setup.isPending} onClick={() => { setError(''); setStep(1); }}>
+          {confirmedLegacy && <button type="button" className="touch-btn-orange w-full" disabled={setup.isPending} onClick={() => { setError(''); setStep(1); }}>
             Voltar
           </button>}
           <button type="button" className={`touch-btn-primary w-full ${canonicalPdv ? 'col-span-2' : ''}`} disabled={setup.isPending || (!canonicalPdv && !mode)} onClick={() => setup.mutate()}>
@@ -117,12 +117,12 @@ export function OperationalSetupWizard() {
               <p className="mt-1 text-sm text-ink-muted">Isso define o fluxo principal. Chope, estoque e cozinha podem ser usados nos dois modos.</p>
             </div>
             <button type="button" className={`card w-full border-2 text-left transition-colors ${mode === 'CAIXA' ? 'border-brand-400 bg-brand-500/15 ring-2 ring-brand-400/50' : 'border-line'}`} aria-pressed={mode === 'CAIXA'} data-selected={mode === 'CAIXA'} onClick={() => setMode('CAIXA')}>
-              {mode === 'CAIXA' && <span className="mb-2 inline-flex rounded-full bg-brand-500/20 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-brand-300">✓ Selecionado</span>}
+              {mode === 'CAIXA' && <span className="mb-2 inline-flex rounded-full bg-brand-500/20 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-brand-600">✓ Selecionado</span>}
               <span className="block font-semibold">Por caixa</span>
               <span className="mt-1 block text-sm text-ink-muted">Abra um caixa por turno para registrar comandas e vendas do balcão.</span>
             </button>
             {!canonicalPdv && <button type="button" className={`card w-full border-2 text-left transition-colors ${mode === 'EVENTO' ? 'border-brand-400 bg-brand-500/15 ring-2 ring-brand-400/50' : 'border-line'}`} aria-pressed={mode === 'EVENTO'} data-selected={mode === 'EVENTO'} onClick={() => setMode('EVENTO')}>
-              {mode === 'EVENTO' && <span className="mb-2 inline-flex rounded-full bg-brand-500/20 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-brand-300">✓ Selecionado</span>}
+              {mode === 'EVENTO' && <span className="mb-2 inline-flex rounded-full bg-brand-500/20 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-brand-600">✓ Selecionado</span>}
               <span className="block font-semibold">Por operações ou eventos</span>
               <span className="mt-1 block text-sm text-ink-muted">Crie uma operação para cada evento ou atendimento, iniciando agora ou agendando.</span>
             </button>}

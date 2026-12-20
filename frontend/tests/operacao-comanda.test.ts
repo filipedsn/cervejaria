@@ -304,3 +304,19 @@ test('TAP-233: aviso de conta pendente do cliente só aparece com saldo', async 
   assert.equal(avisoPendenciasCliente(undefined, brl), null);
   assert.equal(avisoPendenciasCliente({ quantidade: 0, saldo: 0, contas: [] }, brl), null);
 });
+
+test('redesenho: segunda linha do cartão mostra cliente, itens válidos e tempo', async () => {
+  const { detalheComanda, tempoDecorrido } = await import('../src/lib/operacao');
+  const agora = new Date('2026-12-14T22:00:00').getTime();
+  const ha = (minutos: number) => new Date(agora - minutos * 60_000).toISOString();
+  assert.deepEqual([0, 59, 65, 60 * 24, -3].map((m) => tempoDecorrido(ha(m), agora)), ['1 min', '59 min', '1h05', '1 d', '1 min']);
+  const item = (quantidade: number, extra = {}) => ({ quantidade, exigePreparo: false, ...extra });
+  const base = {
+    tipo: 'MESA', identificador: '4', numero: 7, createdAt: ha(72), fechadaEm: null,
+    cliente: { id: 'c', nome: 'Ana', telefone: null },
+    pedidos: [{ id: 'p', numero: 1, status: 'ENTREGUE', itens: [item(2), item(3, { canceladoEm: ha(1) }), item(1, { cancelamentoPendenteEm: ha(1) })] }],
+  } as never as Parameters<typeof detalheComanda>[0];
+  assert.deepEqual(detalheComanda(base, agora), { cliente: 'Ana', situacao: '2 itens · 1h12' });
+  assert.equal(detalheComanda({ ...base, tipo: 'APELIDO', identificador: 'ANA' } as never, agora).cliente, null, 'não repete o nome que já é o título');
+  assert.equal(detalheComanda({ ...base, cliente: null, pedidos: [], fechadaEm: '2026-12-14T21:05:00' } as never, agora).situacao, '0 itens · fechada às 21:05');
+});

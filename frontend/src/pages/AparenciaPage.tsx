@@ -92,15 +92,16 @@ export function AparenciaPage({ embedded }: { embedded?: boolean } = {}) {
         </div>
       )}
 
-      {error && <div className="alert-error">{error}</div>}
-      {success && <div className="alert-success">{success}</div>}
+      {error && <div className="alert-error" role="alert">{error}</div>}
+      {success && <div className="alert-success" role="status">{success}</div>}
 
-      <div className="card space-y-4">
-        <h3 className="font-semibold text-ink">Logomarca</h3>
+      <section className="ajuste-secao">
+        <h3 className="ajuste-rotulo">Logomarca</h3>
+        <div className="ajuste-cartao space-y-4 p-4">
         <p className="text-sm text-ink-muted">
           A logo aparece no topo do app para identificar sua cervejaria. O visual do app usa a identidade padrão Quiver Tap.
         </p>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-4">
           {(logoPreview || savedLogo) ? (
             <img
               src={logoPreview ?? savedLogo!}
@@ -112,8 +113,8 @@ export function AparenciaPage({ embedded }: { embedded?: boolean } = {}) {
               Sem logo
             </div>
           )}
-          <div className="flex-1">
-            <label className="touch-btn-secondary touch-btn-sm inline-block cursor-pointer">
+          <div className="ajuste-envio">
+            <label className="touch-btn-soft ajuste-enviar">
               {logoMutation.isPending ? 'Enviando...' : 'Trocar logo'}
               <input
                 type="file"
@@ -123,13 +124,15 @@ export function AparenciaPage({ embedded }: { embedded?: boolean } = {}) {
                 onChange={handleLogoChange}
               />
             </label>
-            <p className="text-xs text-ink-faint mt-2">PNG, JPG, WEBP ou GIF · até 5 MB</p>
+            <p className="text-sm text-ink-muted">PNG, JPG, WEBP ou GIF · até 5 MB</p>
           </div>
         </div>
-      </div>
+        </div>
+      </section>
 
-      <div className="card space-y-3">
-        <h3 className="font-semibold text-ink">Pré-visualização</h3>
+      <section className="ajuste-secao">
+        <h3 className="ajuste-rotulo">Pré-visualização</h3>
+        <div className="ajuste-cartao space-y-3 p-4">
         <div className="rounded-xl border border-line bg-canvas p-4 flex items-center gap-3">
           {(logoPreview || savedLogo) ? (
             <img
@@ -145,25 +148,27 @@ export function AparenciaPage({ embedded }: { embedded?: boolean } = {}) {
           <p className="text-base font-bold text-ink truncate">{cervejaria?.nome}</p>
         </div>
         <p className="text-xs text-ink-faint">Assim a logo aparece no cabeçalho do app.</p>
-      </div>
-
-      <div className="card space-y-4">
-        <div>
-          <h3 className="font-semibold text-ink">Fundo do portal do cliente</h3>
-          <p className="text-sm text-ink-muted mt-1">
-            Esta imagem será exibida atrás das telas do portal do cliente desta empresa. Uma camada escura é aplicada para manter os textos legíveis.
-          </p>
         </div>
+      </section>
+
+      <section className="ajuste-secao">
+        <h3 className="ajuste-rotulo">Fundo do portal do cliente</h3>
+        <div className="ajuste-cartao space-y-4 p-4">
+        <p className="text-sm text-ink-muted">
+          Esta imagem será exibida atrás das telas do portal do cliente desta empresa. Uma camada escura é aplicada para manter os textos legíveis.
+        </p>
         <p className="text-sm text-ink-muted">
           A imagem será exibida inteira. Espaços restantes usarão a cor de fundo do portal.
         </p>
         <div className="portal-preview-controls flex flex-wrap items-center gap-2" role="group" aria-label="Dispositivo da prévia">
+          <div className="segmented-control ajuste-aparelhos">
           {(['celular', 'tablet'] as const).map((device) => (
-            <button key={device} type="button" className="touch-btn-secondary touch-btn-sm"
+            <button key={device} type="button" className={`segmented-control-btn ${previewDevice === device ? 'segmented-control-btn-active' : 'segmented-control-btn-inactive'}`}
               aria-pressed={previewDevice === device} onClick={() => setPreviewDevice(device)}>
               {device === 'celular' ? 'Celular' : 'Tablet'}
             </button>
           ))}
+          </div>
           <button type="button" className="touch-btn-secondary touch-btn-sm"
             aria-pressed={previewLandscape} onClick={() => setPreviewLandscape((value) => !value)}>
             {previewLandscape ? 'Orientação horizontal' : 'Orientação vertical'}
@@ -186,7 +191,7 @@ export function AparenciaPage({ embedded }: { embedded?: boolean } = {}) {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <label className="touch-btn-secondary touch-btn-sm inline-block cursor-pointer">
+          <label className="touch-btn-soft ajuste-enviar">
             {backgroundMutation.isPending ? 'Enviando...' : savedBackground ? 'Trocar fundo' : 'Enviar imagem'}
             <input
               type="file"
@@ -206,9 +211,10 @@ export function AparenciaPage({ embedded }: { embedded?: boolean } = {}) {
               {removeBackgroundMutation.isPending ? 'Removendo...' : 'Remover fundo'}
             </button>
           )}
-          <p className="text-xs text-ink-faint">PNG, JPG ou WEBP · até 5 MB</p>
+          <p className="text-sm text-ink-muted">PNG, JPG ou WEBP · até 5 MB</p>
         </div>
-      </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -31,7 +31,7 @@ export function ConfigPortalCategoriasPanel() {
     onError: (err) => setError(err instanceof ApiError ? err.message : 'Não foi possível salvar as categorias.'),
   });
   return (
-    <section className="card space-y-3" aria-label="Categorias do portal do cliente">
+    <section className="ajuste-cartao space-y-3 p-4" aria-label="Categorias do portal do cliente">
       <div>
         <h3 className="font-semibold">Categorias disponíveis no portal do cliente</h3>
         <p className="mt-1 text-sm text-ink-muted">Defina o cardápio do autoatendimento deste estabelecimento. O catálogo e o atendimento interno não são alterados.</p>
@@ -39,17 +39,17 @@ export function ConfigPortalCategoriasPanel() {
       {data?.categorias.length ? <>
         <fieldset className="space-y-2">
           <legend className="mb-2 text-sm font-medium">Categorias visíveis ao cliente</legend>
-          <label className="flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 py-2">
+          <label className="ajuste-escolha">
             <input type="radio" name="portal-category-mode" checked={mode === 'all'} onChange={() => setMode('all')} />
             <span><span className="block font-medium">Todas as categorias</span><span className="block text-xs text-ink-muted">Inclui categorias atuais e futuras.</span></span>
           </label>
-          <label className="flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 py-2">
+          <label className="ajuste-escolha">
             <input type="radio" name="portal-category-mode" checked={mode === 'selected'} onChange={() => setMode('selected')} />
             <span><span className="block font-medium">Selecionar categorias</span><span className="block text-xs text-ink-muted">Escolha exatamente o que aparece no portal.</span></span>
           </label>
         </fieldset>
         {mode === 'selected' && <div className="grid gap-2 sm:grid-cols-2" aria-label="Categorias selecionáveis">
-          {data.categorias.map((category) => <label key={category} className="flex min-h-11 items-center gap-3 rounded-lg border border-line px-3 py-2">
+          {data.categorias.map((category) => <label key={category} className="ajuste-escolha">
             <input type="checkbox" checked={selected.includes(category)} onChange={(event) => setSelected((current) => event.target.checked ? [...current, category] : current.filter((name) => name !== category))} />
             <span>{category}</span>
           </label>)}

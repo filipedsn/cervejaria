@@ -46,6 +46,29 @@ test('deactivated-company notice survives the forced reload until the login scre
   }
 });
 
+test('password-reset confirmation is kept apart from the deactivated-company notice and both are cleared together', () => {
+  const store = new Map<string, string>();
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => store.set(key, value),
+      removeItem: (key: string) => store.delete(key),
+    },
+  });
+  try {
+    saveLoginNotice('Senha redefinida! Faça login.', 'ok');
+    assert.equal(readLoginNotice('ok'), 'Senha redefinida! Faça login.');
+    assert.equal(readLoginNotice(), '');
+    saveLoginNotice('Cervejaria desativada.');
+    clearLoginNotice();
+    assert.equal(readLoginNotice('ok'), '');
+    assert.equal(readLoginNotice(), '');
+  } finally {
+    Reflect.deleteProperty(globalThis, 'sessionStorage');
+  }
+});
+
 test('login notice degrades to empty when storage is unavailable', () => {
   assert.equal(readLoginNotice(), '');
   assert.doesNotThrow(() => saveLoginNotice('x'));

@@ -20,7 +20,9 @@ export default mergeConfig(base, {
       const codigo = normalizar(readFileSync(caminho, 'utf8'));
       if (codigo.split(de).length !== 2) this.error(`O trecho precisa aparecer exatamente uma vez em ${arquivo}`);
       aplicada = true;
-      return codigo.replace(de, () => para);
+      const trocado = codigo.replace(de, () => para);
+      // Textos do manual entram com ?raw: a montagem espera um módulo, não o Markdown puro.
+      return id.endsWith('?raw') ? `export default ${JSON.stringify(trocado)};` : trocado;
     },
     buildEnd(erro?: Error) { if (!erro && !aplicada) this.error(`A montagem não passou por ${arquivo}`); },
   }],
