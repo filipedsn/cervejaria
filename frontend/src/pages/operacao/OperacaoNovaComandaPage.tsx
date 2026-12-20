@@ -157,7 +157,7 @@ export function OperacaoNovaComandaPage() {
         {clienteAtivo && <ClienteResumo cliente={clienteAtivo} novo={false} />}
         {clienteNovo && <ClienteResumo cliente={null} novo />}
         <MobileActionBar className="flex gap-2 !space-y-0">
-          <button type="button" className="touch-btn-secondary shrink-0" onClick={() => navigate('/operacao/comandas')}>Cancelar</button>
+          <button type="button" className="touch-btn-orange shrink-0" onClick={() => navigate('/operacao/comandas')}>Cancelar</button>
           <button type="submit" className="touch-btn-primary min-w-0 flex-1" disabled={abrir.isPending || !canSubmit}>{abrir.isPending ? 'Abrindo...' : 'Abrir comanda'}</button>
         </MobileActionBar>
       </form>

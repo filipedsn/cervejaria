@@ -38,15 +38,8 @@
     opacity: 1;
   }
 
-  /* Na janela, "Voltar" é só texto: não disputa atenção com a ação. */
-  & .janela .touch-btn-orange:not(:disabled) {
-    background: transparent;
-    color: var(--color-brand-600);
-  }
-
-  & .janela .touch-btn-orange:hover:not(:disabled),
-  & .janela .touch-btn-orange:active:not(:disabled) {
-    background: var(--color-brand-50);
+  & .touch-btn-orange:disabled {
+    border-color: transparent;
   }
 
   & .janela .touch-btn-danger:not(:disabled) {
@@ -70,7 +63,7 @@
     gap: 0.125rem;
     border-color: transparent;
     background: transparent;
-    color: var(--color-brand-600);
+    color: var(--color-orange-dark);
     font-size: 1rem;
   }
 
@@ -266,11 +259,6 @@
 :root[data-theme="dark"]:not(:has(.qt-tv, .portal-shell, .login-shell)) {
   --cor-aviso: #eef3f8;
   --cor-aviso-texto: #0b1726;
-
-  & .janela .touch-btn-orange:not(:disabled),
-  & .link-voltar.link-voltar {
-    color: var(--color-brand-400);
-  }
 
   & :is(.segmented-control > .segmented-control-btn-active, .aba-aberta) {
     background: var(--color-line);
@@ -996,6 +984,12 @@ ul.caixa-lista > li + li {
   font-weight: 600;
 }
 
+/* A entrada é sempre escura: o laranja é o do tema escuro. */
+.entrar-voltar.login-link,
+.entrar-voltar.login-link:hover {
+  color: #f7a23b;
+}
+
 /* ---------- Telas de estado ---------- */
 /* Não carregou, sem acesso, algo deu errado: ícone num círculo, título e a ação que resolve. */
 .aviso-tela {
@@ -1539,7 +1533,7 @@ ul.caixa-lista > li + li {
   align-items: center;
   gap: 0.25rem;
   margin-left: -0.375rem;
-  color: var(--color-brand-600);
+  color: var(--color-orange-dark);
   font-size: 0.9375rem;
   font-weight: 600;
 }
@@ -1970,7 +1964,7 @@ ul.caixa-lista > li + li {
   gap: 0.25rem;
   margin-left: -0.375rem;
   padding-right: 0.5rem;
-  color: var(--color-brand-700);
+  color: var(--color-orange-dark);
   font-size: 0.9375rem;
   font-weight: 600;
 }

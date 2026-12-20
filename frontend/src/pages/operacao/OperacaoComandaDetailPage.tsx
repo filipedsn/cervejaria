@@ -763,7 +763,7 @@ export function OperacaoComandaDetailPage() {
         <button
           type="button"
           aria-label="Voltar às comandas"
-          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 font-semibold text-brand-600"
+          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 font-semibold text-orange-dark"
           onClick={() => navigate('/operacao/comandas')}
         >
           <IconChevronLeft className="h-5 w-5" />

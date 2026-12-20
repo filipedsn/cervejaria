@@ -166,7 +166,7 @@ export function FuncionariosPage({ embedded }: { embedded?: boolean } = {}) {
 
       {showModal && <AcessosDialog onClose={closeCreate} title="Novo Atendente" footer={
         <div className="grid grid-cols-2 gap-3">
-          <button type="button" className="touch-btn-secondary min-h-12" disabled={createMutation.isPending} onClick={discardCreate}>Cancelar</button>
+          <button type="button" className="touch-btn-orange min-h-12" disabled={createMutation.isPending} onClick={discardCreate}>Cancelar</button>
           <button type="submit" form="novo-atendente" className="touch-btn-primary min-h-12" disabled={createMutation.isPending}>{createMutation.isPending ? 'Cadastrando...' : 'Cadastrar'}</button>
         </div>}>
 

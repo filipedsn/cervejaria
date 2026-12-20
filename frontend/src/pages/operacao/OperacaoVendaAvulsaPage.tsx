@@ -362,7 +362,7 @@ export function OperacaoVendaAvulsaPage() {
       <MobileActionBar className="flex gap-2 !space-y-0">
         <button
           type="button"
-          className={`touch-btn-secondary ${podeReceber && carrinho.length > 0 ? 'shrink-0' : 'flex-1'}`}
+          className={`touch-btn-orange ${podeReceber && carrinho.length > 0 ? 'shrink-0' : 'flex-1'}`}
           onClick={() => navigate('/operacao/comandas')}
         >
           Cancelar

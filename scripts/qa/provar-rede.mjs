@@ -129,6 +129,13 @@ const QUEBRAS = [
   ['etapa4-aju-voltar-do-aparelho', 'components/ManualWikiPanel.tsx', 'replace: escolhido !== null', 'replace: true', 'TAJ-S10'],
   ['etapa4-aju-atalho-recarrega', 'components/ManualWikiPanel.tsx', "<Link to={href ?? ''}>{children}</Link>", '<a href={href}>{children}</a>', 'TAJ-S11'],
   ['etapa4-aju-foto-apagada', 'content/manual/comandas.md', 'screenshots/comanda.webp', 'screenshots/comanda-antiga.webp', 'TAJ-S11'],
+  ['etapa4-cor-cancelar-cinza', 'pages/NovoClientePage.tsx', 'touch-btn-orange w-full', 'touch-btn-secondary w-full', 'TEA-S12'],
+  ['etapa4-cor-link-azul', 'components/BackLink.tsx', 'touch-btn-secondary link-voltar', 'touch-btn-secondary', 'TEA-S12'],
+  ['etapa4-cor-excluir-laranja', 'components/JanelaConfirmacao.tsx', 'touch-btn-danger', 'touch-btn-orange', 'TEA-S12'],
+  ['etapa4-adm-rotulo-solto', 'pages/AdminCervejariasPage.tsx', 'htmlFor="empresa-dono"', 'htmlFor="empresa-dona"', 'TAD-S02'],
+  ['etapa4-adm-inativa-calada', 'pages/AdminCervejariasPage.tsx', '{!c.ativo && <span className="admin-selo admin-selo-perigo">', '{false && <span className="admin-selo admin-selo-perigo">', 'TAD-S02'],
+  ['etapa4-adm-interruptor-morto', 'pages/AdminConfiguracoesPage.tsx', 'enabled: !backup.enabled', 'enabled: backup.enabled', 'TAD-S02'],
+  ['etapa4-adm-sem-tema-no-celular', 'pages/AdminConfiguracoesPage.tsx', 'admin-bloco md:hidden', 'admin-bloco hidden', 'TAD-S02'],
 ];
 
 const arg = (nome) => process.argv.find((item) => item.startsWith(`--${nome}`));

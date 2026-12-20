@@ -156,7 +156,7 @@
     box-shadow: var(--sombra-janela);
   }
 
-  /* Botões: um principal por tela; "Voltar" e "Fechar" ficam neutros. */
+  /* Botões: um principal por tela. */
   & .touch-btn-primary {
     background: var(--color-brand-600);
     border: 1px solid transparent;
@@ -180,16 +180,17 @@
     background: var(--color-brand-100);
   }
 
+  /* Voltar, Cancelar e Fechar: laranja suave. O vermelho fica só para excluir e cancelar de vez. */
   & .touch-btn-orange {
-    background: var(--color-surface-lighter);
-    border: 1px solid transparent;
-    color: var(--color-ink);
+    background: var(--color-orange-soft);
+    border: 1px solid color-mix(in srgb, var(--color-orange) 35%, transparent);
+    color: var(--color-orange-dark);
     box-shadow: none;
   }
 
   & .touch-btn-orange:hover:not(:disabled),
   & .touch-btn-orange:active:not(:disabled) {
-    background: var(--color-line);
+    background: color-mix(in srgb, var(--color-orange) 14%, var(--color-orange-soft));
   }
 
   & .touch-btn-secondary {

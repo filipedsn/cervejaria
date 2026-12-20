@@ -136,7 +136,7 @@ export function ComandaEspelhoTurnoModal({
       hideHeaderClose
       closeOnBackdrop={false}
       wide
-      footer={<button type="button" className="touch-btn-secondary min-h-12 w-full" onClick={onClose}>Fechar</button>}
+      footer={<button type="button" className="touch-btn-orange min-h-12 w-full" onClick={onClose}>Fechar</button>}
     >
       {isLoading ? (
         <p className="py-8 text-center text-sm text-ink-faint" role="status">Carregando comanda…</p>

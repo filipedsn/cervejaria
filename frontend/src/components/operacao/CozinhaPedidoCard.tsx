@@ -307,7 +307,7 @@ export function CozinhaPedidoCard({
             {volta && onVoltar && (
               <button
                 type="button"
-                className="pedido-acao-texto text-ink-soft"
+                className="pedido-acao-texto text-orange-dark"
                 disabled={disabled || measurement}
                 onClick={() => onVoltar(volta)}
               >

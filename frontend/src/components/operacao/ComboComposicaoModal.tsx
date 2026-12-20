@@ -122,7 +122,7 @@ function SeletorProdutosCombo({ disponiveis, onAdicionar, onCancelar }: {
     return (
       <div className="space-y-2 rounded-xl bg-surface-lighter p-3 text-sm text-ink-muted">
         <p>Todos os produtos do catálogo já estão nesta lista.</p>
-        <button type="button" className="touch-btn-secondary touch-btn-sm" onClick={onCancelar}>Fechar</button>
+        <button type="button" className="touch-btn-orange touch-btn-sm" onClick={onCancelar}>Fechar</button>
       </div>
     );
   }
@@ -158,7 +158,7 @@ function SeletorProdutosCombo({ disponiveis, onAdicionar, onCancelar }: {
         ))}
       </ul>
       <div className="flex gap-2">
-        <button type="button" className="touch-btn-secondary flex-1" onClick={onCancelar}>Cancelar</button>
+        <button type="button" className="touch-btn-orange flex-1" onClick={onCancelar}>Cancelar</button>
         <button
           type="button"
           className="touch-btn-primary flex-1"

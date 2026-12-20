@@ -183,7 +183,7 @@ export function ProdutoOpcionaisModal({
               {selectEstoque(editandoEstoqueId, setEditandoEstoqueId, `Estoque de ${opcional.nome}`)}
               <div className="flex gap-2">
                 <button type="button" className="touch-btn-primary flex-1" onClick={salvarEdicao}>Salvar alteração</button>
-                <button type="button" className="touch-btn-secondary flex-1" onClick={() => setEditandoId(null)}>Cancelar</button>
+                <button type="button" className="touch-btn-orange flex-1" onClick={() => setEditandoId(null)}>Cancelar</button>
               </div>
             </div>
           ) : (
@@ -226,7 +226,7 @@ export function ProdutoOpcionaisModal({
             {selectEstoque(novoEstoqueId, setNovoEstoqueId, 'Estoque do novo opcional')}
             <div className="flex gap-2">
               <button type="button" className="touch-btn-primary flex-1" onClick={criar}>Adicionar</button>
-              <button type="button" className="touch-btn-secondary flex-1" onClick={() => setMostrarCadastro(false)}>Cancelar</button>
+              <button type="button" className="touch-btn-orange flex-1" onClick={() => setMostrarCadastro(false)}>Cancelar</button>
             </div>
           </div>
         )}

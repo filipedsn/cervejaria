@@ -78,7 +78,7 @@ export function OperacaoDashboardProdutosTab({ dashboardQuery, pontoParam }: Pro
         <div className="flex flex-wrap items-start gap-3">
           <button
             type="button"
-            className="touch-btn-secondary touch-btn-sm"
+            className="touch-btn-orange touch-btn-sm"
             onClick={() => {
               setProdutoId(null);
               setDiaAberto(null);

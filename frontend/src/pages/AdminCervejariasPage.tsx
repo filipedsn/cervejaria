@@ -10,7 +10,9 @@ import {
   tempoAbertoMs,
 } from '../lib/admin-empresas';
 import { Modal } from '../components/Modal';
+import { iniciaisDoNome } from '../lib/iniciais';
 import { Loading } from '../components/Loading';
+import { IconLoja } from '../components/NavIcons';
 import { ToggleAtivo } from '../components/ToggleAtivo';
 import { LogoUploadField } from '../components/LogoUploadField';
 import { PasswordWithConfirmFields, validatePasswordPair } from '../components/PasswordWithConfirmFields';
@@ -70,15 +72,7 @@ function CervejariaLogo({ nome, logoUrl }: { nome: string; logoUrl?: string | nu
       />
     );
   }
-  return (
-    <div
-      aria-hidden
-      className="h-10 w-10 rounded-xl bg-brand-400/15 border border-brand-400/20 flex items-center justify-center text-sm shrink-0"
-      title={nome}
-    >
-      🍺
-    </div>
-  );
+  return <span aria-hidden className="admin-logo">{iniciaisDoNome(nome)}</span>;
 }
 
 function useAgora(intervaloMs = 60_000): number {
@@ -90,43 +84,41 @@ function useAgora(intervaloMs = 60_000): number {
   return agora;
 }
 
-function OperacaoStatus({ caixas, agora }: { caixas: CaixaAberto[]; agora: number }) {
-  if (caixas.length === 0) return <span className="badge-inactive">Fechado</span>;
+/** Um selo por caixa aberto. Aberto há mais de um dia costuma ser fechamento esquecido. */
+function OperacaoStatus({ caixas, agora, localNoSelo = false }: { caixas: CaixaAberto[]; agora: number; localNoSelo?: boolean }) {
+  if (caixas.length === 0) return <span className="admin-selo">Fechado</span>;
   return (
-    <div className="flex flex-col items-start gap-1.5">
+    <>
       {caixas.map((caixa) => {
         const ms = tempoAbertoMs(caixa.abertoEm, agora);
-        const alerta = ms >= CAIXA_ABERTO_ALERTA_MS;
+        const esquecido = ms >= CAIXA_ABERTO_ALERTA_MS;
+        const local = `${caixa.tipo === 'EVENTO' ? 'Evento: ' : ''}${caixa.local}`;
         return (
-          <div key={caixa.id} className="min-w-0">
+          <span key={caixa.id} className="admin-operacao">
             <span
-              className={`whitespace-nowrap ${alerta ? 'badge-warning' : 'badge-live'}`}
+              className={`admin-selo ${esquecido ? 'admin-selo-atencao' : 'admin-selo-ok'}`}
               title={`Aberto em ${new Date(caixa.abertoEm).toLocaleString('pt-BR')}`}
             >
-              {alerta ? '⚠ ' : ''}Operando · {formatTempoAberto(ms)}
+              {esquecido ? 'Aberto há' : 'Operando ·'} {formatTempoAberto(ms)}{localNoSelo ? ` · ${local}` : ''}
             </span>
-            <p className="text-xs text-ink-faint mt-1 truncate max-w-[180px]">
-              {caixa.tipo === 'EVENTO' ? 'Evento: ' : ''}{caixa.local}
-            </p>
-          </div>
+            {!localNoSelo && <small>{local}</small>}
+          </span>
         );
       })}
-    </div>
+    </>
   );
 }
 
+const venceLogo = (contrato: ContratoAdmin) => (contrato.proximoVencimento?.diasRestantes ?? Infinity) <= 3;
+
 function ContratoResumo({ contrato }: { contrato: ContratoAdmin }) {
   const vencimento = descreverVencimento(contrato.proximoVencimento);
-  if (!contrato.dataInicio && !vencimento) return <span className="text-ink-faint">—</span>;
+  if (!contrato.dataInicio && !vencimento) return <span className="text-ink-muted">—</span>;
   return (
-    <div className="text-sm">
-      {contrato.dataInicio && <p className="text-ink-soft">Desde {formatDataCivil(contrato.dataInicio)}</p>}
-      {vencimento && (
-        <p className={`text-xs mt-0.5 ${contrato.proximoVencimento!.diasRestantes <= 3 ? 'text-orange-dark font-semibold' : 'text-ink-faint'}`}>
-          {vencimento}
-        </p>
-      )}
-    </div>
+    <>
+      {vencimento && <span className={venceLogo(contrato) ? 'font-semibold text-orange-dark' : ''}>{vencimento}</span>}
+      {contrato.dataInicio && <small>Desde {formatDataCivil(contrato.dataInicio)}</small>}
+    </>
   );
 }
 
@@ -171,37 +163,59 @@ function ContratoFields({
   );
 }
 
-function MesAtualResumo({ stats }: { stats: MetricasMes }) {
+interface FormEmpresa {
+  cervejariaNome: string;
+  donoNome: string;
+  donoEmail: string;
+  donoSenha: string;
+  donoSenhaConfirm: string;
+  dataInicioContrato: string;
+  diaVencimento: string;
+}
+
+/** Os mesmos campos servem para cadastrar e para editar; na edição a senha é opcional. */
+function CamposEmpresa({ form, onChange, edicao = false }: { form: FormEmpresa; onChange: (form: FormEmpresa) => void; edicao?: boolean }) {
   return (
-    <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-line text-sm">
-      <div>
-        <p className="text-ink-faint text-xs">Faturamento</p>
-        <p className="font-semibold text-brand-600">{formatCurrency(stats.faturamento)}</p>
-      </div>
-      <div>
-        <p className="text-ink-faint text-xs">Comandas</p>
-        <p className="font-semibold">{stats.comandasAtendidas}</p>
-      </div>
-      <div>
-        <p className="text-ink-faint text-xs">Tipos de produto</p>
-        <p className="font-semibold">{stats.tiposProduto}</p>
-      </div>
-      <div>
-        <p className="text-ink-faint text-xs">Mais vendido</p>
-        <p className="font-semibold truncate">{stats.produtoMaisVende ?? '—'}</p>
-      </div>
-    </div>
+    <>
+      <section className="admin-campos">
+        <h3 className="admin-titulo">Empresa e proprietário</h3>
+        <div className="admin-largo">
+          <label className="label" htmlFor="empresa-nome">Nome da empresa</label>
+          <input id="empresa-nome" className="input" value={form.cervejariaNome} onChange={(e) => onChange({ ...form, cervejariaNome: e.target.value })} required />
+        </div>
+        <div>
+          <label className="label" htmlFor="empresa-dono">Nome do proprietário</label>
+          <input id="empresa-dono" className="input" value={form.donoNome} onChange={(e) => onChange({ ...form, donoNome: e.target.value })} required />
+        </div>
+        <div>
+          <label className="label" htmlFor="empresa-email">E-mail do proprietário</label>
+          <input id="empresa-email" type="email" className="input" value={form.donoEmail} onChange={(e) => onChange({ ...form, donoEmail: e.target.value })} required />
+        </div>
+        <PasswordWithConfirmFields
+          className={`admin-largo admin-senhas ${edicao ? 'admin-senhas-edicao' : ''}`}
+          idPrefix="empresa"
+          senha={form.donoSenha}
+          confirmar={form.donoSenhaConfirm}
+          onSenhaChange={(v) => onChange({ ...form, donoSenha: v })}
+          onConfirmarChange={(v) => onChange({ ...form, donoSenhaConfirm: v })}
+          senhaLabel={edicao ? 'Nova senha do proprietário (opcional)' : 'Senha inicial'}
+          required={!edicao}
+        />
+      </section>
+      <section className="admin-campos admin-contrato">
+        <h3 className="admin-titulo">Contrato (opcional)</h3>
+        <ContratoFields
+          dataInicio={form.dataInicioContrato}
+          diaVencimento={form.diaVencimento}
+          onDataInicioChange={(v) => onChange({ ...form, dataInicioContrato: v })}
+          onDiaVencimentoChange={(v) => onChange({ ...form, diaVencimento: v })}
+        />
+      </section>
+    </>
   );
 }
 
-function StatCard({ label, value }: { label: string; value: number | string }) {
-  return (
-    <div className="metric-card flex-1 min-w-[140px] !items-start !text-left">
-      <p className="text-xs text-ink-faint uppercase tracking-wide">{label}</p>
-      <p className="metric-value mt-1">{value}</p>
-    </div>
-  );
-}
+const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 export function AdminCervejariasPage() {
   const queryClient = useQueryClient();
@@ -282,14 +296,13 @@ export function AdminCervejariasPage() {
   });
 
   const stats = useMemo(() => {
-    if (!cervejarias) return { total: 0, ativas: 0, operando: 0, faturamentoMes: 0, comandasMes: 0, mes: '' };
+    if (!cervejarias) return { total: 0, ativas: 0, operando: 0, faturamentoMes: 0, comandasMes: 0 };
     return {
       total: cervejarias.length,
       ativas: cervejarias.filter((c) => c.ativo).length,
       operando: cervejarias.filter((c) => c.caixasAbertos.length > 0).length,
       faturamentoMes: cervejarias.reduce((s, c) => s + c.metricasMes.faturamento, 0),
       comandasMes: cervejarias.reduce((s, c) => s + c.metricasMes.comandasAtendidas, 0),
-      mes: cervejarias[0]?.metricasMes.mes ?? '',
     };
   }, [cervejarias]);
 
@@ -394,37 +407,42 @@ export function AdminCervejariasPage() {
 
   if (isLoading) return <Loading />;
 
+  const interruptor = (c: CervejariaAdmin) => (
+    <ToggleAtivo
+      ativo={c.ativo}
+      loading={togglingId === c.id}
+      labelAtivo="Desativar empresa"
+      labelInativo="Ativar empresa"
+      onToggle={() => handleToggle(c)}
+    />
+  );
+  const editar = (c: CervejariaAdmin) => (
+    <button type="button" className="touch-btn-secondary admin-editar" onClick={() => openEdit(c)}>Editar</button>
+  );
+  const dono = (c: CervejariaAdmin) => [c.usuarios[0]?.nome, c.usuarios[0]?.email].filter(Boolean).join(' · ') || 'Sem proprietário';
+  const aguardando = `transition-opacity ${isFetching ? 'opacity-70' : ''}`;
+
   return (
-    <div className="w-full space-y-6 lg:space-y-8">
-      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-        <div>
-          <h2 className="text-2xl lg:text-3xl font-bold">Empresas</h2>
-          <p className="text-ink-muted mt-1">
-            Gerencie todas as empresas cadastradas no sistema
-            {stats.mes && <span className="text-ink-faint"> · Métricas de {stats.mes}</span>}
-          </p>
-        </div>
-        <div className="flex flex-col sm:flex-row gap-3 sm:items-end shrink-0">
-          <div>
-            <label className="label" htmlFor="admin-mes">Mês das métricas</label>
-            <select
-              id="admin-mes"
-              className="input min-h-12 sm:w-48"
-              value={mesSelecionado}
-              onChange={(e) => setMesSelecionado(e.target.value)}
-            >
-              {(mesesDisponiveis ?? []).map((mes, index) => (
-                <option key={mes.chave} value={index === 0 ? '' : mes.chave}>
-                  {mes.label}{index === 0 ? ' (atual)' : ''}
-                </option>
-              ))}
-              {!mesesDisponiveis && <option value="">Mês atual</option>}
-            </select>
-          </div>
-          <button className="touch-btn-primary min-h-12 px-8" onClick={() => setShowModal(true)}>
-            + Nova Empresa
-          </button>
-        </div>
+    <div className="admin-pagina admin-empresas">
+      <div className="admin-cabecalho">
+        <h1 className="page-title">Empresas</h1>
+        <label className="sr-only" htmlFor="admin-mes">Mês das métricas</label>
+        <select
+          id="admin-mes"
+          className="input admin-mes"
+          value={mesSelecionado}
+          onChange={(e) => setMesSelecionado(e.target.value)}
+        >
+          {(mesesDisponiveis ?? []).map((mes, index) => (
+            <option key={mes.chave} value={index === 0 ? '' : mes.chave}>
+              {mes.label}{index === 0 ? ' (atual)' : ''}
+            </option>
+          ))}
+          {!mesesDisponiveis && <option value="">Mês atual</option>}
+        </select>
+        <button type="button" className="touch-btn-primary admin-nova" onClick={() => setShowModal(true)}>
+          + Nova Empresa
+        </button>
       </div>
 
       {listError && (
@@ -433,85 +451,52 @@ export function AdminCervejariasPage() {
         </div>
       )}
 
-      <div className={`flex flex-wrap gap-4 transition-opacity ${isFetching ? 'opacity-70' : ''}`}>
-        <StatCard label="Total" value={stats.total} />
-        <StatCard label="Ativas" value={stats.ativas} />
-        <StatCard label="Operando agora" value={stats.operando} />
-        <StatCard label={`Faturamento ${stats.mes}`} value={formatCurrency(stats.faturamentoMes)} />
-        <StatCard label={`Comandas ${stats.mes}`} value={stats.comandasMes} />
-      </div>
+      <dl className={`admin-resumo ${aguardando}`}>
+        <div className="admin-resumo-maior"><dt>Faturamento do mês</dt><dd>{formatCurrency(stats.faturamentoMes)}</dd></div>
+        <div className="admin-resumo-maior"><dt>Comandas</dt><dd>{stats.comandasMes}</dd></div>
+        <div><dt>Empresas</dt><dd>{stats.total}</dd></div>
+        <div><dt>Ativas</dt><dd>{stats.ativas}</dd></div>
+        <div><dt>Operando<span> agora</span></dt><dd>{stats.operando}</dd></div>
+      </dl>
 
       {cervejarias && cervejarias.length > 0 && (
-        <div className={`hidden lg:block card p-0 overflow-x-auto transition-opacity ${isFetching ? 'opacity-70' : ''}`}>
-          <table className="w-full text-left min-w-[1120px]">
+        <div className={`admin-lista admin-tabela ${aguardando}`}>
+          <table>
             <thead>
-              <tr className="border-b border-line text-xs text-ink-faint uppercase tracking-wide">
-                <th className="px-3 py-4 font-medium w-16"><span className="sr-only">Logo</span></th>
-                <th className="px-3 py-4 font-medium">Empresa</th>
-                <th className="px-3 py-4 font-medium">Proprietário</th>
-                <th className="px-3 py-4 font-medium">Contrato</th>
-                <th className="px-3 py-4 font-medium">Operação</th>
-                <th className="px-3 py-4 font-medium text-right">Faturamento</th>
-                <th className="px-3 py-4 font-medium text-center">Comandas</th>
-                <th className="px-3 py-4 font-medium text-center">Produtos</th>
-                <th className="px-3 py-4 font-medium">Mais vendido</th>
-                <th className="px-3 py-4 font-medium text-center">Status</th>
-                <th className="px-3 py-4 font-medium text-center">Ações</th>
+              <tr>
+                <th>Empresa</th>
+                <th>Operação</th>
+                <th>Contrato</th>
+                <th>Faturamento</th>
+                <th>Mais vendido</th>
+                <th>Ativa</th>
+                <th><span className="sr-only">Ações</span></th>
               </tr>
             </thead>
             <tbody>
               {cervejarias.map((c) => (
-                <tr
-                  key={c.id}
-                  className={`border-b border-line last:border-0 hover:bg-surface-lighter ${
-                    !c.ativo ? 'opacity-60' : ''
-                  }`}
-                >
-                  <td className="px-3 py-4">
-                    <CervejariaLogo nome={c.nome} logoUrl={c.logoUrl} />
-                  </td>
-                  <td className="px-3 py-4">
-                    <p className="font-semibold">{c.nome}</p>
-                    {!c.ativo && (
-                      <span className="text-xs text-danger">Inativa</span>
-                    )}
-                    <p className="text-xs text-ink-faint mt-0.5 truncate max-w-[180px]">{c.usuarios[0]?.email}</p>
-                  </td>
-                  <td className="px-3 py-4 text-ink-soft">{c.usuarios[0]?.nome ?? '—'}</td>
-                  <td className="px-3 py-4">
-                    <ContratoResumo contrato={c.contrato} />
-                  </td>
-                  <td className="px-3 py-4">
-                    <OperacaoStatus caixas={c.caixasAbertos} agora={agora} />
-                  </td>
-                  <td className="px-3 py-4 text-right font-semibold text-brand-600">
-                    {formatCurrency(c.metricasMes.faturamento)}
-                  </td>
-                  <td className="px-3 py-4 text-center">{c.metricasMes.comandasAtendidas}</td>
-                  <td className="px-3 py-4 text-center">{c.metricasMes.tiposProduto}</td>
-                  <td className="px-3 py-4 text-ink-soft max-w-[160px] truncate">
-                    {c.metricasMes.produtoMaisVende ?? '—'}
-                  </td>
-                  <td className="px-3 py-4">
-                    <div className="flex items-center justify-center gap-2">
-                      <ToggleAtivo
-                        ativo={c.ativo}
-                        loading={togglingId === c.id}
-                        labelAtivo="Desativar empresa"
-                        labelInativo="Ativar empresa"
-                        onToggle={() => handleToggle(c)}
-                      />
+                <tr key={c.id}>
+                  <td>
+                    <div className="flex items-center gap-3">
+                      <CervejariaLogo nome={c.nome} logoUrl={c.logoUrl} />
+                      <div className="min-w-0">
+                        <b className={c.ativo ? '' : 'text-ink-muted'}>{c.nome}</b>
+                        <small>{dono(c)}</small>
+                      </div>
                     </div>
                   </td>
-                  <td className="px-3 py-4 text-center">
-                    <button
-                      type="button"
-                      className="touch-btn-secondary touch-btn-sm"
-                      onClick={() => openEdit(c)}
-                    >
-                      Editar
-                    </button>
+                  <td><OperacaoStatus caixas={c.caixasAbertos} agora={agora} /></td>
+                  <td><ContratoResumo contrato={c.contrato} /></td>
+                  <td className="whitespace-nowrap">
+                    <b>{formatCurrency(c.metricasMes.faturamento)}</b>
+                    <small>{plural(c.metricasMes.comandasAtendidas, 'comanda', 'comandas')}</small>
                   </td>
+                  <td>
+                    {c.metricasMes.produtoMaisVende ?? '—'}
+                    <small>{plural(c.metricasMes.tiposProduto, 'produto', 'produtos')}</small>
+                  </td>
+                  <td>{interruptor(c)}</td>
+                  <td>{editar(c)}</td>
                 </tr>
               ))}
             </tbody>
@@ -519,61 +504,46 @@ export function AdminCervejariasPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:hidden">
-        {cervejarias?.map((c) => (
-          <div key={c.id} className={`card ${!c.ativo ? 'opacity-60' : ''}`}>
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
+      <div className={`admin-lista admin-cartoes ${aguardando}`}>
+        {cervejarias?.map((c) => {
+          const vencimento = descreverVencimento(c.contrato.proximoVencimento);
+          return (
+            <article key={c.id} className="admin-cartao">
+              <div className="flex items-center gap-3">
                 <CervejariaLogo nome={c.nome} logoUrl={c.logoUrl} />
-                <h3 className="text-lg font-bold min-w-0">
-                  {c.nome}
-                  {!c.ativo && <span className="text-xs text-danger ml-2">(inativa)</span>}
-                </h3>
+                <div className="min-w-0 flex-1">
+                  <h2 className={`text-[1.0625rem] font-bold leading-tight ${c.ativo ? '' : 'text-ink-muted'}`}>{c.nome}</h2>
+                  <p className="truncate text-sm text-ink-muted">{dono(c)}</p>
+                </div>
+                {interruptor(c)}
               </div>
-              <ToggleAtivo
-                ativo={c.ativo}
-                loading={togglingId === c.id}
-                labelAtivo="Desativar empresa"
-                labelInativo="Ativar empresa"
-                onToggle={() => handleToggle(c)}
-              />
-            </div>
-            {c.usuarios[0] && (
-              <>
-                <p className="text-sm text-ink-muted mt-2">{c.usuarios[0].nome}</p>
-                <p className="text-sm text-ink-faint truncate">{c.usuarios[0].email}</p>
-              </>
-            )}
-            <div className="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-line">
-              <div>
-                <p className="text-ink-faint text-xs mb-1">Operação</p>
-                <OperacaoStatus caixas={c.caixasAbertos} agora={agora} />
+              <div className="admin-selos">
+                {!c.ativo && <span className="admin-selo admin-selo-perigo">Inativa</span>}
+                <OperacaoStatus caixas={c.caixasAbertos} agora={agora} localNoSelo />
+                {vencimento && <span className={`admin-selo ${venceLogo(c.contrato) ? 'admin-selo-atencao' : ''}`}>{vencimento}</span>}
+                {c.contrato.dataInicio && <span className="admin-selo">Desde {formatDataCivil(c.contrato.dataInicio)}</span>}
               </div>
-              <div>
-                <p className="text-ink-faint text-xs mb-1">Contrato</p>
-                <ContratoResumo contrato={c.contrato} />
+              <div className="admin-cartao-pe">
+                <div className="min-w-0">
+                  <p><b>{formatCurrency(c.metricasMes.faturamento)}</b> · {plural(c.metricasMes.comandasAtendidas, 'comanda', 'comandas')}</p>
+                  <p className="truncate text-sm text-ink-muted">
+                    {plural(c.metricasMes.tiposProduto, 'produto', 'produtos')}
+                    {c.metricasMes.produtoMaisVende ? ` · mais vendido: ${c.metricasMes.produtoMaisVende}` : ''}
+                  </p>
+                </div>
+                {editar(c)}
               </div>
-            </div>
-            <p className="text-xs text-ink-faint mt-3">Mês: {c.metricasMes.mes}</p>
-            <MesAtualResumo stats={c.metricasMes} />
-            <div className="flex gap-3 mt-3 pt-3 border-t border-line">
-              <span className={`text-xs px-2 py-1 rounded-lg ${c.ativo ? 'badge-live' : 'badge-inactive'}`}>
-                {c.ativo ? 'Ativa' : 'Inativa'}
-              </span>
-              <button type="button" className="touch-btn-secondary touch-btn-sm ml-auto" onClick={() => openEdit(c)}>
-                Editar
-              </button>
-            </div>
-          </div>
-        ))}
+            </article>
+          );
+        })}
       </div>
 
       {cervejarias?.length === 0 && (
-        <div className="card text-center py-20">
-          <p className="text-5xl mb-4">🏭</p>
-          <p className="text-xl text-ink-muted">Nenhuma empresa cadastrada</p>
-          <p className="text-ink-faint mt-2 mb-6">Comece cadastrando a primeira empresa do sistema</p>
-          <button className="touch-btn-primary inline-block px-10" onClick={() => setShowModal(true)}>
+        <div className="admin-lista card py-14 text-center">
+          <IconLoja className="mx-auto mb-3 h-10 w-10 text-brand-600" />
+          <p className="text-lg font-bold">Nenhuma empresa cadastrada</p>
+          <p className="mb-5 mt-1 text-ink-muted">Comece cadastrando a primeira empresa do sistema</p>
+          <button type="button" className="touch-btn-primary inline-block px-10" onClick={() => setShowModal(true)}>
             Cadastrar empresa
           </button>
         </div>
@@ -583,39 +553,10 @@ export function AdminCervejariasPage() {
         <form onSubmit={handleCreate} className="space-y-4">
           {error && <div className="alert-error">{error}</div>}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="sm:col-span-2">
-              <label className="label">Nome da empresa</label>
-              <input className="input" value={form.cervejariaNome} onChange={(e) => setForm({ ...form, cervejariaNome: e.target.value })} required />
-            </div>
-            <div>
-              <label className="label">Nome do proprietário</label>
-              <input className="input" value={form.donoNome} onChange={(e) => setForm({ ...form, donoNome: e.target.value })} required />
-            </div>
-            <div>
-              <label className="label">E-mail do proprietário</label>
-              <input type="email" className="input" value={form.donoEmail} onChange={(e) => setForm({ ...form, donoEmail: e.target.value })} required />
-            </div>
-            <div className="sm:col-span-2">
-              <PasswordWithConfirmFields
-                senha={form.donoSenha}
-                confirmar={form.donoSenhaConfirm}
-                onSenhaChange={(v) => setForm({ ...form, donoSenha: v })}
-                onConfirmarChange={(v) => setForm({ ...form, donoSenhaConfirm: v })}
-                senhaLabel="Senha inicial"
-                required
-              />
-            </div>
-            <ContratoFields
-              dataInicio={form.dataInicioContrato}
-              diaVencimento={form.diaVencimento}
-              onDataInicioChange={(v) => setForm({ ...form, dataInicioContrato: v })}
-              onDiaVencimentoChange={(v) => setForm({ ...form, diaVencimento: v })}
-            />
-          </div>
+          <CamposEmpresa form={form} onChange={setForm} />
 
-          <p className="rounded-xl border border-line bg-surface-lighter px-4 py-3 text-sm text-ink-muted">
-            No primeiro acesso, os recursos seguem a política ativa do provisionamento. Na política canônica, Por Caixa é obrigatório e eventos são contexto da agenda; a escolha EVENTO permanece apenas na compatibilidade legada durante a transição.
+          <p className="text-sm leading-relaxed text-ink-muted">
+            A empresa começa vendendo por caixa. Estoque, cozinha e torneiras seguem o padrão do sistema e podem ser ajustados depois, nas configurações dela.
           </p>
 
           <button type="submit" className="touch-btn-primary w-full" disabled={createMutation.isPending}>
@@ -628,36 +569,7 @@ export function AdminCervejariasPage() {
         <form onSubmit={handleUpdate} className="space-y-4">
           {error && <div className="alert-error">{error}</div>}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="sm:col-span-2">
-              <label className="label">Nome da empresa</label>
-              <input className="input" value={form.cervejariaNome} onChange={(e) => setForm({ ...form, cervejariaNome: e.target.value })} required />
-            </div>
-            <div>
-              <label className="label">Nome do proprietário</label>
-              <input className="input" value={form.donoNome} onChange={(e) => setForm({ ...form, donoNome: e.target.value })} required />
-            </div>
-            <div>
-              <label className="label">E-mail do proprietário</label>
-              <input type="email" className="input" value={form.donoEmail} onChange={(e) => setForm({ ...form, donoEmail: e.target.value })} required />
-            </div>
-            <div className="sm:col-span-2">
-              <PasswordWithConfirmFields
-                senha={form.donoSenha}
-                confirmar={form.donoSenhaConfirm}
-                onSenhaChange={(v) => setForm({ ...form, donoSenha: v })}
-                onConfirmarChange={(v) => setForm({ ...form, donoSenhaConfirm: v })}
-                senhaLabel="Nova senha do proprietário (opcional)"
-                required={false}
-              />
-            </div>
-            <ContratoFields
-              dataInicio={form.dataInicioContrato}
-              diaVencimento={form.diaVencimento}
-              onDataInicioChange={(v) => setForm({ ...form, dataInicioContrato: v })}
-              onDiaVencimentoChange={(v) => setForm({ ...form, diaVencimento: v })}
-            />
-          </div>
+          <CamposEmpresa form={form} onChange={setForm} edicao />
 
           <LogoUploadField
             currentLogoUrl={editing?.logoUrl}

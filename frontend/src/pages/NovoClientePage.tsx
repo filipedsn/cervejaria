@@ -36,7 +36,7 @@ export function NovoClientePage() {
         <div><label className="label">Telefone</label><input className="input" type="tel" inputMode="numeric" value={telefone} onChange={(e) => setTelefone(formatPhone(e.target.value))} placeholder="(11) 9 9999-9999" required /></div>
         <div><label className="label">E-mail (opcional)</label><input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} /></div>
         <button className="touch-btn-primary w-full" disabled={salvando}>{salvando ? 'Salvando...' : 'Cadastrar cliente'}</button>
-        <button type="button" className="touch-btn-secondary w-full" onClick={() => navigate('/clientes')}>Cancelar</button>
+        <button type="button" className="touch-btn-orange w-full" onClick={() => navigate('/clientes')}>Cancelar</button>
       </form>
     </div>
   );

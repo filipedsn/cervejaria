@@ -196,12 +196,13 @@
   line-height: 1.4;
 }
 
-/* Botão principal: abrir, adicionar, enviar e pedir a conta. */
+/* Botão principal: abrir, adicionar, enviar e pedir a conta.
+   A classe repetida vence o tema escuro do app, que fica guardado no aparelho e também pinta estes botões. */
 .portal-login-submit,
 .portal-pdv-chope-add,
 .portal-pdv-cart-enviar,
 .portal-pdv-payment-request,
-.modal-tone-night-footer .touch-btn-primary {
+.modal-tone-night-footer.modal-tone-night-footer.modal-tone-night-footer.modal-tone-night-footer .touch-btn-primary {
   display: flex;
   width: 100%;
   min-height: 3.25rem;
@@ -698,13 +699,13 @@
 }
 
 .portal-pdv-cart-cancel,
-.modal-tone-night-footer .touch-btn-orange {
+.modal-tone-night-footer.modal-tone-night-footer.modal-tone-night-footer.modal-tone-night-footer .touch-btn-orange {
   min-height: 3.25rem;
-  border: 0;
+  border: 1px solid rgb(247 162 59 / 0.35);
   border-radius: 0.875rem;
-  background: var(--portal-realce);
+  background: #33230f;
   box-shadow: none;
-  color: var(--portal-texto);
+  color: #f7a23b;
   font-size: 1rem;
   font-weight: 600;
 }

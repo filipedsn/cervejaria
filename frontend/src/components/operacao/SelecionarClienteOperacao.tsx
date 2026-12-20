@@ -121,7 +121,7 @@ export function SelecionarClienteOperacao({
                 </button>
                 <button
                   type="button"
-                  className="touch-btn-secondary touch-btn-sm"
+                  className="touch-btn-orange touch-btn-sm"
                   onClick={() => setMostrarCadastro(false)}
                 >
                   Cancelar

@@ -341,7 +341,7 @@ export function OperacaoComandasPage() {
       {selectMode ? (
         <header className="space-y-1">
           <div className="flex items-center justify-between gap-3">
-            <button type="button" aria-label="Cancelar seleção" onClick={exitSelectMode} className="-ml-2 min-h-11 rounded-xl px-2 font-semibold text-brand-600 active:bg-brand-50">
+            <button type="button" aria-label="Cancelar seleção" onClick={exitSelectMode} className="-ml-2 min-h-11 rounded-xl px-2 font-semibold text-orange-dark active:bg-orange-soft">
               Cancelar
             </button>
             <span className="text-sm font-semibold text-ink-soft" aria-live="polite">
@@ -416,7 +416,7 @@ export function OperacaoComandasPage() {
           <button
             type="button"
             onClick={exitSelectMode}
-            className="touch-btn-secondary flex w-full items-center gap-3 min-h-[3.75rem] rounded-2xl px-4 py-3 active:scale-[0.98] transition-transform"
+            className="touch-btn-orange flex w-full items-center gap-3 min-h-[3.75rem] rounded-2xl px-4 py-3 active:scale-[0.98] transition-transform"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-current/10 text-2xl leading-none">
               ×

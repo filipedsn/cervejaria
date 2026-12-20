@@ -97,7 +97,7 @@ function OrderEditor({
         ))}
       </ol>
       <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-        {changed && <button type="button" className="touch-btn-orange w-full sm:w-auto" disabled={save.isPending} onClick={() => { setDraft(null); save.reset(); }}>Descartar rascunho</button>}
+        {changed && <button type="button" className="touch-btn-secondary w-full sm:w-auto" disabled={save.isPending} onClick={() => { setDraft(null); save.reset(); }}>Descartar rascunho</button>}
         <button type="button" className="touch-btn-primary w-full sm:w-auto" disabled={!changed || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'Salvando...' : 'Salvar ordem'}</button>
       </div>
     </section>
@@ -218,7 +218,7 @@ export function CategoriasGestaoPanel() {
           <label className="card flex min-h-11 cursor-pointer items-start gap-3 py-3"><input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-brand-400" checked={form.gamificada} onChange={(event) => setForm({ ...form, gamificada: event.target.checked })} /><span><span className="block font-semibold">Categoria gamificada</span><span className="block text-xs text-ink-faint">A flag é salva como ativada ou desativada; ainda não gera pontos nem altera rankings.</span></span></label>
         </form>
       </Modal>
-      <Modal open={confirmDiscard} onClose={() => setConfirmDiscard(false)} title="Descartar alterações?" aviso="perigo" hideHeaderClose footer={<><button type="button" className="touch-btn-danger w-full" onClick={() => { setConfirmDiscard(false); closeForm(); }}>Descartar</button><button type="button" className="touch-btn-secondary w-full" onClick={() => setConfirmDiscard(false)}>Continuar editando</button></>}><p className="text-sm text-ink-muted">O rascunho da categoria será perdido.</p></Modal>
+      <Modal open={confirmDiscard} onClose={() => setConfirmDiscard(false)} title="Descartar alterações?" aviso="perigo" hideHeaderClose footer={<><button type="button" className="touch-btn-danger w-full" onClick={() => { setConfirmDiscard(false); closeForm(); }}>Descartar</button><button type="button" className="touch-btn-orange w-full" onClick={() => setConfirmDiscard(false)}>Continuar editando</button></>}><p className="text-sm text-ink-muted">O rascunho da categoria será perdido.</p></Modal>
       <Modal open={Boolean(deleting)} onClose={() => setDeleting(null)} title="Excluir categoria" aviso="perigo" hideHeaderClose footer={<><button type="button" className="touch-btn-orange w-full" disabled={deleteCategory.isPending} onClick={() => setDeleting(null)}>Voltar</button><button type="button" className="touch-btn-danger w-full" disabled={deleteCategory.isPending || !deleting} onClick={() => deleting && deleteCategory.mutate(deleting)}>{deleteCategory.isPending ? 'Excluindo…' : 'Confirmar exclusão'}</button></>}><p className="text-sm text-ink-muted">Excluir “{deleting?.nome}”? A exclusão é bloqueada se houver produtos vinculados.</p>{deleteError && <div className="alert-error mt-3" role="alert">{deleteError}</div>}</Modal>
     </div>
   );

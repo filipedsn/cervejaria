@@ -92,7 +92,7 @@ export function OperationalSetupWizard() {
         </button>
       ) : (
         <div className="grid grid-cols-2 gap-3">
-          {confirmedLegacy && <button type="button" className="touch-btn-secondary w-full" disabled={setup.isPending} onClick={() => { setError(''); setStep(1); }}>
+          {confirmedLegacy && <button type="button" className="touch-btn-orange w-full" disabled={setup.isPending} onClick={() => { setError(''); setStep(1); }}>
             Voltar
           </button>}
           <button type="button" className={`touch-btn-primary w-full ${canonicalPdv ? 'col-span-2' : ''}`} disabled={setup.isPending || (!canonicalPdv && !mode)} onClick={() => setup.mutate()}>

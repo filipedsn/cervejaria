@@ -198,7 +198,7 @@ export function OperacaoTurnoCardapioPanel({
   };
 
   const closeButton = onClose ? (
-    <button type="button" className="touch-btn-secondary w-full" onClick={onClose}>
+    <button type="button" className="touch-btn-orange w-full" onClick={onClose}>
       Fechar
     </button>
   ) : null;
@@ -397,7 +397,7 @@ export function OperacaoTurnoCardapioPanel({
             ) : null}
             <button
               type="button"
-              className="touch-btn-secondary w-full"
+              className="touch-btn-orange w-full"
               disabled={precoMutation.isPending}
               onClick={cancelarPendingPreco}
             >

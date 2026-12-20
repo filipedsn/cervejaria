@@ -545,7 +545,7 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
                   <li>Vendas antigas não mudam. Enquanto a composição não for salva, o combo não pode ser vendido.</li>
                 </ul>
                 <div className="grid grid-cols-2 gap-2">
-                  <button type="button" className="touch-btn-secondary" onClick={() => setConfirmandoConversao(false)} disabled={converterEmCombo.isPending}>Cancelar</button>
+                  <button type="button" className="touch-btn-orange" onClick={() => setConfirmandoConversao(false)} disabled={converterEmCombo.isPending}>Cancelar</button>
                   <button type="button" className="touch-btn-primary" onClick={() => { setError(''); converterEmCombo.mutate(editando); }} disabled={converterEmCombo.isPending}>
                     {converterEmCombo.isPending ? 'Transformando...' : 'Transformar'}
                   </button>

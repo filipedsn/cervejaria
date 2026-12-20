@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, loginPage, seed, strongPassword, test, todayIso, uniquePhone, uniqueSuffix } from '../support/ops';
-import { donoNaOperacao, janela } from './apoio';
+import { donoNaOperacao, escritas, janela } from './apoio';
 
-/** Os rótulos desta tela não estão ligados aos campos; o campo é o primeiro depois do rótulo. */
-const campo = (onde: ReturnType<Page['getByRole']>, rotulo: string) => onde.getByText(rotulo, { exact: true }).locator('xpath=following::input[1]');
+const campo = (onde: ReturnType<Page['getByRole']>, rotulo: string) => onde.getByLabel(rotulo, { exact: true });
 
 test('TAD-S01 administrador cadastra a empresa pela tela, edita o nome e a desativa', async ({ ops, page }) => {
   const admin = await ops.admin();
@@ -57,4 +56,78 @@ test('TTV-S01 ranking na TV mostra o consumo do turno, atualiza sozinho e entra 
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
   await page.getByRole('button', { name: 'Sair da tela cheia do navegador' }).click();
   await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(false);
+});
+
+test('TAD-S02 administração: cartões no celular, tabela no computador e configurações sem perder o que foi digitado', async ({ ops, page }) => {
+  const admin = await ops.admin();
+  const sufixo = uniqueSuffix();
+  const daquiDoisDias = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).getDate();
+  const { cervejaria } = await admin.expect(admin.post('/api/admin/cervejarias/provision', {
+    nome: `Bar Parado ${sufixo}`, dono: { nome: 'Dona Parada', email: `parada-${sufixo}@example.invalid`, senha: strongPassword() },
+    dataInicioContrato: '2026-03-10', diaVencimento: daquiDoisDias,
+  }), 201, 'empresa com contrato');
+  await admin.expect(admin.patch(`/api/admin/cervejarias/${cervejaria.id}/ativo`, { ativo: false }), 200, 'desativar');
+  const nadaSai = (onde: string) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${onde}: nada sai para o lado`).toBe(true);
+
+  // O ambiente de teste só tem o mês corrente: a lista ganha um mês anterior para poder escolher.
+  await page.route('**/api/admin/metricas/meses', (rota) => rota.fulfill({ json: { meses: [{ chave: '2026-12', label: 'dez. de 2026' }, { chave: '2026-11', label: 'nov. de 2026' }] } }));
+  await page.setViewportSize({ width: 360, height: 740 });
+  await loginPage(page, seed.admin.email, seed.admin.password);
+  await page.goto('/admin/cervejarias', { waitUntil: 'networkidle' });
+  const cartao = page.getByRole('article').filter({ has: page.getByRole('heading', { name: `Bar Parado ${sufixo}` }) });
+  await expect(cartao).toContainText('Inativa');
+  await expect(cartao).toContainText('Fechado');
+  await expect(cartao).toContainText(/Vence em [123] dias|Vence amanhã/);
+  await expect(cartao).toContainText('Desde 10/03/2026');
+  await expect(cartao.getByRole('button', { name: 'Ativar empresa' })).toHaveAttribute('aria-pressed', 'false');
+  for (const alvo of [page.getByRole('button', { name: 'Sair' }), page.getByLabel('Mês das métricas'), page.getByRole('button', { name: '+ Nova Empresa' }), cartao.getByRole('button', { name: 'Editar' })]) {
+    expect((await alvo.filter({ visible: true }).boundingBox())!.height, 'fácil de tocar').toBeGreaterThanOrEqual(44);
+  }
+  await nadaSai('empresas');
+
+  const outroMes = page.waitForRequest((pedido) => /cervejarias\?mes=2026-11/.test(pedido.url()));
+  await page.getByLabel('Mês das métricas').selectOption({ index: 1 });
+  await outroMes;
+
+  await page.getByRole('button', { name: '+ Nova Empresa' }).click();
+  const cadastro = janela(page, 'Cadastrar Empresa');
+  for (const rotulo of ['Nome da empresa', 'Nome do proprietário', 'E-mail do proprietário', 'Senha inicial', 'Confirmar senha', 'Início do contrato', 'Dia de vencimento']) {
+    await expect(cadastro.getByLabel(rotulo, { exact: true }), rotulo).toBeVisible();
+  }
+  await page.keyboard.press('Escape');
+  await expect(cadastro).toHaveCount(0);
+
+  // As configurações valem para todo o ambiente de teste: o envio é conferido e respondido aqui mesmo.
+  const atuais = await admin.expect(admin.get('/api/admin/settings'), 200, 'configurações');
+  const envios = escritas(page, '/api/admin/settings');
+  await page.route('**/api/admin/settings', (rota) => (rota.request().method() === 'PATCH' ? rota.fulfill({ json: atuais }) : rota.fallback()));
+  await page.getByRole('link', { name: 'Configurações' }).filter({ visible: true }).click();
+  await page.getByRole('button', { name: 'Escuro' }).filter({ visible: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'E-mail (SMTP)' }).click();
+  await page.getByRole('button', { name: 'Habilitar envio de e-mails via SMTP' }).click();
+  await page.getByLabel('Servidor (host)').fill('smtp.exemplo.invalid');
+  await page.getByLabel('Porta', { exact: true }).fill('465');
+  await page.getByRole('button', { name: 'SSL/TLS (porta 465)' }).click();
+  await nadaSai('e-mail');
+  await page.getByRole('button', { name: 'Backup', exact: true }).click();
+  await page.getByRole('button', { name: 'Backups habilitados' }).click();
+  await page.getByLabel('Guardar por (dias)').fill('21');
+  await page.getByLabel('Horário (0 a 23 h)').fill('5');
+  await nadaSai('backup');
+  await page.getByRole('button', { name: 'Salvar configurações' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Configurações salvas com sucesso.' })).toBeVisible();
+  expect(envios).toHaveLength(1);
+  expect(envios[0]!.corpo).toMatchObject({
+    smtp: { enabled: !atuais.smtp.enabled, host: 'smtp.exemplo.invalid', port: 465, secure: !atuais.smtp.secure },
+    backup: { enabled: !atuais.backup.enabled, retentionDays: 21, scheduleHour: 5 },
+  });
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/admin/cervejarias', { waitUntil: 'networkidle' });
+  const linha = page.getByRole('row').filter({ hasText: `Bar Parado ${sufixo}` });
+  await expect(linha).toContainText(`Dona Parada · parada-${sufixo}@example.invalid`);
+  await expect(linha.getByRole('button', { name: 'Editar' })).toBeVisible();
+  await expect(cartao, 'no computador é só a tabela').toBeHidden();
+  await nadaSai('tabela');
 });
