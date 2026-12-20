@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, formatCurrency } from '../../lib/api';
+import { collapseText } from '../../lib/audit-journey';
 import { Loading } from '../Loading';
+import { IconChevronRight } from '../NavIcons';
 import type { OperacaoDashboardProdutoDetalhe, OperacaoDashboardProdutosLista } from '../../lib/operacao';
 import { compareProdutosLista, type OrdenacaoProdutos } from './produtosListaSort';
 
@@ -78,7 +80,7 @@ export function OperacaoDashboardProdutosTab({ dashboardQuery, pontoParam }: Pro
         <div className="flex flex-wrap items-start gap-3">
           <button
             type="button"
-            className="touch-btn-secondary touch-btn-sm"
+            className="touch-btn-orange touch-btn-sm"
             onClick={() => {
               setProdutoId(null);
               setDiaAberto(null);
@@ -157,97 +159,106 @@ export function OperacaoDashboardProdutosTab({ dashboardQuery, pontoParam }: Pro
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <label className="min-w-0 flex-1 text-xs text-ink-muted">
-          Buscar produto
-          <input
-            type="search"
-            className="input mt-1"
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            placeholder="Nome do produto"
-          />
-        </label>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="space-y-1">
-            <span className="text-xs text-ink-muted">Ordenar</span>
-            <div
-              className="grid grid-cols-2 gap-1 rounded-xl bg-surface-lighter p-1"
-              role="group"
-              aria-label="Ordenar lista"
-            >
-              <button
-                type="button"
-                aria-pressed={ordenar === 'receita'}
-                onClick={() => setOrdenar('receita')}
-                className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-                  ordenar === 'receita' ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                Receita
-              </button>
-              <button
-                type="button"
-                aria-pressed={ordenar === 'quantidade'}
-                onClick={() => setOrdenar('quantidade')}
-                className={`min-h-9 rounded-lg px-3 text-sm font-semibold transition-colors ${
-                  ordenar === 'quantidade' ? 'bg-brand-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                Unidades
-              </button>
-            </div>
-          </div>
-          <label className="text-xs text-ink-muted flex items-center gap-2 self-end min-h-9">
-            <input
-              type="checkbox"
-              checked={incluirZerados}
-              onChange={(e) => setIncluirZerados(e.target.checked)}
-            />
-            Mostrar zerados
-          </label>
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <input
+          type="search"
+          className="input min-w-0 sm:flex-1"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          aria-label="Buscar produto"
+          placeholder="Buscar produto"
+        />
+        <div className="quadro-abas" role="group" aria-label="Ordenar lista">
+          <button
+            type="button"
+            aria-pressed={ordenar === 'receita'}
+            onClick={() => setOrdenar('receita')}
+            className={ordenar === 'receita' ? 'aba-aberta' : ''}
+          >
+            Receita
+          </button>
+          <button
+            type="button"
+            aria-pressed={ordenar === 'quantidade'}
+            onClick={() => setOrdenar('quantidade')}
+            className={ordenar === 'quantidade' ? 'aba-aberta' : ''}
+          >
+            Unidades
+          </button>
         </div>
+        <label className="flex min-h-11 items-center gap-2 text-sm text-ink-muted">
+          <input type="checkbox" className="h-5 w-5" checked={incluirZerados} onChange={(e) => setIncluirZerados(e.target.checked)} />
+          Mostrar zerados
+        </label>
       </div>
 
       {controlaEstoque && escopoEstoque === 'todas_unidades' && (
-        <p className="text-xs text-ink-faint">Estoque somado de todas as unidades.</p>
+        <p className="quadro-nota">Estoque somado de todas as unidades.</p>
       )}
 
       {produtos.length === 0 ? (
-        <p className="text-sm text-ink-muted py-8 text-center">Nenhum produto com movimento no período.</p>
+        <p className="turno-vazio">Nenhum produto com movimento no período.</p>
       ) : (
-        <ul className="space-y-2">
-          {produtos.map((row) => (
-            <li key={row.produtoId}>
-              <button
-                type="button"
-                onClick={() => setProdutoId(row.produtoId)}
-                className="w-full rounded-2xl border border-line bg-surface px-3 py-3 text-left hover:border-brand-300 transition-colors"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-semibold text-ink truncate">{row.nome}</p>
-                    <p className="text-xs text-ink-muted mt-1 tabular-nums">
-                      {formatQty(row.quantidadeVendida)} un · {formatCurrency(row.receita)}
-                      {controlaEstoque
-                        ? ` · entr. ${formatQty(row.entradas)} · baixa ${formatQty(row.saidasVenda)} · outros ${formatQty(row.outros)}`
-                        : ''}
-                    </p>
-                  </div>
-                  {controlaEstoque && row.saldoAtual != null && (
-                    <p className="shrink-0 text-sm font-bold tabular-nums text-brand-600">
-                      sal. {formatQty(row.saldoAtual)}
-                    </p>
+        <div className="quadro-cartao quadro-produtos" data-estoque={controlaEstoque || undefined}>
+          <div className="quadro-produto quadro-produto-titulos" aria-hidden>
+            <span>Produto</span>
+            <span>Vendidas</span>
+            <span>Receita</span>
+            {controlaEstoque && (
+              <>
+                <span>Entradas</span>
+                <span>Baixas</span>
+                <span>Outros</span>
+                <span>Saldo atual</span>
+              </>
+            )}
+            <span />
+          </div>
+          <ul>
+            {produtos.map((row) => (
+              <li key={row.produtoId}>
+                <button
+                  type="button"
+                  onClick={() => setProdutoId(row.produtoId)}
+                  className="quadro-produto"
+                  // Nome que o registro de ações grava ao tocar: é o mesmo de antes do novo desenho.
+                  data-audit={collapseText(nomeNoRegistro(row, controlaEstoque), 80)}
+                >
+                  <strong className="min-w-0 truncate">{row.nome}</strong>
+                  <span className="quadro-p-vendidas">{formatQty(row.quantidadeVendida)}<span className="lg:hidden"> un vendidas</span></span>
+                  <b className="quadro-p-receita">{formatCurrency(row.receita)}</b>
+                  {controlaEstoque && (
+                    <>
+                      <span className="quadro-p-estoque lg:hidden">
+                        Entradas {formatQty(row.entradas)} · Baixas {formatQty(row.saidasVenda)} · Outros {formatQty(row.outros)}
+                      </span>
+                      <span className="max-lg:hidden">{formatQty(row.entradas)}</span>
+                      <span className="max-lg:hidden">{formatQty(row.saidasVenda)}</span>
+                      <span className="max-lg:hidden">{formatQty(row.outros)}</span>
+                      <span className="quadro-p-saldo">
+                        {row.saldoAtual != null
+                          ? <><span className="lg:hidden">Saldo </span>{formatQty(row.saldoAtual)}</>
+                          : <span className="max-lg:hidden">—</span>}
+                      </span>
+                    </>
                   )}
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
+                  <IconChevronRight className="quadro-seta" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   );
+}
+
+function nomeNoRegistro(row: OperacaoDashboardProdutosLista['produtos'][number], controlaEstoque: boolean): string {
+  const venda = `${row.nome} ${formatQty(row.quantidadeVendida)} un · ${formatCurrency(row.receita)}`;
+  if (!controlaEstoque) return venda;
+  const estoque = `entr. ${formatQty(row.entradas)} · baixa ${formatQty(row.saidasVenda)} · outros ${formatQty(row.outros)}`;
+  return `${venda} · ${estoque}${row.saldoAtual != null ? ` sal. ${formatQty(row.saldoAtual)}` : ''}`;
 }
 
 function MiniKpi({ label, value }: { label: string; value: string }) {

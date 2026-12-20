@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { THEME_COLORS } from './src/lib/app-theme';
 
 const isProdServe = process.env.QUIVER_ENV === 'production';
 const frontendPort = isProdServe ? 5201 : 5202;
@@ -10,6 +11,13 @@ const apiPort = Number(process.env.VITE_API_PORT ?? (isProdServe ? 3001 : 3002))
 export default defineConfig({  plugins: [
     react(),
     tailwindcss(),
+    {
+      name: 'cor-da-barra',
+      transformIndexHtml: {
+        order: 'pre',
+        handler: (html) => html.replace('%COR_BARRA_CLARO%', THEME_COLORS.light).replace('%COR_BARRA_ESCURO%', THEME_COLORS.dark),
+      },
+    },
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
@@ -29,8 +37,8 @@ export default defineConfig({  plugins: [
         name: 'Quiver Tap',
         short_name: 'Quiver Tap',
         description: 'Controle de comandas para cervejarias móveis',
-        theme_color: '#f6f9fc',
-        background_color: '#f6f9fc',
+        theme_color: THEME_COLORS.light,
+        background_color: THEME_COLORS.light,
         display: 'standalone',
         display_override: ['standalone', 'fullscreen'],
         orientation: 'portrait',

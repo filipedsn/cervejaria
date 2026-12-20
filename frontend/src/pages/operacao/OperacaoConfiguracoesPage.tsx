@@ -34,12 +34,12 @@ function isValidTab(tab: string | undefined): tab is TabId {
 
 function ConfigurationGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="overflow-hidden rounded-xl border border-line bg-surface">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-3 font-semibold text-ink outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-400 [&::-webkit-details-marker]:hidden">
+    <details className="ajuste-grupo">
+      <summary className="ajuste-grupo-titulo">
         <span className="min-w-0 flex-1">{title}</span>
-        <span aria-hidden="true" className="text-ink-faint">⌄</span>
+        <span aria-hidden="true" className="ajuste-seta">⌄</span>
       </summary>
-      <div className="space-y-4 border-t border-line p-3 sm:p-4">{children}</div>
+      <div className="ajuste-corpo">{children}</div>
     </details>
   );
 }
@@ -83,6 +83,7 @@ export function OperacaoConfiguracoesPage() {
 
       {tab === 'equipe' && <FuncionariosPage embedded />}
       {tab === 'pdv' && canonical && (pdv ? <div className="space-y-4" data-testid="canonical-pdv-settings">
+        <div className="ajustes-lista">
         <ConfigurationGroup title="Recursos do PDV">
           <OperationalCapabilitiesPanel section="resources" />
         </ConfigurationGroup>
@@ -115,6 +116,7 @@ export function OperacaoConfiguracoesPage() {
         {isDono && contexto.tapsEnabled === true && <ConfigurationGroup title="Torneiras">
           <PdvTapsSection key={pdv.id} pontoVendaId={pdv.id} />
         </ConfigurationGroup>}
+        </div>
         <OnboardingManualEntry />
       </div> : <div className="alert-error" role="alert">O contexto deve conter exatamente um PDV ativo. Procure o suporte para validar a unidade.</div>)}
       {tab === 'aparencia' && <AparenciaPage embedded />}

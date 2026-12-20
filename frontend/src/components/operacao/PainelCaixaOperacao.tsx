@@ -24,7 +24,7 @@ import {
 } from './TurnoCardapioFormFields';
 import { OperacaoTurnoCardapioPanel } from './OperacaoTurnoCardapioPanel';
 import { invalidateOnboardingReadiness } from '../../lib/onboarding';
-import { IconEye, IconEyeOff } from '../NavIcons';
+import { IconCartao, IconDinheiro, IconEye, IconEyeOff, IconPix } from '../NavIcons';
 import { OperacaoTurnoTapsPanel } from './OperacaoTurnoTapsPanel';
 import type { Trailer } from '../../types';
 import { useAuth } from '../../contexts/AuthContext';
@@ -53,7 +53,7 @@ function Diferenca({ valor }: { valor: number }) {
   if (valor === 0) return <span className="text-sm text-ink-faint">confere</span>;
   const positivo = valor > 0;
   return (
-    <span className={`text-sm font-semibold ${positivo ? 'text-green-600' : 'text-red-600'}`}>
+    <span className={`text-sm font-semibold ${positivo ? 'text-success' : 'text-danger'}`}>
       {positivo ? '+' : ''}
       {formatCurrency(valor)}
     </span>
@@ -61,7 +61,7 @@ function Diferenca({ valor }: { valor: number }) {
 }
 
 function IconeFechamento({ tipo }: { tipo: 'DINHEIRO' | 'PIX' | 'CARTAO_DEBITO' | 'CARTAO_CREDITO' | 'OBS' | 'DATA' | 'HORA' }) {
-  const common = { className: 'h-6 w-6 sm:h-8 sm:w-8', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const };
+  const common = { className: 'h-5 w-5', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true as const };
   if (tipo === 'DINHEIRO') return <svg {...common}><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="3"/><path d="M6 9h.01M18 15h.01"/></svg>;
   if (tipo === 'PIX') return <svg {...common}><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v2m-3 4h2m1-1v2"/></svg>;
   if (tipo === 'OBS') return <svg {...common}><path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 12h8M8 16h8"/></svg>;
@@ -198,6 +198,25 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
   const exibeValoresCaixa = Boolean(sessao && !data?.valoresRestritos && !caixaErro && !caixaFetching);
   const diaTurnoSessao = sessao?.diaOperacional.slice(0, 10);
   const turnoDeOutroDia = sessao?.status === 'ABERTO' && Boolean(diaTurnoSessao && diaTurnoSessao < diaOperacionalQuery());
+  const ocorrencia = sessao?.ocorrencia;
+  const textoOcorrencia = ocorrencia && [
+    ocorrencia.nome,
+    ocorrencia.data !== diaTurnoSessao && dataCalendarioPt(ocorrencia.data),
+    ocorrencia.agenda ? `semanal (${diaSemanaPt(ocorrencia.agenda.diaSemana)})` : 'avulsa',
+  ].filter(Boolean).join(' · ');
+  const abertura = sessao ? new Date(sessao.abertoEm) : null;
+  const horaAbertura = abertura?.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const quandoAbriu = turnoDeOutroDia ? `em ${abertura?.toLocaleDateString('pt-BR')} às ${horaAbertura}` : `desde ${horaAbertura}`;
+  // Uma frase só para o caixa aberto. Com o painel ou o cartão restrito na tela, ela vai dentro dele.
+  const painelCompactoAberto = compacto && exibeValoresCaixa && !painelSuprimido;
+  const situacaoForaDoCartao = sessao?.status === 'ABERTO' && !caixaErro && !data?.valoresRestritos && !painelCompactoAberto;
+  const frasesDaSituacao = (inicio: string) => (
+    <>
+      <strong>{inicio}{quandoAbriu}</strong>
+      {turnoDeOutroDia && <span><i> · </i>turno ainda em andamento</span>}
+      {textoOcorrencia && <span data-testid="caixa-contexto-ocorrencia"><i> · </i>{textoOcorrencia}</span>}
+    </>
+  );
   useEffect(() => {
     if (compacto) setPainelSuprimido(sessao?.status === 'ABERTO');
   }, [compacto, sessao?.status, sessao?.abertoEm]);
@@ -397,13 +416,13 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
         <option value="">Sem trailer de Tap</option>
         {trailers.map((trailer) => <option key={trailer.id} value={trailer.id}>{trailer.nome}{trailer.identificador ? ` (${trailer.identificador})` : ''}</option>)}
       </select>
-      {precisaSelecionarTrailer && <p className="mt-2 text-sm text-amber-300">Selecione o trailer para abrir o turno com as Taps corretas.</p>}
+      {precisaSelecionarTrailer && <p className="mt-2 text-sm text-orange-dark">Selecione o trailer para abrir o turno com as Taps corretas.</p>}
       <p className="mt-1 text-xs text-ink-faint">A seleção define quais Taps poderão ser usados neste turno.</p>
     </div>
   ) : null;
 
   const seletorOcorrencia = agendaCanonica ? (
-    <div className="space-y-2 rounded-xl border border-line bg-surface-lighter/40 p-3">
+    <div className="space-y-1.5">
       <label className="label" htmlFor="operacao-ocorrencia">Agendamento de hoje</label>
       <p className="text-sm text-ink-muted">O agendamento confirmado ficará vinculado a este novo turno e às comandas abertas nele.</p>
       {!diaOperacional ? (
@@ -434,7 +453,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
           {ocorrenciasElegiveis.length > 0 && !ocorrenciaId && <p className="text-sm text-ink-muted">Escolha um agendamento ou selecione “Abrir sem agendamento”.</p>}
           {ocorrenciaId && ocorrenciaSelecionada && escolhaAtual?.origem === 'explicita' && <p className="text-sm text-ink-muted">Selecionado: {ocorrenciaSelecionada.nome} · {dataCalendarioPt(ocorrenciaSelecionada.data)} · {ocorrenciaSelecionada.horaInicio ?? 'horário a confirmar'}{ocorrenciaSelecionada.horaFim ? `–${ocorrenciaSelecionada.horaFim}` : ''}</p>}
           {!ocorrenciaId && escolhaAtual?.origem === 'explicita' && ocorrenciasElegiveis.length > 0 && <p role="status" className="rounded-lg border border-line bg-surface p-3 text-sm text-ink-muted">Você escolheu abrir sem agendamento.</p>}
-          {!ocorrenciaId && escolhaAtual?.origem === 'invalidada' && <p role="status" className="rounded-lg border border-amber-400/30 bg-amber-400/10 p-3 text-sm text-amber-100">O agendamento escolhido deixou de estar disponível. Escolha outro ou abra sem agendamento.</p>}
+          {!ocorrenciaId && escolhaAtual?.origem === 'invalidada' && <p role="status" className="rounded-lg border border-orange/40 bg-orange-soft p-3 text-sm text-orange-dark">O agendamento escolhido deixou de estar disponível. Escolha outro ou abra sem agendamento.</p>}
         </>
       )}
     </div>
@@ -449,121 +468,83 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
         </div>
       )}
       {sessao && caixaFetching && !caixaErro && (
-        <div role="status" className="rounded-xl border border-line bg-surface-lighter/40 px-3 py-2 text-sm text-ink-muted">
+        <div role="status" className="caixa-atualizando">
           Atualizando dados do caixa. Os valores financeiros ficam ocultos durante a consulta.
         </div>
       )}
-      {!sessao && !caixaErro && compacto && !caixaLoading && (
-        <div className="card space-y-4 border-brand-600/30 bg-gradient-to-br from-surface via-surface to-brand-900/20 p-4 sm:space-y-5 sm:p-5">
-          <header className="flex items-center gap-3 border-b border-line pb-4 sm:gap-4">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-brand-500/30 bg-brand-500/10 text-brand-400 sm:h-16 sm:w-16"><svg viewBox="0 0 24 24" className="h-8 w-8" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9h16l1 11H3L4 9Z"/><path d="M6 9V5h12v4M8 5V3h8v2M8 13h8M10 17h4"/></svg></span>
-            <div className="min-w-0"><h2 className="text-xl font-bold sm:text-2xl">Caixa do dia</h2><p className="mt-0.5 max-w-3xl text-sm leading-relaxed text-ink-muted">Abra um turno de caixa para registrar comandas e vendas. Você pode fechar e abrir de novo no mesmo dia.</p></div>
+      {!sessao && !caixaErro && !caixaLoading && (
+        <section className="card caixa-abrir space-y-5">
+          <header>
+            <h2 className="text-lg font-bold">Caixa do dia</h2>
+            <p className="mt-1 text-sm leading-relaxed text-ink-muted">Abra um turno de caixa para registrar comandas e vendas. Você pode fechar e abrir de novo no mesmo dia.</p>
           </header>
 
           {erro && <div className="alert-error">{erro}</div>}
 
-          <div className="grid gap-3 rounded-2xl border border-line bg-surface-lighter/60 p-3 sm:grid-cols-[minmax(210px,.7fr)_minmax(0,1.5fr)] sm:items-center sm:gap-5 sm:p-4">
-            <div className="flex items-center gap-3"><span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-brand-500/25 bg-brand-500/10 text-brand-400"><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 8.5c-.6-.6-1.5-.9-2.7-.9-1.5 0-2.5.7-2.5 1.8 0 2.8 5.4 1.2 5.4 4.2 0 1.2-1.1 2-2.8 2-1.1 0-2.2-.4-3-1.2M12 6v12"/></svg></span><span><strong className="block text-sm sm:text-base">Troco inicial (R$)</strong><span className="mt-0.5 block text-xs leading-relaxed text-ink-muted">Dinheiro disponível na gaveta para iniciar o turno.</span></span></div>
-            <CurrencyInput className="input min-h-12 text-base font-semibold sm:min-h-14" value={trocoInicial} onChange={setTrocoInicial} aria-label="Troco inicial em reais" />
+          {seletorOcorrencia}
+
+          <div className="space-y-1.5">
+            <label className="label" htmlFor="troco-inicial">Troco inicial</label>
+            <CurrencyInput id="troco-inicial" className="input text-base font-semibold" value={trocoInicial} onChange={setTrocoInicial} aria-label="Troco inicial em reais" />
+            <p className="text-sm text-ink-muted">Dinheiro na gaveta para começar o turno.</p>
           </div>
 
           <TurnoCardapioFormFields form={cardapioForm} setForm={setCardapioForm} />
-          {seletorOcorrencia}
           {agendaCanonica && contexto.tapsEnabled && canPermission('taps.operate') && <p className="text-sm text-ink-muted">A montagem do chope deste turno fica disponível depois que o caixa for aberto.</p>}
           {seletorTrailer}
 
-          {canPermission('debt.receive') && <Link to="/operacao/contas-pendentes" className={`${classesContasPendentes} flex min-h-12 w-full items-center justify-center text-center`} aria-label={temContaPendente ? 'Contas pendentes: há valores aguardando recebimento' : 'Contas pendentes'}>Contas pendentes</Link>}
-          {canPermission('cash.open') && <button type="button" className="touch-btn-primary flex min-h-14 w-full items-center justify-center gap-3 text-base font-bold sm:min-h-16 sm:text-lg" disabled={!podeAbrir} data-audit="operacao-caixa-abrir" data-onboarding-target="operacao-open-cash" onClick={abrirDialogoConfirmacao}><svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 9h16l1 11H3L4 9Z"/><path d="M6 9V5h12v4M8 5V3h8v2M8 13h8"/></svg>Abrir caixa</button>}
-        </div>
-      )}
-
-      {!sessao && !caixaErro && !compacto && !caixaLoading && (
-        <div className="card space-y-3">
-          <div>
-            <h2 className="text-base font-semibold">Caixa do dia</h2>
-            <p className="text-sm text-ink-faint">
-              Abra um turno de caixa para registrar comandas e vendas. Você pode fechar e abrir de
-              novo no mesmo dia — praia de dia, rua à noite.
-            </p>
+          <div className="space-y-2.5 pt-1">
+            {canPermission('cash.open') && <button type="button" className="touch-btn-primary flex min-h-13 w-full items-center justify-center text-base font-bold" disabled={!podeAbrir} data-audit="operacao-caixa-abrir" data-onboarding-target="operacao-open-cash" onClick={abrirDialogoConfirmacao}>Abrir caixa</button>}
+            {canPermission('debt.receive') && <Link to="/operacao/contas-pendentes" className={`${classesContasPendentes} flex min-h-12 w-full items-center justify-center text-center`} aria-label={temContaPendente ? 'Contas pendentes: há valores aguardando recebimento' : 'Contas pendentes'}>Contas pendentes</Link>}
           </div>
-
-          {erro && <div className="alert-error">{erro}</div>}
-
-          <div>
-            <label className="label">Troco inicial (R$)</label>
-            <CurrencyInput value={trocoInicial} onChange={setTrocoInicial} />
-          </div>
-
-          <TurnoCardapioFormFields form={cardapioForm} setForm={setCardapioForm} />
-          {seletorOcorrencia}
-          {agendaCanonica && contexto.tapsEnabled && canPermission('taps.operate') && <p className="text-sm text-ink-muted">A montagem do chope deste turno fica disponível depois que o caixa for aberto.</p>}
-          {seletorTrailer}
-
-          {canPermission('debt.receive') && <Link to="/operacao/contas-pendentes" className={`${classesContasPendentes} flex w-full items-center justify-center text-center`} aria-label={temContaPendente ? 'Contas pendentes: há valores aguardando recebimento' : 'Contas pendentes'}>Contas pendentes</Link>}
-          {canPermission('cash.open') && <button
-            type="button"
-            className="touch-btn-primary w-full"
-            disabled={!podeAbrir}
-            data-audit="operacao-caixa-abrir"
-            data-onboarding-target="operacao-open-cash"
-            onClick={abrirDialogoConfirmacao}
-          >
-            Abrir caixa
-          </button>}
-        </div>
+        </section>
       )}
 
-      {sessao && (
-        <div className="rounded-xl border border-line bg-surface-lighter/40 px-3 py-2 text-sm" data-testid="caixa-contexto-ocorrencia">
-          <span className="text-ink-faint">Ocorrência persistida: </span>
-          {sessao.ocorrencia ? <strong>{sessao.ocorrencia.nome} · {dataCalendarioPt(sessao.ocorrencia.data)}{sessao.ocorrencia.agenda ? ` · semanal (${diaSemanaPt(sessao.ocorrencia.agenda.diaSemana)})` : ' · avulsa'}</strong> : <strong>Sem ocorrência</strong>}
-        </div>
+      {sessao?.status === 'FECHADO' && textoOcorrencia && (
+        <p className="text-sm text-ink-muted" data-testid="caixa-contexto-ocorrencia">{textoOcorrencia}</p>
       )}
 
-      {turnoDeOutroDia && sessao && (
-        <div className="rounded-xl border border-brand-500/30 bg-brand-500/10 px-3 py-2 text-sm font-medium text-ink" data-testid="caixa-turno-anterior">
-          Caixa aberto em {dataCalendarioPt(sessao.diaOperacional.slice(0, 10))} — turno ainda em andamento
+      {situacaoForaDoCartao && (
+        <div className="caixa-situacao">
+          <span className="caixa-situacao-ponto" aria-hidden />
+          <p data-testid={turnoDeOutroDia ? 'caixa-turno-anterior' : 'caixa-situacao'}>{frasesDaSituacao('Caixa aberto ')}</p>
+          {compacto && exibeValoresCaixa && (
+            <button
+              type="button"
+              className="icon-btn-ghost"
+              aria-label="Mostrar painel do caixa"
+              title="Mostrar painel do caixa"
+              onClick={() => setPainelSuprimido(false)}
+            >
+              <IconEye className="h-5 w-5" />
+            </button>
+          )}
         </div>
       )}
 
       {sessao?.status === 'ABERTO' && data?.valoresRestritos && (
         <div className="card flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="font-semibold">Caixa aberto</h2><p className="text-sm text-ink-muted">Os valores financeiros estão restritos à sua permissão.</p></div>
+          <div><h2 className="font-semibold">Caixa aberto</h2><p className="caixa-situacao-no-cartao">{frasesDaSituacao('')}</p><p className="text-sm text-ink-muted">Os valores financeiros estão restritos à sua permissão.</p></div>
           <div className="flex flex-wrap gap-2">
             {canPermission('cash.movement.write') && <>
               {canPermission('cash.movement.write') && <button type="button" className="touch-btn-secondary touch-btn-sm" onClick={() => { setTipoMovimento('SUPRIMENTO'); setErro(''); setDialogo('movimento'); }}>Suprimento</button>}
               {canPermission('cash.movement.write') && <button type="button" className="touch-btn-secondary touch-btn-sm" onClick={() => { setTipoMovimento('SANGRIA'); setErro(''); setDialogo('movimento'); }}>Sangria</button>}
             </>}
-            {canPermission('cash.close') && canPermission('cash.values.read') && <button type="button" className="touch-btn-orange" disabled={bloqueioFechamento} onClick={abrirDialogoFechar}>Fechar caixa</button>}
+            {canPermission('cash.close') && canPermission('cash.values.read') && <button type="button" className="touch-btn-soft" disabled={bloqueioFechamento} onClick={abrirDialogoFechar}>Fechar caixa</button>}
           </div>
           {motivoBloqueioFechamento && canPermission('cash.close') && (
-            <p className="w-full text-sm text-amber-200/90">{motivoBloqueioFechamento}</p>
+            <p className="w-full text-sm text-orange-dark">{motivoBloqueioFechamento}</p>
           )}
         </div>
       )}
 
-      {sessao?.status === 'ABERTO' && exibeValoresCaixa && compacto && painelSuprimido && (
-        <div className="card flex min-h-14 items-center justify-between gap-3 border-brand-600/30 bg-gradient-to-br from-surface via-surface to-brand-900/20 px-4 py-2">
-          <span className="text-sm font-semibold text-ink">Caixa aberto <span className="font-normal text-ink-muted">· Em operação</span></span>
-          <button
-            type="button"
-            className="icon-btn-ghost"
-            aria-label="Mostrar painel do caixa"
-            title="Mostrar painel do caixa"
-            onClick={() => setPainelSuprimido(false)}
-          >
-            <IconEye className="h-5 w-5" />
-          </button>
-        </div>
-      )}
-
       {sessao?.status === 'ABERTO' && compacto && exibeValoresCaixa && !painelSuprimido && (
-        <div className="card grid gap-5 border-brand-600/30 bg-gradient-to-br from-surface via-surface to-brand-900/20 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,1.2fr)] lg:items-center lg:gap-7">
+        <div className="card grid gap-5 border-brand-600/30 p-4 sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(360px,1.2fr)] lg:items-center lg:gap-7">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <div><h2 className="text-xl font-bold">Caixa aberto</h2><p className="mt-0.5 text-sm text-ink-muted">Seu caixa está em operação.</p></div>
+              <div><h2 className="text-xl font-bold">Caixa aberto</h2><p className="caixa-situacao-no-cartao">{frasesDaSituacao('')}</p></div>
               <div className="flex shrink-0 items-center gap-2">
-                <span className="inline-flex items-center gap-2 rounded-full border border-green-500/30 bg-green-500/10 px-3 py-1.5 text-xs font-semibold text-green-500"><span className="h-2 w-2 rounded-full bg-green-500" />Em operação</span>
+                <span className="inline-flex items-center gap-2 rounded-full border border-success/40 bg-success-soft px-3 py-1.5 text-xs font-semibold text-success"><span className="h-2 w-2 rounded-full bg-success" />Em operação</span>
                 <button
                   type="button"
                   className="icon-btn-ghost"
@@ -590,143 +571,159 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
             </div>
             {erro && !dialogo && <div className="alert-error">{erro}</div>}
             {motivoBloqueioFechamento && canPermission('cash.close') && (
-              <p className="text-sm text-amber-200/90">{motivoBloqueioFechamento}</p>
+              <p className="text-sm text-orange-dark">{motivoBloqueioFechamento}</p>
             )}
-            {canPermission('cash.close') && canPermission('cash.values.read') && <button type="button" className="touch-btn-orange w-full disabled:opacity-50" disabled={bloqueioFechamento} onClick={abrirDialogoFechar} data-audit="operacao-caixa-fechar">Fechar caixa</button>}
+            {canPermission('cash.close') && canPermission('cash.values.read') && <button type="button" className="touch-btn-soft w-full disabled:opacity-50" disabled={bloqueioFechamento} onClick={abrirDialogoFechar} data-audit="operacao-caixa-fechar">Fechar caixa</button>}
           </div>
         </div>
       )}
 
       {sessao?.status === 'ABERTO' && !compacto && exibeValoresCaixa && (
         <>
+          <section className="space-y-5">
+            <h2 className="sr-only">Caixa aberto</h2>
+
+            <div>
+              <p className="text-sm text-ink-muted">Recebido no turno</p>
+              <p className="text-4xl font-extrabold tracking-tight tabular-nums text-ink">{formatCurrency(sessao.esperado.totalVendas)}</p>
+            </div>
+
+            <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+            <div className="space-y-2">
+              <h3 className="caixa-rotulo">Recebimentos por forma</h3>
+              <ul className="caixa-lista">
+                {FORMAS_PAGAMENTO.map((forma) => {
+                  const chave = forma.valor === 'DINHEIRO' ? 'dinheiro' : forma.valor === 'PIX' ? 'pix' : forma.valor === 'CARTAO_DEBITO' ? 'cartaoDebito' : 'cartaoCredito';
+                  const valor = sessao.esperado[chave as keyof typeof sessao.esperado] as number;
+                  const parte = sessao.esperado.totalVendas > 0 ? Math.round((valor / sessao.esperado.totalVendas) * 100) : 0;
+                  const Icone = forma.valor === 'PIX' ? IconPix : forma.valor === 'DINHEIRO' ? IconDinheiro : IconCartao;
+                  return (
+                    <li key={forma.valor} className="flex items-center gap-3 px-4 py-3">
+                      <Icone className="h-5 w-5 shrink-0 text-ink-muted" />
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="text-sm font-semibold text-ink">{forma.label}</span>
+                          <span className="font-semibold tabular-nums">{formatCurrency(valor)}</span>
+                        </div>
+                        <span className="caixa-barra" aria-hidden><span style={{ width: `${parte}%` }} /></span>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            <div className="space-y-5">
+            <div className="space-y-2">
+              <h3 className="caixa-rotulo">Gaveta</h3>
+              <div className="caixa-lista px-4 py-2">
+                <LinhaResumo rotulo="Troco inicial" valor={sessao.gaveta.trocoInicial} />
+                <LinhaResumo rotulo="Recebimentos em dinheiro" valor={sessao.gaveta.entradasDinheiro} />
+                <LinhaResumo rotulo="Suprimentos" valor={sessao.gaveta.suprimentos} />
+                <LinhaResumo rotulo="Sangrias" valor={0 - sessao.gaveta.sangrias} />
+                <div className="mt-1 border-t border-line pt-2">
+                  <LinhaResumo rotulo="Dinheiro esperado na gaveta" valor={sessao.gaveta.esperadoDinheiro} destaque />
+                </div>
+              </div>
+            </div>
+
+            {sessao.movimentos.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="caixa-rotulo">Movimentos</h3>
+                <div className="caixa-lista space-y-2 px-4 py-3">
+                  {sessao.movimentos.filter((mov) => !mov.correcaoDeId).map((mov) => (
+                    <div key={mov.id} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+                      <span>
+                        {mov.tipo === 'SANGRIA' ? 'Sangria' : 'Suprimento'}
+                        {mov.corrigidoEm && <span className="ml-2 text-xs font-semibold text-orange-dark">CORRIGIDA</span>}
+                        {mov.observacao ? ` — ${mov.observacao}` : ''}
+                      </span>
+                      <span className={`font-semibold tabular-nums ${mov.tipo === 'SANGRIA' ? 'text-danger' : 'text-success'}`}>
+                        {mov.tipo === 'SANGRIA' ? '-' : '+'}
+                        {formatCurrency(sessao.movimentos.find((item) => item.correcaoDeId === mov.id && item.naturezaCorrecao === 'SUBSTITUICAO')?.valor ?? mov.valor)}
+                      </span>
+                      {!mov.corrigidoEm && (
+                        <button type="button" className="min-h-9 text-xs font-semibold text-brand-600 underline" onClick={() => {
+                          setMovimentoParaCorrigir(mov);
+                          setValorCorrigido(formatCurrencyInputFromNumber(mov.valor));
+                          setMotivoCorrecao(''); setAutorizadorEmail(''); setAutorizadorSenha(''); setErro(''); setDialogo('correcao');
+                        }}>Corrigir</button>
+                      )}
+                      {mov.corrigidoEm && (
+                        <button type="button" className="min-h-9 text-xs font-semibold text-brand-600 underline" onClick={() => setHistoricoAberto(historicoAberto === mov.id ? null : mov.id)}>Ver histórico</button>
+                      )}
+                      {historicoAberto === mov.id && <div className="w-full rounded-xl bg-surface-lighter p-2.5 text-xs text-ink-muted">
+                        <div>Original: {formatCurrency(mov.valor)}</div>
+                        <div>Estorno: {formatCurrency(sessao.movimentos.find((item) => item.correcaoDeId === mov.id && item.naturezaCorrecao === 'ESTORNO')?.valor ?? 0)}</div>
+                        <div>Novo valor: {formatCurrency(sessao.movimentos.find((item) => item.correcaoDeId === mov.id && item.naturezaCorrecao === 'SUBSTITUICAO')?.valor ?? mov.valor)}</div>
+                        <div>Motivo: {mov.motivoCorrecao}</div>
+                        <div>Autorizado por: {mov.autorizadoPorId}</div>
+                      </div>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {canPermission('cash.movement.write') && <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                className="touch-btn-secondary"
+                onClick={() => {
+                  setTipoMovimento('SANGRIA');
+                  setErro('');
+                  setDialogo('movimento');
+                }}
+              >
+                Sangria
+              </button>
+              <button
+                type="button"
+                className="touch-btn-secondary"
+                onClick={() => {
+                  setTipoMovimento('SUPRIMENTO');
+                  setErro('');
+                  setDialogo('movimento');
+                }}
+              >
+                Suprimento
+              </button>
+            </div>}
+
+            {erro && !dialogo && <div className="alert-error">{erro}</div>}
+            {motivoBloqueioFechamento && canPermission('cash.close') && (
+              <p className="rounded-2xl bg-orange-soft px-4 py-3 text-sm font-medium text-orange-dark">{motivoBloqueioFechamento}</p>
+            )}
+
+            {canPermission('cash.close') && canPermission('cash.values.read') && <button
+              type="button"
+              className="touch-btn-soft w-full disabled:opacity-50"
+              disabled={bloqueioFechamento}
+              onClick={abrirDialogoFechar}
+              data-audit="operacao-caixa-fechar"
+            >
+              Fechar caixa
+            </button>}
+            {isDono && <button
+              type="button"
+              className="caixa-acao-texto w-full disabled:opacity-50"
+              disabled={pedidosCozinhaPendentes > 0}
+              title={pedidosCozinhaPendentes > 0 ? 'Finalize a cozinha antes do encerramento administrativo' : undefined}
+              onClick={() => { setMotivoEncerramentoAdministrativo(''); setErro(''); setDialogo('encerrar-admin'); }}
+              data-audit="operacao-caixa-encerrar-administrativamente"
+            >
+              Encerrar administrativamente
+            </button>}
+            </div>
+            </div>
+          </section>
+
           {(agendaCanonica ? contexto.tapsEnabled : sessao.trailerId) && <OperacaoTurnoTapsPanel pontoVendaId={pontoVendaId} />}
           {usaCardapio && (
             <div className="card space-y-3">
               <OperacaoTurnoCardapioPanel pontoVendaId={pontoVendaId} embedded />
             </div>
           )}
-
-          <div className="card space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold">Caixa aberto</h2>
-              <span className="rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800">
-                Em operação
-              </span>
-            </div>
-
-            <LinhaResumo rotulo="Troco inicial" valor={sessao.gaveta.trocoInicial} />
-            <LinhaResumo rotulo="Recebimentos em dinheiro" valor={sessao.gaveta.entradasDinheiro} />
-            <LinhaResumo rotulo="Suprimentos" valor={sessao.gaveta.suprimentos} />
-            <LinhaResumo rotulo="Sangrias" valor={-sessao.gaveta.sangrias} />
-            <div className="border-t border-ink/10 pt-2">
-              <LinhaResumo rotulo="Dinheiro esperado na gaveta" valor={sessao.gaveta.esperadoDinheiro} destaque />
-            </div>
-          </div>
-
-          <div className="card space-y-2">
-            <h3 className="font-semibold">Recebimentos por forma</h3>
-            {FORMAS_PAGAMENTO.map((forma) => {
-              const chave =
-                forma.valor === 'DINHEIRO'
-                  ? 'dinheiro'
-                  : forma.valor === 'PIX'
-                    ? 'pix'
-                    : forma.valor === 'CARTAO_DEBITO'
-                      ? 'cartaoDebito'
-                      : 'cartaoCredito';
-              const valor = sessao.esperado[chave as keyof typeof sessao.esperado] as number;
-              return <LinhaResumo key={forma.valor} rotulo={forma.label} valor={valor} />;
-            })}
-            <div className="border-t border-ink/10 pt-2">
-              <LinhaResumo rotulo="Total recebido" valor={sessao.esperado.totalVendas} destaque />
-            </div>
-          </div>
-
-          {sessao.movimentos.length > 0 && (
-            <div className="card space-y-2">
-              <h3 className="font-semibold">Movimentos</h3>
-              {sessao.movimentos.filter((mov) => !mov.correcaoDeId).map((mov) => (
-                <div key={mov.id} className="flex items-baseline justify-between gap-2 text-sm">
-                  <span>
-                    {mov.tipo === 'SANGRIA' ? 'Sangria' : 'Suprimento'}
-                    {mov.corrigidoEm && <span className="ml-2 text-xs font-semibold text-amber-700">CORRIGIDA</span>}
-                    {mov.observacao ? ` — ${mov.observacao}` : ''}
-                  </span>
-                  <span className={mov.tipo === 'SANGRIA' ? 'text-red-600' : 'text-green-600'}>
-                    {mov.tipo === 'SANGRIA' ? '-' : '+'}
-                    {formatCurrency(sessao.movimentos.find((item) => item.correcaoDeId === mov.id && item.naturezaCorrecao === 'SUBSTITUICAO')?.valor ?? mov.valor)}
-                  </span>
-                  {!mov.corrigidoEm && (
-                    <button type="button" className="mt-1 text-xs text-primary underline" onClick={() => {
-                      setMovimentoParaCorrigir(mov);
-                      setValorCorrigido(formatCurrencyInputFromNumber(mov.valor));
-                      setMotivoCorrecao(''); setAutorizadorEmail(''); setAutorizadorSenha(''); setErro(''); setDialogo('correcao');
-                    }}>Corrigir</button>
-                  )}
-                  {mov.corrigidoEm && (
-                    <button type="button" className="mt-1 text-xs text-primary underline" onClick={() => setHistoricoAberto(historicoAberto === mov.id ? null : mov.id)}>Ver histórico</button>
-                  )}
-                  {historicoAberto === mov.id && <div className="mt-2 rounded bg-ink/5 p-2 text-xs text-ink-faint">
-                    <div>Original: {formatCurrency(mov.valor)}</div>
-                    <div>Estorno: {formatCurrency(sessao.movimentos.find((item) => item.correcaoDeId === mov.id && item.naturezaCorrecao === 'ESTORNO')?.valor ?? 0)}</div>
-                    <div>Novo valor: {formatCurrency(sessao.movimentos.find((item) => item.correcaoDeId === mov.id && item.naturezaCorrecao === 'SUBSTITUICAO')?.valor ?? mov.valor)}</div>
-                    <div>Motivo: {mov.motivoCorrecao}</div>
-                    <div>Autorizado por: {mov.autorizadoPorId}</div>
-                  </div>}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {canPermission('cash.movement.write') && <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              className="touch-btn-secondary"
-              onClick={() => {
-                setTipoMovimento('SUPRIMENTO');
-                setErro('');
-                setDialogo('movimento');
-              }}
-            >
-              Suprimento
-            </button>
-            <button
-              type="button"
-              className="touch-btn-secondary"
-              onClick={() => {
-                setTipoMovimento('SANGRIA');
-                setErro('');
-                setDialogo('movimento');
-              }}
-            >
-              Sangria
-            </button>
-          </div>}
-
-          {erro && !dialogo && <div className="alert-error">{erro}</div>}
-          {motivoBloqueioFechamento && canPermission('cash.close') && (
-            <p className="text-sm text-amber-200/90">{motivoBloqueioFechamento}</p>
-          )}
-
-          {canPermission('cash.close') && canPermission('cash.values.read') && <button
-            type="button"
-            className="touch-btn-orange w-full disabled:opacity-50"
-            disabled={bloqueioFechamento}
-            onClick={abrirDialogoFechar}
-            data-audit="operacao-caixa-fechar"
-          >
-            Fechar caixa
-          </button>}
-          {isDono && <button
-            type="button"
-            className="touch-btn-secondary w-full disabled:opacity-50"
-            disabled={pedidosCozinhaPendentes > 0}
-            title={pedidosCozinhaPendentes > 0 ? 'Finalize a cozinha antes do encerramento administrativo' : undefined}
-            onClick={() => { setMotivoEncerramentoAdministrativo(''); setErro(''); setDialogo('encerrar-admin'); }}
-            data-audit="operacao-caixa-encerrar-administrativamente"
-          >
-            Encerrar administrativamente
-          </button>}
         </>
       )}
 
@@ -741,7 +738,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
               </p>
             )}
             {sessao.tipoEncerramento === 'ADMINISTRATIVO' ? (
-              <p className="text-sm font-semibold text-amber-700">Encerramento administrativo · conferência financeira pendente; contagens desconhecidas.</p>
+              <p className="text-sm font-semibold text-orange-dark">Encerramento administrativo · conferência financeira pendente; contagens desconhecidas.</p>
             ) : sessao.tipoEncerramento === 'FINANCEIRO' ? (
               <p className="text-sm text-ink-faint">Fechamento financeiro conferido. Abra um novo turno abaixo quando for operar de novo.</p>
             ) : (
@@ -805,13 +802,14 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
         }}
         closeOnBackdrop={!abrir.isPending}
         title="Confirmar abertura do caixa"
+        aviso="info"
       >
         <div className="space-y-4 py-2" data-testid="confirmar-abertura-caixa">
           {erro && <div role="alert" className="alert-error">{erro}</div>}
-          <dl className="divide-y divide-line rounded-xl border border-line bg-surface-lighter/40 px-4">
-            <div className="grid gap-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4">
-              <dt className="text-sm text-ink-muted">Agendamento</dt>
-              <dd className="font-semibold text-ink">
+          <dl className="divide-y divide-line rounded-2xl border border-line px-4 text-left">
+            <div className="flex items-baseline justify-between gap-4 py-3">
+              <dt className="shrink-0 text-sm text-ink-muted">Agendamento</dt>
+              <dd className="text-right font-semibold text-ink">
                 {aberturaPendente?.ocorrenciaId
                   ? (() => {
                       const item = ocorrenciasElegiveis.find((ocorrencia) => ocorrencia.id === aberturaPendente.ocorrenciaId);
@@ -820,13 +818,13 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
                   : 'Sem agendamento'}
               </dd>
             </div>
-            <div className="grid gap-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4">
-              <dt className="text-sm text-ink-muted">Troco inicial</dt>
-              <dd className="font-semibold text-ink">{formatCurrency(aberturaPendente?.trocoInicial ?? 0)}</dd>
+            <div className="flex items-baseline justify-between gap-4 py-3">
+              <dt className="shrink-0 text-sm text-ink-muted">Troco inicial</dt>
+              <dd className="text-right font-semibold text-ink">{formatCurrency(aberturaPendente?.trocoInicial ?? 0)}</dd>
             </div>
-            <div className="grid gap-1 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4">
-              <dt className="text-sm text-ink-muted">Cardápio</dt>
-              <dd className="font-semibold text-ink">{aberturaPendente?.cardapioResumo}</dd>
+            <div className="flex items-baseline justify-between gap-4 py-3">
+              <dt className="shrink-0 text-sm text-ink-muted">Cardápio</dt>
+              <dd className="text-right font-semibold text-ink">{aberturaPendente?.cardapioResumo}</dd>
             </div>
           </dl>
           {agendaCanonica && !aberturaPendente?.ocorrenciaId && ocorrenciasElegiveis.length > 0 && (
@@ -840,7 +838,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
             </div>
           )}
           <div className="grid gap-2 pt-2 sm:grid-cols-2">
-            <button type="button" className="touch-btn-secondary min-h-12 w-full" disabled={abrir.isPending} onClick={() => { setAberturaPendente(null); setDialogo('nenhum'); }}>Voltar</button>
+            <button type="button" className="touch-btn-orange min-h-12 w-full" disabled={abrir.isPending} onClick={() => { setAberturaPendente(null); setDialogo('nenhum'); }}>Voltar</button>
             <button type="button" className="touch-btn-primary min-h-12 w-full" disabled={abrir.isPending || !aberturaConfirmacaoValida} data-audit="operacao-caixa-abrir-confirmar" onClick={() => abrir.mutate()}>
               {abrir.isPending ? 'Abrindo caixa…' : 'Confirmar e abrir caixa'}
             </button>
@@ -878,14 +876,15 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
             movimento.mutate();
           }}
         >
-          {erro && <div className="alert-error">{erro}</div>}
-          <div>
-            <label className="label">Valor (R$)</label>
-            <CurrencyInput autoFocus value={valorMovimento} onChange={setValorMovimento} />
+          <p className="text-sm text-ink-muted">{tipoMovimento === 'SANGRIA' ? 'Dinheiro que sai da gaveta durante o turno.' : 'Dinheiro que entra na gaveta durante o turno.'}</p>
+          <div className="space-y-1.5">
+            <label className="label" htmlFor="valor-movimento">Valor</label>
+            <CurrencyInput id="valor-movimento" autoFocus className="input text-base font-semibold" value={valorMovimento} onChange={(valor) => { setValorMovimento(valor); if (erro) setErro(''); }} aria-invalid={Boolean(erro) || undefined} aria-describedby={erro ? 'erro-movimento' : undefined} />
+            {erro && <p id="erro-movimento" role="alert" className="text-sm font-semibold text-danger">{erro}</p>}
           </div>
-          <div>
-            <label className="label">Observação (opcional)</label>
-            <input className="input" value={obsMovimento} onChange={(e) => setObsMovimento(e.target.value)} />
+          <div className="space-y-1.5">
+            <label className="label" htmlFor="obs-movimento">Observação (opcional)</label>
+            <input id="obs-movimento" className="input" placeholder={tipoMovimento === 'SANGRIA' ? 'Ex.: depósito no cofre' : 'Ex.: troco trazido do cofre'} value={obsMovimento} onChange={(e) => setObsMovimento(e.target.value)} />
           </div>
           <button type="submit" className="touch-btn-primary w-full" disabled={movimento.isPending} data-audit={tipoMovimento === 'SANGRIA' ? 'operacao-caixa-sangria' : 'operacao-caixa-suprimento'}>
             {movimento.isPending ? 'Salvando...' : 'Confirmar'}
@@ -931,7 +930,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
             <label className="label" htmlFor="motivo-encerramento-administrativo">Motivo</label>
             <textarea id="motivo-encerramento-administrativo" className="input min-h-28" value={motivoEncerramentoAdministrativo} onChange={(event) => setMotivoEncerramentoAdministrativo(event.target.value)} minLength={8} maxLength={500} required />
           </div>
-          <button type="submit" className="touch-btn-orange w-full" disabled={encerrarAdministrativamente.isPending}>
+          <button type="submit" className="touch-btn-primary w-full" disabled={encerrarAdministrativamente.isPending}>
             {encerrarAdministrativamente.isPending ? 'Encerrando...' : 'Confirmar encerramento administrativo'}
           </button>
         </form>
@@ -939,7 +938,6 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
 
       <Modal
         open={dialogo === 'fechar' && exibeValoresCaixa && canPermission('cash.close') && canPermission('cash.values.read')}
-        extraWide
         hideHeader
         onClose={() => {
           if (fechar.isPending) return;
@@ -949,10 +947,10 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
         title="Fechar caixa"
         hideHeaderClose
         footer={
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
             <button
               type="button"
-              className="touch-btn-secondary w-full min-h-[4.5rem] border-brand-500/25 bg-surface-lighter text-xl sm:min-h-[5.75rem] sm:text-2xl"
+              className="touch-btn-orange w-full min-h-12"
               disabled={fechar.isPending}
               onClick={() => {
                 setDialogo('nenhum');
@@ -964,7 +962,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
             <button
               type="submit"
               form="fechar-caixa-form"
-              className="touch-btn-orange w-full min-h-[4.5rem] text-xl sm:min-h-[5.75rem] sm:text-2xl"
+              className="touch-btn-primary w-full min-h-12"
               disabled={fechar.isPending}
               data-audit="operacao-caixa-fechar-confirmar"
             >
@@ -975,7 +973,7 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
       >
         <form
           id="fechar-caixa-form"
-          className="space-y-7 py-4 sm:space-y-9 sm:py-6"
+          className="space-y-5 pb-2 pt-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (contagensFaltando.length > 0) {
@@ -986,16 +984,16 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
             fechar.mutate();
           }}
         >
-          <header className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_minmax(300px,.52fr)] sm:items-center sm:gap-8">
-            <div><h2 id="modal-title" className="text-3xl font-bold sm:text-5xl">Fechar caixa</h2><p className="mt-3 max-w-3xl text-base leading-relaxed text-ink-muted sm:text-2xl">Conte o que há fisicamente e ajuste se necessário.<br className="hidden xl:block" /> A diferença aparece no resumo.</p></div>
-            <div className="flex min-h-24 items-center gap-4 rounded-3xl border border-brand-500/30 bg-surface-lighter/40 p-4 sm:min-h-36 sm:gap-5 sm:p-6">
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-500/10 text-brand-400 sm:h-20 sm:w-20"><svg viewBox="0 0 24 24" className="h-8 w-8 sm:h-10 sm:w-10" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 12 16 8M12 12v5"/><circle cx="12" cy="17" r="1" fill="currentColor"/></svg></span>
-              <span className="min-w-0"><span className="block text-base text-ink-muted sm:text-2xl">Diferença</span><strong className="mt-1 block whitespace-nowrap text-xl font-bold tabular-nums text-brand-400 sm:text-3xl">{diferencaFechamento === undefined ? '—' : formatCurrency(diferencaFechamento)}</strong></span>
-              <span className="ml-auto text-3xl text-brand-400" aria-hidden="true">›</span>
-            </div>
+          <header>
+            <h2 id="modal-title" className="text-2xl font-bold">Fechar caixa</h2>
+            <p className="mt-1 text-sm leading-relaxed text-ink-muted">Conte o que há fisicamente e ajuste se necessário. A diferença aparece no resumo.</p>
           </header>
+          <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface-lighter px-4 py-3">
+            <span className="text-sm font-semibold text-ink-soft">Diferença</span>
+            <strong className={`text-xl font-bold tabular-nums ${!diferencaFechamento ? 'text-ink' : diferencaFechamento > 0 ? 'text-success' : 'text-danger'}`}>{diferencaFechamento === undefined ? '—' : formatCurrency(diferencaFechamento)}</strong>
+          </div>
           {erro && <div className="alert-error">{erro}</div>}
-          <div className="grid gap-5 sm:grid-cols-2 sm:gap-x-8 sm:gap-y-7">
+          <div className="grid gap-3 sm:grid-cols-2">
             {FORMAS_PAGAMENTO.map((forma) => {
               const chave = forma.valor === 'DINHEIRO' ? 'dinheiro' : forma.valor === 'PIX' ? 'pix' : forma.valor === 'CARTAO_DEBITO' ? 'debito' : 'credito';
               const esperado = !exibeValoresCaixa ? undefined : forma.valor === 'DINHEIRO'
@@ -1012,73 +1010,61 @@ export function PainelCaixaOperacao({ pontoVendaId, compacto = false, comandasAb
               const rotulo = forma.valor === 'DINHEIRO' ? 'Contado' : 'Conferido';
               const rotuloEsperado = forma.valor === 'DINHEIRO' ? 'Esperado na gaveta' : 'Esperado neste caixa';
               return (
-                <div key={forma.valor}>
-                  <label className="mb-2 block text-lg font-semibold text-ink sm:text-2xl">{rotulo} — {forma.label}</label>
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 text-sm">
+                <div key={forma.valor} className="caixa-contagem">
+                  <div className="flex items-center gap-2">
+                    <span className="text-ink-muted"><IconeFechamento tipo={forma.valor} /></span>
+                    <label htmlFor={`contagem-${chave}`} className="font-semibold text-ink">{rotulo} — {forma.label}</label>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm">
                     <span className="text-ink-muted">{rotuloEsperado}: <strong className="text-ink">{formatCurrency(esperado)}</strong></span>
-                    <span className={diferenca === 0 ? 'text-ink-muted' : diferenca > 0 ? 'font-semibold text-green-500' : 'font-semibold text-red-500'}>
+                    <span className={diferenca === 0 ? 'text-ink-muted' : diferenca > 0 ? 'font-semibold text-success' : 'font-semibold text-danger'}>
                       Diferença: {diferenca > 0 ? '+' : ''}{formatCurrency(diferenca)}
                     </span>
                   </div>
-                  <div className="relative">
-                    <span className="absolute inset-y-0 left-0 flex w-16 items-center justify-center border-r border-line text-brand-300 sm:w-24"><IconeFechamento tipo={forma.valor} /></span>
-                    <CurrencyInput data-contagem={chave} aria-invalid={falta || undefined} aria-label={`${rotulo} — ${forma.label}`} className="input min-h-16 text-lg sm:min-h-24 sm:text-3xl" style={{ paddingLeft: '6.25rem' }} value={contado[chave] ?? ''} onChange={(valor) => setContado((atual) => ({ ...atual, [chave]: valor }))} />
-                  </div>
-                  {falta && <p role="alert" className="mt-2 text-sm font-semibold text-red-500">Falta preencher. Se não há nada, digite 0.</p>}
+                  <CurrencyInput id={`contagem-${chave}`} data-contagem={chave} aria-invalid={falta || undefined} aria-label={`${rotulo} — ${forma.label}`} className="input text-base font-semibold" value={contado[chave] ?? ''} onChange={(valor) => setContado((atual) => ({ ...atual, [chave]: valor }))} />
+                  {falta && <p role="alert" className="text-sm font-semibold text-danger">Falta preencher. Se não há nada, digite 0.</p>}
                 </div>
               );
             })}
-            <div className="sm:col-span-2 flex items-center justify-between gap-4 rounded-2xl border border-amber-500/30 bg-amber-500/5 px-4 py-4">
+            <div className="sm:col-span-2 flex items-center justify-between gap-4 rounded-2xl bg-orange-soft px-4 py-3">
               <div>
                 <p className="font-semibold text-ink">Pendente do turno</p>
-                <p className="mt-1 text-sm text-ink-muted">Contas ainda não recebidas; não entram na conferência dos valores pagos.</p>
+                <p className="mt-0.5 text-sm text-ink-muted">Contas ainda não recebidas; não entram na conferência dos valores pagos.</p>
               </div>
-              <strong className="shrink-0 text-xl font-bold tabular-nums text-amber-400">{formatCurrency(sessao?.pendente ?? 0)}</strong>
+              <strong className="shrink-0 text-lg font-bold tabular-nums text-orange-dark">{formatCurrency(sessao?.pendente ?? 0)}</strong>
             </div>
-            <div className="sm:col-span-2 space-y-3">
+            <div className="sm:col-span-2 space-y-2">
               <div>
-                <p className="text-lg font-semibold text-ink sm:text-2xl">Data e hora do encerramento</p>
-                <p className="mt-1 text-sm text-ink-muted">Use o horário em que a operação realmente acabou (ex.: após a última venda), mesmo que você só consiga fechar o caixa no dia seguinte. Deve ser depois da última comanda do turno.</p>
+                <p className="font-semibold text-ink">Data e hora do encerramento</p>
+                <p className="mt-0.5 text-sm text-ink-muted">Use o horário em que a operação realmente acabou (ex.: após a última venda), mesmo que você só consiga fechar o caixa no dia seguinte. Deve ser depois da última comanda do turno.</p>
               </div>
-              <div className="grid gap-5 sm:grid-cols-2 sm:gap-x-8">
-                <div>
-                  <label className="mb-2 block text-lg font-semibold text-ink sm:text-2xl" htmlFor="fechado-em-data">Data</label>
-                  <div className="relative">
-                    <span className="absolute inset-y-0 left-0 flex w-16 items-center justify-center border-r border-line text-ink-muted sm:w-24">
-                      <IconeFechamento tipo="DATA" />
-                    </span>
-                    <input
-                      id="fechado-em-data"
-                      type="date"
-                      className="input min-h-16 text-lg sm:min-h-24 sm:text-2xl"
-                      style={{ paddingLeft: '6.25rem' }}
-                      value={fechadoEmData}
-                      max={toDatetimeLocalSaoPaulo().slice(0, 10)}
-                      onChange={(e) => setFechadoEmData(e.target.value)}
-                      required
-                    />
-                  </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="label" htmlFor="fechado-em-data">Data</label>
+                  <input
+                    id="fechado-em-data"
+                    type="date"
+                    className="input"
+                    value={fechadoEmData}
+                    max={toDatetimeLocalSaoPaulo().slice(0, 10)}
+                    onChange={(e) => setFechadoEmData(e.target.value)}
+                    required
+                  />
                 </div>
-                <div>
-                  <label className="mb-2 block text-lg font-semibold text-ink sm:text-2xl" htmlFor="fechado-em-hora">Hora</label>
-                  <div className="relative">
-                    <span className="absolute inset-y-0 left-0 flex w-16 items-center justify-center border-r border-line text-ink-muted sm:w-24">
-                      <IconeFechamento tipo="HORA" />
-                    </span>
-                    <input
-                      id="fechado-em-hora"
-                      type="time"
-                      className="input min-h-16 text-lg sm:min-h-24 sm:text-2xl"
-                      style={{ paddingLeft: '6.25rem' }}
-                      value={fechadoEmHora}
-                      onChange={(e) => setFechadoEmHora(e.target.value)}
-                      required
-                    />
-                  </div>
+                <div className="space-y-1.5">
+                  <label className="label" htmlFor="fechado-em-hora">Hora</label>
+                  <input
+                    id="fechado-em-hora"
+                    type="time"
+                    className="input"
+                    value={fechadoEmHora}
+                    onChange={(e) => setFechadoEmHora(e.target.value)}
+                    required
+                  />
                 </div>
               </div>
             </div>
-            <div className="sm:col-span-2"><label className="mb-3 block text-lg font-semibold text-ink sm:text-2xl">Observação (opcional)</label><div className="relative"><span className="absolute inset-y-0 left-0 flex w-16 items-center justify-center border-r border-line text-ink-muted sm:w-24"><IconeFechamento tipo="OBS" /></span><input className="input min-h-16 text-lg sm:min-h-24 sm:text-2xl" style={{ paddingLeft: '6.25rem' }} value={obsFechamento} onChange={(e) => setObsFechamento(e.target.value)} placeholder="Adicione uma observação, se necessário..." /></div></div>
+            <div className="sm:col-span-2 space-y-1.5"><label className="label" htmlFor="obs-fechamento">Observação (opcional)</label><input id="obs-fechamento" className="input" value={obsFechamento} onChange={(e) => setObsFechamento(e.target.value)} placeholder="Adicione uma observação, se necessário..." /></div>
           </div>
         </form>
       </Modal>

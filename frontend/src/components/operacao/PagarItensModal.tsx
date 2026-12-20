@@ -67,40 +67,40 @@ export function PagarItensModal({
   const selecaoItens = (
     <div className="space-y-3">
       {erro && <div className="alert-error text-sm">{erro}</div>}
-      <p className="text-sm text-ink-muted">
-        Marque o que a pessoa consumiu. Ela paga só isso e a comanda continua aberta. Falta pagar na comanda: <strong>{formatCurrency(falta)}</strong>.
+      <p className="text-sm leading-snug text-ink-muted">
+        Marque o que a pessoa consumiu. Ela paga só isso e a comanda continua aberta. Falta pagar na comanda: <strong className="text-ink">{formatCurrency(falta)}</strong>.
       </p>
       {itens.length === 0 ? (
         <p className="rounded-xl border border-line bg-surface-lighter p-3 text-sm text-ink-muted">
           Nenhum item para pagar agora. Só entram itens já entregues (ou cobrados ao lançar) que ainda não foram pagos.
         </p>
       ) : (
-        <ul className="divide-y divide-line rounded-xl border border-line" aria-label="Itens para pagar">
+        <ul className="divide-y divide-line rounded-2xl border border-line bg-surface" aria-label="Itens para pagar">
           {itens.map((item) => {
             const quantidade = selecao[item.id] ?? 0;
             return (
-              <li key={item.id} className="flex items-center gap-3 p-3">
+              <li key={item.id} className={`flex items-center gap-3 px-3.5 py-3 ${quantidade > 0 ? 'bg-brand-50' : ''}`}>
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium truncate">{item.nome}</p>
-                  <p className="text-xs text-ink-faint">
+                  <p className="truncate font-semibold text-ink">{item.nome}</p>
+                  <p className="text-[0.8125rem] text-ink-muted">
                     {formatCurrency(item.precoUnit)} · {item.disponivel} a pagar
                     {item.quantidadePaga > 0 ? ` · ${item.quantidadePaga} já pago` : ''}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center rounded-xl bg-surface-lighter">
                   <button
                     type="button"
-                    className="touch-btn-secondary touch-btn-sm min-w-11"
+                    className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-base font-bold text-ink active:bg-line disabled:text-ink-faint"
                     aria-label={`Tirar uma unidade de ${item.nome}`}
                     disabled={quantidade === 0 || isPending}
                     onClick={() => mudar(item, -1)}
                   >
                     −
                   </button>
-                  <span className="w-6 text-center font-semibold tabular-nums" aria-label={`Unidades de ${item.nome} a pagar`}>{quantidade}</span>
+                  <span className="min-w-6 text-center text-sm font-bold tabular-nums" aria-label={`Unidades de ${item.nome} a pagar`}>{quantidade}</span>
                   <button
                     type="button"
-                    className="touch-btn-secondary touch-btn-sm min-w-11"
+                    className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-base font-bold text-ink active:bg-line disabled:text-ink-faint"
                     aria-label={`Pagar mais uma unidade de ${item.nome}`}
                     disabled={quantidade >= item.disponivel || isPending}
                     onClick={() => mudar(item, 1)}
@@ -134,6 +134,7 @@ export function PagarItensModal({
       confirmMessage="Esses itens ficam pagos e a comanda continua aberta para o restante."
       emptyHint={passaDoQueFalta ? 'Esses itens passam do que falta pagar. Use Fechar Comanda.' : 'Marque acima os itens que a pessoa vai pagar.'}
       headerExtra={selecaoItens}
+      totalNoTopo={false}
       onConfirm={() => {
         if (escolhidos === 0 || passaDoQueFalta) return;
         onConfirm({

@@ -28,10 +28,70 @@ export function IconClipboard({ className = 'w-6 h-6', strokeWidth = 1.75 }: Ico
   );
 }
 
+export function IconSearch({ className = 'w-5 h-5', strokeWidth = 2 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-3.8-3.8" />
+    </svg>
+  );
+}
+
+export function IconPix({ className = 'w-5 h-5', strokeWidth = 1.75 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m12 3.5 8.5 8.5-8.5 8.5L3.5 12z" />
+    </svg>
+  );
+}
+
+export function IconDinheiro({ className = 'w-5 h-5', strokeWidth = 1.75 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+    </svg>
+  );
+}
+
+export function IconCartao({ className = 'w-5 h-5', strokeWidth = 1.75 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="5.5" width="18" height="13" rx="2" />
+      <path d="M3 10h18M7 15h3" />
+    </svg>
+  );
+}
+
+export function IconChevronLeft({ className = 'w-5 h-5', strokeWidth = 2 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m15 5-7 7 7 7" />
+    </svg>
+  );
+}
+
+export function IconChevronRight({ className = 'w-5 h-5', strokeWidth = 2 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m9 5 7 7-7 7" />
+    </svg>
+  );
+}
+
 export function IconBarChart({ className = 'w-6 h-6', strokeWidth = 1.75 }: IconProps) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <path d="M12 20V10M18 20V4M6 20v-4" />
+    </svg>
+  );
+}
+
+/** Empresas, na administração. */
+export function IconLoja({ className = 'w-6 h-6', strokeWidth = 1.75 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M4 10v10h16V10M3 10l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0M9 20v-5h6v5" />
     </svg>
   );
 }
@@ -54,6 +114,24 @@ export function IconBell({ className = 'w-5 h-5', strokeWidth = 1.75 }: IconProp
   );
 }
 
+export function IconRelogio({ className = 'w-5 h-5', strokeWidth = 2 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3 2" />
+    </svg>
+  );
+}
+
+export function IconCadeado({ className = 'w-5 h-5', strokeWidth = 2 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="5" y="11" width="14" height="10" rx="2" />
+      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    </svg>
+  );
+}
+
 /** Torneira / montagem de chope no header. */
 export function IconBeerTap({ className = 'w-6 h-6', strokeWidth = 1.75 }: IconProps) {
   return (
@@ -71,6 +149,15 @@ export function IconTv({ className = 'w-5 h-5', strokeWidth = 1.75 }: IconProps)
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <rect x="3" y="5" width="18" height="13" rx="2" />
       <path d="m8 21 4-3 4 3M8 2l4 3 4-3" />
+    </svg>
+  );
+}
+
+export function IconEmail({ className = 'w-5 h-5', strokeWidth = 1.75 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3.5 6.5 8.5 6.5 8.5-6.5" />
     </svg>
   );
 }
@@ -225,6 +312,17 @@ export function IconListMenu({ className = 'w-6 h-6', strokeWidth = 1.75 }: Icon
   );
 }
 
+export function IconGrid({ className = 'w-6 h-6', strokeWidth = 1.75 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="4" y="4" width="7" height="7" rx="1.5" />
+      <rect x="13" y="4" width="7" height="7" rx="1.5" />
+      <rect x="4" y="13" width="7" height="7" rx="1.5" />
+      <rect x="13" y="13" width="7" height="7" rx="1.5" />
+    </svg>
+  );
+}
+
 export type NavItem = {
   path: string;
   label: string;
@@ -304,10 +402,9 @@ type OperacaoNavContext = {
   controlaEstoque: boolean;
 };
 
-/** Abas do operacao na barra inferior — mesmo padrao mobile da cervejaria. */
+/** Abas da operação, da mais usada no atendimento para a menos: no celular só as primeiras ficam na barra. */
 export const CAIXA_NAV_ITEMS: NavItem[] = [
   { path: '/operacao/comandas', label: 'Comandas', shortLabel: 'Comandas', Icon: IconClipboard, permissionOnly: 'command.read' as const },
-  { path: '/clientes', label: 'Clientes', shortLabel: 'Clientes', Icon: IconUsers, permissionOnly: 'clients.manage' as const },
   {
     path: '/operacao/cozinha',
     label: 'Cozinha',
@@ -316,6 +413,8 @@ export const CAIXA_NAV_ITEMS: NavItem[] = [
     permissionOnly: 'kitchen.read' as const,
     somenteCozinha: true as const,
   },
+  { path: '/operacao/catalogo', label: 'Cardápio', shortLabel: 'Cardápio', Icon: IconListMenu, permissionOnly: 'catalog.manage' as const },
+  { path: '/clientes', label: 'Clientes', shortLabel: 'Clientes', Icon: IconUsers, permissionOnly: 'clients.manage' as const },
   {
     path: '/operacao/bar',
     label: 'Bar',
@@ -339,7 +438,6 @@ export const CAIXA_NAV_ITEMS: NavItem[] = [
     Icon: IconBarChart,
     permissionOnly: 'dashboard.read' as const,
   },
-  { path: '/operacao/catalogo', label: 'Cardápio', shortLabel: 'Cardápio', Icon: IconListMenu, permissionOnly: 'catalog.manage' as const },
   {
     path: '/operacao/agenda',
     label: 'Agenda',
@@ -356,6 +454,14 @@ export const CAIXA_NAV_ITEMS: NavItem[] = [
     donoOnly: true as const,
   },
 ];
+
+const MAXIMO_NA_BARRA = 5;
+
+/** No celular cabem até 5: todos, ou os 4 primeiros e o botão "Mais" com o restante. */
+export function dividirMenu(itens: NavItem[]): { principais: NavItem[]; demais: NavItem[] } {
+  if (itens.length <= MAXIMO_NA_BARRA) return { principais: itens, demais: [] };
+  return { principais: itens.slice(0, MAXIMO_NA_BARRA - 1), demais: itens.slice(MAXIMO_NA_BARRA - 1) };
+}
 
 /** O caixa fica dentro de Comandas; a aba própria é só para quem opera o caixa e não vê comandas. */
 const CAIXA_SEM_COMANDAS_NAV_ITEM: NavItem = { path: '/operacao/caixa', label: 'Caixa', shortLabel: 'Caixa', Icon: IconCashRegister };
@@ -392,4 +498,23 @@ export function isOperacaoNavActive(path: string, current: string, exact?: boole
   }
   if (exact) return current === path;
   return current.startsWith(path);
+}
+
+/** Porta com seta: sair da TV e voltar à tela normal. */
+export function IconSair({ className = 'w-6 h-6', strokeWidth = 2 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3M16 17l5-5-5-5M21 12H9" />
+    </svg>
+  );
+}
+
+export function IconTelaCheia({ className = 'w-6 h-6', strokeWidth = 2, ativa = false }: IconProps & { ativa?: boolean }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" aria-hidden>
+      <path d={ativa
+        ? 'M9 3H5a2 2 0 0 0-2 2v4M15 3h4a2 2 0 0 1 2 2v4M9 21H5a2 2 0 0 1-2-2v-4M15 21h4a2 2 0 0 0 2-2v-4'
+        : 'M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4'} />
+    </svg>
+  );
 }

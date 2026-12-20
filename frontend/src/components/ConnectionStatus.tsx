@@ -42,7 +42,8 @@ export function ConnectionStatus({ trackSocket = true }: ConnectionStatusProps) 
 
   return (
     <div
-      className={`fixed top-0 left-0 right-0 z-50 text-center py-1.5 text-xs font-semibold text-white safe-area-pt ${
+      // Abaixo do cabeçalho, sem cobrir os botões dele nem receber toque.
+      className={`aviso-conexao pointer-events-none fixed inset-x-4 top-[calc(env(safe-area-inset-top)+4.25rem)] z-50 mx-auto w-fit rounded-full px-4 py-2 text-center text-sm font-semibold text-surface shadow-lg ${
         !online ? 'bg-danger' : 'bg-orange'
       }`}
     >

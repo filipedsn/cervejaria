@@ -386,6 +386,30 @@ export function rotuloComanda(
   return base;
 }
 
+/** Tempo desde a abertura, curto: "5 min", "1h05". O primeiro minuto já conta como 1. */
+export function tempoDecorrido(desde: string, agora = Date.now()): string {
+  const minutos = Math.max(1, Math.floor((agora - new Date(desde).getTime()) / 60_000));
+  if (minutos < 60) return `${minutos} min`;
+  const horas = Math.floor(minutos / 60);
+  return horas < 24 ? `${horas}h${String(minutos % 60).padStart(2, '0')}` : `${Math.floor(horas / 24)} d`;
+}
+
+/** Segunda linha do cartão da comanda: cliente (se já não for o título), itens e tempo ou hora do fechamento. */
+export function detalheComanda(
+  comanda: Pick<ComandaOperacao, 'tipo' | 'identificador' | 'numero' | 'cliente' | 'pedidos' | 'createdAt' | 'fechadaEm'>,
+  agora = Date.now(),
+): { cliente: string | null; situacao: string } {
+  const cliente = comanda.cliente?.nome.trim();
+  const itens = totalItensComanda(comanda);
+  const tempo = comanda.fechadaEm
+    ? `fechada às ${new Date(comanda.fechadaEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+    : tempoDecorrido(comanda.createdAt, agora);
+  return {
+    cliente: cliente && cliente.toLocaleLowerCase('pt-BR') !== rotuloComanda(comanda).trim().toLocaleLowerCase('pt-BR') ? cliente : null,
+    situacao: `${itens === 1 ? '1 item' : `${itens} itens`} · ${tempo}`,
+  };
+}
+
 /**
  * Número sequencial interno da venda. Não é a identificação operacional da
  * mesa e, por isso, só deve aparecer onde a auditoria da comanda é útil.
@@ -494,7 +518,7 @@ export function ordenarComandasAbertasOperacao(
   });
 }
 
-export function totalItensComanda(comanda: ComandaOperacao): number {
+export function totalItensComanda(comanda: Pick<ComandaOperacao, 'pedidos'>): number {
   return comanda.pedidos
     .filter((pedido) => !pedidoCanceladoIntegralmente(pedido))
     .reduce((soma, pedido) => soma + pedido.itens

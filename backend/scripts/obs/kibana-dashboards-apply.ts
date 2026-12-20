@@ -9,7 +9,7 @@
  * (os templates cobrem os próximos; ver rebuild-platform.mjs) → valida cada consulta ES|QL e para
  * se alguma falhar → confere a data view das buscas do Discover (kibana-discover.ts) → grava as
  * buscas ("Operação ao vivo", "ações", que os dashboards usam, e "Alertas enviados", que cria a data view
- * do índice de alertas se faltar) → grava os 4 dashboards por id e lê de volta.
+ * do índice de alertas se faltar) → grava os 5 dashboards (4 de dados e o guia) por id e lê de volta.
  *
  * Uso (em backend/): node --import ../scripts/node24-tsx-host.mjs --import tsx scripts/obs/kibana-dashboards-apply.ts dev [--check]
  */
@@ -17,12 +17,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUSINESS_METRICS_MAPPINGS, FUNCTIONAL_MAPPINGS } from '../../../scripts/observability/rebuild-platform.mjs';
 import { dashboards, esqlQueries, lookupDocs, LOOKUP_INDEX, type Ns } from './kibana-dashboards.js';
+import { camposCitados, guiaConsultas } from './kibana-guia.js';
 import { alertDataView, dataViewId, discoverFields, discoverNdjson, discoverSessions } from './kibana-discover.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
 const ENV_FILE: Record<Ns, string> = { dev: '.env.observability', prd: '.env.observability.prd' };
-const DASH_ID = /^quiver-tap-(operacao|atendimento|negocio|saude)-(dev|prd)$/;
+const DASH_ID = /^quiver-tap-(operacao|atendimento|negocio|saude|guia)-(dev|prd)$/;
 
 export function readEnv(path: string): Record<string, string> {
   const env: Record<string, string> = {};
@@ -140,7 +141,20 @@ async function main(): Promise<void> {
       else console.log(`ok ${d.id} · ${titulo}: ${(JSON.parse(r.text) as { values: unknown[] }).values.length} linha(s)`);
     }
   }
+  // Receitas do guia: as consultas com COLE-AQUI precisam ser válidas (0 linhas é o esperado).
+  for (const [nome, query] of Object.entries(guiaConsultas(ns))) {
+    const r = await call(es, 'POST', '/_query', { query });
+    if (r.status !== 200) { falhas++; console.log(`FALHA guia · receita ${nome}: ${r.text.slice(0, 300)}`); } else console.log(`ok guia · receita ${nome}`);
+  }
   if (falhas) throw new Error(`${falhas} consulta(s) com falha; nenhum dashboard gravado`);
+  // Campos que o guia explica fora da trilha: avisa se algum ainda não existe no índice.
+  const porIndice = new Map<string, string[]>();
+  for (const c of camposCitados(ns)) porIndice.set(c.index, [...(porIndice.get(c.index) ?? []), c.field]);
+  for (const [index, fields] of porIndice) {
+    const fc = JSON.parse((await call(es, 'GET', `/${index}/_field_caps?fields=${fields.join(',')}`)).text) as { fields?: Record<string, unknown> };
+    const faltam = fields.filter((f) => !fc.fields?.[f]);
+    console.log(`guia · campos de ${index}: ${faltam.length ? `AVISO, ainda sem dado: ${faltam.join(', ')}` : 'todos existem'}`);
+  }
 
   // Buscas do Discover: a data view precisa existir; coluna sem dado ainda só avisa (o rótulo vem do dicionário).
   const dv = await call(kb, 'GET', `/api/data_views/data_view/${dataViewId(ns)}`);

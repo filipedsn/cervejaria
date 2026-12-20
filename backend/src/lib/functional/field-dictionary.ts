@@ -116,7 +116,7 @@ export const FIELD_DICTIONARY: FieldEntry[] = [
   { field: 'attributes.http.response.status_code', label: 'Status HTTP', group: 'Técnico', description: 'Código HTTP da resposta (200, 201, 400, 409, 500…).', when: 'Sempre.' },
   { field: 'attributes.correlationId', label: 'Correlação', group: 'Técnico', description: 'Id de correlação enviado pela tela (ou gerado no servidor) que liga este documento aos logs técnicos, ao trace e à auditoria. Requisição repetida com o mesmo id aparece em mais de uma ação.', when: 'Sempre.' },
   { field: 'attributes.trace_id', label: 'Trace', group: 'Técnico', description: 'Id do trace no APM, para abrir a requisição completa.', when: 'Quando há trace ativo.' },
-  { field: 'attributes.event.id', label: 'Id do evento', group: 'Técnico', description: 'Identificador único do documento. Para ligar com logs e trace use o Id da ação.', when: 'Sempre.' },
+  { field: 'attributes.event.id', label: 'Id do evento', group: 'Técnico', description: 'Identificador único do documento (uso técnico). Para ligar com logs técnicos, auditoria e trace use a Correlação.', when: 'Sempre.' },
   { field: 'attributes.event.action', label: 'Tipo de evento', group: 'Técnico', description: 'Sempre functional.action neste índice (padrão ECS).', when: 'Sempre.' },
   { field: 'attributes.event.outcome', label: 'Desfecho', group: 'Técnico', description: 'success quando a ação foi aceita; failure quando foi recusada ou deu erro.', when: 'Sempre.' },
   { field: 'attributes.data_stream.namespace', label: 'Ambiente', group: 'Técnico', description: 'dev ou prd (namespace do índice).', when: 'Sempre.' },

@@ -19,6 +19,23 @@ services:
       - "127.0.0.1:4318:4318"
     networks:
       - elastic
+    depends_on:
+      - edot-apm-gateway
+
+  # Gateway de APM: só traces, vindos do edot-collector acima. Aplica o processador e o conector
+  # `elasticapm` (exclusivos da distribuição Elastic) para a tela de APM do Kibana funcionar.
+  # Sem porta publicada no host. Config: deploy/observability/otel-apm-gateway-config.yml.
+  edot-apm-gateway:
+    image: docker.elastic.co/elastic-agent/elastic-otel-collector:9.5.5
+    container_name: quiver-edot-apm-gateway
+    restart: unless-stopped
+    command: ["--config=/etc/edot/config.yaml"]
+    env_file:
+      - deploy/observability/.env.observability
+    volumes:
+      - ./deploy/observability/otel-apm-gateway-config.yml:/etc/edot/config.yaml:ro
+    networks:
+      - elastic
 
 networks:
   elastic:

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../contexts/AuthContext';
 import { api, logoAssetUrl } from '../lib/api';
 import type { CaixaResposta } from '../lib/operacao';
+import { BarraNavegacao } from './BarraNavegacao';
 import { ConnectionStatus } from './ConnectionStatus';
 import { AccountMenu, UserAvatarButton } from './AccountMenu';
 import { PdvPortalQrButton } from './PdvPortalQrButton';
@@ -159,33 +160,13 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <nav
-        aria-label="Navegação principal"
-        className="app-bottom-nav safe-area-pb"
-        style={{ height: 'calc(var(--bottom-nav-height) + env(safe-area-inset-bottom))' }}
-      >
-        <div className="flex items-stretch justify-around w-full max-w-6xl mx-auto h-[var(--bottom-nav-height)] px-1">
-          {navItems.map((item) => {
-            const active =
-              inOperacao && (operacaoLoading || operacao.ativo)
-                ? isOperacaoNavActive(item.path, location.pathname, item.exact)
-                : isNavActive(item.path, location.pathname, item.exact);
-            const { Icon } = item;
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                className={`flex flex-1 flex-col items-center justify-center gap-1 min-w-0 py-1.5 transition-colors ${
-                  active ? 'text-brand-600' : 'text-ink-faint'
-                }`}
-              >
-                <Icon className="w-6 h-6" strokeWidth={active ? 2 : 1.75} />
-                <span className="text-[11px] font-semibold leading-none">{item.shortLabel}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
+      <BarraNavegacao
+        itens={navItems}
+        estaAtivo={(item) =>
+          inOperacao && (operacaoLoading || operacao.ativo)
+            ? isOperacaoNavActive(item.path, location.pathname, item.exact)
+            : isNavActive(item.path, location.pathname, item.exact)}
+      />
 
       {usuario && (
         <AccountMenu

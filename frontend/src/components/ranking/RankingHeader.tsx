@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import { BreweryBrand } from './BreweryBrand';
 import { QuiverTapBrand } from './QuiverTapBrand';
 
 export interface RankingHeaderProps {
-  kicker: string;
+  kicker?: string;
   title: string;
   subtitle?: string;
   badge?: string;
@@ -10,6 +11,10 @@ export interface RankingHeaderProps {
   breweryLogoUrl?: string | null;
   breweryLogoVersion?: string | number | Date | null;
   isLive?: boolean;
+  /** Período do ranking: ao lado dos botões na TV, linha própria no celular. */
+  periodos?: ReactNode;
+  /** Tela cheia e sair. */
+  children?: ReactNode;
 }
 
 export function RankingHeader({
@@ -21,30 +26,32 @@ export function RankingHeader({
   breweryLogoUrl,
   breweryLogoVersion,
   isLive = true,
+  periodos,
+  children,
 }: RankingHeaderProps) {
   return (
     <header className="tap-champions-header">
       <BreweryBrand name={breweryName} logoUrl={breweryLogoUrl} logoVersion={breweryLogoVersion} />
 
-      <div className="tap-champions-header-center">
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-1">
-          {isLive && (
-            <span className="tap-champions-live-badge">
-              <span className="tap-champions-live-dot" aria-hidden />
-              AO VIVO
-            </span>
-          )}
-          {badge && (
-            <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--ranking-orange-soft)] text-[var(--ranking-orange)] border border-[var(--ranking-orange-border)]">
-              {badge}
-            </span>
-          )}
-        </div>
-        <p className="tap-champions-eyebrow">{kicker}</p>
-        <h1 className="tap-champions-title truncate">{title}</h1>
-        {subtitle && <p className="tap-champions-subtitle truncate">{subtitle}</p>}
+      <div className="tap-champions-titulos">
+        {(kicker || isLive || badge) && (
+          <div className="tap-champions-selos">
+            {isLive && <span className="tap-champions-selo tap-champions-selo--vivo">AO VIVO</span>}
+            {badge && <span className="tap-champions-selo">{badge}</span>}
+            {kicker && <p className="max-sm:hidden">{kicker}</p>}
+          </div>
+        )}
+        <h1 className="tap-champions-title">{title}</h1>
+        {subtitle && (
+          <p className="tap-champions-subtitle">
+            {breweryName && <span className="max-sm:hidden">{breweryName} · </span>}
+            {subtitle}
+          </p>
+        )}
       </div>
 
+      {periodos}
+      {children}
       <QuiverTapBrand />
     </header>
   );

@@ -35,7 +35,7 @@ export function ConfigMesasOperacaoPanel() {
   }
 
   return (
-    <div className="space-y-3 rounded-xl border border-line bg-surface px-4 py-4">
+    <div className="ajuste-cartao space-y-3 p-4">
       <div>
         <p className="text-base font-semibold text-ink">Mesas físicas</p>
         <p className="mt-1 text-sm leading-relaxed text-ink-muted">
@@ -55,7 +55,7 @@ export function ConfigMesasOperacaoPanel() {
             onChange={(event) => setQuantidade(event.target.value)}
           />
         </label>
-        <button type="button" className="touch-btn-primary touch-btn-sm shrink-0" onClick={salvar} disabled={loading}>
+        <button type="button" className="touch-btn-primary ajuste-salvar" onClick={salvar} disabled={loading}>
           {loading ? 'Salvando...' : 'Salvar'}
         </button>
       </div>

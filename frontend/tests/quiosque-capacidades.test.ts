@@ -5,7 +5,8 @@ import {
   modoEmpresa,
   CAIXA_CAPACIDADES_INVALIDATION_KEYS,
 } from '../src/lib/operacao-capacidades.ts';
-import { getCervejariaNavItems, getComplementaryNavItems, getOperacaoNavItems, getOperationalModeNavItems, NAV_ITEMS_OPERACAO } from '../src/components/NavIcons.tsx';
+import { dividirMenu, getCervejariaNavItems, getComplementaryNavItems, getOperacaoNavItems, getOperationalModeNavItems, NAV_ITEMS_OPERACAO } from '../src/components/NavIcons.tsx';
+import { getOperacaoEntryPath, OPERACAO_NO_ACCESS_PATH } from '../src/lib/tenant-entry';
 
 test('TAP-42: identifica os três modos da empresa como informação', () => {
   assert.equal(modoEmpresa(true, false), 'Cervejaria');
@@ -85,7 +86,7 @@ test('TAP-234: Comandas e Clientes só aparecem no menu da operação para quem 
   assert.deepEqual(paths(['command.read']), ['/operacao/comandas']);
   assert.deepEqual(paths(['clients.manage']), ['/clientes']);
   assert.deepEqual(paths(['kitchen.read']), ['/operacao/cozinha']);
-  assert.deepEqual(paths(undefined, true).slice(0, 2), ['/operacao/comandas', '/clientes']);
+  assert.deepEqual(paths(undefined, true).slice(0, 4), ['/operacao/comandas', '/operacao/cozinha', '/operacao/catalogo', '/clientes']);
 });
 
 test('TAP-234: quem só opera o caixa tem aba Caixa para voltar; quem vê Comandas não', () => {
@@ -95,4 +96,26 @@ test('TAP-234: quem só opera o caixa tem aba Caixa para voltar; quem vê Comand
   assert.deepEqual(paths(['cash.values.read']), ['/operacao/caixa']);
   assert.deepEqual(paths(['cash.open', 'command.read']), ['/operacao/comandas']);
   assert.equal(paths([], true).includes('/operacao/caixa'), false);
+});
+
+test('menu do celular: no máximo 5 botões, nenhuma tela some e a tela de entrada fica sempre na barra', () => {
+  const permissoes = ['command.read', 'clients.manage', 'kitchen.read', 'bar.read', 'inventory.read', 'dashboard.read', 'catalog.manage', 'agenda.manage', 'cash.open'];
+  let comMais = 0;
+  for (let recursos = 0; recursos < 16; recursos += 1) {
+    const contexto = { temCozinha: Boolean(recursos & 1), temBar: Boolean(recursos & 2), controlaEstoque: Boolean(recursos & 4), temAgenda: Boolean(recursos & 8) };
+    for (let mascara = -1; mascara < 1 << permissoes.length; mascara += 1) {
+      const isDono = mascara === -1;
+      const liberadas = isDono ? [] : permissoes.filter((_, indice) => mascara & (1 << indice));
+      const itens = getOperacaoNavItems({ ...contexto, isDono, permissoesOperacao: liberadas });
+      const { principais, demais } = dividirMenu(itens);
+      const caso = JSON.stringify({ ...contexto, isDono, liberadas });
+      assert.deepEqual([...principais, ...demais], itens, caso);
+      assert.ok(principais.length + (demais.length ? 1 : 0) <= 5, caso);
+      assert.notEqual(demais.length, 1, `"Mais" com uma tela só não economiza espaço: ${caso}`);
+      if (demais.length) comMais += 1;
+      const entrada = getOperacaoEntryPath({ can: (permissao) => isDono || liberadas.includes(permissao), kitchenEnabled: contexto.temCozinha, barEnabled: contexto.temBar, inventoryEnabled: contexto.controlaEstoque });
+      if (entrada !== OPERACAO_NO_ACCESS_PATH) assert.ok(principais.some((item) => item.path === entrada), `${entrada} ${caso}`);
+    }
+  }
+  assert.ok(comMais > 0);
 });

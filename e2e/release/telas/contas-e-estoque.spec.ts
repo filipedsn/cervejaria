@@ -181,3 +181,88 @@ test('TES-S03 o mínimo é do dono; sem produtos com estoque há texto próprio'
   await expect(page.getByRole('button', { name: 'Repor' })).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Definir aviso de estoque baixo' })).toHaveCount(0);
 });
+
+test('TES-S04 no celular, Repor, Saída e Ajustar cabem numa linha e a janela mostra o saldo depois', async ({ ops, page }) => {
+  const tenant = await donoNaOperacao(ops, page, { caixa: false });
+  const saldos = await tenant.owner.expect(tenant.owner.get(`/api/operacao/estoque?pontoVendaId=${tenant.pointId}`), 200, 'saldos');
+  const lata = saldos.find((item: { produtoId: string }) => item.produtoId === tenant.catalog!.lata.id) as { quantidade: number; unidadeEstoque: string };
+  const envios = escritas(page, '/operacao/estoque');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/estoque', { waitUntil: 'networkidle' });
+  await page.getByRole('combobox', { name: 'Buscar produto pelo nome' }).fill('Lata QA');
+  await page.keyboard.press('Escape');
+  const caixas = await Promise.all(['Repor', 'Saída', 'Ajustar'].map((nome) => page.getByRole('button', { name: nome, exact: true }).first().boundingBox()));
+  for (const caixa of caixas) expect(caixa!.height, 'fácil de tocar: 44 px ou mais').toBeGreaterThanOrEqual(44);
+  expect(Math.max(...caixas.map((caixa) => caixa!.y)) - Math.min(...caixas.map((caixa) => caixa!.y)), 'os três na mesma linha').toBeLessThan(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+  await page.getByRole('button', { name: 'Repor', exact: true }).first().click();
+  const janela = page.getByRole('dialog', { name: 'Repor — Lata QA' });
+  await janela.getByRole('textbox').first().fill('5');
+  await expect(janela.getByText('Saldo atual').locator('xpath=..')).toContainText(`${lata.quantidade} ${lata.unidadeEstoque}`);
+  await expect(janela.getByText('Saldo depois').locator('xpath=..'), 'a conta aparece antes de confirmar').toContainText(`${lata.quantidade + 5} ${lata.unidadeEstoque}`);
+  await page.keyboard.press('Escape');
+  expect(envios, 'só olhar não grava nada').toHaveLength(0);
+});
+
+test('TES-S05 as quatro janelas do estoque têm Cancelar ao lado de confirmar, e cancelar não grava nada', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page, { caixa: false });
+  const envios = escritas(page, '/operacao/estoque');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/estoque', { waitUntil: 'networkidle' });
+  await page.getByRole('combobox', { name: 'Buscar produto pelo nome' }).fill('Lata QA');
+  await page.keyboard.press('Escape');
+  for (const [abrir, titulo, confirmar] of [
+    [/^Repor$/, 'Repor — Lata QA', 'Confirmar reposição'],
+    [/^Saída$/, 'Saída — Lata QA', 'Registrar saída'],
+    [/^Ajustar$/, 'Ajustar — Lata QA', 'Confirmar ajuste'],
+    [/estoque baixo|^Avisar quando/, 'Aviso de estoque — Lata QA', 'Salvar aviso'],
+  ] as const) {
+    await page.getByRole('button', { name: abrir }).first().click();
+    const janela = page.getByRole('dialog', { name: titulo });
+    await janela.getByRole('textbox').first().fill('7');
+    const [cancelar, ok] = [janela.getByRole('button', { name: 'Cancelar', exact: true }), janela.getByRole('button', { name: confirmar })];
+    await expect(ok).toBeInViewport({ ratio: 1 });
+    const [caixaCancelar, caixaOk] = [(await cancelar.boundingBox())!, (await ok.boundingBox())!];
+    expect(caixaCancelar.height, `${titulo}: Cancelar fácil de tocar`).toBeGreaterThanOrEqual(44);
+    expect(caixaCancelar.y, `${titulo}: no celular, "${confirmar}" em cima e Cancelar embaixo`).toBeGreaterThan(caixaOk.y + caixaOk.height - 1);
+    expect(caixaOk.height, `${titulo}: "${confirmar}" numa linha só`).toBeLessThan(caixaCancelar.height + 2);
+    await expect(cancelar, `${titulo}: Cancelar em laranja, como nas outras janelas`).toHaveClass(/touch-btn-orange/);
+    await cancelar.click();
+    await expect(janela).toHaveCount(0);
+  }
+  await page.getByRole('button', { name: /^Repor$/ }).first().click();
+  await expect(page.getByRole('dialog', { name: 'Repor — Lata QA' }).getByRole('textbox').first(), 'cancelar descarta o que foi digitado').toHaveValue('1');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const repor = page.getByRole('dialog', { name: 'Repor — Lata QA' });
+  const lado = await repor.evaluate((el) => ['Cancelar', 'Confirmar reposição'].map((nome) =>
+    [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === nome)!.getBoundingClientRect().top));
+  expect(Math.abs(lado[0] - lado[1]), 'em tela maior, lado a lado').toBeLessThan(2);
+  await repor.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  expect(envios, 'cancelar não grava nada').toHaveLength(0);
+});
+
+test('TDV-S05 no celular, o resumo aparece inteiro, os filtros cabem na tela e os botões são fáceis de tocar', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page, { antes: async (t) => {
+    await fiado(t, 'Paula Reis', '11987650051', [t.item('lata', 2)]);
+    await fiado(t, 'Caio Dias', '11987650052', [t.item('agua')]);
+  } });
+  const envios = escritas(page, '/contas-pendentes');
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/operacao/contas-pendentes', { waitUntil: 'networkidle' });
+  const resumo = page.getByRole('region', { name: 'Resumo das contas pendentes' });
+  await expect(resumo.getByText('Valor pendente').locator('xpath=..')).toContainText(reais(21));
+  const cortados = await resumo.locator('p').evaluateAll((linhas) => linhas.filter((p) => p.scrollWidth > p.clientWidth + 1).map((p) => p.textContent));
+  expect(cortados, 'nenhum número cortado no resumo').toEqual([]);
+  for (const nome of ['Todas', 'Hoje', 'Atrasadas', 'Maior valor']) {
+    const caixa = (await page.getByRole('button', { name: nome, exact: true }).boundingBox())!;
+    expect(caixa.x + caixa.width, `${nome}: dentro da tela`).toBeLessThanOrEqual(360);
+    expect(caixa.height, `${nome}: 44 px ou mais`).toBeGreaterThanOrEqual(44);
+  }
+  const cartao = page.getByRole('region', { name: 'Lista de contas pendentes' }).getByRole('article').first();
+  for (const nome of ['Itens', 'Receber pagamento', 'Enviar cobrança']) {
+    const caixa = (await cartao.getByRole('button', { name: nome, exact: true }).boundingBox())!;
+    expect(caixa.height, `${nome}: 44 px ou mais`).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nada sai para o lado').toBe(true);
+  expect(envios, 'só olhar não grava nada').toHaveLength(0);
+});
