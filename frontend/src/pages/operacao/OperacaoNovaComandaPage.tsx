@@ -4,6 +4,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, ApiError, formatCurrency } from '../../lib/api';
 import { formatPhone } from '../../lib/phone';
 import { formatPersonName, formatPersonNameInput } from '../../lib/person-name';
+import { MobileActionBar } from '../../components/MobileActionBar';
 import { PageHeader } from '../../components/PageHeader';
 import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
 import { usePollInterval } from '../../hooks/usePollInterval';
@@ -13,10 +14,32 @@ import type { Cliente, ClienteListResponse } from '../../types';
 
 function isPhoneValid(value: string) { return value.replace(/\D/g, '').length >= 10; }
 
+function iniciais(nome: string) {
+  const partes = nome.trim().split(/\s+/);
+  return `${partes[0]?.[0] ?? ''}${partes.length > 1 ? partes.at(-1)![0] : ''}`.toUpperCase();
+}
+
 function ClienteResumo({ cliente, novo }: { cliente: Cliente | null; novo: boolean }) {
-  if (novo) return <div className="card bg-surface-lighter border-line text-sm">Este telefone ainda não está cadastrado. Será criado ao abrir a comanda.</div>;
+  if (novo) return <div className="rounded-2xl bg-surface-lighter px-4 py-3 text-sm text-ink-soft">Este telefone ainda não está cadastrado. Será criado ao abrir a comanda.</div>;
   if (!cliente) return null;
-  return <div className="card bg-brand-50/50 border-brand-200/40 space-y-2"><div className="flex items-center justify-between gap-2"><p className="text-sm font-semibold text-brand-700">Cliente cadastrado</p><Link to={`/clientes/${cliente.id}`} className="text-xs font-semibold text-brand-600 hover:underline">Ver perfil</Link></div>{!cliente.telefone && <p className="text-xs text-warn">Cadastro legado — o telefone informado será vinculado.</p>}<div className="grid grid-cols-3 gap-2 text-center text-sm"><div><p className="text-xs text-ink-muted">Visitas</p><p className="font-bold">{cliente.estatisticas?.totalComandasFechadas ?? 0}</p></div><div><p className="text-xs text-ink-muted">Total gasto</p><p className="font-bold">{formatCurrency(cliente.estatisticas?.totalGasto ?? cliente.totalGasto ?? 0)}</p></div><div><p className="text-xs text-ink-muted">Última visita</p><p className="font-bold text-xs mt-0.5">{cliente.estatisticas?.ultimaVisitaEm ? new Date(cliente.estatisticas.ultimaVisitaEm).toLocaleDateString('pt-BR') : '—'}</p></div></div></div>;
+  return (
+    <div className="card space-y-3">
+      <div className="flex items-center gap-3">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-50 text-sm font-bold text-brand-700" aria-hidden>{iniciais(cliente.nome)}</span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold">{cliente.nome}</p>
+          <p className="text-sm text-ink-muted">Cliente cadastrado</p>
+        </div>
+        <Link to={`/clientes/${cliente.id}`} className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-brand-600 hover:underline">Ver perfil</Link>
+      </div>
+      {!cliente.telefone && <p className="text-sm text-warn">Cadastro legado — o telefone informado será vinculado.</p>}
+      <div className="grid grid-cols-3 gap-2 border-t border-line pt-3 text-sm">
+        <div><p className="text-xs text-ink-muted">Visitas</p><p className="font-bold tabular-nums">{cliente.estatisticas?.totalComandasFechadas ?? 0}</p></div>
+        <div><p className="text-xs text-ink-muted">Total gasto</p><p className="font-bold tabular-nums">{formatCurrency(cliente.estatisticas?.totalGasto ?? cliente.totalGasto ?? 0)}</p></div>
+        <div><p className="text-xs text-ink-muted">Última visita</p><p className="font-bold tabular-nums">{cliente.estatisticas?.ultimaVisitaEm ? new Date(cliente.estatisticas.ultimaVisitaEm).toLocaleDateString('pt-BR') : '—'}</p></div>
+      </div>
+    </div>
+  );
 }
 
 export function OperacaoNovaComandaPage() {
@@ -92,5 +115,52 @@ export function OperacaoNovaComandaPage() {
     else { setSelectedCliente(cliente); setTelefone(''); phoneRef.current?.focus(); }
   };
 
-  return <div className="space-y-4 pb-2">{caixaQuery.isError && <div role="alert" className="alert-error">Nao foi possivel consultar o caixa. Volte a tela de comandas e tente novamente.</div>}<PageHeader title="Nova comanda" backTo="/operacao/comandas" backLabel="Comandas" /><p className="text-sm text-ink-muted leading-relaxed">Abra uma comanda por apelido, mesa ou ficha. Os itens são lançados na tela seguinte.</p>{!caixaAberto && !caixaQuery.isError && pontoAtivo && <div className="alert-error">Caixa fechado. Abra o caixa na tela de comandas para continuar.</div>}<form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!canSubmit) return; setErro(''); abrir.mutate(); }}>{erro && <div className="alert-error">{erro}</div>}<div><label className="label">Telefone</label><input ref={phoneRef} className="input" type="tel" inputMode="numeric" autoComplete="tel" value={telefone} onChange={(e) => setTelefone(formatPhone(e.target.value))} placeholder="(11) 9 9999-9999" required={!selectedCliente || linkingLegacy} /><p className="text-xs text-ink-faint mt-1">Identifica ou cadastra o cliente. Se já existir, o nome será preenchido automaticamente.</p></div><div className="relative"><label className="label">Nome do cliente</label><input className="input" value={nome} onChange={(e) => { const formatted = formatPersonNameInput(e.target.value); setNome(formatted); setNameSearch(formatted); setShowSuggestions(true); setNomeEditado(true); if (selectedCliente && formatPersonName(formatted) !== formatPersonName(selectedCliente.nome)) setSelectedCliente(null); }} onFocus={() => nameSearch.length >= 2 && setShowSuggestions(true)} placeholder="Digite o nome..." required autoComplete="off" />{showSuggestions && (nameData?.items ?? []).length > 0 && <div className="absolute z-10 w-full mt-1 bg-surface rounded-xl border border-line overflow-hidden shadow-xl">{nameData!.items.map((c) => <button key={c.id} type="button" className="w-full text-left px-4 py-3 hover:bg-surface-lighter border-b border-line last:border-0" onMouseDown={(e) => e.preventDefault()} onClick={() => selectCliente(c)}><span className="font-medium">{c.nome}</span>{c.telefone && <span className="text-ink-faint ml-2 text-sm">{formatPhone(c.telefone)}</span>}</button>)}</div>}</div>{clienteAtivo && <ClienteResumo cliente={clienteAtivo} novo={false} />}{clienteNovo && <ClienteResumo cliente={null} novo />}<button type="submit" className="touch-btn-primary w-full" disabled={abrir.isPending || !canSubmit}>{abrir.isPending ? 'Abrindo...' : 'Abrir comanda'}</button><button type="button" className="touch-btn-secondary w-full" onClick={() => navigate('/operacao/comandas')}>Cancelar</button></form></div>;
+  return (
+    <div className="page-with-action-bar space-y-4">
+      {caixaQuery.isError && <div role="alert" className="alert-error">Nao foi possivel consultar o caixa. Volte a tela de comandas e tente novamente.</div>}
+      <PageHeader title="Nova comanda" subtitle="Identifique o cliente. Os itens são lançados na tela seguinte." backTo="/operacao/comandas" backLabel="Comandas" />
+      {!caixaAberto && !caixaQuery.isError && pontoAtivo && <div className="alert-error">Caixa fechado. Abra o caixa na tela de comandas para continuar.</div>}
+      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!canSubmit) return; setErro(''); abrir.mutate(); }}>
+        {erro && <div className="alert-error">{erro}</div>}
+        <div>
+          <label className="label" htmlFor="nova-comanda-telefone">Telefone</label>
+          <input id="nova-comanda-telefone" ref={phoneRef} className="input" type="tel" inputMode="numeric" autoComplete="tel" value={telefone} onChange={(e) => setTelefone(formatPhone(e.target.value))} placeholder="(11) 9 9999-9999" required={!selectedCliente || linkingLegacy} />
+          <p className="mt-1 text-xs text-ink-muted">Identifica ou cadastra o cliente. Se já existir, o nome será preenchido automaticamente.</p>
+        </div>
+        <div className="relative">
+          <label className="label" htmlFor="nova-comanda-nome">Nome do cliente</label>
+          <input
+            id="nova-comanda-nome"
+            className="input"
+            value={nome}
+            onChange={(e) => {
+              const formatted = formatPersonNameInput(e.target.value);
+              setNome(formatted); setNameSearch(formatted); setShowSuggestions(true); setNomeEditado(true);
+              if (selectedCliente && formatPersonName(formatted) !== formatPersonName(selectedCliente.nome)) setSelectedCliente(null);
+            }}
+            onFocus={() => nameSearch.length >= 2 && setShowSuggestions(true)}
+            placeholder="Digite o nome..."
+            required
+            autoComplete="off"
+          />
+          {showSuggestions && (nameData?.items ?? []).length > 0 && (
+            <div className="absolute z-10 mt-1 w-full overflow-hidden rounded-2xl border border-line bg-surface shadow-xl">
+              {nameData!.items.map((c) => (
+                <button key={c.id} type="button" className="w-full border-b border-line px-4 py-3 text-left last:border-0 hover:bg-surface-lighter" onMouseDown={(e) => e.preventDefault()} onClick={() => selectCliente(c)}>
+                  <span className="font-medium">{c.nome}</span>
+                  {c.telefone && <span className="ml-2 text-sm text-ink-muted">{formatPhone(c.telefone)}</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {clienteAtivo && <ClienteResumo cliente={clienteAtivo} novo={false} />}
+        {clienteNovo && <ClienteResumo cliente={null} novo />}
+        <MobileActionBar className="flex gap-2 !space-y-0">
+          <button type="button" className="touch-btn-orange shrink-0" onClick={() => navigate('/operacao/comandas')}>Cancelar</button>
+          <button type="submit" className="touch-btn-primary min-w-0 flex-1" disabled={abrir.isPending || !canSubmit}>{abrir.isPending ? 'Abrindo...' : 'Abrir comanda'}</button>
+        </MobileActionBar>
+      </form>
+    </div>
+  );
 }

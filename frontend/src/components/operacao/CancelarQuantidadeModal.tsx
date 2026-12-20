@@ -37,7 +37,7 @@ export function CancelarQuantidadeModal({
       closeOnBackdrop={!disabled}
       footer={(
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-          <button type="button" className="touch-btn-ghost w-full" disabled={disabled} onClick={onClose}>
+          <button type="button" className="touch-btn-orange w-full" disabled={disabled} onClick={onClose}>
             Voltar
           </button>
           <button

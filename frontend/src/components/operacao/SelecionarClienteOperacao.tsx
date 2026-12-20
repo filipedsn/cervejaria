@@ -109,7 +109,7 @@ export function SelecionarClienteOperacao({
                 placeholder="Telefone com DDD"
                 inputMode="tel"
               />
-              {erroCadastro && <p className="text-sm text-red-400">{erroCadastro}</p>}
+              {erroCadastro && <p className="text-sm text-danger">{erroCadastro}</p>}
               <div className="flex gap-2">
                 <button
                   type="button"
@@ -121,7 +121,7 @@ export function SelecionarClienteOperacao({
                 </button>
                 <button
                   type="button"
-                  className="touch-btn-secondary touch-btn-sm"
+                  className="touch-btn-orange touch-btn-sm"
                   onClick={() => setMostrarCadastro(false)}
                 >
                   Cancelar

@@ -6,10 +6,11 @@ import { ConnectionStatus } from './ConnectionStatus';
 import { AppLogo } from './AppLogo';
 import { ThemeSegmentedControl } from './SettingsRow';
 import { Loading } from './Loading';
+import { IconLoja, IconSettings } from './NavIcons';
 
 const navItems = [
-  { path: '/admin/cervejarias', label: 'Empresas', icon: '🏭' },
-  { path: '/admin/configuracoes', label: 'Configurações', icon: '⚙️' },
+  { path: '/admin/cervejarias', label: 'Empresas', Icon: IconLoja },
+  { path: '/admin/configuracoes', label: 'Configurações', Icon: IconSettings },
 ];
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -21,9 +22,9 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     <div className="min-h-screen flex bg-canvas">
       <ConnectionStatus trackSocket={false} />
 
-      <aside className="hidden md:flex md:w-64 lg:w-72 shrink-0 flex-col border-r border-line bg-surface shadow-sm">
-        <div className="px-3 py-6 border-b border-line flex justify-center items-center">
-          <AppLogo className="w-full object-contain" />
+      <aside className="hidden md:flex md:w-60 shrink-0 flex-col border-r border-line bg-surface">
+        <div className="flex items-center justify-center px-4 pb-2 pt-5">
+          <AppLogo className="max-h-24 w-auto object-contain" />
         </div>
 
         <nav className="flex-1 p-4 space-y-1">
@@ -33,61 +34,62 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.path}
                 to={item.path}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl font-medium transition-colors ${
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-12 items-center gap-3 rounded-2xl px-4 font-semibold transition-colors ${
                   active
                     ? 'bg-brand-50 text-brand-700'
                     : 'text-ink-muted hover:bg-surface-lighter hover:text-ink'
                 }`}
               >
-                <span className="text-xl">{item.icon}</span>
+                <item.Icon className="h-6 w-6 shrink-0" />
                 {item.label}
               </Link>
             );
           })}
         </nav>
 
-        <div className="p-4 border-t border-line space-y-3">
-          <div>
-            <p className="section-label mb-2">Aparência</p>
-            <ThemeSegmentedControl value={theme} onChange={setTheme} />
-          </div>
-          <p className="text-sm font-medium truncate text-ink">{usuario?.nome}</p>
-          <p className="text-xs text-ink-faint truncate mb-3">{usuario?.email}</p>
-          <button onClick={logout} className="touch-btn-secondary w-full text-sm min-h-10">
+        <div className="p-4">
+          <ThemeSegmentedControl value={theme} onChange={setTheme} />
+          <p className="mt-4 truncate text-sm font-semibold text-ink">{usuario?.nome}</p>
+          <p className="mb-3 truncate text-sm text-ink-muted">{usuario?.email}</p>
+          <button type="button" onClick={logout} className="touch-btn-secondary w-full">
             Sair
           </button>
         </div>
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
-        <header className="app-shell-header md:hidden px-4 py-3 flex items-center justify-between">
-          <div>
-            <h1 className="text-lg font-bold text-brand-600">Admin</h1>
-            <p className="text-xs text-ink-muted truncate max-w-[200px]">{usuario?.nome}</p>
+        <header className="app-shell-header flex items-center justify-between gap-3 px-4 py-2.5 md:hidden">
+          <div className="min-w-0">
+            <p className="text-lg font-bold leading-tight text-ink">Admin</p>
+            <p className="truncate text-sm text-ink-muted">{usuario?.nome}</p>
           </div>
-          <button onClick={logout} className="text-sm text-ink-muted px-2">Sair</button>
+          <button type="button" onClick={logout} className="-mr-2 min-h-11 shrink-0 rounded-xl px-3 font-semibold text-brand-600">Sair</button>
         </header>
 
-        <main className="flex-1 w-full px-4 sm:px-6 lg:px-10 py-6 lg:py-8">
+        <main className="flex-1 w-full px-4 py-4 sm:px-6 md:py-7">
           {/* TAP-224: as telas do admin são lazy. */}
           <Suspense fallback={<Loading />}>{children}</Suspense>
         </main>
       </div>
 
-      <nav className="md:hidden app-bottom-nav px-2 py-2 safe-area-pb">
-        <div className="flex justify-around gap-1">
-          {navItems.map((item) => {
-            const active = location.pathname.startsWith(item.path);
+      <nav
+        aria-label="Administração"
+        className="app-bottom-nav safe-area-pb md:hidden"
+        style={{ height: 'calc(var(--bottom-nav-height) + env(safe-area-inset-bottom))' }}
+      >
+        <div className="flex h-[var(--bottom-nav-height)] items-stretch justify-around px-1">
+          {navItems.map(({ path, label, Icon }) => {
+            const active = location.pathname.startsWith(path);
             return (
               <Link
-                key={item.path}
-                to={item.path}
-                className={`flex flex-col items-center gap-0.5 px-4 py-2 rounded-xl min-w-[4.5rem] ${
-                  active ? 'text-brand-600 bg-brand-50' : 'text-ink-muted'
-                }`}
+                key={path}
+                to={path}
+                aria-current={active ? 'page' : undefined}
+                className={`barra-item flex min-w-0 flex-1 flex-col items-center justify-center gap-1 ${active ? 'text-brand-600' : 'text-ink-faint'}`}
               >
-                <span className="text-xl">{item.icon}</span>
-                <span className="text-xs font-medium">{item.label}</span>
+                <span className="barra-icone"><Icon className="h-6 w-6" strokeWidth={active ? 2 : 1.75} /></span>
+                <span className="text-xs font-semibold leading-none">{label}</span>
               </Link>
             );
           })}

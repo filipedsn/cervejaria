@@ -106,7 +106,7 @@ export function OperationalCapabilitiesPanel({ section = 'all' }: OperationalCap
   const barEnabled = data?.enablements.bar === true;
   const attendanceControls = <>
     {STATION_ATTENDANCE.filter(({ station }) => station === 'kitchen' || barEnabled).map((rule) => <Fragment key={rule.station}>
-      <div className="flex min-h-20 items-center justify-between gap-3 px-4 py-4">
+      <div className="ajuste-linha">
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-ink">{rule.chargeTitle}</p>
           <p className="mt-1 text-sm leading-relaxed text-ink-muted">Ligado: entram na comanda ao lançar. Desligado: entram quando forem entregues.</p>
@@ -119,7 +119,7 @@ export function OperationalCapabilitiesPanel({ section = 'all' }: OperationalCap
           labelInativo={`Ativar cobrança ao lançar ${rule.labelItens}`}
         />
       </div>
-      {data?.configuration?.[rule.chargeKey] && <div className="flex min-h-20 items-center justify-between gap-3 px-4 py-4">
+      {data?.configuration?.[rule.chargeKey] && <div className="ajuste-linha">
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-ink">{rule.closeTitle}</p>
           <p className="mt-1 text-sm leading-relaxed text-ink-muted">{rule.closeDescription}</p>
@@ -127,7 +127,7 @@ export function OperationalCapabilitiesPanel({ section = 'all' }: OperationalCap
         <ToggleAtivo
           ativo={data?.configuration?.[rule.closeKey] ?? false}
           loading={isLoading || saving !== null}
-          onToggle={() => void updateBooleanSetting(rule.closeKey, 'Nao foi possivel salvar a regra de fechamento com pedidos pendentes')}
+          onToggle={() => void updateBooleanSetting(rule.closeKey, 'Não foi possível salvar a regra de fechamento com pedidos pendentes')}
           labelAtivo={`Desativar fechamento com pedido pendente ${rule.label}`}
           labelInativo={`Ativar fechamento com pedido pendente ${rule.label}`}
         />
@@ -137,7 +137,7 @@ export function OperationalCapabilitiesPanel({ section = 'all' }: OperationalCap
   const operationMode = data?.enablements.plannedOperations ? 'EVENTO' : 'CAIXA';
   if (section !== 'all' && !configurationSource) {
     return section === 'resources'
-      ? <div className={isError ? 'alert-error' : 'text-sm text-ink-muted'} role={isError ? 'alert' : undefined}>{isError ? 'Nao foi possivel validar a configuracao operacional.' : 'Carregando configuracao do PDV...'}</div>
+      ? <div className={isError ? 'alert-error' : 'text-sm text-ink-muted'} role={isError ? 'alert' : undefined}>{isError ? 'Não foi possível validar a configuração operacional.' : 'Carregando configuração do PDV…'}</div>
       : null;
   }
   return <section className="space-y-3" aria-labelledby={showMode ? titleId : undefined} aria-label={showMode ? undefined : section}>
@@ -156,17 +156,17 @@ export function OperationalCapabilitiesPanel({ section = 'all' }: OperationalCap
     </> : <div className={isError ? 'alert-error' : 'text-sm text-ink-muted'} role={isError ? 'alert' : undefined}>{isError ? 'Não foi possível validar a configuração operacional.' : 'Carregando configuração operacional…'}</div>)}
     {section === 'resources' && canonicalPdv && <p className="text-sm text-ink-muted">O PDV opera por caixa. Você pode associar uma ocorrência ao abrir o caixa.</p>}
     {showMode && <p className="text-sm font-semibold text-ink">Recursos complementares</p>}
-    {configurationSource && showResources && <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
+    {configurationSource && showResources && <div className="ajuste-cartao divide-y divide-line">
       {CAPABILITIES.map(({ key, title, description }) => {
         const enablement = data?.enablements[ENABLEMENT_BY_KEY[key]];
         const ativo = key === 'agendaEnabled' ? enablement !== false : Boolean(enablement);
-        return <div key={key} className="flex min-h-20 items-center justify-between gap-3 px-4 py-4"><div className="min-w-0 flex-1"><p className="font-semibold text-ink">{title}</p><p className="mt-1 text-sm leading-relaxed text-ink-muted">{description}</p></div><ToggleAtivo ativo={ativo} loading={isLoading || saving !== null} onToggle={() => toggle(key)} labelAtivo={`Desativar ${title}`} labelInativo={`Ativar ${title}`} /></div>;
+        return <div key={key} className="ajuste-linha"><div className="min-w-0 flex-1"><p className="font-semibold text-ink">{title}</p><p className="mt-1 text-sm leading-relaxed text-ink-muted">{description}</p></div><ToggleAtivo ativo={ativo} loading={isLoading || saving !== null} onToggle={() => toggle(key)} labelAtivo={`Desativar ${title}`} labelInativo={`Ativar ${title}`} /></div>;
       })}
       {section === 'all' && showAttendance && attendanceControls}
     </div>}
-    {section !== 'all' && showAttendance && configurationSource && <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">{attendanceControls}</div>}
-    {configurationSource && showNotifications && <div className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-surface">
-      <div className="flex min-h-20 items-center justify-between gap-3 px-4 py-4">
+    {section !== 'all' && showAttendance && configurationSource && <div className="ajuste-cartao divide-y divide-line">{attendanceControls}</div>}
+    {configurationSource && showNotifications && <div className="ajuste-cartao divide-y divide-line">
+      <div className="ajuste-linha">
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-ink">Avisar cliente quando o pedido ficar pronto</p>
           <p className="mt-1 text-sm leading-relaxed text-ink-muted">Abre o WhatsApp com a mensagem pronta para a equipe revisar e enviar. Use com clientes que aceitaram receber avisos por WhatsApp.</p>
@@ -180,7 +180,7 @@ export function OperationalCapabilitiesPanel({ section = 'all' }: OperationalCap
         />
       </div>
       {data?.configuration?.whatsappPedidoProntoEnabled && (
-        <div className="flex min-h-20 items-center justify-between gap-3 px-4 py-4">
+        <div className="ajuste-linha">
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-ink">Enviar aviso pela cozinha</p>
             <p className="mt-1 text-sm leading-relaxed text-ink-muted">Ligado: o botão aparece na cozinha. Desligado: aparece na comanda.</p>
@@ -195,7 +195,7 @@ export function OperationalCapabilitiesPanel({ section = 'all' }: OperationalCap
         </div>
       )}
       {data?.configuration?.whatsappPedidoProntoEnabled && barEnabled && (
-        <div className="flex min-h-20 items-center justify-between gap-3 px-4 py-4">
+        <div className="ajuste-linha">
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-ink">Enviar aviso pelo bar</p>
             <p className="mt-1 text-sm leading-relaxed text-ink-muted">Ligado: o botão aparece no bar para os pedidos do bar. Desligado: aparece na comanda.</p>

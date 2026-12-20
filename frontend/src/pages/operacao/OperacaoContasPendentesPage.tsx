@@ -1,3 +1,4 @@
+import { Modal } from '../../components/Modal';
 import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, formatCurrency } from '../../lib/api';
@@ -187,8 +188,8 @@ export function OperacaoContasPendentesPage() {
       )}
       {caixaQuery.isError && <div role="alert" className="alert-error">Nao foi possivel consultar o caixa. O recebimento pode estar vinculado a um turno ativo; tente novamente antes de concluir.</div>}
       {caixaQuery.isFetched && !caixaQuery.isError && !caixaAberto && (
-        <div className="flex items-center gap-3 rounded-xl border border-orange/40 bg-orange/10 px-4 py-3 text-sm font-medium text-orange-dark">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange/10 text-lg" aria-hidden="true">!</span>
+        <div className="flex items-center gap-3 rounded-xl border border-orange/40 bg-orange-soft px-4 py-3 text-sm font-medium text-orange-dark">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-soft text-lg" aria-hidden="true">!</span>
           <span>Caixa fechado: o recebimento será registrado como <strong>Pendurado</strong> e não entrará no fechamento do turno.</span>
         </div>
       )}
@@ -198,16 +199,16 @@ export function OperacaoContasPendentesPage() {
 
       {contas.length > 0 && (
         <>
-          <section className="grid grid-cols-3 gap-2 sm:gap-3" aria-label="Resumo das contas pendentes">
-            <ResumoCard icon="pessoa" label="Clientes pendentes" value={String(clientesPendentes)} detail="Comandas encerradas sem pagamento" tone="blue" />
+          <section className="contas-resumo" aria-label="Resumo das contas pendentes">
             <ResumoCard icon="moeda" label="Valor pendente" value={formatCurrency(valorPendente)} detail="Total a receber" tone="orange" />
+            <ResumoCard icon="pessoa" label="Clientes pendentes" value={String(clientesPendentes)} detail="Comandas encerradas sem pagamento" tone="blue" />
             <ResumoCard icon="tendencia" label="Recebimentos hoje" value={formatCurrency(recebimentosHoje)} detail="Já recebidos no dia" tone="green" />
           </section>
           <section className="flex flex-col gap-3 lg:flex-row lg:items-center" aria-label="Buscar e filtrar contas">
             <label className="relative min-w-0 flex-1">
               <Icon nome="busca" className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-ink-faint" />
               <input
-                className="input pl-12"
+                className="input !pl-12"
                 value={busca}
                 onChange={(event) => setBusca(event.target.value)}
                 placeholder="Buscar cliente, telefone ou comanda..."
@@ -216,7 +217,7 @@ export function OperacaoContasPendentesPage() {
                 aria-label="Buscar contas pendentes"
               />
             </label>
-            <div className="flex gap-2 overflow-x-auto pb-1 xl:pb-0">
+            <div className="contas-filtros">
               <FiltroButton active={filtro === 'TODAS'} onClick={() => setFiltro('TODAS')}>Todas</FiltroButton>
               <FiltroButton active={filtro === 'HOJE'} icon="calendario" onClick={() => setFiltro('HOJE')}>Hoje</FiltroButton>
               <FiltroButton active={filtro === 'ATRASADAS'} icon="relogio" onClick={() => setFiltro('ATRASADAS')}>Atrasadas</FiltroButton>
@@ -288,14 +289,14 @@ export function OperacaoContasPendentesPage() {
                                   </div>
                                   {observacoes.length > 0 && <p className="mt-2 text-xs text-ink-muted">Obs: {observacoes.join(' · ')}</p>}
                                   <div className="mt-2 flex flex-wrap gap-2">
-                                    <button type="button" className="touch-btn-orange inline-flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs" onClick={() => setContaItensAbertos(conta)}>
+                                    <button type="button" className={CLASSE_BOTAO_DO_TURNO + ' border-line bg-surface text-ink'} onClick={() => setContaItensAbertos(conta)}>
                                       <Icon nome="itens" className="h-3.5 w-3.5 shrink-0" />
                                       Itens
                                     </button>
                                     {grupo.contas.length > 1 && (
                                       <button
                                         type="button"
-                                        className={'inline-flex min-h-8 items-center rounded-lg border px-2.5 text-xs font-medium ' + (selecionado ? 'border-brand-600 bg-brand-600/15 text-ink' : 'border-line text-ink-muted')}
+                                        className={CLASSE_BOTAO_DO_TURNO + ' ' + (selecionado ? 'border-brand-600 bg-brand-600/15 text-ink' : 'border-line bg-surface text-ink-muted')}
                                         onClick={() => setTurnoReceberId((prev) => ({ ...prev, [grupo.clienteId]: conta.id }))}
                                       >
                                         Receber este turno
@@ -308,7 +309,6 @@ export function OperacaoContasPendentesPage() {
                           </div>
                           <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <div className="flex min-w-0 items-start gap-3 text-ink-muted">
-                              <span className="text-xl leading-none text-brand-600" aria-hidden="true">↗</span>
                               <div className="min-w-0">
                                 <p className="text-sm font-medium text-ink-soft">Próximas ações</p>
                                 <p className="mt-0.5 text-xs">
@@ -319,9 +319,6 @@ export function OperacaoContasPendentesPage() {
                               </div>
                             </div>
                             <div className="grid grid-cols-2 gap-2 sm:flex">
-                              <button type="button" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-500" onClick={() => enviarCobranca(grupo)}>
-                                <Icon nome="whatsapp" className="h-4 w-4" /><span>Enviar cobrança</span>
-                              </button>
                               {podeReceberConta && (
                                 <button
                                   type="button"
@@ -332,6 +329,9 @@ export function OperacaoContasPendentesPage() {
                                   <Icon nome="cartao" className="h-4 w-4" /><span>Receber pagamento</span>
                                 </button>
                               )}
+                              <button type="button" className="touch-btn-secondary inline-flex min-h-11 items-center justify-center gap-2 px-3 text-sm" onClick={() => enviarCobranca(grupo)}>
+                                <Icon nome="whatsapp" className="h-4 w-4 text-success" /><span>Enviar cobrança</span>
+                              </button>
                             </div>
                           </div>
                         </>
@@ -346,24 +346,19 @@ export function OperacaoContasPendentesPage() {
       )}
       {contasQuery.isSuccess && contas.length === 0 && <EmptyState icon="✓" title="Nenhuma conta pendente" description="As contas deixadas para pagamento futuro aparecerão aqui." />}
 
-      {contaItensAbertos && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setContaItensAbertos(null); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="conta-itens-titulo" className="max-h-[85vh] w-full max-w-xl overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
-            <header className="flex items-start justify-between gap-4 border-b border-line p-5">
-              <div className="min-w-0"><h2 id="conta-itens-titulo" className="text-lg font-bold text-ink">Itens da comanda</h2><p className="mt-1 truncate text-sm text-ink-muted">{contaItensAbertos.cliente.nome} · {rotuloConta(contaItensAbertos)}</p></div>
-              <button type="button" className="touch-btn-orange min-h-10 px-3 text-sm" onClick={() => setContaItensAbertos(null)}>Fechar</button>
-            </header>
-            <div className="max-h-[calc(85vh-86px)] space-y-2 overflow-y-auto p-5">
-              {contaItensAbertos.comanda.itens.map((item, index) => (
-                <div key={contaItensAbertos.id + '-modal-item-' + index} className="flex items-start gap-3 rounded-xl border border-line bg-surface-lighter p-3">
-                  <span className="min-w-10 rounded-lg bg-brand-600/15 px-2 py-1 text-center text-sm font-bold text-brand-600">{item.quantidade}×</span>
-                  <div className="min-w-0"><p className="font-medium text-ink">{item.nome ?? 'Item'}</p>{item.observacao?.trim() && <p className="mt-1 text-sm text-ink-muted">Obs: {item.observacao.trim()}</p>}</div>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-      )}
+      <Modal open={Boolean(contaItensAbertos)} onClose={() => setContaItensAbertos(null)} title="Itens da comanda">
+        {contaItensAbertos && (
+          <div className="space-y-2">
+            <p className="truncate text-sm text-ink-muted">{contaItensAbertos.cliente.nome} · {rotuloConta(contaItensAbertos)}</p>
+            {contaItensAbertos.comanda.itens.map((item, index) => (
+              <div key={contaItensAbertos.id + '-modal-item-' + index} className="flex items-start gap-3 rounded-xl border border-line bg-surface-lighter p-3">
+                <span className="min-w-10 rounded-lg bg-brand-600/15 px-2 py-1 text-center text-sm font-bold text-brand-600">{item.quantidade}×</span>
+                <div className="min-w-0"><p className="font-medium text-ink">{item.nome ?? 'Item'}</p>{item.observacao?.trim() && <p className="mt-1 text-sm text-ink-muted">Obs: {item.observacao.trim()}</p>}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Modal>
 
       <PaymentFormModal
         open={Boolean(contaSelecionada) && podeReceberConta}
@@ -389,24 +384,27 @@ export function OperacaoContasPendentesPage() {
   );
 }
 
+const CLASSE_BOTAO_DO_TURNO = 'inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3 text-sm font-medium';
+const CLASSE_VALOR_DO_RESUMO = 'contas-resumo-valor ';
+
 function ResumoCard({ icon, label, value, detail, tone }: { icon: 'pessoa' | 'moeda' | 'tendencia'; label: string; value: string; detail: string; tone: 'blue' | 'orange' | 'green' }) {
-  const colors = { blue: 'text-sky-400 bg-sky-400/10', orange: 'text-orange-400 bg-orange-400/10', green: 'text-emerald-400 bg-emerald-400/10' }[tone];
+  const colors = { blue: 'text-brand-600 bg-brand-50', orange: 'text-orange-dark bg-orange-soft', green: 'text-success bg-success-soft' }[tone];
   return (
-    <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-[#1c3548] bg-gradient-to-br from-[#102638] to-[#0b1a27] p-2.5 sm:gap-4 sm:p-5">
-      <span className={'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl sm:h-14 sm:w-14 ' + colors}><Icon nome={icon} className="h-5 w-5 sm:h-7 sm:w-7" /></span>
-      <div className="min-w-0"><p className="text-[10px] leading-tight text-sky-100/75 sm:text-sm">{label}</p><p className={'truncate text-sm font-bold tabular-nums sm:text-2xl ' + colors.split(' ')[0]}>{value}</p><p className="hidden text-xs text-sky-100/60 sm:block">{detail}</p></div>
+    <div className={'contas-resumo-card' + (tone === 'orange' ? ' contas-resumo-destaque' : '')}>
+      <span className={'hidden h-14 w-14 shrink-0 items-center justify-center rounded-xl sm:flex ' + colors}><Icon nome={icon} className="h-7 w-7" /></span>
+      <div className="min-w-0"><p className={CLASSE_VALOR_DO_RESUMO + colors.split(' ')[0]}>{value}</p><p className="contas-resumo-rotulo">{label}</p><p className="hidden text-xs text-ink-muted sm:block">{detail}</p></div>
     </div>
   );
 }
 
 function FiltroButton({ active, icon, onClick, children }: { active: boolean; icon?: 'calendario' | 'relogio' | 'ordenar'; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} aria-pressed={active} className={'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors ' + (active ? 'border-brand-600 bg-brand-600/15 text-ink' : 'border-line bg-surface text-ink-muted hover:border-brand-600/50 hover:text-ink')}>
-      {icon && <Icon nome={icon} className="h-4 w-4" />}{children}
+    <button type="button" onClick={onClick} aria-pressed={active} className={'contas-filtro ' + (active ? 'border-brand-600 bg-brand-600/15 text-ink' : 'border-line bg-surface text-ink-muted hover:border-brand-600/50 hover:text-ink')}>
+      {icon && <Icon nome={icon} className="hidden h-4 w-4 sm:block" />}{children}
     </button>
   );
 }
 
 function StatusPill({ children, overdue = false }: { children: React.ReactNode; overdue?: boolean }) {
-  return <span className={'inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ' + (overdue ? 'border-danger/30 bg-danger/10 text-danger' : 'border-orange/30 bg-orange/10 text-orange-dark')}>{children}</span>;
+  return <span className={'inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-medium ' + (overdue ? 'border-danger/30 bg-danger/10 text-danger' : 'border-orange/30 bg-orange-soft text-orange-dark')}>{children}</span>;
 }

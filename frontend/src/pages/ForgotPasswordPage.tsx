@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AppLogo } from '../components/AppLogo';
+import { AvisoDeEntrada } from '../components/AvisoDeEntrada';
+import { IconEmail } from '../components/NavIcons';
 import { api, ApiError } from '../lib/api';
 
 export function ForgotPasswordPage() {
@@ -25,28 +26,38 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center px-4 bg-canvas">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <AppLogo className="w-full mb-4" />
-          <h1 className="text-2xl font-bold text-brand-600">Recuperar senha</h1>
-          <p className="text-ink-muted mt-1">Enviaremos um link para seu e-mail</p>
-        </div>
+    <div className="login-shell fixed inset-0 flex min-h-dvh flex-col overflow-y-auto overscroll-none px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-[max(2.5rem,env(safe-area-inset-top))]">
+      <div className="mx-auto w-full max-w-sm py-6">
+        <h1 className="entrar-titulo">Recuperar senha</h1>
+        <p className="entrar-subtitulo mt-1">Enviaremos um link para seu e-mail</p>
 
-        <form onSubmit={handleSubmit} className="card space-y-4">
-          {error && <div className="alert-error">{error}</div>}
-          {success && <div className="alert-success">{success}</div>}
+        <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+          {error && <AvisoDeEntrada tipo="erro" role="alert">{error}</AvisoDeEntrada>}
 
           <div>
-            <label className="label">E-mail</label>
-            <input type="email" className="input" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+            <label htmlFor="email-recuperar" className="login-label mb-1.5 block text-sm font-medium">E-mail</label>
+            <div className="entrar-campo">
+              <IconEmail className="entrar-campo-icone" />
+              <input
+                id="email-recuperar"
+                type="email"
+                className="login-input com-icone w-full rounded-xl px-4 py-3.5 text-base outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-400/30"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                autoComplete="email"
+                placeholder="seu@email.com"
+              />
+            </div>
           </div>
 
-          <button type="submit" className="touch-btn-primary w-full" disabled={loading || !!success}>
+          {success && <AvisoDeEntrada tipo="ok" role="status">{success}</AvisoDeEntrada>}
+
+          <button type="submit" className="login-btn-primary w-full" disabled={loading || !!success}>
             {loading ? 'Enviando...' : 'Enviar link'}
           </button>
 
-          <Link to="/login" className="touch-btn-orange w-full inline-flex items-center justify-center">
+          <Link to="/login" className="entrar-voltar login-link">
             Voltar ao login
           </Link>
         </form>

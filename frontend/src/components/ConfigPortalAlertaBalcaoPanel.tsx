@@ -38,7 +38,7 @@ export function ConfigPortalAlertaBalcaoPanel() {
       : 'Não foi possível carregar o alerta do balcão. Reinicie a API DEV e aplique a migration.';
 
   return (
-    <section className="card space-y-3" aria-label="Alerta do balcão no portal">
+    <section className="ajuste-cartao space-y-3 p-4" aria-label="Alerta do balcão no portal">
       <div>
         <h3 className="font-semibold">Alertar o balcão nestas categorias</h3>
         <p className="mt-1 text-sm text-ink-muted">
@@ -57,7 +57,7 @@ export function ConfigPortalAlertaBalcaoPanel() {
       {!isLoading && !isError && data?.categorias.length ? (
         <div className="grid gap-2 sm:grid-cols-2" aria-label="Categorias do alerta de balcão">
           {data.categorias.map((category) => (
-            <label key={category} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-line px-3 py-2">
+            <label key={category} className="ajuste-escolha">
               <input
                 type="checkbox"
                 className="h-5 w-5"

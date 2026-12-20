@@ -6,7 +6,6 @@ import {
 } from '../../lib/operacao';
 
 const CLASSE_SECAO: Partial<Record<StatusPedido, string>> = {
-  RECEBIDO: 'cozinha-tv-resumo-secao--fila',
   EM_PREPARO: 'cozinha-tv-resumo-secao--preparo',
   PRONTO: 'cozinha-tv-resumo-secao--pronto',
   CANCELAMENTO_PENDENTE: 'cozinha-tv-resumo-secao--cancelamento',
@@ -43,15 +42,15 @@ export function CozinhaTvResumoModal({ open, onClose, pedidos }: Props) {
               className={`cozinha-tv-resumo-secao ${CLASSE_SECAO[secao.status] ?? ''}`}
             >
               <header className="cozinha-tv-resumo-secao-header">
-                <h3 className="cozinha-tv-resumo-secao-title">{secao.label}</h3>
-                <span className="cozinha-tv-resumo-secao-count">
+                <h3>{secao.label}</h3>
+                <span>
                   {secao.totalItens} {secao.totalItens === 1 ? 'item' : 'itens'}
                 </span>
               </header>
               <ul className="cozinha-tv-resumo-itens">
                 {secao.produtos.map((produto) => (
                   <li key={produto.nome}>
-                    {produto.quantidade}× {produto.nome}
+                    <b>{produto.quantidade}×</b> {produto.nome}
                   </li>
                 ))}
               </ul>

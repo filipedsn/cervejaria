@@ -188,9 +188,9 @@ export function RankingPdvPage({ tv: _tv = true }: { tv?: boolean }) {
 
   if (!isResolved) return contextoError ? <EmptyState title="Não foi possível carregar o contexto do PDV" description="Tente novamente em alguns instantes." /> : <Loading />;
   if (!contexto.ativo || contexto.operationMode !== 'CAIXA' || !contexto.tapsEnabled) {
-    return <EmptyState title="Ranking de chope indisponível neste PDV" description="O ranking fica disponível quando Taps está habilitado na operação." action={<Link className="touch-btn-secondary touch-btn-sm inline-block" to="/operacao/comandas">Voltar para Comandas</Link>} />;
+    return <EmptyState title="Ranking de chope indisponível neste PDV" description="O ranking fica disponível quando Taps está habilitado na operação." action={<Link className="touch-btn-orange touch-btn-sm inline-block" to="/operacao/comandas">Voltar para Comandas</Link>} />;
   }
-  if (!point) return <EmptyState title="Selecione um PDV válido" description="O ranking só pode consultar um PDV ativo da sua empresa." action={<Link className="touch-btn-secondary touch-btn-sm inline-block" to="/operacao/comandas">Voltar para Comandas</Link>} />;
+  if (!point) return <EmptyState title="Selecione um PDV válido" description="O ranking só pode consultar um PDV ativo da sua empresa." action={<Link className="touch-btn-orange touch-btn-sm inline-block" to="/operacao/comandas">Voltar para Comandas</Link>} />;
 
   const activeQuery = escopo === 'mensal' || escopo === 'geral' ? periodQuery : rankingQuery;
   const rows: RankingEntry[] = escopo === 'mensal' || escopo === 'geral'
@@ -219,13 +219,12 @@ export function RankingPdvPage({ tv: _tv = true }: { tv?: boolean }) {
     : `Ainda não há consumo registrado em ${contextLabel}.`;
 
   const toolbarLeading = availableScopes.length > 0 ? (
-    <div className="ranking-operational-scopes-quiet ranking-tv-scopes" role="group" aria-label="Período do ranking">
+    <div className="tap-champions-periodos" role="group" aria-label="Período do ranking">
       {availableScopes.map((scope) => (
         <button
           key={scope}
           type="button"
           aria-pressed={escopo === scope}
-          className={`ranking-operational-scope-btn ${escopo === scope ? 'is-active' : ''}`}
           onClick={() => updateParams({ escopo: scope })}
         >
           {scope === 'turno' ? 'Turno' : scope === 'dia' ? 'Dia' : scope === 'mensal' ? 'Mensal' : 'Geral'}
@@ -236,7 +235,6 @@ export function RankingPdvPage({ tv: _tv = true }: { tv?: boolean }) {
 
   return (
     <RankingTvView
-      kicker="Consumo no PDV"
       title="Ranking de chope"
       subtitle={title}
       exitTo="/operacao/comandas"

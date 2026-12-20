@@ -94,8 +94,8 @@ export function PagamentoPanel({ total, confirmando, textoConfirmar, onConfirmar
 
           {troco !== null && troco > 0 && (
             <div className="card flex items-baseline justify-between border-orange/40 py-3">
-              <span className="text-sm font-semibold text-orange">Troco</span>
-              <span className="text-2xl font-bold text-orange">{formatCurrency(troco)}</span>
+              <span className="text-sm font-semibold text-orange-dark">Troco</span>
+              <span className="text-2xl font-bold text-orange-dark">{formatCurrency(troco)}</span>
             </div>
           )}
           {faltaDinheiro && (

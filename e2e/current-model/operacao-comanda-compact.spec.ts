@@ -46,22 +46,23 @@ for (const width of [390, 768]) {
 
     for (const texto of ['Senha 101', 'Senha 102', 'Opcionais: Bacon crocante extra', 'Obs: Sem pimenta, molho à parte.']) await expect(page.getByText(texto)).toBeVisible();
     await expect(page.getByText(NOME_LONGO)).toBeVisible();
-    await expect(page.getByText(/Na fila · R\$\s22,50/)).toBeVisible();
+    const lanche = page.locator('[data-comanda-item-id="lanche"]');
+    await expect(lanche.getByText('Na fila')).toBeVisible();
+    await expect(lanche.getByText(/R\$\s22,50/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Voltar às comandas' })).toBeVisible();
     await page.getByRole('button', { name: 'Adicionar um Água' }).click();
-    await expect(page.getByRole('button', { name: /Fechar Comanda.*R\$\s88,50/ })).toBeVisible();
+    await expect(page.locator('.mobile-action-bar').getByText(/^R\$\s88,50$/)).toBeVisible();
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'sem rolagem lateral').toBeLessThanOrEqual(0);
     const ultimo = page.getByText('Porção grande de batata com alecrim e páprica');
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const fechar = page.getByRole('button', { name: /Fechar Comanda/ });
-    const voltar = page.getByRole('button', { name: 'Voltar às comandas' });
-    const [caixaItem, caixaFechar, caixaVoltar] = await Promise.all([ultimo.boundingBox(), fechar.boundingBox(), voltar.boundingBox()]);
-    expect(caixaItem!.y + caixaItem!.height, 'o rodapé não cobre o último item').toBeLessThanOrEqual(Math.min(caixaFechar!.y, caixaVoltar!.y) + 1);
-    if (width >= 640) {
-      expect(caixaFechar!.y).toBe(caixaVoltar!.y);
-      expect(caixaFechar!.x + caixaFechar!.width).toBeLessThanOrEqual(caixaVoltar!.x);
-    }
+    const rodape = page.locator('.mobile-action-bar');
+    const [caixaItem, caixaFechar, caixaRodape] = await Promise.all([ultimo.boundingBox(), fechar.boundingBox(), rodape.boundingBox()]);
+    expect(caixaItem!.y + caixaItem!.height, 'o rodapé não cobre o último item').toBeLessThanOrEqual(caixaRodape!.y + 1);
+    expect(caixaFechar!.x + caixaFechar!.width, 'fechar cabe na largura').toBeLessThanOrEqual(width);
+    await expect(fechar.evaluate((botao) => botao.scrollWidth - botao.clientWidth), 'texto do botão não é cortado').resolves.toBeLessThanOrEqual(0);
+    expect(await page.getByRole('button', { name: 'Voltar às comandas' }).count()).toBe(1);
     expect(semPermissao).toEqual([]);
   });
 }

@@ -198,7 +198,7 @@ export function OperacaoTurnoCardapioPanel({
   };
 
   const closeButton = onClose ? (
-    <button type="button" className="touch-btn-secondary w-full" onClick={onClose}>
+    <button type="button" className="touch-btn-orange w-full" onClick={onClose}>
       Fechar
     </button>
   ) : null;
@@ -223,7 +223,7 @@ export function OperacaoTurnoCardapioPanel({
       {embedded && <p className="text-sm text-ink-muted">{descricao}</p>}
 
       {error && (
-        <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>
+        <p className="text-sm text-danger bg-danger-soft border border-danger/40 rounded-lg px-3 py-2">{error}</p>
       )}
 
       {!hasCatalogo ? (
@@ -246,7 +246,7 @@ export function OperacaoTurnoCardapioPanel({
                 key={value}
                 type="button"
                 className={`min-h-11 rounded-xl text-xs font-semibold px-2 leading-tight ${
-                  modo === value ? 'bg-brand-600 text-white' : 'bg-surface-lighter text-ink-muted'
+                  modo === value ? 'opcao-escolhida' : 'bg-surface-lighter text-ink-muted'
                 }`}
                 onClick={() => {
                   setModo(value);
@@ -397,7 +397,7 @@ export function OperacaoTurnoCardapioPanel({
             ) : null}
             <button
               type="button"
-              className="touch-btn-secondary w-full"
+              className="touch-btn-orange w-full"
               disabled={precoMutation.isPending}
               onClick={cancelarPendingPreco}
             >

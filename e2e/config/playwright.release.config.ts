@@ -28,6 +28,9 @@ export default defineConfig({
     { name: 'tablet', grepInvert: /@api/, use: { ...devices['Desktop Chrome'], viewport: { width: 1180, height: 820 } } },
     // Telas com a API simulada; a simulação é conferida contra este mesmo servidor (e2e/current-model/support).
     { name: 'telas', testDir: '../current-model', use: { ...devices['Desktop Chrome'], video: 'off', trace: 'retain-on-failure', screenshot: 'only-on-failure' } },
+    // Retrato das telas nos dois temas (npm run qa:galeria); fora da bateria.
+    { name: 'galeria-celular', testDir: '../galeria', use: { ...devices['Pixel 7'], deviceScaleFactor: 2, video: 'off', trace: 'off', screenshot: 'off' } },
+    { name: 'galeria-computador', testDir: '../galeria', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 }, video: 'off', trace: 'off', screenshot: 'off' } },
     { name: 'tv', grepInvert: /@api/, use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } } },
   ],
 });

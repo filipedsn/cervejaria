@@ -2,10 +2,16 @@ export type AppTheme = 'light' | 'dark';
 
 const STORAGE_KEY = 'quiver:theme';
 
+/**
+ * Cor da barra do celular e da abertura do app: a mesma do fundo das telas (canvas em paleta.css).
+ * É o único lugar onde ela é definida; index.html e o manifesto recebem daqui pelo vite.config.ts.
+ */
 export const THEME_COLORS: Record<AppTheme, string> = {
-  light: '#f6f9fc',
-  dark: '#040a12',
+  light: '#f2f5f9',
+  dark: '#0a111b',
 };
+/** O login tem fundo escuro próprio nos dois temas. */
+export const LOGIN_THEME_COLOR = '#040a12';
 
 export function getAppTheme(): AppTheme {
   if (typeof localStorage === 'undefined') return 'light';

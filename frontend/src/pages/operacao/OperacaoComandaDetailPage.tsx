@@ -7,7 +7,7 @@ import { digitsOnly } from '../../lib/phone';
 import { Modal } from '../../components/Modal';
 import { Loading } from '../../components/Loading';
 import { MobileActionBar } from '../../components/MobileActionBar';
-import { IconTrash, IconWhatsApp } from '../../components/NavIcons';
+import { IconChevronLeft, IconTrash, IconWhatsApp } from '../../components/NavIcons';
 import { AdicionarItensOperacaoModal } from '../../components/operacao/AdicionarItensOperacaoModal';
 import { CancelarQuantidadeModal } from '../../components/operacao/CancelarQuantidadeModal';
 import { PagarItensModal, type PagamentoItensInput } from '../../components/operacao/PagarItensModal';
@@ -46,7 +46,6 @@ import {
   isChopeOperacao,
   itemConfirmadoNaComanda,
   mapSaldosEstoque,
-  pedidoConfirmadoNaComanda,
   pedidoVisivelNaComanda,
   pedidoVaiParaCozinha,
   ordenarPedidosPorSenhaDecrescente,
@@ -61,6 +60,7 @@ import {
   rotuloStatusPedidoResumo,
   resumirItensComanda,
   temPedidoCozinhaPendente,
+  tempoDecorrido,
   cobrancaAoLancarDoContexto,
   estacaoBloqueiaFechamentoComanda,
   estacaoDoPedido,
@@ -85,6 +85,16 @@ function fingerprintItensLancamento(itens: LinhaCarrinho[]): string {
     escolhasCombo: linha.combo?.escolhas ?? null,
   })));
 }
+
+const ROTULOS_QUE_PEDEM_ACAO = new Set(['Na fila', 'Pronto para entregar', 'Solicitado', 'Pendente', 'Cancelamento solicitado', 'Cancelamento pendente']);
+
+/** Situação curta do pedido ou do item: verde entregue, laranja espera alguém, cinza em andamento. */
+function Situacao({ rotulo }: { rotulo: string }) {
+  const cor = rotulo === 'Entregue' ? 'bg-success-soft text-success' : ROTULOS_QUE_PEDEM_ACAO.has(rotulo) ? 'bg-orange-soft text-orange-dark' : 'bg-surface-lighter text-ink-soft';
+  return <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${cor}`}>{rotulo}</span>;
+}
+
+const BOTAO_WHATSAPP = 'inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-[0.875rem] bg-success-soft text-success transition-colors hover:bg-success/20 disabled:cursor-not-allowed disabled:bg-surface-lighter disabled:text-ink-faint';
 
 export function OperacaoComandaDetailPage() {
   const { id = '' } = useParams();
@@ -670,7 +680,8 @@ export function OperacaoComandaDetailPage() {
 
   const aberta = comanda.status === 'ABERTA';
   const cancelada = comanda.status === 'CANCELADA';
-  const temItens = totalItensComanda(comanda) > 0;
+  const totalItens = totalItensComanda(comanda);
+  const temItens = totalItens > 0;
   const cozinhaPendente = temPedidoCozinhaPendente(comanda);
   const configuracaoFechamentoCarregada = contextoResolvido && !contextoErro;
   // Cada estação tem a própria regra: basta uma delas bloquear para impedir o fechamento.
@@ -686,6 +697,8 @@ export function OperacaoComandaDetailPage() {
   const descontoValor = parseCurrencyInput(descontoInput);
   const totalComDesconto = Math.max(0, comanda.subtotal - descontoValor);
   const pagoParcial = comanda.pago ?? 0;
+  // Total e botões numa linha só, para sobrar tela no celular. Com texto a mais (pago em parte, sem consumo, espera), são duas.
+  const barraEmUmaLinha = temItens && pagoParcial <= 0 && (!cozinhaPendente || permitirFecharComCozinhaPendente);
   // TAP-232: o fechamento cobra o que falta; o que foi pago escolhendo itens já está no caixa.
   const avisoPendencia = aberta ? avisoPendenciasCliente(comanda.pendenciasCliente, formatCurrency) : null;
   const podeCobrarPendencia = Boolean(avisoPendencia) && canPermission('debt.receive');
@@ -715,7 +728,7 @@ export function OperacaoComandaDetailPage() {
         />
       )}
       {podeCobrarPendencia && comanda.pendenciasCliente && (
-        <label className="flex items-start gap-3 rounded-xl border border-orange/40 bg-orange/10 p-3 text-sm" data-testid="fechar-cobrar-pendencia">
+        <label className="flex items-start gap-3 rounded-xl border border-orange/40 bg-orange-soft p-3 text-sm" data-testid="fechar-cobrar-pendencia">
           <input
             type="checkbox"
             className="mt-0.5 h-5 w-5 shrink-0"
@@ -744,37 +757,46 @@ export function OperacaoComandaDetailPage() {
   );
 
   return (
-    <div className={`space-y-4 ${hasActionBar ? 'page-with-action-bar' : 'pb-2'}`}>
+    <div className={`space-y-4 ${hasActionBar ? 'page-with-action-bar' : 'pb-2'} ${aberta && barraEmUmaLinha ? 'comanda-barra-baixa' : ''}`}>
       {caixaQuery.isError && <div role="alert" className="alert-error">Nao foi possivel consultar o caixa. A tela nao pode confirmar se ha um turno ativo.</div>}
-      <div className="card">
-        <div className="flex items-center gap-x-4 gap-y-2">
-          <div className="flex min-w-0 items-center gap-3">
+      <header className="space-y-2">
+        <button
+          type="button"
+          aria-label="Voltar às comandas"
+          className="-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 font-semibold text-orange-dark"
+          onClick={() => navigate('/operacao/comandas')}
+        >
+          <IconChevronLeft className="h-5 w-5" />
+          Comandas
+        </button>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="page-title break-words">{rotuloComanda(comanda)}</h1>
+            <p className="mt-1 text-sm leading-snug text-ink-muted">
+              {[
+                comanda.cliente && comanda.cliente.nome.trim() !== rotuloComanda(comanda).trim() ? comanda.cliente.nome : null,
+                comanda.cliente?.telefone ? formatPhone(comanda.cliente.telefone) : null,
+                aberta ? `aberta há ${tempoDecorrido(comanda.createdAt)}` : null,
+              ].filter(Boolean).join(' · ')}
+            </p>
+          </div>
             <button
               type="button"
               aria-label="Enviar número sequencial da comanda pelo WhatsApp"
               title={comanda.cliente?.telefone ? 'Enviar número da comanda pelo WhatsApp' : 'Cadastre um telefone para o cliente'}
-              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-600 text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+              className={BOTAO_WHATSAPP}
               disabled={!comanda.cliente?.telefone || comanda.numero == null}
               onClick={enviarNumeroComandaWhatsApp}
             >
               <IconWhatsApp className="h-5 w-5" />
             </button>
-            <div className="min-w-0">
-              <h2 className="text-xl font-bold truncate leading-tight">{rotuloComanda(comanda)}</h2>
-              {comanda.cliente?.telefone && <p className="text-sm text-ink-faint mt-1">{formatPhone(comanda.cliente.telefone)}</p>}
-            </div>
-          </div>
-          <div className="ml-auto text-right">
-            <p className="text-2xl sm:text-3xl font-bold text-brand-600 tabular-nums whitespace-nowrap">{formatCurrency(totalParcialComanda)}</p>
-            {pagoParcial > 0 && (
-              <p className="text-xs sm:text-sm text-ink-muted tabular-nums whitespace-nowrap" data-testid="comanda-pago-falta">
-                Pago {formatCurrency(pagoParcial)} · <strong className="text-ink">falta {formatCurrency(faltaPagar)}</strong>
-              </p>
-            )}
-          </div>
         </div>
+        {totalPendenteCozinha > 0 && <p className="text-sm font-semibold text-orange-dark">Pendente na cozinha: {formatCurrency(totalPendenteCozinha)}</p>}
+        {totalPendenteBar > 0 && <p className="text-sm font-semibold text-orange-dark">Pendente no bar: {formatCurrency(totalPendenteBar)}</p>}
+      </header>
+
         {aberta && atendimentoPendente && (
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-300 bg-sky-50 p-3 text-sky-950">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-brand-200 bg-brand-50 p-3 text-ink">
             <div className="min-w-0">
               <strong>Servir pedido do portal</strong>
               <p className="mt-1 text-sm">{resumoItensBalcao(atendimentoPendente.itens)}</p>
@@ -796,29 +818,33 @@ export function OperacaoComandaDetailPage() {
             </button>
           </div>
         )}
-        {aberta && comanda.solicitacaoPagamentoEm && <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-950"><strong>Cliente solicitou atendimento para pagamento</strong><button type="button" className="touch-btn-secondary touch-btn-sm" disabled={resolverSolicitacao.isPending} onClick={() => resolverSolicitacao.mutate()}>{resolverSolicitacao.isPending ? 'Resolvendo...' : 'Resolver solicitação'}</button></div>}
-        {totalPendenteCozinha > 0 && <p className="mt-1 text-right text-sm font-semibold text-amber-400">Pendente na cozinha: {formatCurrency(totalPendenteCozinha)}</p>}
-        {totalPendenteBar > 0 && <p className="mt-1 text-right text-sm font-semibold text-amber-400">Pendente no bar: {formatCurrency(totalPendenteBar)}</p>}
-        {!aberta && comanda.desconto > 0 && (
-          <div className="mt-3 space-y-1 text-sm border-t border-line pt-3">
+        {aberta && comanda.solicitacaoPagamentoEm && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange/40 bg-orange-soft p-3 text-orange-dark"><strong>Cliente solicitou atendimento para pagamento</strong><button type="button" className="touch-btn-secondary touch-btn-sm" disabled={resolverSolicitacao.isPending} onClick={() => resolverSolicitacao.mutate()}>{resolverSolicitacao.isPending ? 'Resolvendo...' : 'Resolver solicitação'}</button></div>}
+        {!aberta && (
+          <div className="card space-y-1 text-sm">
+            {comanda.desconto > 0 && <>
             <div className="flex justify-between text-ink-muted">
               <span>Subtotal</span>
               <span className="tabular-nums">{formatCurrency(comanda.subtotal)}</span>
             </div>
             <div className="flex justify-between text-ink-muted">
               <span>Desconto</span>
-              <span className="tabular-nums text-red-600">− {formatCurrency(comanda.desconto)}</span>
+              <span className="tabular-nums text-danger">− {formatCurrency(comanda.desconto)}</span>
             </div>
-            <div className="flex justify-between font-semibold">
+            </>}
+            <div className="flex items-baseline justify-between gap-3 font-semibold">
               <span>Total</span>
-              <span className="tabular-nums">{formatCurrency(comanda.total)}</span>
+              <span className="text-2xl font-bold tabular-nums">{formatCurrency(totalParcialComanda)}</span>
             </div>
+            {pagoParcial > 0 && faltaPagar > 0 && (
+              <p className="text-ink-muted tabular-nums" data-testid="comanda-pago-falta">
+                Pago {formatCurrency(pagoParcial)} · <strong className="text-ink">falta {formatCurrency(faltaPagar)}</strong>
+              </p>
+            )}
           </div>
         )}
-      </div>
 
       {avisoPendencia && (
-        <div role="alert" className="card flex items-start gap-3 border-orange/50 bg-orange/10" data-testid="aviso-pendencia-cliente">
+        <div role="alert" className="card flex items-start gap-3 border-orange/50 bg-orange-soft" data-testid="aviso-pendencia-cliente">
           <span aria-hidden className="text-2xl leading-none">⚠️</span>
           <div className="min-w-0 text-sm">
             <p className="font-semibold text-orange-dark">{avisoPendencia}</p>
@@ -830,23 +856,7 @@ export function OperacaoComandaDetailPage() {
       )}
 
       {erro && !showAddItem && !showPayment && !showPagarItens && <div className="alert-error">{erro}</div>}
-      <div className="space-y-2">
-        <h3 className="section-label">Consumo da comanda</h3>
-        {aberta && podeOperarComanda && (
-          <button
-            type="button"
-            className="touch-btn-primary w-full"
-            onClick={() => {
-              setErro('');
-              setItensAdicionadosMessage('');
-              recomecarEnvios(envio.lancar, comandaAtualizadaEm);
-              setShowAddItem(true);
-            }}
-          >
-            + Itens
-          </button>
-        )}
-
+      <div className="space-y-3">
         <nav className="segmented-control" aria-label="Visualização dos itens da comanda">
           <button
             type="button"
@@ -868,7 +878,7 @@ export function OperacaoComandaDetailPage() {
             type="button"
             aria-label="Enviar resumo da conta pelo WhatsApp"
             title={comanda.cliente?.telefone ? 'Enviar resumo da conta pelo WhatsApp' : 'Cadastre um telefone para o cliente'}
-            className="inline-flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-600 text-white transition-colors hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className={BOTAO_WHATSAPP}
             disabled={!comanda.cliente?.telefone || !resumoConfiguracaoCarregada}
             onClick={enviarResumoContaWhatsApp}
           >
@@ -885,7 +895,6 @@ export function OperacaoComandaDetailPage() {
         ) : visaoItens === 'PEDIDOS' ? (
           <>
         {ordenarPedidosPorSenhaDecrescente(comanda.pedidos).filter(pedidoVisivelNaComanda).map((pedido) => {
-          const confirmado = pedidoConfirmadoNaComanda(pedido);
           const naCozinha = pedidoVaiParaCozinha(pedido.itens) && pedido.status !== 'CANCELADO';
           const avisoNaEstacao = estacaoDoPedido(pedido) === 'BAR'
             ? contexto.whatsappPedidoProntoNoBar
@@ -911,24 +920,18 @@ export function OperacaoComandaDetailPage() {
             navegarParaWhatsApp(url);
           };
           return (
-          <section key={pedido.id} className="card divide-y divide-line px-3 py-1">
-            <div className="flex items-center justify-between gap-2">
+          <section key={pedido.id} className="card divide-y divide-line !px-3.5 !py-1">
+            <div className="flex min-h-9 items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wide text-ink-faint">
                 Senha {pedido.numero}
               </span>
               <div className="flex min-w-0 items-center gap-2">
                 {(naCozinha || pedido.itens.some((item) => !item.exigePreparo && !item.canceladoEm)) && (
-                  <span
-                    className={`text-xs font-semibold ${
-                      confirmado || rotuloStatusPedidoResumo(pedido) === 'Entregue' ? 'text-green-600' : 'text-amber-600'
-                    }`}
-                  >
-                    {rotuloStatusPedidoResumo(pedido)}
-                  </span>
+                  <Situacao rotulo={rotuloStatusPedidoResumo(pedido)} />
                 )}
               </div>
             </div>
-            {pedido.observacao && <p className="border-t border-line py-1.5 text-xs text-ink-muted">Obs: {pedido.observacao}</p>}
+            {pedido.observacao && <p className="py-2 text-[0.8125rem] leading-snug text-ink-muted">Obs: {pedido.observacao}</p>}
             {pedido.itens.map((item) => {
               const itemEmCancelamento = Boolean(item.cancelamentoPendenteEm || item.canceladoEm);
               const quantidadeEditavel = aberta && !itemEmCancelamento && !item.combo && podeAlterarQuantidadeItemComanda(comanda, pedido, item);
@@ -939,15 +942,41 @@ export function OperacaoComandaDetailPage() {
               const itemConfirmado = itemConfirmadoNaComanda(pedido, item);
               const produto = produtoPorId.get(item.produtoId);
               const podeIncrementar = podeIncrementarItemComanda(produto, saldos, acompanhaSaldo, item.volumeMl);
+              const situacaoDoItem = item.cancelamentoPendenteEm
+                ? 'Cancelamento pendente'
+                : pedido.itens.filter((linha) => !linha.canceladoEm).length > 1
+                  ? rotuloStatusItemPedido(pedido, item)
+                  : itemConfirmado ? null : 'Pendente';
               const alterandoEsteItem =
                 (removerItem.isPending && removerItem.variables?.itemId === item.id) ||
                 (alterarQuantidadeItem.isPending && alterarQuantidadeItem.variables?.itemId === item.id);
 
               return (
-              <div key={item.id} data-comanda-item-id={item.id} className="py-2 first:pt-2 last:pb-2">
-                <div className="flex min-w-0 items-center gap-2">
+              <div key={item.id} data-comanda-item-id={item.id} className="py-2.5">
+                <div className={`flex items-start justify-between gap-3 text-[0.9375rem] font-semibold leading-snug ${itemConfirmado ? '' : 'text-ink-muted'}`}>
+                  <div className="min-w-0 flex-1">
+                    <span className="break-words">{item.nome}</span>
+                    {item.cancelamentoPendenteEm && <small className="ml-2 rounded-full border border-orange/40 bg-orange-soft px-2 py-0.5 text-[10px] font-bold text-orange-dark">Cancelamento solicitado</small>}
+                    {item.canceladoEm && <small className="ml-2 rounded-full bg-surface-lighter px-2 py-0.5 text-[10px] font-bold text-ink-faint">Cancelado</small>}
+                    {!item.canceladoEm && (item.quantidadePaga ?? 0) > 0 && (
+                      <small className="ml-2 rounded-full border border-success/40 bg-success-soft px-2 py-0.5 text-[10px] font-bold text-success">
+                        {(item.quantidadePaga ?? 0) >= item.quantidade ? 'Pago' : `${item.quantidadePaga} de ${item.quantidade} pago`}
+                      </small>
+                    )}
+                  </div>
+                  {!item.canceladoEm && <span className="shrink-0 tabular-nums">{formatCurrency(item.subtotal)}</span>}
+                </div>
+                {(item.combo || item.opcionais?.length || item.observacao || item.paraViagem) ? (
+                  <div className="pt-0.5 text-[0.8125rem] leading-snug text-ink-muted">
+                    {item.combo ? <div>Combo {item.combo.nome}{item.combo.grupoNome ? ` · ${item.combo.grupoNome}` : ''}</div> : null}
+                    {item.opcionais?.length ? <div>Opcionais: {item.opcionais.map((o) => o.nome).join(', ')}</div> : null}
+                    {item.observacao ? <div>Obs: {item.observacao}</div> : null}
+                    {item.paraViagem ? <div>Para viagem</div> : null}
+                  </div>
+                ) : null}
+                <div className="mt-1 flex min-h-9 items-center gap-2">
                   {quantidadeEditavel ? (
-                    <div className="flex shrink-0 items-center rounded-lg border border-line bg-surface shadow-sm">
+                    <div className="flex shrink-0 items-center rounded-xl bg-surface-lighter">
                       <button
                         type="button"
                         aria-label={`Remover um ${item.nome}`}
@@ -968,69 +997,39 @@ export function OperacaoComandaDetailPage() {
                       >+</button>
                     </div>
                   ) : (
-                    <span className="shrink-0 text-xs font-semibold text-ink-muted">{item.quantidade} ×</span>
+                    <span className="shrink-0 text-sm text-ink-muted">{item.quantidade} ×</span>
                   )}
-                  <div className={`min-w-0 flex-1 text-sm font-semibold ${itemConfirmado ? '' : 'text-ink-faint'}`}>
-                    <span className="break-words">{item.nome}</span>
-                    {item.cancelamentoPendenteEm && <small className="ml-2 rounded-full border border-orange-500/50 bg-orange-500/10 px-2 py-0.5 text-[10px] font-bold text-orange-400">Cancelamento solicitado</small>}
-                    {item.canceladoEm && <small className="ml-2 rounded-full bg-surface-lighter px-2 py-0.5 text-[10px] font-bold text-ink-faint">Cancelado</small>}
-                    {!item.canceladoEm && (item.quantidadePaga ?? 0) > 0 && (
-                      <small className="ml-2 rounded-full border border-emerald-500/50 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-600">
-                        {(item.quantidadePaga ?? 0) >= item.quantidade ? 'Pago' : `${item.quantidadePaga} de ${item.quantidade} pago`}
-                      </small>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {!item.canceladoEm && (
-                      <span className={`max-w-[9rem] text-right text-xs font-semibold tabular-nums sm:max-w-none sm:text-sm ${itemConfirmado ? '' : 'text-ink-faint'}`}>
-                        {item.cancelamentoPendenteEm
-                          ? `Cancelamento pendente · ${formatCurrency(item.subtotal)}`
-                          : pedido.itens.filter((linha) => !linha.canceladoEm).length > 1
-                            ? `${rotuloStatusItemPedido(pedido, item)} · ${formatCurrency(item.subtotal)}`
-                            : itemConfirmado
-                              ? formatCurrency(item.subtotal)
-                              : `Pendente · ${formatCurrency(item.subtotal)}`}
-                      </span>
-                    )}
-                    {removivel && (
-                      <button
-                        type="button"
-                        aria-label={`Remover ${item.nome}`}
-                        onClick={() => {
-                          if (entregue) {
-                            removerItem.reset();
-                            setErro('');
-                            setItemParaCancelar({
-                              id: item.id,
-                              nome: item.nome,
-                              quantidade: item.quantidade,
-                              precoUnit: item.precoUnit,
-                              entregue: true,
-                              controlaEstoque: Boolean(controlaEstoque && produto?.controlaEstoque),
-                              idempotencyKey: crypto.randomUUID(),
-                            });
-                          } else if (item.quantidade > 1) {
-                            removerItem.reset();
-                            setErro('');
-                            setItemParaCancelar({ id: item.id, nome: item.nome, quantidade: item.quantidade, precoUnit: item.precoUnit, entregue: false, controlaEstoque: false, idempotencyKey: '' });
-                          } else enviarRemocaoItem({ itemId: item.id });
-                        }}
-                        disabled={itemEmEdicao}
-                        className="icon-btn-danger"
-                      ><IconTrash /></button>
-                    )}
-                  </div>
+                  {!item.canceladoEm && situacaoDoItem && <Situacao rotulo={situacaoDoItem} />}
+                  {removivel && (
+                    <button
+                      type="button"
+                      aria-label={`Remover ${item.nome}`}
+                      onClick={() => {
+                        if (entregue) {
+                          removerItem.reset();
+                          setErro('');
+                          setItemParaCancelar({
+                            id: item.id,
+                            nome: item.nome,
+                            quantidade: item.quantidade,
+                            precoUnit: item.precoUnit,
+                            entregue: true,
+                            controlaEstoque: Boolean(controlaEstoque && produto?.controlaEstoque),
+                            idempotencyKey: crypto.randomUUID(),
+                          });
+                        } else if (item.quantidade > 1) {
+                          removerItem.reset();
+                          setErro('');
+                          setItemParaCancelar({ id: item.id, nome: item.nome, quantidade: item.quantidade, precoUnit: item.precoUnit, entregue: false, controlaEstoque: false, idempotencyKey: '' });
+                        } else enviarRemocaoItem({ itemId: item.id });
+                      }}
+                      disabled={itemEmEdicao}
+                      className="icon-btn-danger ml-auto"
+                    ><IconTrash /></button>
+                  )}
                 </div>
-                {(item.combo || item.opcionais?.length || item.observacao || item.paraViagem) ? (
-                  <div className="pl-12 pt-1 text-xs leading-snug text-ink-muted">
-                    {item.combo ? <div>Combo {item.combo.nome}{item.combo.grupoNome ? ` · ${item.combo.grupoNome}` : ''}</div> : null}
-                    {item.opcionais?.length ? <div>Opcionais: {item.opcionais.map((o) => o.nome).join(', ')}</div> : null}
-                    {item.observacao ? <div>Obs: {item.observacao}</div> : null}
-                    {item.paraViagem ? <div>Para viagem</div> : null}
-                  </div>
-                ) : null}
                 {item.cancelamentosEntregue?.map((cancelamento) => (
-                  <div key={cancelamento.id} className="mt-1 rounded-md border border-amber-500/30 bg-amber-500/5 px-2 py-1 text-xs text-ink-muted">
+                  <div key={cancelamento.id} className="mt-1 rounded-md border border-orange/40 bg-orange-soft px-2 py-1 text-xs text-ink-muted">
                     Cancelamento de {cancelamento.quantidade} un. · {formatCurrency(cancelamento.valorRetirado)} retirados · {cancelamento.motivo}
                   </div>
                 ))}
@@ -1046,7 +1045,7 @@ export function OperacaoComandaDetailPage() {
                 {pedidoWhatsAppAbertoId === pedido.id ? (
                   <button
                     type="button"
-                    className="touch-btn-orange touch-btn-sm"
+                    className="touch-btn-primary touch-btn-sm"
                     disabled={marcarClienteAvisado.isPending}
                     onClick={() => marcarClienteAvisado.mutate(pedido.id)}
                   >
@@ -1057,7 +1056,7 @@ export function OperacaoComandaDetailPage() {
                 ) : (
                   <button
                     type="button"
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-600 px-3 text-sm font-semibold text-white transition-colors hover:bg-emerald-500"
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-success-soft px-3 text-sm font-semibold text-success transition-colors hover:bg-success/20"
                     onClick={abrirWhatsAppPedidoPronto}
                   >
                     <IconWhatsApp className="h-5 w-5" /> Pedido pronto
@@ -1100,10 +1099,10 @@ export function OperacaoComandaDetailPage() {
                   )}
                   <div className="flex justify-between border-t border-line pt-2 text-base font-bold">
                     <span>Total da conta</span>
-                    <span className="tabular-nums text-brand-600">{formatCurrency(comanda.total)}</span>
+                    <span className="tabular-nums">{formatCurrency(comanda.total)}</span>
                   </div>
                   {comanda.valorEmAberto > 0 && (
-                    <div className="flex justify-between text-sm font-semibold text-amber-500">
+                    <div className="flex justify-between text-sm font-semibold text-orange-dark">
                       <span>Valor em aberto</span>
                       <span className="tabular-nums">{formatCurrency(comanda.valorEmAberto)}</span>
                     </div>
@@ -1116,23 +1115,23 @@ export function OperacaoComandaDetailPage() {
         )}
 
         {aberta && temItens && cozinhaPendente && !configuracaoFechamentoCarregada && (
-          <p role="status" className="text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
+          <p role="status" className="text-sm font-medium text-orange-dark bg-orange-soft rounded-[0.875rem] px-4 py-3">
             {contextoErro ? 'Não foi possível confirmar a configuração de fechamento. Atualize a tela para tentar novamente.' : 'Carregando a regra de fechamento da cozinha…'}
           </p>
         )}
         {aberta && temItens && cozinhaPendente && configuracaoFechamentoCarregada && !permitirFecharComCozinhaPendente && (
-          <p className="text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
+          <p className="text-sm font-medium text-orange-dark bg-orange-soft rounded-[0.875rem] px-4 py-3">
             Aguarde a entrega dos itens {origemBloqueio} antes de fechar a comanda.
           </p>
         )}
         {aberta && temItens && cozinhaPendente && permitirFecharComCozinhaPendente && (
-          <p className="text-sm text-amber-800 bg-amber-50 rounded-lg px-3 py-2">
+          <p className="text-sm font-medium text-orange-dark bg-orange-soft rounded-[0.875rem] px-4 py-3">
             Há pedido ainda não entregue {ondePendente}. O fechamento e o pagamento estão liberados pela configuração.
           </p>
         )}
 
         {aberta && !temItens && (
-          <p className="text-sm text-ink-faint text-center py-2">
+          <p className="px-4 py-10 text-center text-ink-muted">
             Nenhum item ainda. Adicione itens para registrar consumo.
           </p>
         )}
@@ -1194,47 +1193,57 @@ export function OperacaoComandaDetailPage() {
         </div>
       )}
 
-      {podeFechar && (
-        <MobileActionBar className="sm:grid sm:grid-cols-2 sm:items-stretch sm:gap-2 sm:space-y-0">
-          <button type="button" className="touch-btn-orange w-full sm:h-12" onClick={openPayment} disabled={!podeFecharComanda || !podeReceber || (cozinhaPendente && !configuracaoFechamentoCarregada)} data-audit="operacao-comanda-fechar">
-            Fechar Comanda · {formatCurrency(faltaPagar)}
-          </button>
-          <button type="button" className="touch-btn-orange w-full sm:h-12" onClick={() => navigate('/operacao/comandas')}>
-            Voltar às comandas
-          </button>
-        </MobileActionBar>
-      )}
-
-      {aberta && temItens && cozinhaPendente && !permitirFecharComCozinhaPendente && (
-        <MobileActionBar>
-          <button type="button" className="touch-btn-primary w-full" disabled>
-            Aguardando entrega {origemBloqueio}
-          </button>
-          <button type="button" className="touch-btn-orange w-full" onClick={() => navigate('/operacao/comandas')}>
-            Voltar às comandas
-          </button>
-        </MobileActionBar>
-      )}
-
-      {aberta && !temItens && (
-        <MobileActionBar>
-          <p className="text-xs text-center text-ink-faint px-2">
-            Sem consumação — use Encerrar comanda para cancelar.
-          </p>
-          {podeCancelarComanda && (
-            <button
-              type="button"
-              className="touch-btn-orange w-full"
-              onClick={() => cancelar.mutate()}
-              disabled={cancelar.isPending}
-              data-audit="operacao-comanda-cancelar"
-            >
-              {cancelar.isPending ? 'Encerrando...' : 'Encerrar comanda'}
-            </button>
-          )}
-          <button type="button" className="touch-btn-orange w-full" onClick={() => navigate('/operacao/comandas')}>
-            Voltar às comandas
-          </button>
+      {aberta && (
+        <MobileActionBar className={`comanda-barra ${barraEmUmaLinha ? 'comanda-barra-unica' : ''}`}>
+          <div className="comanda-total">
+            <div className="min-w-0 text-sm text-ink-muted">
+              <p>Total · {totalItens === 1 ? '1 item' : `${totalItens} itens`}</p>
+              {pagoParcial > 0 && (
+                <p className="tabular-nums" data-testid="comanda-pago-falta">
+                  Pago {formatCurrency(pagoParcial)} · <strong className="text-ink">falta {formatCurrency(faltaPagar)}</strong>
+                </p>
+              )}
+              {!temItens && podeCancelarComanda && <p className="text-xs">Sem consumação — use Encerrar comanda para cancelar.</p>}
+            </div>
+            <p className="shrink-0 text-2xl font-bold leading-7 tabular-nums text-ink">{formatCurrency(totalParcialComanda)}</p>
+          </div>
+          <div className="comanda-acoes">
+            {aberta && podeOperarComanda && (
+              <button
+                type="button"
+                className={`touch-btn-primary comanda-acao-itens min-w-0 flex-1 ${temItens ? '' : 'order-last'}`}
+                onClick={() => {
+                  setErro('');
+                  setItensAdicionadosMessage('');
+                  recomecarEnvios(envio.lancar, comandaAtualizadaEm);
+                  setShowAddItem(true);
+                }}
+              >
+                + Itens
+              </button>
+            )}
+            {podeFechar && (
+              <button type="button" className={`${podeOperarComanda ? 'touch-btn-soft' : 'touch-btn-primary'} comanda-acao-fechar min-w-0 flex-1`} onClick={openPayment} disabled={!podeFecharComanda || !podeReceber || (cozinhaPendente && !configuracaoFechamentoCarregada)} data-audit="operacao-comanda-fechar">
+                Fechar Comanda
+              </button>
+            )}
+            {temItens && cozinhaPendente && !permitirFecharComCozinhaPendente && (
+              <button type="button" className="touch-btn-primary min-w-0 flex-1 !px-2" disabled>
+                Aguardando entrega {origemBloqueio}
+              </button>
+            )}
+            {!temItens && podeCancelarComanda && (
+              <button
+                type="button"
+                className="touch-btn-danger shrink-0"
+                onClick={() => cancelar.mutate()}
+                disabled={cancelar.isPending}
+                data-audit="operacao-comanda-cancelar"
+              >
+                {cancelar.isPending ? 'Encerrando...' : 'Encerrar comanda'}
+              </button>
+            )}
+          </div>
         </MobileActionBar>
       )}
 
@@ -1253,9 +1262,6 @@ export function OperacaoComandaDetailPage() {
                 : !caixaAberto
                 ? 'Caixa fechado — abra para nova comanda'
                 : `Nova comanda · ${rotuloComanda(comanda)}`}
-          </button>
-          <button type="button" className="touch-btn-orange w-full" onClick={() => navigate('/operacao/comandas')}>
-            Voltar às comandas
           </button>
         </MobileActionBar>
       )}
@@ -1324,9 +1330,9 @@ export function OperacaoComandaDetailPage() {
         ) : undefined}
         deferDisabled={!clienteElegivelParaPendente || totalAPagar <= 0 || cobrarPendencias}
         deferConfirmation={(
-          <div className="space-y-3 rounded-xl border border-orange/30 bg-surface-lighter p-4">
+          <div className="space-y-2 text-center">
             <p className="font-semibold">A comanda será encerrada sem receber agora.</p>
-            <p className="text-sm text-ink-muted">O valor de {formatCurrency(totalAPagar)} ficará vinculado a {comanda.cliente?.nome} pelo telefone {formatPhone(comanda.cliente?.telefone ?? '')} e não entrará nos recebimentos deste caixa.</p>
+            <p className="leading-relaxed text-ink-soft">O valor de <strong className="text-ink">{formatCurrency(totalAPagar)}</strong> ficará vinculado a <strong className="text-ink">{comanda.cliente?.nome}</strong> pelo telefone {formatPhone(comanda.cliente?.telefone ?? '')} e não entrará nos recebimentos deste caixa.</p>
           </div>
         )}
         onConfirmDefer={() => handleClose(true)}
@@ -1339,13 +1345,15 @@ export function OperacaoComandaDetailPage() {
           navigate('/operacao/comandas');
         }}
         title="Comanda Fechada"
+        aviso="ok"
       >
         {closedComanda && (
           <div className="space-y-4 text-center">
-            <div className="text-4xl">✅</div>
-            <p className="text-xl font-bold">{rotuloComanda(closedComanda)}</p>
-            <p className="text-3xl font-bold text-brand-600 tabular-nums">{formatCurrency(closedComanda.total)}</p>
-            <div className="space-y-1">
+            <div>
+              <p className="text-4xl font-extrabold tracking-tight text-ink tabular-nums">{formatCurrency(closedComanda.total)}</p>
+              <p className="mt-1 font-semibold text-ink-soft">{rotuloComanda(closedComanda)}</p>
+            </div>
+            <div className="space-y-1 text-sm">
               {closedComanda.contaPendente ? (
                 <div className="space-y-1">
                   <p className="font-semibold text-orange-dark">Conta pendente registrada</p>
@@ -1367,6 +1375,7 @@ export function OperacaoComandaDetailPage() {
               )}
             </div>
             <button
+              type="button"
               className="touch-btn-primary w-full"
               onClick={() => {
                 setShowReceipt(false);

@@ -32,7 +32,7 @@ export function ConfigChavePixPanel() {
   }
 
   return (
-    <form onSubmit={salvar} className="space-y-3 rounded-xl border border-line bg-surface p-4">
+    <form onSubmit={salvar} className="ajuste-cartao space-y-3 p-4">
       <div>
         <h3 className="font-semibold text-ink">Chave PIX da empresa</h3>
         <p className="mt-1 text-sm leading-relaxed text-ink-muted">

@@ -1,0 +1,354 @@
+/* ---------- Administração (empresas e configurações do sistema) ---------- */
+.admin-pagina {
+  display: grid;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+:root .admin-mes {
+  width: auto;
+  min-width: 0;
+  min-height: 2.75rem;
+  font-weight: 600;
+}
+
+/* No celular: título e mês na mesma linha, o resumo e só então o botão de cadastrar. */
+@media (width < 48rem) {
+  .admin-empresas {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+
+    & > *,
+    & .admin-nova {
+      grid-column: 1 / -1;
+    }
+
+    & .admin-nova {
+      order: 1;
+    }
+
+    & > .admin-lista {
+      order: 2;
+    }
+  }
+
+  .admin-cabecalho {
+    display: contents;
+  }
+}
+
+.admin-resumo,
+.admin-cartao,
+.admin-bloco,
+.admin-tabela {
+  border: 1px solid var(--color-line);
+  border-radius: 1.25rem;
+  background: var(--color-surface);
+}
+
+.admin-resumo {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.625rem 0.5rem;
+  padding: 0.875rem 1rem;
+
+  & > div {
+    display: flex;
+    grid-column: span 2;
+    flex-direction: row-reverse;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: 0.3rem;
+    font-size: 0.875rem;
+  }
+
+  & dt {
+    color: var(--color-ink-muted);
+  }
+
+  & dd {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  & div:not(.admin-resumo-maior) dt {
+    text-transform: lowercase;
+  }
+
+  & dt span {
+    display: none;
+  }
+
+  & > .admin-resumo-maior {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 0;
+  }
+
+  & > .admin-resumo-maior:first-child {
+    grid-column: span 4;
+  }
+
+  & > .admin-resumo-maior dd {
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+}
+
+.admin-logo {
+  display: grid;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.75rem;
+  background: var(--color-brand-50);
+  color: var(--color-brand-700);
+  font-weight: 800;
+}
+
+.admin-selos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-block: 0.625rem;
+}
+
+.admin-selo {
+  display: inline-flex;
+  min-height: 1.625rem;
+  max-width: 100%;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--color-surface-lighter);
+  padding: 0.125rem 0.625rem;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.admin-selo-ok {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+.admin-selo-atencao {
+  background: var(--color-orange-soft);
+  color: var(--color-orange-dark);
+}
+
+.admin-selo-perigo {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.admin-cartoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: 0.625rem;
+}
+
+.admin-cartao {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  padding: 0.75rem 0.875rem;
+}
+
+.admin-cartao-pe {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+  margin-top: auto;
+  border-top: 1px solid var(--color-line);
+  padding-top: 0.625rem;
+}
+
+:root .admin-editar {
+  display: inline-flex;
+  min-height: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0.25rem 1rem;
+  font-size: 0.9375rem;
+}
+
+.admin-tabela {
+  display: none;
+  overflow-x: auto;
+
+  & table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  & th {
+    padding: 0.75rem 0.625rem;
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+    font-weight: 600;
+  }
+
+  & td {
+    border-top: 1px solid var(--color-line);
+    padding: 0.75rem 0.625rem;
+    font-size: 0.9375rem;
+    vertical-align: middle;
+  }
+
+  & :is(th, td):first-child {
+    padding-left: 1.125rem;
+  }
+
+  & :is(th, td):last-child {
+    padding-right: 1.125rem;
+    text-align: right;
+  }
+
+  & small {
+    display: block;
+    color: var(--color-ink-muted);
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+
+  & .admin-selo {
+    white-space: nowrap;
+  }
+
+  & .admin-operacao {
+    display: block;
+  }
+
+  & .admin-operacao + .admin-operacao {
+    margin-top: 0.5rem;
+  }
+}
+
+.admin-bloco {
+  overflow: hidden;
+}
+
+.admin-bloco-corpo {
+  padding: 1rem;
+}
+
+.admin-bloco-divisa {
+  border-top: 1px solid var(--color-line);
+}
+
+.admin-ajuda {
+  margin-top: 0.5rem;
+  color: var(--color-ink-muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.admin-titulo {
+  padding-inline: 0.25rem;
+  color: var(--color-ink-muted);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+.admin-servidor {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 0.75rem;
+}
+
+.admin-campos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem 0.75rem;
+
+  & > .admin-titulo,
+  & > .admin-largo {
+    grid-column: 1 / -1;
+  }
+}
+
+.admin-contrato,
+.admin-senhas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 1rem 0.75rem;
+
+  & > * {
+    margin-block: 0;
+  }
+}
+
+.admin-senhas-edicao {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (width >= 40rem) {
+  .admin-campos,
+  .admin-senhas-edicao {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width >= 48rem) {
+  .admin-cabecalho {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+
+    & > .page-title {
+      margin-right: auto;
+    }
+  }
+
+  .admin-resumo {
+    grid-template-columns: 1.5fr repeat(4, 1fr);
+    gap: 0;
+    padding: 0;
+
+    & > div,
+    & > .admin-resumo-maior:first-child {
+      grid-column: auto;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 0;
+      padding: 0.875rem 1.125rem;
+    }
+
+    & > div + div {
+      border-left: 1px solid var(--color-line);
+    }
+
+    & dd,
+    & > .admin-resumo-maior dd {
+      font-size: 1.375rem;
+      font-weight: 700;
+      line-height: 1.3;
+    }
+
+    & div:not(.admin-resumo-maior) dt {
+      text-transform: none;
+    }
+
+    & dt span {
+      display: inline;
+    }
+  }
+}
+
+/* A tabela precisa de espaço: antes disso, os cartões ficam lado a lado. */
+@media (width >= 75rem) {
+  .admin-tabela {
+    display: block;
+  }
+
+  .admin-cartoes {
+    display: none;
+  }
+}

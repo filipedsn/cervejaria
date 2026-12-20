@@ -1,7 +1,7 @@
 /**
  * TAP-209 — dicionário de dados da trilha funcional.
  *
- *   md                    → escreve docs/observability/DICIONARIO-TRILHA-FUNCIONAL.md
+ *   md                    → escreve docs/observability/DICIONARIO-TRILHA-FUNCIONAL.md e GUIA-INVESTIGAR.md
  *   kibana [dataViewId]   → aplica rótulo e descrição de cada campo no data view do Kibana local
  *                           (DEV; padrão quiver-tap-functional-dev)
  *   kibana prd            → o mesmo no Kibana de PRODUÇÃO (.env.observability.prd), só na data view
@@ -17,10 +17,12 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { renderGuiaDoc } from './kibana-guia.js';
 import { ACTION_LABELS, CANCEL_REJECTIONS, CANCEL_SCENARIOS, FIELD_DICTIONARY, KIBANA_DESCRIPTION_MAX, kibanaDescription, type FieldGroup } from '../../src/lib/functional/field-dictionary.js';
 
 const root = join(import.meta.dirname, '..', '..', '..');
 const DOC = join(root, 'docs', 'observability', 'DICIONARIO-TRILHA-FUNCIONAL.md');
+export const GUIA_DOC = join(root, 'docs', 'observability', 'GUIA-INVESTIGAR.md');
 
 const cell = (v: string) => v.replace(/\|/g, '\\|');
 const GROUPS: FieldGroup[] = ['Ação', 'Quem', 'Onde', 'Objetos do negócio', 'Cliente', 'Cancelamento', 'Operação', 'Login e senha', 'Conteúdo', 'Banco de dados', 'Técnico'];
@@ -201,7 +203,8 @@ const dryRun = args.includes('--dry-run');
 const [mode, ...rest] = args.filter((a) => a !== '--dry-run');
 if (mode === 'md') {
   writeFileSync(DOC, renderMarkdown(), 'utf8');
-  console.log(`escrito ${DOC}`);
+  writeFileSync(GUIA_DOC, renderGuiaDoc(), 'utf8');
+  console.log(`escrito ${DOC} e ${GUIA_DOC}`);
 } else if (mode === 'kibana') {
   // `kibana` | `kibana prd` | `kibana <dataViewId>` (compatível: id avulso = DEV)
   const target: Target = rest[0] === 'prd' || rest[0] === 'dev' ? rest[0] : 'dev';

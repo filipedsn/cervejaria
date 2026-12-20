@@ -76,8 +76,8 @@ test('TPG-S03 dividir em até três formas, revisar, voltar e receber', async ({
   const cobrar = page.getByRole('dialog');
   const revisar = cobrar.getByRole('button', { name: /^Revisar pagamento/ });
   const dividir = cobrar.getByRole('button', { name: '+ Dividir pagamento' });
-  // O campo de desconto tem rótulo próprio e fica de fora.
-  const valores = cobrar.locator('input[placeholder="R$ 0,00"]:not([id])');
+  // Só os campos do valor recebido; o desconto tem outro rótulo.
+  const valores = cobrar.getByLabel('Valor recebido');
   await expect(revisar, 'já vem completo no PIX').toBeEnabled();
   await expect(dividir, 'só aparece quando falta dinheiro').toHaveCount(0);
   await valores.first().fill('50,00');
@@ -196,7 +196,7 @@ test('TPG-S07 pagar itens cobra só o escolhido e a comanda segue aberta', async
   await cobrar.getByRole('button', { name: 'Tirar uma unidade de Água QA' }).click();
   await pagarPelaTela(page);
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Fechar Comanda/ })).toContainText(reais(13));
+  await expect(page.getByTestId('comanda-pago-falta')).toContainText(/falta R\$\s13,00/);
   expect(envios).toHaveLength(1);
   expect(envios[0]!.corpo).toMatchObject({ itens: [{ quantidade: 1 }], pagamentos: [{ forma: 'PIX', valor: 5 }] });
   expect(await tenant.comanda(tenant.owner, id)).toMatchObject({ status: 'ABERTA', pago: 5, falta: 13, total: 18 });
@@ -217,13 +217,13 @@ test('TPG-S08 comanda: pedidos, resumo, quantidade, encerrar vazia e abrir outra
   const visao = page.getByRole('navigation', { name: 'Visualização dos itens da comanda' });
   await expect(visao.getByRole('button', { name: 'Pedidos (1)' })).toHaveAttribute('aria-pressed', 'true');
   await page.getByRole('button', { name: 'Adicionar um Lata QA' }).click();
-  await expect(page.getByRole('button', { name: /^Fechar Comanda/ })).toContainText(reais(16));
+  await expect(page.locator('.comanda-total')).toContainText(reais(16));
   await visao.getByRole('button', { name: 'Resumo da conta', exact: true }).click();
   await expect(page.getByRole('listitem').filter({ hasText: 'Lata QA' })).toContainText('2x');
   await expect(page.getByText('Total da conta')).toBeVisible();
   await visao.getByRole('button', { name: /^Pedidos/ }).click();
   await page.getByRole('button', { name: 'Remover um Lata QA' }).click();
-  await expect(page.getByRole('button', { name: /^Fechar Comanda/ })).toContainText(reais(8));
+  await expect(page.locator('.comanda-total')).toContainText(reais(8));
   await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'Remover um Lata QA' }).click();
   await page.getByRole('button', { name: 'Encerrar comanda' }).click();
@@ -394,7 +394,7 @@ test('TPG-S13 resposta perdida ao lançar: tentar de novo não lança em dobro, 
   await expect(itens.getByText(/Não foi possível falar com o servidor/)).toBeVisible();
   await outra.religar();
   await itens.getByRole('button', { name: 'Fechar' }).click();
-  await expect(page.getByRole('button', { name: /^Fechar Comanda/ }), 'a comanda se atualiza depois da falha').toContainText(reais(16));
+  await expect(page.locator('.comanda-total'), 'a comanda se atualiza depois da falha').toContainText(reais(16));
   await escolher();
   await lancar.click();
   await expect(itens.getByText('Itens lançados. Selecione os próximos itens.')).toBeVisible();
@@ -457,4 +457,30 @@ test('TPG-S15 resposta perdida ao deixar pendente: pagar em seguida não finge q
   expect((await corpo).status(), 'a conta já está pendente: o servidor recusa em vez de dizer que recebeu').toBe(409);
   await expect(page.getByText('Esta comanda já foi fechada').first()).toBeVisible();
   expect((await tenant.comanda(tenant.owner, id)).contaPendente).toMatchObject({ saldo: 8 });
+});
+
+test('TPG-S16 toque duplo em "Revisar pagamento" não paga sem conferir', async ({ ops, page }) => {
+  let id = '';
+  await donoNaOperacao(ops, page, { antes: async (t) => { id = (await t.openComanda(t.owner, [t.item('lata')], { identificador: 'Nina' })).id; } });
+  const envios = escritas(page, '/pagamentos');
+  await page.goto(`/operacao/comandas/${id}`);
+  await page.getByRole('button', { name: /^Fechar Comanda/ }).click();
+  const revisar = page.getByRole('button', { name: /^Revisar pagamento/ });
+  const pagar = janela(page, 'Confirmar pagamento?').getByRole('button', { name: /^Efetuar pagamento/ });
+  await revisar.click();
+  await page.waitForTimeout(600);
+  const area = (await pagar.boundingBox())!;
+  await page.getByRole('dialog').getByRole('button', { name: 'Voltar' }).click();
+  // O que o dedo encontra no lugar de "Efetuar pagamento" logo depois da janela mudar, e depois da espera.
+  const encontrado = await revisar.evaluate(async (botao, { x, y }) => {
+    const noPonto = () => document.elementFromPoint(x, y)?.closest('button')?.textContent?.trim() ?? '';
+    (botao as HTMLButtonElement).click();
+    await new Promise((pronto) => requestAnimationFrame(() => requestAnimationFrame(pronto)));
+    const logo = noPonto();
+    await new Promise((pronto) => setTimeout(pronto, 600));
+    return { logo, depois: noPonto() };
+  }, { x: area.x + area.width / 2, y: area.y + area.height / 2 });
+  expect(encontrado.logo, 'o segundo toque não acerta o botão').toBe('');
+  expect(encontrado.depois, 'passada a espera, o botão funciona').toContain('Efetuar pagamento');
+  expect(envios).toHaveLength(0);
 });

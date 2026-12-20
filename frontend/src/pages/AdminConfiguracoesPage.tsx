@@ -1,6 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../lib/api';
+import { useTheme } from '../contexts/ThemeContext';
+import { Loading } from '../components/Loading';
+import { ThemeSegmentedControl } from '../components/SettingsRow';
+import { ToggleAtivo } from '../components/ToggleAtivo';
 
 interface AdminSettings {
   appUrl: string;
@@ -40,11 +44,13 @@ function formatBytes(bytes: number) {
 
 function formatDateTime(iso: string | null) {
   if (!iso) return '—';
-  return new Date(iso).toLocaleString('pt-BR');
+  const data = new Date(iso);
+  return `${data.toLocaleDateString('pt-BR')} às ${data.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
 }
 
 export function AdminConfiguracoesPage() {
   const queryClient = useQueryClient();
+  const { theme, setTheme } = useTheme();
   const [tab, setTab] = useState<Tab>('geral');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -138,212 +144,191 @@ export function AdminConfiguracoesPage() {
     },
   });
 
-  const tabs: { id: Tab; label: string; icon: string }[] = [
-    { id: 'geral', label: 'Geral', icon: '⚙️' },
-    { id: 'smtp', label: 'E-mail (SMTP)', icon: '📧' },
-    { id: 'backup', label: 'Backup', icon: '💾' },
+  const tabs: { id: Tab; label: string }[] = [
+    { id: 'geral', label: 'Geral' },
+    { id: 'smtp', label: 'E-mail (SMTP)' },
+    { id: 'backup', label: 'Backup' },
   ];
 
-  if (isLoading) {
-    return <div className="text-ink-muted">Carregando configurações...</div>;
-  }
+  if (isLoading) return <Loading />;
 
   return (
-    <div className="w-full max-w-3xl space-y-6">
-      <div>
-        <h2 className="text-2xl lg:text-3xl font-bold">Configurações</h2>
-        <p className="text-ink-muted mt-1">SMTP, backup da base de dados e parâmetros do sistema</p>
-      </div>
+    <div className="admin-pagina max-w-3xl">
+      <h1 className="page-title">Configurações</h1>
 
-      {message && <div className="alert-success">{message}</div>}
-      {error && <div className="alert-error">{error}</div>}
+      {message && <div className="alert-success" role="status">{message}</div>}
+      {error && <div className="alert-error" role="alert">{error}</div>}
 
       <div className="segmented-control">
         {tabs.map((t) => (
           <button
             key={t.id}
             type="button"
+            aria-pressed={tab === t.id}
             onClick={() => setTab(t.id)}
             className={`segmented-control-btn ${tab === t.id ? 'segmented-control-btn-active' : 'segmented-control-btn-inactive'}`}
           >
-            <span className="mr-1">{t.icon}</span>
             {t.label}
           </button>
         ))}
       </div>
 
       {tab === 'geral' && (
-        <div className="card space-y-4">
-          <h3 className="font-semibold text-lg">Aplicação</h3>
-          <div>
-            <label className="label">URL pública do frontend (APP_URL)</label>
-            <input
-              className="input"
-              value={appUrl}
-              onChange={(e) => setAppUrl(e.target.value)}
-              placeholder="http://localhost:5201"
-            />
-            <p className="text-xs text-ink-faint mt-1">
-              Usada nos links de recuperação de senha enviados por e-mail.
-            </p>
+        <>
+          <div className="admin-bloco">
+            <div className="admin-bloco-corpo">
+              <label className="label" htmlFor="admin-url">Endereço público do app (APP_URL)</label>
+              <input id="admin-url" className="input" value={appUrl} onChange={(e) => setAppUrl(e.target.value)} placeholder="http://localhost:5201" />
+              <p className="admin-ajuda">Usado nos links de recuperação de senha enviados por e-mail.</p>
+            </div>
           </div>
-        </div>
+          {/* No computador o tema fica no menu lateral. */}
+          <div className="admin-bloco md:hidden">
+            <div className="admin-bloco-corpo">
+              <p className="label">Aparência neste aparelho</p>
+              <ThemeSegmentedControl value={theme} onChange={setTheme} />
+            </div>
+          </div>
+        </>
       )}
 
       {tab === 'smtp' && (
-        <div className="card space-y-4">
-          <div className="flex items-center justify-between gap-4">
-            <h3 className="font-semibold text-lg">Servidor SMTP</h3>
-            {settings?.smtpSource === 'env' && (
-              <span className="badge-inactive">Usando .env (salve aqui para migrar)</span>
-            )}
-          </div>
-
-          <label className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={smtp.enabled}
-              onChange={(e) => setSmtp({ ...smtp, enabled: e.target.checked })}
-              className="w-5 h-5 rounded accent-brand-400"
-            />
-            <span className="text-sm">Habilitar envio de e-mails via SMTP</span>
-          </label>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="sm:col-span-2">
-              <label className="label">Host</label>
-              <input className="input" value={smtp.host} onChange={(e) => setSmtp({ ...smtp, host: e.target.value })} placeholder="smtp.seudominio.com.br" />
+        <>
+          <div className="admin-bloco">
+            <div className="ajuste-linha">
+              <div className="min-w-0">
+                <p className="font-semibold">Enviar e-mails pelo sistema</p>
+                <p className="text-sm text-ink-muted">Usado na recuperação de senha</p>
+              </div>
+              <ToggleAtivo
+                ativo={smtp.enabled}
+                labelAtivo="Habilitar envio de e-mails via SMTP"
+                labelInativo="Habilitar envio de e-mails via SMTP"
+                onToggle={() => setSmtp({ ...smtp, enabled: !smtp.enabled })}
+              />
             </div>
-            <div>
-              <label className="label">Porta</label>
-              <input type="number" className="input" value={smtp.port} onChange={(e) => setSmtp({ ...smtp, port: Number(e.target.value) })} />
-            </div>
-            <div className="flex items-end">
-              <label className="flex items-center gap-3 cursor-pointer pb-3">
-                <input
-                  type="checkbox"
-                  checked={smtp.secure}
-                  onChange={(e) => setSmtp({ ...smtp, secure: e.target.checked })}
-                  className="w-5 h-5 rounded accent-brand-400"
+            <div className="admin-bloco-corpo admin-bloco-divisa">
+              {settings?.smtpSource === 'env' && (
+                <p className="admin-ajuda mb-3 mt-0">Hoje valem os dados do arquivo do servidor (.env). Ao salvar aqui, passam a valer estes.</p>
+              )}
+              <div className="admin-servidor">
+                <div>
+                  <label className="label" htmlFor="smtp-host">Servidor (host)</label>
+                  <input id="smtp-host" className="input" value={smtp.host} onChange={(e) => setSmtp({ ...smtp, host: e.target.value })} placeholder="smtp.seudominio.com.br" />
+                </div>
+                <div>
+                  <label className="label" htmlFor="smtp-porta">Porta</label>
+                  <input id="smtp-porta" type="number" inputMode="numeric" className="input" value={smtp.port} onChange={(e) => setSmtp({ ...smtp, port: Number(e.target.value) })} />
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="label" htmlFor="smtp-usuario">Usuário</label>
+                  <input id="smtp-usuario" className="input" value={smtp.user} onChange={(e) => setSmtp({ ...smtp, user: e.target.value })} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="smtp-senha">Senha</label>
+                  <input
+                    id="smtp-senha"
+                    type="password"
+                    className="input"
+                    value={smtp.pass}
+                    onChange={(e) => setSmtp({ ...smtp, pass: e.target.value })}
+                    placeholder={settings?.smtp.passConfigured ? '•••••••• (deixe vazio para manter)' : ''}
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="label" htmlFor="smtp-remetente">Remetente</label>
+                  <input id="smtp-remetente" className="input" value={smtp.from} onChange={(e) => setSmtp({ ...smtp, from: e.target.value })} placeholder="Quiver Tap <noreply@seudominio.com.br>" />
+                </div>
+              </div>
+              <div className="mt-4 flex items-center justify-between gap-4">
+                <p className="font-semibold">Conexão segura SSL/TLS (porta 465)</p>
+                <ToggleAtivo
+                  ativo={smtp.secure}
+                  labelAtivo="SSL/TLS (porta 465)"
+                  labelInativo="SSL/TLS (porta 465)"
+                  onToggle={() => setSmtp({ ...smtp, secure: !smtp.secure })}
                 />
-                <span className="text-sm">SSL/TLS (porta 465)</span>
-              </label>
-            </div>
-            <div>
-              <label className="label">Usuário</label>
-              <input className="input" value={smtp.user} onChange={(e) => setSmtp({ ...smtp, user: e.target.value })} />
-            </div>
-            <div>
-              <label className="label">Senha</label>
-              <input
-                type="password"
-                className="input"
-                value={smtp.pass}
-                onChange={(e) => setSmtp({ ...smtp, pass: e.target.value })}
-                placeholder={settings?.smtp.passConfigured ? '•••••••• (deixe vazio para manter)' : ''}
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="label">Remetente (From)</label>
-              <input className="input" value={smtp.from} onChange={(e) => setSmtp({ ...smtp, from: e.target.value })} placeholder="Cervejaria Movel <noreply@seudominio.com.br>" />
+              </div>
             </div>
           </div>
-
-          <div className="pt-4 border-t border-line space-y-3">
-            <p className="text-sm text-ink-muted">Enviar e-mail de teste</p>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="email"
-                className="input flex-1"
-                value={testEmail}
-                onChange={(e) => setTestEmail(e.target.value)}
-                placeholder="seu@email.com"
-              />
-              <button
-                type="button"
-                className="touch-btn-secondary shrink-0"
-                disabled={testMutation.isPending || !testEmail}
-                onClick={() => testMutation.mutate()}
-              >
-                {testMutation.isPending ? 'Enviando...' : 'Testar SMTP'}
-              </button>
+          <div className="admin-bloco">
+            <div className="admin-bloco-corpo">
+              <label className="label" htmlFor="smtp-teste">Enviar e-mail de teste</label>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <input id="smtp-teste" type="email" className="input sm:flex-1" value={testEmail} onChange={(e) => setTestEmail(e.target.value)} placeholder="seu@email.com" />
+                <button
+                  type="button"
+                  className="touch-btn-secondary shrink-0"
+                  disabled={testMutation.isPending || !testEmail}
+                  onClick={() => testMutation.mutate()}
+                >
+                  {testMutation.isPending ? 'Enviando...' : 'Testar SMTP'}
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </>
       )}
 
       {tab === 'backup' && (
-        <div className="space-y-4">
-          <div className="card space-y-4">
-            <h3 className="font-semibold text-lg">Backup da base de dados</h3>
-
-            <label className="flex items-center gap-3 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={backup.enabled}
-                onChange={(e) => setBackup({ ...backup, enabled: e.target.checked })}
-                className="w-5 h-5 rounded accent-brand-400"
-              />
-              <span className="text-sm">Backups habilitados</span>
-            </label>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="label">Retenção (dias)</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={365}
-                  className="input"
-                  value={backup.retentionDays}
-                  onChange={(e) => setBackup({ ...backup, retentionDays: Number(e.target.value) })}
-                />
-                <p className="text-xs text-ink-faint mt-1">Backups mais antigos são removidos automaticamente.</p>
-              </div>
-              <div>
-                <label className="label">Horário agendado (0–23h)</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={23}
-                  className="input"
-                  value={backup.scheduleHour}
-                  onChange={(e) => setBackup({ ...backup, scheduleHour: Number(e.target.value) })}
-                />
-                <p className="text-xs text-ink-faint mt-1">Referência para agendamento futuro (cron).</p>
-              </div>
+        <>
+          <div className="admin-bloco">
+            <div className="admin-bloco-corpo">
+              <p className="font-semibold">Último backup</p>
+              <p className="mb-4 text-sm text-ink-muted">
+                {settings?.lastBackupAt
+                  ? `${formatDateTime(settings.lastBackupAt)}${settings.lastBackupFile ? ` · ${formatBytes(settings.lastBackupSize ?? 0)}` : ''}`
+                  : 'Nenhum backup feito por aqui ainda'}
+              </p>
+              <button
+                type="button"
+                className="touch-btn-primary w-full"
+                disabled={backupMutation.isPending}
+                onClick={() => backupMutation.mutate()}
+              >
+                {backupMutation.isPending ? 'Executando backup...' : 'Executar backup agora'}
+              </button>
             </div>
-
-            <div className="rounded-xl bg-surface-lighter p-4 text-sm space-y-1">
-              <p><span className="text-ink-faint">Último backup:</span> {formatDateTime(settings?.lastBackupAt ?? null)}</p>
-              {settings?.lastBackupFile && (
-                <p><span className="text-ink-faint">Arquivo:</span> {settings.lastBackupFile} ({formatBytes(settings.lastBackupSize ?? 0)})</p>
-              )}
-            </div>
-
-            <button
-              type="button"
-              className="touch-btn-primary w-full sm:w-auto"
-              disabled={backupMutation.isPending}
-              onClick={() => backupMutation.mutate()}
-            >
-              {backupMutation.isPending ? 'Executando backup...' : 'Executar backup agora'}
-            </button>
           </div>
-
+          <div className="admin-bloco">
+            <div className="ajuste-linha">
+              <p className="font-semibold">Backups habilitados</p>
+              <ToggleAtivo
+                ativo={backup.enabled}
+                labelAtivo="Backups habilitados"
+                labelInativo="Backups habilitados"
+                onToggle={() => setBackup({ ...backup, enabled: !backup.enabled })}
+              />
+            </div>
+            <div className="admin-bloco-corpo admin-bloco-divisa">
+              <div className="grid grid-cols-2 items-end gap-3">
+                <div>
+                  <label className="label" htmlFor="backup-dias">Guardar por (dias)</label>
+                  <input id="backup-dias" type="number" inputMode="numeric" min={1} max={365} className="input" value={backup.retentionDays} onChange={(e) => setBackup({ ...backup, retentionDays: Number(e.target.value) })} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="backup-hora">Horário (0 a 23 h)</label>
+                  <input id="backup-hora" type="number" inputMode="numeric" min={0} max={23} className="input" value={backup.scheduleHour} onChange={(e) => setBackup({ ...backup, scheduleHour: Number(e.target.value) })} />
+                </div>
+              </div>
+              <p className="admin-ajuda">Os mais antigos são apagados sozinhos. O horário fica só anotado: ele ainda não inicia o backup.</p>
+            </div>
+          </div>
           {backupsData?.files && backupsData.files.length > 0 && (
-            <div className="card p-0 overflow-hidden">
-              <div className="px-4 py-3 border-b border-line font-semibold">Arquivos disponíveis</div>
-              <ul className="divide-y divide-line">
+            <section>
+              <h2 className="admin-titulo mb-2">Arquivos disponíveis</h2>
+              <ul className="admin-bloco divide-y divide-line">
                 {backupsData.files.map((f) => (
-                  <li key={f.filename} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                    <div>
-                      <p className="font-medium">{f.filename}</p>
-                      <p className="text-ink-faint text-xs">{formatDateTime(f.createdAt)} · {formatBytes(f.size)}</p>
+                  <li key={f.filename} className="ajuste-linha">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{formatDateTime(f.createdAt)}</p>
+                      <p className="truncate text-sm text-ink-muted">{f.filename} · {formatBytes(f.size)}</p>
                     </div>
                     <a
                       href={`/api/admin/settings/backups/${encodeURIComponent(f.filename)}`}
-                      className="touch-btn-secondary touch-btn-sm shrink-0"
+                      className="touch-btn-secondary admin-editar"
                       download
                     >
                       Baixar
@@ -351,14 +336,14 @@ export function AdminConfiguracoesPage() {
                   </li>
                 ))}
               </ul>
-            </div>
+            </section>
           )}
-        </div>
+        </>
       )}
 
       <button
         type="button"
-        className="touch-btn-primary w-full sm:w-auto min-w-[200px]"
+        className="touch-btn-primary w-full sm:w-auto sm:min-w-56 sm:justify-self-start"
         disabled={saveMutation.isPending}
         onClick={() => saveMutation.mutate()}
       >

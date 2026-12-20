@@ -30,7 +30,7 @@ export function ConfigComandasLayoutPanel() {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-surface px-4 py-4">
+      <div className="ajuste-cartao ajuste-linha">
         <div className="min-w-0 flex-1">
           <p className="text-base font-semibold text-ink">Lista de comandas em coluna única</p>
           <p className="text-sm text-ink-muted mt-1 leading-relaxed">

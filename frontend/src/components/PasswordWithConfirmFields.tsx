@@ -31,6 +31,13 @@ interface PasswordWithConfirmFieldsProps {
   required?: boolean;
   minLength?: number;
   className?: string;
+  /** Telas de entrar (fundo escuro fixo): classes próprias do rótulo e do campo. */
+  labelClassName?: string;
+  inputClassName?: string;
+  senhaPlaceholder?: string;
+  confirmPlaceholder?: string;
+  /** Liga rótulo e campo pelo id (só onde não há outro par igual na tela). */
+  idPrefix?: string;
 }
 
 export function PasswordWithConfirmFields({
@@ -43,33 +50,42 @@ export function PasswordWithConfirmFields({
   required = true,
   minLength = 6,
   className = '',
+  labelClassName = 'label',
+  inputClassName = 'input',
+  senhaPlaceholder,
+  confirmPlaceholder,
+  idPrefix,
 }: PasswordWithConfirmFieldsProps) {
+  const idSenha = idPrefix ? `${idPrefix}-senha` : undefined;
+  const idConfirmar = idPrefix ? `${idPrefix}-confirmar` : undefined;
   return (
     <div className={`space-y-4 ${className}`}>
       <div>
-        <label className="label">{senhaLabel}</label>
+        <label className={labelClassName} htmlFor={idSenha}>{senhaLabel}</label>
         <input
+          id={idSenha}
           type="password"
-          className="input"
+          className={inputClassName}
           value={senha}
           onChange={(e) => onSenhaChange(e.target.value)}
           required={required}
           minLength={required ? minLength : undefined}
           autoComplete="new-password"
-          placeholder={required ? undefined : 'Deixe vazio para manter a senha atual'}
+          placeholder={senhaPlaceholder ?? (required ? undefined : 'Deixe vazio para manter a senha atual')}
         />
       </div>
       <div>
-        <label className="label">{confirmLabel}</label>
+        <label className={labelClassName} htmlFor={idConfirmar}>{confirmLabel}</label>
         <input
+          id={idConfirmar}
           type="password"
-          className="input"
+          className={inputClassName}
           value={confirmar}
           onChange={(e) => onConfirmarChange(e.target.value)}
           required={required}
           minLength={required ? minLength : undefined}
           autoComplete="new-password"
-          placeholder={required ? undefined : 'Repita a nova senha'}
+          placeholder={confirmPlaceholder ?? (required ? undefined : 'Repita a nova senha')}
         />
       </div>
     </div>

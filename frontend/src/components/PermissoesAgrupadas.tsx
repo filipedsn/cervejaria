@@ -109,8 +109,8 @@ export function AcessosDialog({ title, onClose, children, footer, hideCloseButto
     className="fixed inset-x-0 bottom-auto mx-auto my-0 w-full max-w-2xl overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink shadow-xl backdrop:bg-black/60">
     <div className="flex h-full min-w-0 flex-col">
       <header className="flex shrink-0 items-center justify-between gap-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <h2 id={titleId} className="text-lg font-bold">{title}</h2>
-        {!hideCloseButton && <button type="button" aria-label="Fechar" onClick={onClose} className="min-h-12 min-w-12 rounded-xl text-2xl">×</button>}
+        <h2 id={titleId} className="janela-titulo text-lg font-bold">{title}</h2>
+        {!hideCloseButton && <button type="button" aria-label="Fechar" onClick={onClose} className="janela-fechar min-h-12 min-w-12 rounded-xl text-2xl">×</button>}
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-4 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">{children}</div>
       <footer className="shrink-0 border-t border-line pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">{footer}</footer>
