@@ -58,6 +58,8 @@
         <section class="area" id="card-prd" aria-labelledby="h-prd"></section>
       </div>
 
+      <section class="area wide agent-panel" id="card-access" aria-labelledby="h-access"></section>
+
       <section class="area wide agent-panel" id="card-agent" aria-labelledby="h-agent"></section>
 
       <section class="log" aria-labelledby="h-log">
@@ -80,6 +82,22 @@
           <button type="submit" value="cancel" class="ghost">Cancelar</button>
           <button type="button" id="modal-confirm" class="primary"></button>
         </div>
+      </form>
+    </dialog>
+
+    <dialog id="secret" aria-labelledby="secret-title">
+      <form method="dialog">
+        <h2 id="secret-title">Senha provisória</h2>
+        <p class="lead">Acesso de <strong id="secret-email"></strong></p>
+        <p class="secret-line"><code id="secret-value"></code> <button type="button" id="secret-copy">Copiar</button></p>
+        <p class="note warn">Esta senha aparece só agora e não fica guardada no painel. Se perder, use <em>Trocar senha</em>.</p>
+        <h3>O que dizer à pessoa</h3>
+        <ol class="plain">
+          <li>Abrir <code>https://kibana.quivercloud.com.br</code> e informar o e-mail; a Cloudflare envia um código.</li>
+          <li>No login do Kibana, usar o mesmo e-mail como usuário e esta senha.</li>
+          <li>Trocar a senha logo depois, no perfil (canto superior direito do Kibana).</li>
+        </ol>
+        <div class="modal-actions"><button type="submit" class="primary">Já anotei</button></div>
       </form>
     </dialog>
 
@@ -149,6 +167,13 @@
             <dt>Site dos clientes</dt>
             <dd>O sistema que os clientes usam, no servidor da Hostinger: se está no ar, qual versão, backup, o uso de CPU, memória e disco do servidor (com o gráfico da última hora) e a saúde de cada contêiner. Embaixo, os backups do banco (baixar ou apagar) e os agendamentos do servidor (ligar, desligar ou mudar o horário em Brasília).</dd>
           </dl>
+
+          <h3>Acessos ao Kibana</h3>
+          <p>
+            Quem pode ver os logs e painéis do site. Cada pessoa precisa de dois cadastros com o mesmo e-mail: na
+            Cloudflare (que envia o código e deixa chegar ao Kibana) e no próprio Kibana (usuário e senha). O painel faz os
+            dois de uma vez e avisa quando um deles está faltando.
+          </p>
 
           <h3>Palavras que aparecem</h3>
           <dl class="glossary">

@@ -54,6 +54,8 @@ let state = null;
 let uiBuild = null;
 let loading = false;
 let auditPage = 1;
+/** Última leitura de /api/access; fica fora do estado geral porque vai ao servidor por outra chave. */
+let access = null;
 /** Caso do agente aberto: o refresh automático não pode apagar a leitura. */
 let openAgentCaseId = null;
 const registry = new Map();
@@ -426,9 +428,187 @@ function render(data) {
   area('pipeline', 'Esteira', data.cards.pipeline, runList(data.cards.pipeline.runs));
   area('prd', 'Site dos clientes', data.cards.prd, infraBlock(data.cards.prd, deployList(data.cards.prd)));
   $('card-prd').classList.toggle('wide', Boolean(data.cards.prd.infra));
+  renderAccess();
   renderAgent(data.agent);
 
   if (data.audit) renderAudit(data.audit);
+}
+
+/* ---------- acessos ao Kibana ---------- */
+
+const ACCESS_STATUS = {
+  active: { level: 'ok', text: 'ativo', title: 'Liberado na Cloudflare e com usuário no Kibana' },
+  'no-kibana': { level: 'warn', text: 'falta no Kibana', title: 'Passa na Cloudflare, mas não tem usuário próprio ativo no Kibana' },
+  'no-cloudflare': { level: 'warn', text: 'falta na Cloudflare', title: 'Tem usuário ativo no Kibana, mas o e-mail não está liberado na Cloudflare' },
+  removed: { level: '', text: 'removido', title: 'Sem acesso nos dois lados; o usuário ficou desativado no Kibana' },
+};
+
+function accessRow(row) {
+  const status = ACCESS_STATUS[row.status];
+  const buttons = [];
+  const add = (name, confirm, label, className) => buttons.push(backupButton({ name, confirm, row }, label, className));
+  if (row.status === 'active') {
+    add('access.role', 'access-role', 'Mudar papel');
+    if (row.role) add('access.resetPassword', 'access-reset', 'Trocar senha');
+  } else {
+    add('access.grant', 'access-grant', row.status === 'removed' ? 'Liberar de novo' : 'Completar');
+  }
+  if (row.status !== 'removed') add('access.revoke', 'access-revoke', 'Remover', 'danger');
+  return `<tr>
+    <td><strong>${esc(row.email)}</strong></td>
+    <td><span class="chip" data-level="${status.level}" title="${esc(status.title)}">${esc(status.text)}</span></td>
+    <td>${esc(row.roleText)}</td>
+    <td><span class="bk-actions">${buttons.join('')}</span></td>
+  </tr>`;
+}
+
+function renderAccess() {
+  const card = $('card-access');
+  const head = (level, badge, sub) => `<header>
+      <h2 id="h-access">Acessos ao Kibana</h2>
+      <span class="badge" data-level="${level}">${esc(badge)}</span>
+    </header>
+    <p class="sub">${esc(sub)}</p>`;
+  if (!access) {
+    card.innerHTML = head('off', 'lendo…', 'Buscando quem pode ver os logs e painéis do site.');
+    return;
+  }
+  if (access.configured === false) {
+    card.innerHTML = head('off', 'não configurado', 'Para gerir os acessos por aqui, quem desenvolve precisa instalar o comando no servidor e a chave neste PC (docs/ops/kibana-access-ops.md).');
+    return;
+  }
+  if (!access.ok) {
+    card.innerHTML = `${head('bad', 'sem leitura', `Não foi possível ler os acessos agora. ${access.error}`)}
+      <div class="actions"><button type="button" data-access-reload>Tentar de novo</button></div>`;
+    return;
+  }
+  const active = access.items.filter((i) => i.status === 'active').length;
+  const pending = access.items.filter((i) => i.status.startsWith('no-')).length;
+  const rows = access.items.length
+    ? access.items.map(accessRow).join('')
+    : '<tr><td colspan="4" class="empty">Ninguém cadastrado ainda.</td></tr>';
+  card.innerHTML = `
+    ${head(pending ? 'warn' : 'ok', pending ? `${pending} pela metade` : `${active} ${active === 1 ? 'pessoa' : 'pessoas'}`, 'Quem pode ver os logs e painéis do site. O mesmo e-mail vale na Cloudflare (código por e-mail) e no login do Kibana.')}
+    ${access.otherRules ? `<p class="note warn">O grupo da Cloudflare tem ${access.otherRules === 1 ? 'outra regra' : `outras ${access.otherRules} regras`} além de e-mails: mais gente pode passar por ela do que aparece aqui. Confira no painel da Cloudflare.</p>` : ''}
+    <div class="bk-wrap"><table class="bk access">
+      <thead><tr><th>E-mail</th><th>Situação</th><th>Papel no Kibana</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+    <div class="actions">${backupButton({ name: 'access.grant', confirm: 'access-grant' }, 'Liberar acesso para alguém', 'primary')}</div>
+    ${
+      access.system.length
+        ? `<h3>Outras contas do Kibana</h3>
+           <p class="hint">Criadas fora do painel, que só mostra e não altera: ${access.system
+             .map((u) => `<code>${esc(u.username)}</code> (${esc(u.roles.join(', ') || 'sem papel')}${u.enabled ? '' : ', desativada'})`)
+             .join(' · ')}</p>`
+        : ''
+    }`;
+}
+
+async function loadAccess(force = false) {
+  try {
+    access = await api(`/api/access${force ? '?force=1' : ''}`);
+  } catch (error) {
+    access = { configured: true, ok: false, error: error.message };
+  }
+  renderAccess();
+}
+
+/** Executa e relê a lista mesmo se falhar: um dos dois lados pode ter mudado. */
+async function runAccess(name, params) {
+  try {
+    const { message, secret } = await api(`/api/actions/${name}`, { method: 'POST', body: { params } });
+    toast(message);
+    return secret ? () => showSecret(secret) : undefined;
+  } finally {
+    await loadAccess();
+    refresh();
+  }
+}
+
+const secretBox = $('secret');
+function showSecret({ email, password }) {
+  $('secret-email').textContent = email;
+  $('secret-value').textContent = password;
+  $('secret-copy').textContent = 'Copiar';
+  secretBox.showModal();
+}
+secretBox.addEventListener('close', () => {
+  $('secret-value').textContent = '';
+  $('secret-email').textContent = '';
+});
+$('secret-copy').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('secret-value').textContent);
+    $('secret-copy').textContent = 'Copiada';
+  } catch {
+    $('secret-copy').textContent = 'Selecione e copie';
+  }
+});
+
+const rolePicks = (checked) =>
+  `<div class="picks">${access.roles
+    .map((r) => `<label class="pick"><input type="radio" name="access-role" value="${esc(r.id)}" ${r.id === checked ? 'checked' : ''} /> <span><strong>${esc(r.label)}</strong>: ${esc(r.help)}.</span></label>`)
+    .join('')}</div>`;
+const pickedRole = () => document.querySelector('input[name="access-role"]:checked')?.value;
+
+function accessModal(action) {
+  const { row } = action;
+  if (action.confirm === 'access-grant') {
+    openModal(
+      row ? `Completar o acesso de ${row.email}?` : 'Liberar acesso ao Kibana',
+      `${row ? '' : '<label class="typed access-email">E-mail da pessoa <input id="access-email" type="email" autocomplete="off" spellcheck="false" /></label>'}
+       ${rolePicks(row?.role ?? 'viewer')}
+       <p class="note warn">Nos dois papéis a pessoa vê o nome e o telefone dos clientes de todos os bares. Libere só quem pode ver esses dados.</p>
+       <h3>O que acontece ao confirmar</h3>
+       <ol class="plain">
+         <li>O e-mail é liberado na Cloudflare.</li>
+         <li>O usuário é criado (ou reativado) no Kibana com uma senha provisória, que aparece uma única vez.</li>
+       </ol>`,
+      'Liberar acesso',
+      row ? () => runAccess('access.grant', { email: row.email, role: pickedRole() }) : null,
+    );
+    const input = $('access-email');
+    input?.addEventListener('input', () => {
+      const email = input.value.trim();
+      const ok = email !== '' && input.checkValidity();
+      onConfirm = ok ? () => runAccess('access.grant', { email, role: pickedRole() }) : null;
+      $('modal-confirm').disabled = !ok;
+    });
+    input?.focus();
+    return;
+  }
+  if (action.confirm === 'access-role') {
+    openModal(`Mudar o papel de ${row.email}`, rolePicks(row.role), 'Mudar papel', () => runAccess('access.role', { email: row.email, role: pickedRole() }));
+    return;
+  }
+  if (action.confirm === 'access-reset') {
+    openModal(
+      `Trocar a senha de ${row.email}?`,
+      '<p>A senha atual deixa de valer na hora e aparece uma provisória nova, uma única vez. A Cloudflare não muda.</p>',
+      'Trocar senha',
+      () => runAccess('access.resetPassword', { email: row.email }),
+    );
+    return;
+  }
+  openModal(
+    'Remover o acesso ao Kibana?',
+    `<p class="lead warn-text">${esc(row.email)}</p>
+     <ol class="plain">
+       <li>O e-mail sai da lista da Cloudflare e a sessão aberta é encerrada.</li>
+       <li>O usuário é desativado no Kibana. Dá para liberar de novo depois, com outra senha.</li>
+     </ol>
+     <label class="typed access-email">Para confirmar, digite o e-mail <input id="access-word" autocomplete="off" spellcheck="false" /></label>`,
+    'Remover acesso',
+    null,
+  );
+  const input = $('access-word');
+  input.addEventListener('input', () => {
+    const ok = input.value.trim().toLowerCase() === row.email;
+    onConfirm = ok ? () => runAccess('access.revoke', { email: row.email, confirm: row.email }) : null;
+    $('modal-confirm').disabled = !ok;
+  });
+  input.focus();
 }
 
 function renderAgent(agent) {
@@ -589,7 +769,7 @@ async function refresh(force = false) {
     if (askedPage !== auditPage) data.audit = null;
     // A tela foi atualizada no PC: recarrega para não mostrar dados novos com código velho.
     // Não força reload se um modal ou um caso do agente está aberto (senão a leitura some).
-    if (uiBuild && data.ui && data.ui !== uiBuild && !modal.open && !openAgentCaseId) {
+    if (uiBuild && data.ui && data.ui !== uiBuild && !modal.open && !secretBox.open && !openAgentCaseId) {
       location.reload();
       return;
     }
@@ -644,8 +824,9 @@ $('modal-confirm').addEventListener('click', async () => {
   button.disabled = true;
   button.textContent = 'Executando…';
   try {
-    await onConfirm();
+    const after = await onConfirm();
     modal.close();
+    if (typeof after === 'function') after();
   } catch (error) {
     $('modal-error').textContent = `Não deu certo: ${error.message}`;
     $('modal-error').hidden = false;
@@ -710,6 +891,11 @@ async function handle(action, button) {
       toast(`Não deu certo: ${error.message}`, false);
       refresh(true);
     }
+    return;
+  }
+
+  if (action.confirm.startsWith('access-')) {
+    accessModal(action);
     return;
   }
 
@@ -1014,8 +1200,16 @@ if (!localStorage.getItem('ops-guide-seen')) guide.showModal();
 document.addEventListener('click', (event) => {
   const button = event.target.closest('[data-action]');
   if (button) handle(registry.get(button.dataset.action), button);
+  if (event.target.closest('[data-access-reload]')) {
+    access = null;
+    renderAccess();
+    loadAccess(true);
+  }
 });
-$('refresh').addEventListener('click', () => refresh(true));
+$('refresh').addEventListener('click', () => {
+  refresh(true);
+  loadAccess(true);
+});
 
 // Atualização sozinha: rápida enquanto algo anda (testes, esteira), lenta quando está parado.
 let timer = null;
@@ -1030,3 +1224,4 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refresh(false);
 });
 refresh(false).then(schedule);
+loadAccess();

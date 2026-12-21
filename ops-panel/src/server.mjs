@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import Fastify from 'fastify';
-import { ActionError, executeAction, readAudit } from './actions.mjs';
+import { accessState, ActionError, executeAction, readAudit } from './actions.mjs';
 import { agentView, readCase } from './agent.mjs';
 import { previewRange, versionsFor } from './collectors/git.mjs';
 import { fetchPr } from './collectors/github.mjs';
@@ -69,6 +69,8 @@ app.get('/api/agent/cases/:id', async (request, reply) => {
   return item;
 });
 
+app.get('/api/access', async (request) => accessState({ force: request.query.force === '1' }));
+
 app.get('/api/audit', async (request) => readAudit(request.query.page));
 
 const INFRA_REFRESH_MS = 30_000;
@@ -105,8 +107,9 @@ app.get('/api/preview/pr/:number', async (request, reply) => {
 
 app.post('/api/actions/:name', async (request, reply) => {
   try {
-    const message = await executeAction(request.params.name, request.body?.params ?? {});
-    return { ok: true, message };
+    const { message, secret } = await executeAction(request.params.name, request.body?.params ?? {});
+    reply.header('cache-control', 'no-store');
+    return { ok: true, message, secret };
   } catch (error) {
     return reply.code(error instanceof ActionError ? 409 : 500).send({ ok: false, error: error.message });
   }
