@@ -3,10 +3,8 @@ export type PedidoDeConta = { comandaId: string; solicitadoEm: string };
 
 type ComandaComPedido = { id: string; status: string; solicitacaoPagamentoEm?: string | null };
 
-/** Já vistos neste aparelho desde que o app abriu: não avisam (de novo). */
+/** Já vistos neste aparelho desde que o app abriu: não contam como pedido novo. */
 const conhecidos = new Set<string>();
-/** Chegaram com o app aberto: o alarme da lista insiste neles até alguém resolver. */
-const chamando = new Set<string>();
 
 const chave = (pedido: PedidoDeConta) => `${pedido.comandaId}|${pedido.solicitadoEm}`;
 
@@ -18,7 +16,7 @@ export function pedidosDeContaPendentes(comandas: readonly ComandaComPedido[]): 
   );
 }
 
-/** O que já estava pendente quando a tela abriu aparece no selo, mas não apita. */
+/** O que já estava pendente quando a tela abriu não é novidade; quem insiste nele é o lembrete da lista. */
 export function anotarPedidosJaExistentes(pedidos: readonly PedidoDeConta[]): void {
   for (const pedido of pedidos) conhecidos.add(chave(pedido));
 }
@@ -26,13 +24,6 @@ export function anotarPedidosJaExistentes(pedidos: readonly PedidoDeConta[]): vo
 /** Diz se há pedido novo. O mesmo pedido chega pelo aviso do servidor e pela consulta: só o primeiro vale. */
 export function registrarNovosPedidosDeConta(pedidos: readonly PedidoDeConta[]): boolean {
   const novos = pedidos.map(chave).filter((item) => !conhecidos.has(item));
-  for (const item of novos) {
-    conhecidos.add(item);
-    chamando.add(item);
-  }
+  for (const item of novos) conhecidos.add(item);
   return novos.length > 0;
-}
-
-export function temPedidoDeContaChamando(pendentes: readonly PedidoDeConta[]): boolean {
-  return pendentes.some((pedido) => chamando.has(chave(pedido)));
 }

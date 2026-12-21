@@ -46,7 +46,7 @@ const QUEBRAS = [
   ['combo-incompleto', 'components/operacao/AdicionarItensOperacaoModal.tsx', 'const comboCompleto = Boolean(composicao && escolhasCompletas(composicao.grupos, escolhasCombo));', 'const comboCompleto = Boolean(composicao);', 'TDR-S03'],
   ['conta-som-so-libera-com-pendencia', 'hooks/useComandasAtendimentoAlarme.ts', 'useEffect(() => (ativo ? manterAudioLiberado() : undefined), [ativo]);', 'useEffect(() => (ativo && precisaAlarme ? manterAudioLiberado() : undefined), [ativo, precisaAlarme]);', 'TCM-S15', 'mobile'],
   ['conta-som-no-gesto-errado', 'lib/pedido-alert.ts', "['pointerup', 'touchend', 'click', 'keydown'] as const", "['pointerdown'] as const", 'TCM-S15', 'mobile'],
-  ['conta-apita-pelo-pedido-antigo', 'hooks/usePedidoDeConta.ts', 'if (abrindo) anotarPedidosJaExistentes(pendentes);', '', 'TCM-S15', 'mobile'],
+  ['conta-antiga-fica-muda', 'hooks/usePedidoDeConta.ts', 'const chamando = pendentes.length > 0;', 'const chamando = chegou;', 'TCM-S15', 'mobile'],
   ['conta-repete-ao-atualizar', 'lib/pedido-de-conta.ts', '.filter((item) => !conhecidos.has(item))', '', 'TCM-S15', 'mobile'],
   ['conta-muda-dentro-da-comanda', DETALHE, '  useAvisoDePedidoDeConta(comanda);\n', '', 'TCM-S16', 'mobile'],
   ['some-resolver-solicitacao', DETALHE, '{aberta && comanda.solicitacaoPagamentoEm && <div', '{false && comanda.solicitacaoPagamentoEm && <div', 'TDR-S01'],

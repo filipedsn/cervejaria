@@ -4,7 +4,6 @@ import {
   anotarPedidosJaExistentes,
   pedidosDeContaPendentes,
   registrarNovosPedidosDeConta,
-  temPedidoDeContaChamando,
 } from '../src/lib/pedido-de-conta.ts';
 
 const pedido = (comandaId: string, solicitadoEm = '2026-12-20T20:00:00.000Z') => ({ comandaId, solicitadoEm });
@@ -20,23 +19,14 @@ test('só a comanda aberta com pedido de conta conta como pendente', () => {
   );
 });
 
-test('pedido que já estava lá quando a tela abriu não avisa nem mantém o alarme', () => {
+test('pedido que já estava lá quando a tela abriu não conta como novo', () => {
   anotarPedidosJaExistentes([pedido('antigo')]);
   assert.equal(registrarNovosPedidosDeConta([pedido('antigo')]), false);
-  assert.equal(temPedidoDeContaChamando([pedido('antigo')]), false);
 });
 
-test('pedido novo avisa uma vez só, e o alarme continua até ele ser resolvido', () => {
+test('pedido novo avisa uma vez só', () => {
   assert.equal(registrarNovosPedidosDeConta([pedido('novo')]), true);
   assert.equal(registrarNovosPedidosDeConta([pedido('novo')]), false, 'a lista atualizou: não é outro pedido');
-  assert.equal(temPedidoDeContaChamando([pedido('antigo'), pedido('novo')]), true);
-  assert.equal(temPedidoDeContaChamando([pedido('antigo')]), false, 'resolvido');
-});
-
-test('abrir a lista não silencia o pedido que já tinha avisado dentro da comanda', () => {
-  registrarNovosPedidosDeConta([pedido('ouvido')]);
-  anotarPedidosJaExistentes([pedido('ouvido')]);
-  assert.equal(temPedidoDeContaChamando([pedido('ouvido')]), true);
 });
 
 test('o cliente que pede de novo depois de resolvido é um pedido novo', () => {
