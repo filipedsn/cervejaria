@@ -147,6 +147,32 @@ test('TCZ-S07 no celular, nome longo não esconde a senha nem o tempo, e Voltar 
   await expect(cartao.getByRole('button', { name: 'Pronto', exact: true })).toBeVisible();
 });
 
+test('TCZ-S09 pedido de comanda já paga não oferece Cancelar pedido, nem na TV; o de comanda aberta continua oferecendo', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page, { antes: async (t) => {
+    await t.configure({ kitchenItemsChargeAtLaunch: true, allowCloseComandaWithPendingKitchenOrders: true });
+    const paga = await t.openComanda(t.owner, [t.porcaoItem(1)], { identificador: 'Mesa Paga' });
+    await t.owner.expect(t.pay(t.owner, paga.id, [{ forma: 'PIX', valor: 30 }]), 200, 'fechar com o pedido ainda na cozinha');
+    await t.openComanda(t.owner, [t.porcaoItem(1)], { identificador: 'Mesa Aberta' });
+  } });
+  const envios = escritas(page, '/operacao/cozinha/');
+  const aviso = 'Comanda já paga: este pedido não pode ser cancelado.';
+  await page.goto('/operacao/cozinha', { waitUntil: 'networkidle' });
+  const cartao = (nome: string) => page.getByRole('article').filter({ hasText: nome, visible: true }).first();
+  await expect(cartao('Mesa Paga').getByText(aviso), 'diz por que não dá para cancelar').toBeVisible();
+  await expect(cartao('Mesa Paga').getByRole('button', { name: 'Cancelar pedido' }), 'não oferece o que o servidor recusa').toHaveCount(0);
+  await expect(cartao('Mesa Aberta').getByRole('button', { name: 'Cancelar pedido' }), 'comanda aberta continua podendo').toBeVisible();
+  await expect(cartao('Mesa Aberta').getByText(aviso)).toHaveCount(0);
+  await cartao('Mesa Paga').getByRole('button', { name: 'Iniciar preparo', exact: true }).click();
+  await expect.poll(() => envios.map((envio) => envio.corpo.status), 'o pedido pago continua andando').toEqual(['EM_PREPARO']);
+  await page.goto('/operacao/cozinha/tv', { waitUntil: 'networkidle' });
+  const naTv = page.locator('article').filter({ hasText: 'Mesa Paga', visible: true }).first();
+  await expect(naTv.getByText(aviso)).toBeVisible();
+  await expect(naTv.getByRole('button', { name: 'Cancelar pedido' })).toHaveCount(0);
+  await expect(naTv.getByRole('button', { name: /^Cancelar / }), 'nem item a item').toHaveCount(0);
+  await expect(page.locator('article').filter({ hasText: 'Mesa Aberta', visible: true }).first().getByRole('button', { name: 'Cancelar pedido' })).toBeVisible();
+  expect(envios, 'olhar não grava mais nada').toHaveLength(1);
+});
+
 test('TCZ-S08 TV da cozinha: cor por etapa, recado escrito no item, janela na tela cheia e saída pelo celular', async ({ ops, page }) => {
   await donoNaOperacao(ops, page, { antes: async (t) => {
     await t.configure({ whatsappPedidoProntoEnabled: true, whatsappPedidoProntoNaCozinha: true });

@@ -4,6 +4,8 @@ import { rotuloComanda, type PedidoCozinha, type StatusPedido } from '../../lib/
 import type { CozinhaPedidoFragmento } from './CozinhaTvGrid';
 import type { CSSProperties } from 'react';
 
+const AVISO_COMANDA_PAGA = 'Comanda já paga: este pedido não pode ser cancelado.';
+
 export const AVANCO_COZINHA: Partial<Record<StatusPedido, { status: StatusPedido; label: string }>> = {
   RECEBIDO: { status: 'EM_PREPARO', label: 'Iniciar' },
   EM_PREPARO: { status: 'PRONTO', label: 'Pronto' },
@@ -69,10 +71,16 @@ export function CozinhaPedidoCard({
   podeCancelar = false,
   onCancelar,
   onConfirmarCancelamento,
-  onCancelarItem,
+  onCancelarItem: onCancelarItemDaTela,
   onConfirmarCancelamentoItem,
   onAvisarCliente,
 }: Props) {
+  // Comanda já paga: o servidor recusa cancelar, então a tela nem oferece (nem o pedido, nem o item).
+  const comandaJaPaga = pedido.cancelavelNaEstacao === false;
+  const onCancelarItem = comandaJaPaga ? undefined : onCancelarItemDaTela;
+  const cancelavel = podeCancelar && STATUS_CANCELAVEIS.includes(pedido.status) && Boolean(onCancelar);
+  const mostraCancelar = cancelavel && !comandaJaPaga;
+  const avisoComandaPaga = cancelavel && comandaJaPaga;
   const avanco = AVANCO_COZINHA[pedido.status];
   const volta = VOLTA_COZINHA[pedido.status];
   const badge = BADGE[pedido.status];
@@ -187,7 +195,8 @@ export function CozinhaPedidoCard({
               Voltar
             </button>
           )}
-          {podeCancelar && STATUS_CANCELAVEIS.includes(pedido.status) && onCancelar && (
+          {avisoComandaPaga && <p className="cozinha-tv-card-item-detalhe">{AVISO_COMANDA_PAGA}</p>}
+          {mostraCancelar && (
             <button
               type="button"
               className="cozinha-tv-card-btn cozinha-tv-card-btn-danger"
@@ -210,7 +219,7 @@ export function CozinhaPedidoCard({
     item.opcionais?.length ? textoDosOpcionais(item) : null,
     item.paraViagem ? 'Para viagem' : null,
   ].filter(Boolean).join(' · ');
-  const temAcaoSecundaria = Boolean((volta && onVoltar) || (podeCancelar && STATUS_CANCELAVEIS.includes(pedido.status) && onCancelar));
+  const temAcaoSecundaria = Boolean((volta && onVoltar) || cancelavel);
 
   return (
     <article
@@ -307,7 +316,8 @@ export function CozinhaPedidoCard({
                 Voltar
               </button>
             )}
-            {podeCancelar && STATUS_CANCELAVEIS.includes(pedido.status) && onCancelar && (
+            {avisoComandaPaga && <p className="ml-auto text-right text-sm text-ink-muted">{AVISO_COMANDA_PAGA}</p>}
+            {mostraCancelar && (
               <button
                 type="button"
                 className="pedido-acao-texto ml-auto text-danger"
