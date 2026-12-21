@@ -518,3 +518,33 @@ export function IconTelaCheia({ className = 'w-6 h-6', strokeWidth = 2, ativa = 
     </svg>
   );
 }
+
+/** Ligar e desligar: o mesmo desenho para ativar e desativar. */
+export function IconPower({ className = 'w-5 h-5', strokeWidth = 1.75 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M12 3v9" />
+      <path d="M17.7 6.8a8 8 0 1 1-11.4 0" />
+    </svg>
+  );
+}
+
+/** Lista com um "+": opcionais de um produto. */
+export function IconListPlus({ className = 'w-5 h-5', strokeWidth = 1.75 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M3 6h13M3 12h8M3 18h8" />
+      <path d="M18 11v8M14 15h8" />
+    </svg>
+  );
+}
+
+/** Camadas: composição de um combo. */
+export function IconLayers({ className = 'w-5 h-5', strokeWidth = 1.75 }: IconProps) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+      <path d="m3 13 9 5 9-5" />
+    </svg>
+  );
+}
