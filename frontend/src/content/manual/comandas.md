@@ -49,7 +49,7 @@ Se a pessoa já tem comanda aberta, o app leva você até ela, sem criar outra.
 
 ![Opcionais, quantidade, viagem e observação](/manual/screenshots/adicionar-produto.webp)
 
-Nada é enviado antes de **Lançar na comanda**. Se fechar a janela antes disso, a lista é perdida. Depois de lançar, a janela continua aberta para os próximos itens.
+Nada é enviado antes de **Lançar na comanda**. Se tentar fechar a janela antes disso, o sistema pergunta: **Sair sem lançar** descarta a lista, e **Continuar lançando** volta para ela. Depois de lançar, a janela continua aberta para os próximos itens.
 
 - **Observação:** até 280 letras, e aparece para quem prepara. Ex.: sem cebola.
 - **Combo:** escolha uma opção em cada etapa. O botão só libera quando estiver completo.

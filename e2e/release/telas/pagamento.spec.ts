@@ -34,10 +34,11 @@ test('TPG-S01 lança itens em sequência pela tela, com opcional, observação e
   expect(envios[0]!.corpo.itens[1]).toMatchObject({ quantidade: 2, opcionais: [] });
   expect(envios[0]!.corpo.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
   await expect(itens.getByText('Itens lançados. Selecione os próximos itens.')).toHaveCount(0, { timeout: 8_000 });
-  // Fechar com algo escolhido descarta a escolha.
+  // Sair sem lançar descarta a escolha, depois de perguntar.
   await itens.getByRole('button', { name: /^Lata QA/ }).click();
   await page.getByRole('dialog').last().getByRole('button', { name: /^Adicionar/ }).click();
   await itens.getByRole('button', { name: 'Fechar' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Sair sem lançar' }).click();
   await page.getByRole('button', { name: '+ Itens' }).click();
   await expect(itens.getByRole('button', { name: 'Lançar na comanda' })).toBeDisabled();
   expect(envios).toHaveLength(1);
@@ -394,6 +395,9 @@ test('TPG-S13 resposta perdida ao lançar: tentar de novo não lança em dobro, 
   await expect(itens.getByText(/Não foi possível falar com o servidor/)).toBeVisible();
   await outra.religar();
   await itens.getByRole('button', { name: 'Fechar' }).click();
+  const pergunta = page.getByRole('alertdialog', { name: 'Sair sem confirmar o lançamento?' });
+  await expect(pergunta, 'o servidor pode ter gravado: não afirma que faltou lançar').toContainText('Confira na comanda');
+  await pergunta.getByRole('button', { name: 'Sair', exact: true }).click();
   await expect(page.locator('.comanda-total'), 'a comanda se atualiza depois da falha').toContainText(reais(16));
   await escolher();
   await lancar.click();
@@ -483,4 +487,82 @@ test('TPG-S16 toque duplo em "Revisar pagamento" não paga sem conferir', async 
   expect(encontrado.logo, 'o segundo toque não acerta o botão').toBe('');
   expect(encontrado.depois, 'passada a espera, o botão funciona').toContain('Efetuar pagamento');
   expect(envios).toHaveLength(0);
+});
+
+test('TPG-S17 comanda: sair com item escolhido e não lançado pergunta antes', async ({ ops, page }) => {
+  let id = '';
+  const tenant = await donoNaOperacao(ops, page, { antes: async (t) => { id = (await t.openComanda(t.owner, [], { identificador: 'Bia' })).id; } });
+  const envios = escritas(page, `/comandas/${id}/pedidos`);
+  await page.goto(`/operacao/comandas/${id}`);
+  const itens = janela(page, 'Adicionar item');
+  const pergunta = page.getByRole('alertdialog', { name: 'Sair sem lançar os itens?' });
+  const abrir = () => page.getByRole('button', { name: '+ Itens' }).click();
+  const fechar = itens.getByRole('button', { name: 'Fechar' });
+  const lancar = itens.getByRole('button', { name: 'Lançar na comanda' });
+
+  await abrir();
+  await fechar.click();
+  await expect(itens, 'sem nada escolhido fecha direto').toHaveCount(0);
+
+  await abrir();
+  await itens.getByRole('button', { name: /^Cardápio/ }).click();
+  await itens.getByRole('button', { name: /^Lata QA/ }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog'), 'Esc no detalhe volta só um passo').toHaveCount(1);
+  for (let vez = 0; vez < 2; vez += 1) {
+    await itens.getByRole('button', { name: /^Lata QA/ }).click();
+    await page.getByRole('dialog').last().getByRole('button', { name: /^Adicionar/ }).click();
+  }
+  const sair = { Fechar: () => fechar.click(), Esc: () => page.keyboard.press('Escape'), 'toque fora': () => page.mouse.click(4, 4) };
+  for (const [jeito, tentar] of Object.entries(sair)) {
+    await tentar();
+    await expect(pergunta, jeito).toContainText('2 itens escolhidos ainda não foram lançados na comanda.');
+    await pergunta.getByRole('button', { name: 'Continuar lançando' }).click();
+    await expect(pergunta).toHaveCount(0);
+    await expect(lancar, `${jeito}: a escolha continua`).toBeEnabled();
+  }
+
+  // Na aba de chope a lista continua à vista, com botão próprio.
+  await itens.getByRole('button', { name: 'Chopes' }).click();
+  await expect(itens.getByText(/^2 itens ainda não lançados/)).toBeVisible();
+  await itens.getByRole('button', { name: 'Selecionar Tap 01, Pilsen QA' }).click();
+  await itens.getByRole('button', { name: /^500 ml/ }).click();
+  await expect(itens.getByRole('button', { name: 'Aumentar quantidade' }), 'a lista não esconde a quantidade').toBeInViewport({ ratio: 1 });
+  await itens.getByRole('button', { name: 'Adicionar à comanda' }).click();
+  await expect(itens.getByText('Itens lançados. Selecione os próximos itens.')).toBeVisible();
+  await expect(itens.getByText(/^2 itens ainda não lançados/), 'lançar o chope não leva a lista').toBeVisible();
+  await itens.getByRole('button', { name: 'Lançar estes itens' }).click();
+  await expect(itens.getByText(/^2 itens ainda não lançados/)).toHaveCount(0);
+  expect(envios.map((envio) => envio.corpo.itens.map((item: any) => [item.quantidade, item.volumeMl ?? null]))).toEqual([[[1, 500]], [[2, null]]]);
+
+  // Chope escolhido e não lançado também pergunta; sair de verdade não grava nada.
+  await itens.getByRole('button', { name: /^500 ml/ }).click();
+  await fechar.click();
+  await expect(pergunta).toContainText('1 item escolhido ainda não foi lançado na comanda.');
+  await pergunta.getByRole('button', { name: 'Sair sem lançar' }).click();
+  await expect(itens).toHaveCount(0);
+  expect(envios).toHaveLength(2);
+  await abrir();
+  await fechar.click();
+  await expect(itens, 'a escolha abandonada não volta').toHaveCount(0);
+  expect((await tenant.comanda(tenant.owner, id)).pedidos).toHaveLength(2);
+});
+
+test('TPG-S18 venda avulsa: sair com item escolhido e não adicionado pergunta antes', async ({ ops, page }) => {
+  await donoNaOperacao(ops, page);
+  await page.goto('/operacao/comandas/venda-avulsa');
+  await page.getByRole('button', { name: '+ Item' }).click();
+  const itens = janela(page, 'Adicionar item');
+  await itens.getByRole('button', { name: /^Cardápio/ }).click();
+  await itens.getByRole('button', { name: /^Lata QA/ }).click();
+  await page.getByRole('dialog').last().getByRole('button', { name: /^Adicionar/ }).click();
+  await itens.getByRole('button', { name: 'Fechar' }).click();
+  const pergunta = page.getByRole('alertdialog', { name: 'Sair sem adicionar os itens?' });
+  await expect(pergunta).toContainText('1 item escolhido ainda não foi adicionado à venda.');
+  await pergunta.getByRole('button', { name: 'Continuar escolhendo' }).click();
+  await itens.getByRole('button', { name: 'Chopes' }).click();
+  await expect(itens.getByText(/^1 item ainda não adicionado/), 'a lista aparece na aba de chope').toBeVisible();
+  await itens.getByRole('button', { name: 'Adicionar à venda' }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Pagar · / })).toContainText(reais(8));
 });
