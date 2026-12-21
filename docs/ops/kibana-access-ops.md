@@ -1,6 +1,6 @@
 # Acessos ao Kibana no painel Ops (TAP-209)
 
-O cartão **Acessos ao Kibana** do painel Ops libera, muda e remove quem entra no Kibana de produção. Uma pessoa precisa de dois cadastros com o mesmo e-mail, e o painel cuida dos dois:
+A aba **Acessos** do painel Ops libera, muda e remove quem entra no Kibana de produção. Uma pessoa precisa de dois cadastros com o mesmo e-mail, e o painel cuida dos dois:
 
 | Porta | O que controla | Onde fica |
 |---|---|---|
@@ -26,7 +26,7 @@ Os dois papéis veem nome e telefone dos clientes de todos os bares, que não s�
 
 - `superuser` não existe na tela. `elastic`, `quiver-obs-admin` e qualquer conta criada fora do painel só aparecem na lista. O painel altera apenas usuários com a marca `metadata.quiver_ops_panel`.
 - O servidor recusa tirar o último e-mail do grupo da Cloudflare.
-- As outras regras do grupo são preservadas. Se houver regra que não seja de e-mail, o cartão avisa que mais gente pode passar do que aparece na lista.
+- As outras regras do grupo são preservadas. Se houver regra que não seja de e-mail, a aba avisa que mais gente pode passar do que aparece na lista.
 - As chaves da Cloudflare e do Elastic ficam só no VPS. O PC tem uma chave SSH que aceita apenas os cinco comandos abaixo.
 - O histórico do painel e o `logger` do VPS registram a ação e o e-mail, nunca a senha.
 - Quem tem acesso a este PC e ao painel pode liberar acessos: trate a chave SSH como credencial de administração.
@@ -54,7 +54,7 @@ Feita em PRD em 2026-12-21. Os passos ficam aqui para refazer ou trocar a chave.
    - `Access: Organizations` → **Revoke** (encerrar sessões).
 4. Anotar o ID da conta e o ID do grupo.
 
-O token atual vence em 2027-12-21. Vencido, o cartão mostra "a Cloudflare recusou a chave do servidor" e não altera mais nada, mas quem já tem acesso continua entrando. Para trocar, criar outro com as mesmas permissões, gravar no VPS (passo 2) e apagar o antigo.
+O token atual vence em 2027-12-21. Vencido, a aba mostra "a Cloudflare recusou a chave do servidor" e não altera mais nada, mas quem já tem acesso continua entrando. Para trocar, criar outro com as mesmas permissões, gravar no VPS (passo 2) e apagar o antigo.
 
 Encerrar a sessão vale para todas as aplicações do Access da conta, não só para o Kibana. A lista de quem entra nas outras aplicações não muda.
 

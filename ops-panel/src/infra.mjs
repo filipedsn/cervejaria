@@ -64,6 +64,8 @@ const CONTAINERS = {
   'quiver-edot-apm-gateway-prd': { label: 'Gateway de APM', role: 'Prepara os traces para a tela de APM do Kibana' },
   elasticsearch: { label: 'Elasticsearch', role: 'Guarda logs e métricas do site' },
   kibana: { label: 'Kibana', role: 'Telas para consultar logs e métricas' },
+  'quiver-tap-alert-poller': { label: 'Avisos no Telegram', role: 'Vigia os logs e manda os alertas' },
+  'quiver-tap-support-analyst': { label: 'Analista de plantão', role: 'Estuda os alertas do servidor' },
 };
 const ORDER = Object.keys(CONTAINERS);
 

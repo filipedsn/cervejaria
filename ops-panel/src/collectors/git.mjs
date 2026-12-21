@@ -4,6 +4,30 @@ import { firstLine, run } from '../exec.mjs';
 const git = (...args) => run('git', args, { cwd: ROOT, timeoutMs: 10_000 });
 let lastFetchAt = 0;
 
+/** O que a esteira ignora no push (paths-ignore do deploy-vps.yml); o teste confere se as listas são iguais. */
+export const DOCS_ONLY_PATHS = [
+  'docs/**',
+  '**/*.md',
+  '.cursor/**',
+  '.github/workflows/ci.yml',
+  '.github/workflows/uptime-external.yml',
+  '.github/workflows/cloudflare-ips.yml',
+];
+
+const DOCS_ONLY_RE = /^(docs\/|\.cursor\/|\.github\/workflows\/(ci|uptime-external|cloudflare-ips)\.yml$)|\.md$/;
+
+/** Nada desses arquivos chega ao site. Sem a lista de arquivos, responde que não. */
+export const isDocsOnly = (files) => files.length > 0 && files.every((file) => DOCS_ONLY_RE.test(file));
+
+/** Pastas que as ferramentas de desenvolvimento criam sozinhas (não versionadas). */
+const TOOL_DIR_RE = /^\?\? "?(?:.*\/)?\.(?:omc|archify)\//;
+
+/** Linhas do `git status --porcelain` → quantos arquivos mudaram de verdade. */
+export function countChanges(statusLines) {
+  const lines = statusLines.filter((line) => !TOOL_DIR_RE.test(line));
+  return { dirtyCount: lines.length, trackedDirty: lines.filter((line) => !line.startsWith('??')).length };
+}
+
 export async function collectGit({ force = false, maxAgeMs = 30_000 } = {}) {
   if (force || Date.now() - lastFetchAt > maxAgeMs) {
     const fetched = await run('git', ['fetch', '--quiet', 'origin', 'main'], { cwd: ROOT, timeoutMs: 20_000 });
@@ -15,25 +39,25 @@ export async function collectGit({ force = false, maxAgeMs = 30_000 } = {}) {
     git('rev-parse', 'HEAD'),
     git('status', '--porcelain'),
     git('rev-list', '--left-right', '--count', 'HEAD...origin/main'),
-    git('log', '-n', '10', '--format=%H%x09%cI%x09%s', 'origin/main'),
+    git('log', '-n', '10', '--name-only', '--format=%x01%H%x09%cI%x09%s', 'origin/main'),
   ]);
   if (head.code !== 0) throw new Error(firstLine(head.stderr) || 'git indisponível');
 
   const [ahead = 0, behind = 0] = counts.stdout.trim().split(/\s+/).map(Number);
   const recentMain = recent.stdout
-    .split(/\r?\n/)
+    .split('\x01')
     .filter(Boolean)
-    .map((line) => {
+    .map((entry) => {
+      const [line, ...files] = entry.split(/\r?\n/).filter(Boolean);
       const [sha, date, ...subject] = line.split('\t');
-      return { sha, date, subject: subject.join('\t') };
+      return { sha, date, subject: subject.join('\t'), docsOnly: isDocsOnly(files) };
     });
 
   const statusLines = status.stdout.split(/\r?\n/).filter(Boolean);
   return {
     branch: branch.stdout.trim(),
     headSha: head.stdout.trim(),
-    dirtyCount: statusLines.length,
-    trackedDirty: statusLines.filter((line) => !line.startsWith('??')).length,
+    ...countChanges(statusLines),
     ahead,
     behind,
     mainSha: recentMain[0]?.sha ?? null,
@@ -97,6 +121,14 @@ export async function commitsBetween(from, to, limit = 15) {
       const [sha, ...subject] = line.split('\t');
       return { sha, subject: subject.join('\t') };
     });
+}
+
+/** A main está à frente do site só com documentos? Nesse caso não há o que publicar. */
+export async function pendingFor(prdSha, mainSha) {
+  if (!SHA_LIKE.test(prdSha ?? '') || !SHA_LIKE.test(mainSha ?? '') || prdSha === mainSha) return null;
+  if ((await git('merge-base', '--is-ancestor', prdSha, mainSha)).code !== 0) return { docsOnly: false };
+  const diff = await git('diff', '--name-only', prdSha, mainSha);
+  return { docsOnly: diff.code === 0 && isDocsOnly(diff.stdout.split(/\r?\n/).filter(Boolean)) };
 }
 
 /** O que muda em PRD indo de `from` para `to` (commits e pastas de migration). */

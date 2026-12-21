@@ -50,7 +50,7 @@ app.get('/api/state', async (request) => {
   const agent = await collect(agentView);
   return {
     ...deriveState(snapshot),
-    agent: agent.ok ? agent.data : { level: 'off', title: 'Agente local: sem informação', subtitle: agent.error, task: { present: false }, flags: {}, cases: { total: 0, items: [] }, actions: [] },
+    agent: agent.ok ? agent.data : { level: 'off', title: 'Sem informação', subtitle: agent.error, task: { present: false }, flags: {}, cases: { total: 0, items: [] }, actions: [] },
     audit: readAudit(request.query.auditPage),
     repo: config.repo,
     ui: uiBuild(),
@@ -59,7 +59,7 @@ app.get('/api/state', async (request) => {
 
 app.get('/api/agent', async () => {
   const agent = await collect(agentView);
-  if (!agent.ok) return { level: 'off', title: 'Agente local: sem informação', subtitle: agent.error, task: { present: false }, flags: {}, cases: { total: 0, items: [] }, actions: [] };
+  if (!agent.ok) return { level: 'off', title: 'Sem informação', subtitle: agent.error, task: { present: false }, flags: {}, cases: { total: 0, items: [] }, actions: [] };
   return agent.data;
 });
 

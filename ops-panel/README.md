@@ -1,6 +1,6 @@
 # Tap Quiver Ops
 
-Painel local, numa tela só, para saber em que pé está a entrega e agir sem abrir GitHub, terminal ou VPS.
+Painel local para saber em que pé está a entrega e agir sem abrir GitHub, terminal ou VPS.
 Roda no PC em `http://127.0.0.1:3099` e só atende o navegador desta máquina.
 
 ```powershell
@@ -16,15 +16,18 @@ Requisitos: Node, `git` e o `gh` logado (`gh auth status`) com acesso ao reposit
 
 ## O que a tela mostra
 
-1. **Veredito**: uma frase com o estado mais grave e, ao lado, a próxima ação recomendada.
-2. **Trilho da entrega**: Local, Pull request, main (CI + build), Aprovação, Produção. A estação acesa é onde a entrega está.
-3. **Quatro cartões**:
-   - **Git**: branch, à frente/atrás da main, PRs abertos com o CI de cada um.
-   - **DEV**: API `:3002`, web `:5202`, containers do Postgres e Elasticsearch, versão em execução.
-   - **Esteira**: últimos runs do Deploy PRD (VPS) e o deploy que aguarda aprovação.
-   - **Produção**: health e versão públicos; com o relatório do VPS, também container, banco, disco, último backup e histórico de deploy.
-4. **Acessos ao Kibana**: quem entra no Kibana de produção, com liberar, mudar papel, trocar senha e remover.
-5. **Ações feitas pelo painel**: registro em `deploy/logs/ops-panel.log` (JSONL).
+Cinco abas; um número ao lado do nome avisa que há algo para olhar nela. No topo ficam os atalhos (Tap local, Kibana DEV, Kibana PRD e Plane) e o tema claro ou escuro, lembrado neste navegador.
+
+1. **Agora**: a situação numa frase com a próxima ação ao lado; o caminho da mudança em 6 passos, com as etapas da esteira; os PRs; as versões (esteira e publicações numa lista só); o site dos clientes; o ambiente de testes.
+2. **Servidor**: com o relatório do VPS, uso de CPU, memória e disco, contêineres, backups do banco e agendamentos.
+3. **Acessos**: quem entra no Kibana de produção, com liberar, mudar papel, trocar senha e remover.
+4. **Agente local**: situação, permissões e casos do agente deste PC.
+5. **Histórico**: ações feitas pelo painel, registradas em `deploy/logs/ops-panel.log` (JSONL).
+
+Dois casos não contam como pendência:
+
+- **Versão que só mudou documentos**: a esteira não roda para ela (`paths-ignore` do `deploy-vps.yml`), então o site segue como atualizado e publicar é opcional. A lista fica em `DOCS_ONLY_PATHS` (`src/collectors/git.mjs`) e um teste confere se é igual à da esteira.
+- **Pastas de ferramentas** (`.omc/` e `.archify/`) ainda não versionadas: não contam como arquivos alterados.
 
 O estado vem de `src/state.mjs`, uma função pura testada em `src/state.test.mjs` (`npm run ops:test`).
 
@@ -46,7 +49,7 @@ Lista fechada em `src/actions.mjs`; o servidor revalida os parâmetros e executa
 
 O DEV roda da pasta do projeto; não existe outra pasta. Testar PR e Igualar ao site põem a pasta em `detached HEAD` naquela versão.
 Trazer a versão oficial volta para a `main` atualizada. As três exigem a pasta sem alterações em arquivos versionados.
-A troca grava `deploy/runtime/dev-code.json` com a versão e o motivo (`main`, `prd` ou `pr`), que o cartão mostra.
+A troca grava `deploy/runtime/dev-code.json` com a versão e o motivo (`main`, `prd` ou `pr`), que o painel mostra.
 
 O painel não faz deploy sozinho: todo caminho até produção passa pela esteira e por uma aprovação humana.
 Migration destrutiva continua bloqueada pela esteira (`allow_destructive` só pelo GitHub).
@@ -59,7 +62,7 @@ Migration destrutiva continua bloqueada pela esteira (`allow_destructive` só pe
 
 ## Relatório do VPS (opcional)
 
-Sem configuração, o cartão Produção usa só `https://tap.quivercloud.com.br/api/health` e `/api/ready`.
+Sem configuração, o painel usa só `https://tap.quivercloud.com.br/api/health` e `/api/ready`.
 Para ver container, banco, disco, backup e histórico de deploy:
 
 1. No VPS (com autorização), instale `deploy/tap-quiver/ops-report.sh` em `/usr/local/sbin/quiver-tap-ops-report`
@@ -68,7 +71,7 @@ Para ver container, banco, disco, backup e histórico de deploy:
 2. No PC, crie um host no `~/.ssh/config` que use essa chave pela Tailscale e informe o nome em
    `OPS_VPS_SSH_HOST` no `ops-panel/.env`.
 
-Com o relatório, o cartão lista os backups do banco e os agendamentos do servidor. Para baixar (para a pasta
+Com o relatório, a aba Servidor lista os backups do banco e os agendamentos do servidor. Para baixar (para a pasta
 Downloads, com o sha256 conferido) ou apagar backups, instale `deploy/tap-quiver/backup-files.sh` em
 `/usr/local/sbin/quiver-tap-backup-files`, cadastre outra chave exclusiva com
 `restrict,from="100.64.0.0/10",command="/usr/local/sbin/quiver-tap-backup-files"` e informe o host em
@@ -89,7 +92,7 @@ Kibana, veja [docs/ops/kibana-access-ops.md](../docs/ops/kibana-access-ops.md) (
 | `OPS_BACKUP_SSH_HOST` | vazio | host SSH da chave de baixar/apagar backups; vazio = só a lista |
 | `OPS_BACKUP_DOWNLOAD_DIR` | `~/Downloads` | onde os backups baixados são gravados |
 | `OPS_CRON_SSH_HOST` | vazio | host SSH da chave de schedules; vazio = só a lista |
-| `OPS_ACCESS_SSH_HOST` | vazio | host SSH da chave de acessos ao Kibana; vazio = o cartão só explica como ligar |
+| `OPS_ACCESS_SSH_HOST` | vazio | host SSH da chave de acessos ao Kibana; vazio = a aba só explica como ligar |
 | `OPS_PANEL_AUDIT_LOG` | `deploy/logs/ops-panel.log` | registro das ações |
 
 ## Desenvolvimento

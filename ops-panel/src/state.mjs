@@ -4,6 +4,7 @@
  * Entrega (HEAD da main):
  *   local → pr → main (CI + build) → aguardando (aprovação) → publicando → em_dia
  *   desvios: falhou (CI do PR ou deploy), atrasada (PRD atrás da main sem run ativo).
+ *   Se a main está à frente só com documentos, o site conta como em dia (não há o que publicar).
  * Ambientes: git, dev, pipeline (esteira), prd — cada um com { state, level, title, subtitle, facts, actions }.
  * level: ok | run | warn | bad | off.
  *
@@ -152,7 +153,8 @@ export function deriveDelivery(snapshot, now = Date.now()) {
       ? prs.find((p) => (git.branch === 'HEAD' ? p.headSha === git.headSha : p.branch === git.branch)) ?? null
       : null;
 
-  let state;
+  const docsOnly = Boolean(snapshot.pending?.docsOnly);
+  let state = null;
   let run = null;
   if (!mainSha || !prdSha) {
     state = 'desconhecido';
@@ -160,7 +162,7 @@ export function deriveDelivery(snapshot, now = Date.now()) {
     run = runs.find((r) => r.sha === mainSha) ?? null;
     if (!run) {
       const age = git.mainDate ? now - Date.parse(git.mainDate) : Infinity;
-      state = age < MAIN_JUST_MERGED_MS ? 'main' : 'atrasada';
+      state = age < MAIN_JUST_MERGED_MS && !docsOnly ? 'main' : 'atrasada';
     } else if (run.status === 'waiting') {
       state = 'aguardando';
     } else if (run.status !== 'completed') {
@@ -170,17 +172,18 @@ export function deriveDelivery(snapshot, now = Date.now()) {
     } else {
       state = 'atrasada';
     }
-  } else if (branchPr && branchPr.ci === 'failure') {
-    state = 'falhou';
-  } else if (branchPr) {
-    state = isMergeReady(branchPr) && branchPr.touchesApp !== false ? 'teste' : 'pr';
-  } else if (git.branch !== 'main' || git.dirtyCount > 0 || git.ahead > 0) {
-    state = 'local';
-  } else {
-    state = 'em_dia';
   }
+  /** Os clientes já têm tudo o que muda o sistema. */
+  const current = Boolean(mainSha && prdSha) && (prdSha === mainSha || (state === 'atrasada' && docsOnly));
+  if (current) {
+    if (branchPr && branchPr.ci === 'failure') state = 'falhou';
+    else if (branchPr) state = isMergeReady(branchPr) && branchPr.touchesApp !== false ? 'teste' : 'pr';
+    else if (git.branch !== 'main' || git.dirtyCount > 0 || git.ahead > 0) state = 'local';
+    else state = 'em_dia';
+  }
+  const docsPending = current && prdSha !== mainSha;
 
-  const failedAt = state === 'falhou' ? (branchPr && prdSha === mainSha ? 'pr' : 'prd') : null;
+  const failedAt = state === 'falhou' ? (branchPr && current ? 'pr' : 'prd') : null;
   const activeId = {
     local: 'local',
     pr: 'pr',
@@ -205,7 +208,7 @@ export function deriveDelivery(snapshot, now = Date.now()) {
             ? `pasta na versão fixa ${ver(git.headSha)}`
             : `pasta ${git.branch}`
       : '—',
-    pr: branchPr ? `PR #${branchPr.number}, ${ciLabel(branchPr.ci)}` : prs.length ? `${prs.length} PR(s) aberto(s)` : 'nenhum PR',
+    pr: branchPr ? `PR #${branchPr.number}, ${ciLabel(branchPr.ci)}` : prs.length ? `${prs.length} PR(s) aberto(s)` : gh ? 'nenhum PR' : 'sem leitura',
     dev:
       state === 'teste'
         ? devSha === branchPr.headSha
@@ -216,7 +219,7 @@ export function deriveDelivery(snapshot, now = Date.now()) {
           : devSha
             ? `versão ${ver(devSha)}`
             : '—',
-    main: mainSha ? `versão ${ver(mainSha)}` : '—',
+    main: docsPending ? 'só documentos' : mainSha ? `versão ${ver(mainSha)}` : '—',
     aguardando:
       state === 'aguardando'
         ? 'esperando você'
@@ -224,9 +227,11 @@ export function deriveDelivery(snapshot, now = Date.now()) {
           ? 'não publicada'
           : state === 'publicando'
             ? 'autorizada'
-            : run
-              ? runLabel(run)
-              : '—',
+            : docsPending
+              ? 'só documentos'
+              : run
+                ? runLabel(run)
+                : '—',
     prd:
       state === 'publicando'
         ? `publicando ${ver(mainSha)}`
@@ -243,16 +248,7 @@ export function deriveDelivery(snapshot, now = Date.now()) {
     return { ...step, status, detail: detail[step.id] };
   });
 
-  const activeHint =
-    state === 'em_dia'
-      ? 'Tudo publicado: os clientes estão na versão mais recente.'
-      : state === 'desconhecido'
-        ? 'Sem informação suficiente para saber onde a entrega está.'
-        : state === 'atrasada'
-          ? 'Existe uma versão mais nova que não foi publicada (a publicação foi recusada ou cancelada).'
-          : (STEPS.find((s) => s.id === activeId)?.hint ?? '');
-
-  return { state, mainSha, prdSha, run, branchPr, steps, activeHint };
+  return { state, mainSha, prdSha, run, branchPr, steps, current, docsPending };
 }
 
 function gitCard(snapshot, delivery) {
@@ -307,7 +303,8 @@ function devCard(snapshot, delivery) {
   else state = 'degradado';
 
   const vsSite = compareWithSite(d.releaseSha, delivery.prdSha, snapshot.compare);
-  const behindMain = Boolean(state === 'ok' && d.releaseSha && delivery.mainSha && d.releaseSha !== delivery.mainSha);
+  const sameAsSite = delivery.docsPending && d.releaseSha === delivery.prdSha;
+  const behindMain = Boolean(state === 'ok' && d.releaseSha && delivery.mainSha && d.releaseSha !== delivery.mainSha && !sameAsSite);
   const testingPr = d.releaseSha && d.code?.kind === 'pr' && d.code.sha === d.releaseSha ? d.code.pr : null;
   const title = {
     ok: testingPr ? `Ligado · PR #${testingPr}` : d.releaseSha ? `Ligado · ${ver(d.releaseSha)}` : 'Ligado',
@@ -317,11 +314,12 @@ function devCard(snapshot, delivery) {
   }[state];
   const level = { ok: 'ok', parado: 'off', subindo: 'run', degradado: 'bad' }[state];
 
-  const yes = (ok) => (ok ? 'funcionando' : 'desligado');
+  const pieces = [
+    { label: 'Sistema (API :3002)', ok: Boolean(d.apiReady) },
+    { label: 'Telas (web :5202)', ok: Boolean(d.webOk) },
+    ...d.containers.map((c) => ({ label: DEV_CONTAINER_NAMES[c.name] ?? c.name, ok: Boolean(c.ok) })),
+  ];
   const facts = [
-    ['Sistema (API :3002)', yes(d.apiReady)],
-    ['Telas (web :5202)', yes(d.webOk)],
-    ...d.containers.map((c) => [DEV_CONTAINER_NAMES[c.name] ?? c.name, c.ok ? 'funcionando' : 'desligado']),
     ['Versão', d.releaseSha ? verFull(d.releaseSha) : '—'],
     ['Comparado ao site', vsSite.text],
     ['Dados do banco', d.prdCopy ? `cópia do site, ${ageText(Date.parse(snapshot.at) - Date.parse(d.prdCopy.at))}` : 'dados próprios de teste'],
@@ -372,6 +370,7 @@ function devCard(snapshot, delivery) {
     canSync,
     canMatchPrd,
     facts,
+    pieces,
     compare: vsSite.lists,
     actions,
   };
@@ -565,7 +564,7 @@ function prdCard(snapshot, delivery, now) {
   else if (!p.readyOk) [state, level, title] = ['degradado', 'bad', `Com problema (o site respondeu erro ${p.readyStatus})`];
   else if (issues.length) [state, level, title] = ['degradado', 'warn', `Atenção: ${issues.join(', ')}`];
 
-  const behind = delivery.mainSha && p.releaseSha && p.releaseSha !== delivery.mainSha;
+  const behind = delivery.mainSha && p.releaseSha && p.releaseSha !== delivery.mainSha && !delivery.docsPending;
   const backupLate = vps?.backup?.mtime && (vps.now - vps.backup.mtime) / 3600 > BACKUP_MAX_AGE_H;
   const tiles = infra
     ? [
@@ -573,6 +572,7 @@ function prdCard(snapshot, delivery, now) {
           label: 'Versão no ar',
           value: ver(p.releaseSha),
           note: behind ? `há uma mais nova: ${ver(delivery.mainSha)}` : 'a mais recente',
+          since: behind ? null : ((vps.deploys ?? []).filter((x) => x.sha === p.releaseSha && x.result === 'ok').at(-1)?.at ?? null),
           level: behind ? 'warn' : 'ok',
         },
         {
@@ -587,7 +587,7 @@ function prdCard(snapshot, delivery, now) {
           note: backupLate ? 'atrasado' : 'feito todo dia',
           level: !vps.backup?.mtime || backupLate ? 'warn' : 'ok',
         },
-        { label: 'Servidor ligado há', value: infra.uptime, note: 'sem reiniciar', level: 'ok' },
+        containersTile(infra.containers),
       ]
     : null;
   const facts = infra
@@ -611,6 +611,8 @@ function prdCard(snapshot, delivery, now) {
     state,
     level,
     title,
+    issues,
+    unread: Boolean(p.vps?.configured && !vps),
     subtitle: 'O site que os clientes usam (tap.quivercloud.com.br), no servidor da Hostinger.',
     facts,
     tiles,
@@ -619,6 +621,88 @@ function prdCard(snapshot, delivery, now) {
     actions: [{ name: 'deploy.dispatch', label: 'Voltar para uma versão anterior…', confirm: 'rollback' }],
     url: p.url,
     now,
+  };
+}
+
+function containersTile(containers) {
+  const troubled = containers.filter((c) => c.level !== 'ok');
+  return {
+    label: 'Contêineres',
+    value: containers.length ? `${containers.length - troubled.length} de ${containers.length}` : '—',
+    note: !containers.length ? 'nenhum encontrado' : troubled.length ? troubled.map((c) => `${c.label} ${c.statusText}`).join(', ') : 'todos funcionando',
+    level: !containers.length ? 'off' : troubled.some((c) => c.level === 'bad') ? 'bad' : troubled.length ? 'warn' : 'ok',
+  };
+}
+
+const VERSIONS_SHOWN = 4;
+
+/** O que aconteceu com uma versão, juntando a esteira, as publicações do servidor e a lista de arquivos. */
+function versionStatus({ sha, run, deploy, docsOnly }, delivery) {
+  if (run && run.status !== 'completed') return run.status === 'waiting' ? ['warn', 'esperando você'] : ['run', 'em andamento'];
+  if (sha === delivery.prdSha) return ['ok', 'no ar agora'];
+  if (deploy) return deploy.result === 'ok' ? ['off', 'publicada'] : ['bad', deploy.result === 'rolled-back' ? 'falhou e voltou à anterior' : deploy.result];
+  if (runFailed(run)) return ['bad', 'falhou'];
+  if (run?.conclusion === 'success') return ['off', 'publicada'];
+  if (docsOnly) return ['off', 'só documentos'];
+  if (run) return ['off', runLabel(run)];
+  if (delivery.state === 'main' && sha === delivery.mainSha) return ['run', 'na esteira'];
+  return null;
+}
+
+/** Lista única de versões, da mais recente para a mais antiga; a que está no ar sempre aparece. */
+function versionsView(snapshot, delivery) {
+  const commits = snapshot.git?.ok ? (snapshot.git.data.recentMain ?? []) : [];
+  const runs = snapshot.github?.ok ? snapshot.github.data.runs : [];
+  const vps = snapshot.prd?.ok && snapshot.prd.data.vps?.ok ? snapshot.prd.data.vps.data : null;
+  const bySha = new Map();
+  const entry = (sha) => {
+    if (!bySha.has(sha)) bySha.set(sha, { sha });
+    return bySha.get(sha);
+  };
+  for (const c of commits) Object.assign(entry(c.sha), { title: c.subject, at: c.date, docsOnly: Boolean(c.docsOnly) });
+  if (delivery.prdSha) entry(delivery.prdSha);
+  // Runs vêm do mais novo para o mais antigo; publicações, do mais antigo para o mais novo. Vale o mais novo.
+  for (const r of [...runs].reverse()) {
+    const e = entry(r.sha);
+    Object.assign(e, { run: r, title: e.title ?? r.title, at: r.createdAt ?? e.at });
+  }
+  for (const dep of vps?.deploys ?? []) Object.assign(entry(dep.sha), { deploy: dep, at: dep.at });
+
+  const items = [];
+  for (const e of bySha.values()) {
+    const status = versionStatus(e, delivery);
+    if (!status) continue;
+    items.push({
+      sha: e.sha,
+      short: short(e.sha),
+      version: ver(e.sha),
+      title: e.title ?? '',
+      at: e.at ?? null,
+      level: status[0],
+      label: status[1],
+      reason: e.run?.rejected ? rejectionHint(e.run) : '',
+      url: e.run?.url ?? null,
+    });
+  }
+  items.sort((a, b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
+  const shown = items.slice(0, VERSIONS_SHOWN);
+  const live = items.find((v) => v.sha === delivery.prdSha);
+  if (live && !shown.includes(live)) shown[VERSIONS_SHOWN - 1] = live;
+  return shown;
+}
+
+/** Aviso em cada aba, para nada ficar escondido atrás dela. */
+function tabsView(verdicts, prd) {
+  const urgent = verdicts.filter((v) => v.level === 'bad' || v.level === 'warn');
+  const servidor =
+    prd.level === 'bad' || prd.level === 'warn'
+      ? { count: Math.max(1, prd.issues.length), level: prd.level }
+      : prd.unread
+        ? { count: 1, level: 'warn' }
+        : null;
+  return {
+    agora: urgent.length ? { count: urgent.length, level: urgent.some((v) => v.level === 'bad') ? 'bad' : 'warn' } : null,
+    servidor,
   };
 }
 
@@ -640,7 +724,7 @@ function prAdvice(pr, devSha, canSwitch) {
     return {
       level: 'warn',
       text: `O PR #${pr.number} passou nos testes: confira no ambiente de testes antes de aceitar`,
-      help: 'Testar coloca a pasta do projeto exatamente nesta mudança e reinicia o ambiente de testes deste PC (1 a 3 minutos fora do ar). O site dos clientes não muda. Se não precisar testar, o botão Aceitar continua no cartão Código.',
+      help: 'Testar coloca a pasta do projeto exatamente nesta mudança e reinicia o ambiente de testes deste PC (1 a 3 minutos fora do ar). O site dos clientes não muda. Se não precisar testar, o botão Aceitar continua em Pedidos de mudança.',
       next: {
         name: 'dev.testPr',
         label: `Testar o PR #${pr.number} no ambiente de testes`,
@@ -696,13 +780,13 @@ function decide(delivery, cards) {
     say(
       'bad',
       cards.prd.state === 'fora' ? 'O site dos clientes está fora do ar' : 'O site dos clientes está com problema',
-      'Abra o site para confirmar. Se continuar assim, chame quem cuida do servidor. Se começou logo depois de uma publicação, dá para voltar para a versão anterior no cartão Site dos clientes.',
+      'Abra o site para confirmar. Se continuar assim, chame quem cuida do servidor. Se começou logo depois de uma publicação, volte para a versão anterior.',
     );
     next = { label: 'Abrir o site', href: cards.prd.url };
   }
   switch (d.state) {
     case 'falhou': {
-      const failedRun = d.branchPr && d.prdSha === d.mainSha ? null : run;
+      const failedRun = d.branchPr && d.current ? null : run;
       if (failedRun) {
         say(
           'bad',
@@ -723,17 +807,17 @@ function decide(delivery, cards) {
     case 'aguardando':
       say(
         'warn',
-        'Uma nova versão está pronta e esperando sua autorização',
-        'Ela já passou nos testes. Clique em Publicar no site para ver o que muda antes de confirmar. Se não quiser publicar agora, use "Não publicar agora" no cartão Esteira.',
+        `A ${ver(d.mainSha)} está pronta e esperando sua autorização`,
+        'Ela já passou nos testes. Se não quiser publicar agora, os clientes continuam na versão atual.',
       );
       next ??= cards.pipeline.actions.find((a) => a.name === 'deploy.approve') ?? null;
       break;
     case 'publicando':
-      say('run', 'Publicando a nova versão para os clientes', 'Leva de 1 a 3 minutos. Não precisa fazer nada: o painel atualiza sozinho.');
+      say('run', `Publicando a ${ver(d.mainSha)} para os clientes`, 'Leva de 1 a 3 minutos. Não precisa fazer nada: o painel atualiza sozinho.');
       next ??= run ? { label: 'Acompanhar no GitHub', href: run.url } : null;
       break;
     case 'main':
-      say('run', 'A esteira está testando a nova versão', 'Leva cerca de 2 minutos. Quando terminar, ela para e pede sua autorização aqui no painel.');
+      say('run', `A esteira está testando a ${ver(d.mainSha)}`, 'Leva cerca de 2 minutos. Quando terminar, ela para e pede sua autorização aqui no painel.');
       next ??= run ? { label: 'Acompanhar no GitHub', href: run.url } : null;
       break;
     case 'atrasada':
@@ -797,7 +881,7 @@ function decide(delivery, cards) {
       info: true,
     };
   } else if (cards.dev.behindMain) {
-    const button = d.mainSha === d.prdSha ? 'Igualar ao site' : 'Trazer a versão oficial';
+    const button = d.current ? 'Igualar ao site' : 'Trazer a versão oficial';
     next ??= {
       label: cards.dev.workBranch
         ? `O ambiente de testes está com a pasta de trabalho ${cards.dev.workBranch}, diferente da oficial. É normal enquanto alguém desenvolve.`
@@ -809,12 +893,31 @@ function decide(delivery, cards) {
   if (!verdicts.length) {
     say(
       'ok',
-      'Tudo certo: os clientes estão na versão mais recente',
-      d.state === 'local'
-        ? `Há trabalho em andamento neste PC (${d.steps[0].detail}). Quando virar um PR, ele aparece aqui.`
-        : 'Nada para fazer agora.',
+      'Os clientes estão com a versão mais recente do sistema',
+      [
+        d.docsPending ? `A ${ver(d.mainSha)} só mudou documentos, então não precisa publicar.` : null,
+        d.state === 'local' ? `Há trabalho em andamento neste PC (${d.steps[0].detail}). Quando virar um PR, ele aparece aqui.` : null,
+      ]
+        .filter(Boolean)
+        .join(' ') || 'Nada para fazer agora.',
     );
+    if (d.docsPending) {
+      next ??= {
+        name: 'deploy.dispatch',
+        label: 'Publicar mesmo assim',
+        params: { sha: d.mainSha },
+        confirm: 'deploy',
+        explain: 'Nada muda para os clientes.',
+      };
+    }
   }
+
+  const second =
+    next?.name === 'deploy.approve'
+      ? (cards.pipeline.actions.find((a) => a.name === 'deploy.reject') ?? null)
+      : prdDown
+        ? (cards.prd.actions[0] ?? null)
+        : null;
 
   const order = ['bad', 'warn', 'run', 'off', 'ok'];
   const level = order.find((l) => verdicts.some((v) => v.level === l)) ?? 'ok';
@@ -822,6 +925,8 @@ function decide(delivery, cards) {
   return {
     verdict: { level, text: main.text, help: main.help, extra: verdicts.filter((v) => v !== main).map((v) => v.text) },
     next,
+    second,
+    tabs: tabsView(verdicts, cards.prd),
   };
 }
 
@@ -835,13 +940,16 @@ export function deriveState(snapshot, now = Date.now()) {
     pipeline: pipelineCard(snapshot),
     prd: prdCard(snapshot, delivery, now),
   };
-  const { verdict, next } = decide(delivery, cards);
+  const { verdict, next, second, tabs } = decide(delivery, cards);
   const recentMain = snapshot.git?.ok ? snapshot.git.data.recentMain : [];
   return {
     at: snapshot.at,
     moving: Boolean(snapshot.moving),
     verdict,
     next,
+    second,
+    tabs,
+    versions: versionsView(snapshot, delivery),
     flow: snapshot.github?.ok
       ? flowView(snapshot.github.data.runs, now, new Map(recentMain.map((c) => [c.sha, c.subject])))
       : null,
@@ -852,7 +960,6 @@ export function deriveState(snapshot, now = Date.now()) {
       mainVersion: ver(delivery.mainSha),
       prdVersion: ver(delivery.prdSha),
       steps: delivery.steps,
-      activeHint: delivery.activeHint,
       runUrl: delivery.run?.url ?? null,
     },
     cards,

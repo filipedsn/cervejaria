@@ -6,72 +6,108 @@
     <title>Tap Quiver Ops</title>
     <link rel="icon" type="image/png" href="/logo.png" />
     <link rel="stylesheet" href="/styles.css" />
+    <script>
+      // Antes de pintar a tela, para o tema escuro não piscar em claro.
+      try {
+        if (localStorage.getItem('ops-theme') === 'dark') document.documentElement.dataset.theme = 'dark';
+      } catch {}
+    </script>
   </head>
   <body>
-    <header class="top">
-      <h1><img src="/logo.png" alt="" width="44" height="44" /> Tap Quiver <span>Ops</span></h1>
-      <div class="top-meta">
+    <div class="page">
+      <header class="top">
+        <h1><img src="/logo.png" alt="" width="40" height="40" /> Tap Quiver <span>Ops</span></h1>
         <span id="live" class="live" data-mode="off" title="O painel se atualiza sozinho">
-          <span class="live-dot" aria-hidden="true"></span><span id="updated" aria-live="polite">carregando…</span>
+          <span class="live-dot" aria-hidden="true"></span><span id="updated">carregando…</span>
         </span>
-        <button type="button" id="help" class="ghost">Como funciona?</button>
-        <button type="button" id="refresh" class="ghost" title="Buscar tudo de novo agora">Recarregar</button>
-      </div>
-    </header>
+        <button type="button" id="help" class="small">Como funciona?</button>
+        <button type="button" id="refresh" class="small" title="Buscar tudo de novo agora">Recarregar</button>
+        <button type="button" id="theme" class="small"></button>
+      </header>
 
-    <main>
-      <section id="verdict" class="verdict" data-level="off" aria-live="polite">
-        <div class="verdict-main">
-          <p class="kicker">Situação agora</p>
-          <p id="verdict-text" class="verdict-text">Lendo o estado dos ambientes…</p>
-          <p id="verdict-help" class="verdict-help"></p>
-          <ul id="verdict-extra" class="verdict-extra"></ul>
+      <div class="bar">
+        <div class="tabs" role="tablist" aria-label="Partes do painel" id="tabs">
+          <button type="button" role="tab" id="tab-agora" aria-controls="t-agora" data-tab="agora">Agora</button>
+          <button type="button" role="tab" id="tab-servidor" aria-controls="t-servidor" data-tab="servidor">Servidor</button>
+          <button type="button" role="tab" id="tab-acessos" aria-controls="t-acessos" data-tab="acessos">Acessos</button>
+          <button type="button" role="tab" id="tab-agente" aria-controls="t-agente" data-tab="agente">Agente local</button>
+          <button type="button" role="tab" id="tab-historico" aria-controls="t-historico" data-tab="historico">Histórico</button>
         </div>
-        <div id="next-box" class="next" hidden>
-          <p class="kicker">O que fazer</p>
-          <div id="next"></div>
-          <p id="next-explain" class="next-explain"></p>
-        </div>
-      </section>
-
-      <section class="journey" aria-labelledby="h-line">
-        <h2 id="h-line" class="section-title">Caminho de uma mudança até os clientes</h2>
-        <ol id="line" class="line"></ol>
-        <p id="line-hint" class="line-hint"></p>
-      </section>
-
-      <section id="flow" class="flow" aria-labelledby="h-flow" hidden>
-        <div class="flow-head">
-          <div>
-            <h2 id="h-flow" class="section-title">Esteira por dentro</h2>
-            <p id="flow-meta" class="flow-meta"></p>
-          </div>
-          <a id="flow-link" href="#" target="_blank" rel="noopener">Ver no GitHub</a>
-        </div>
-        <div id="flow-graph" class="flow-graph"></div>
-      </section>
-
-      <div class="areas">
-        <section class="area" id="card-git" aria-labelledby="h-git"></section>
-        <section class="area" id="card-dev" aria-labelledby="h-dev"></section>
-        <section class="area" id="card-pipeline" aria-labelledby="h-pipeline"></section>
-        <section class="area" id="card-prd" aria-labelledby="h-prd"></section>
-      </div>
-
-      <section class="area wide agent-panel" id="card-access" aria-labelledby="h-access"></section>
-
-      <section class="area wide agent-panel" id="card-agent" aria-labelledby="h-agent"></section>
-
-      <section class="log" aria-labelledby="h-log">
-        <h2 id="h-log">Histórico do que foi feito por este painel</h2>
-        <ol id="audit"></ol>
-        <nav class="pager" id="audit-pager" aria-label="Páginas do histórico" hidden>
-          <button type="button" class="ghost" id="audit-newer">‹ Mais recentes</button>
-          <span id="audit-page"></span>
-          <button type="button" class="ghost" id="audit-older">Mais antigas ›</button>
+        <nav class="links" aria-label="Atalhos">
+          <a href="http://localhost:5202" target="_blank" rel="noopener" title="Ambiente de testes deste PC">Tap local</a>
+          <a href="http://localhost:5601" target="_blank" rel="noopener" title="Logs do ambiente de testes">Kibana <span class="env">DEV</span></a>
+          <a href="https://kibana.quivercloud.com.br" target="_blank" rel="noopener" title="Logs do site dos clientes">Kibana <span class="env prd">PRD</span></a>
+          <a href="http://localhost:8090" target="_blank" rel="noopener" title="Tarefas do projeto">Plane</a>
         </nav>
-      </section>
-    </main>
+      </div>
+
+      <main>
+        <section class="tab" role="tabpanel" id="t-agora" aria-labelledby="tab-agora">
+          <section id="verdict" class="card hero" data-level="off" aria-label="Situação agora">
+            <div class="hero-main" aria-live="polite">
+              <span id="verdict-pill" class="chip">Lendo</span>
+              <h2 id="verdict-text">Lendo o estado dos ambientes…</h2>
+              <p id="verdict-help"></p>
+              <ul id="verdict-extra"></ul>
+            </div>
+            <div id="next" class="hero-next" hidden></div>
+          </section>
+
+          <section class="card" aria-labelledby="h-line">
+            <header><h2 id="h-line">Caminho de uma mudança até os clientes</h2></header>
+            <ol id="line" class="line"></ol>
+            <div id="flow"></div>
+          </section>
+
+          <div class="cols">
+            <div>
+              <section class="card" id="card-prs" aria-labelledby="h-prs"></section>
+              <section class="card" id="card-versions" aria-labelledby="h-versions"></section>
+            </div>
+            <div>
+              <section class="card" id="card-site" aria-labelledby="h-site"></section>
+              <section class="card" id="card-dev" aria-labelledby="h-dev"></section>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab" role="tabpanel" id="t-servidor" aria-labelledby="tab-servidor" hidden>
+          <section class="card" id="srv-usage"></section>
+          <section class="card" id="srv-containers"></section>
+          <section class="card" id="srv-backups"></section>
+          <section class="card" id="srv-schedules"></section>
+        </section>
+
+        <section class="tab" role="tabpanel" id="t-acessos" aria-labelledby="tab-acessos" hidden>
+          <section class="card" id="card-access" aria-labelledby="h-access"></section>
+        </section>
+
+        <section class="tab" role="tabpanel" id="t-agente" aria-labelledby="tab-agente" hidden>
+          <div class="cols">
+            <div>
+              <section class="card" id="agent-cases"></section>
+              <section class="card" id="agent-case-detail" hidden></section>
+            </div>
+            <div>
+              <section class="card" id="agent-status"></section>
+              <section class="card" id="agent-flags"></section>
+            </div>
+          </div>
+        </section>
+
+        <section class="tab" role="tabpanel" id="t-historico" aria-labelledby="tab-historico" hidden>
+          <section class="card" aria-labelledby="h-log">
+            <header><h2 id="h-log">O que foi feito por este painel <small id="audit-total"></small></h2></header>
+            <div id="audit"></div>
+            <nav class="pager" id="audit-pager" aria-label="Páginas do histórico" hidden>
+              <button type="button" class="small" id="audit-newer">Mais recentes</button>
+              <span id="audit-page"></span>
+              <button type="button" class="small" id="audit-older">Mais antigas</button>
+            </nav>
+          </section>
+        </section>
+      </main>
+    </div>
 
     <dialog id="modal">
       <form method="dialog">
@@ -79,7 +115,7 @@
         <div id="modal-body"></div>
         <p id="modal-error" class="error" hidden></p>
         <div class="modal-actions">
-          <button type="submit" value="cancel" class="ghost">Cancelar</button>
+          <button type="submit" value="cancel" class="cancel">Cancelar</button>
           <button type="button" id="modal-confirm" class="primary"></button>
         </div>
       </form>
@@ -89,7 +125,7 @@
       <form method="dialog">
         <h2 id="secret-title">Senha provisória</h2>
         <p class="lead">Acesso de <strong id="secret-email"></strong></p>
-        <p class="secret-line"><code id="secret-value"></code> <button type="button" id="secret-copy">Copiar</button></p>
+        <p class="secret-line"><code id="secret-value"></code> <button type="button" id="secret-copy" class="small">Copiar</button></p>
         <p class="note warn">Esta senha aparece só agora e não fica guardada no painel. Se perder, use <em>Trocar senha</em>.</p>
         <h3>O que dizer à pessoa</h3>
         <ol class="plain">
@@ -151,22 +187,31 @@
           <ul class="legend">
             <li><span class="dot" data-level="ok"></span><strong>Verde:</strong> tudo certo.</li>
             <li><span class="dot" data-level="run"></span><strong>Azul:</strong> trabalhando; aguarde.</li>
-            <li><span class="dot" data-level="warn"></span><strong>Amarelo:</strong> precisa de você.</li>
+            <li><span class="dot" data-level="warn"></span><strong>Laranja:</strong> precisa de você.</li>
             <li><span class="dot" data-level="bad"></span><strong>Vermelho:</strong> problema; não publique e chame quem desenvolve.</li>
             <li><span class="dot" data-level="off"></span><strong>Cinza:</strong> desligado ou sem informação.</li>
           </ul>
 
-          <h3>Os quatro cartões</h3>
+          <h3>As abas</h3>
+          <p>Um número ao lado do nome da aba avisa que há algo para olhar nela.</p>
           <dl class="glossary">
-            <dt>Código</dt>
-            <dd>O código guardado no GitHub e os pedidos de mudança (PRs) esperando para entrar.</dd>
-            <dt>Ambiente de testes</dt>
-            <dd>Uma cópia do sistema que roda neste PC, a partir da pasta do projeto, para testar antes dos clientes. Mostra qual versão está rodando (a do site, a oficial ou um PR em teste). Ligar ou desligar não afeta o site.</dd>
-            <dt>Esteira</dt>
-            <dd>A linha automática que testa, monta e publica. Sempre pede sua autorização antes de publicar.</dd>
-            <dt>Site dos clientes</dt>
-            <dd>O sistema que os clientes usam, no servidor da Hostinger: se está no ar, qual versão, backup, o uso de CPU, memória e disco do servidor (com o gráfico da última hora) e a saúde de cada contêiner. Embaixo, os backups do banco (baixar ou apagar) e os agendamentos do servidor (ligar, desligar ou mudar o horário em Brasília).</dd>
+            <dt>Agora</dt>
+            <dd>O que está acontecendo e o que fazer: a situação, o caminho da mudança com as etapas da esteira, os pedidos de mudança (PRs), as versões, o site dos clientes e o ambiente de testes.</dd>
+            <dt>Servidor</dt>
+            <dd>O servidor da Hostinger, onde o site roda: uso de CPU, memória e disco (com o gráfico da última hora), a saúde de cada contêiner, os backups do banco (baixar ou apagar) e os agendamentos (ligar, desligar ou mudar o horário em Brasília).</dd>
+            <dt>Acessos</dt>
+            <dd>Quem pode entrar no Kibana do site.</dd>
+            <dt>Agente local</dt>
+            <dd>O programa deste PC que estuda os alertas do servidor. O site não depende dele.</dd>
+            <dt>Histórico</dt>
+            <dd>Tudo o que já foi feito por este painel.</dd>
           </dl>
+
+          <h3>Os atalhos</h3>
+          <p>
+            <em>Tap local</em>, <em>Kibana DEV</em> e <em>Plane</em> rodam neste PC e só abrem com o serviço ligado.
+            <em>Kibana PRD</em> mostra os logs do site dos clientes e pede o seu acesso da Cloudflare.
+          </p>
 
           <h3>Acessos ao Kibana</h3>
           <p>
@@ -185,8 +230,12 @@
             <dd>Juntar o PR à versão oficial. Ainda não publica nada.</dd>
             <dt>Atualizar o PR</dt>
             <dd>Quando o PR foi feito sobre uma versão oficial antiga, ele precisa trazer as últimas mudanças antes de ser aceito. Os testes rodam de novo e depois aparece o botão Aceitar.</dd>
-            <dt>Esteira por dentro</dt>
-            <dd>O desenho abaixo do caminho: as etapas da esteira (preparar, testes, montagem, publicação), com tempo e situação de cada uma.</dd>
+            <dt>Esteira</dt>
+            <dd>A linha automática que testa, monta e publica. Sempre pede sua autorização antes de publicar. Em <em>Ver etapas</em>, abaixo do caminho, aparecem o tempo e a situação de cada etapa.</dd>
+            <dt>Ambiente de testes</dt>
+            <dd>Uma cópia do sistema que roda neste PC, a partir da pasta do projeto, para testar antes dos clientes. Mostra qual versão está rodando (a do site, a oficial ou um PR em teste). Ligar ou desligar não afeta o site.</dd>
+            <dt>Só documentos</dt>
+            <dd>Versão que só mudou textos de apoio do projeto. Nada muda para os clientes, então o painel não pede para publicar.</dd>
             <dt>Versão oficial (main)</dt>
             <dd>O código aprovado, de onde saem as publicações.</dd>
             <dt>Testes automáticos (CI)</dt>
@@ -194,7 +243,7 @@
             <dt>Publicar (deploy)</dt>
             <dd>Colocar uma versão no ar para os clientes.</dd>
             <dt>Publicação recusada</dt>
-            <dd>A versão passou pela esteira, mas alguém disse "não publicar" no momento da autorização, em geral porque ela não mudava nada no site (só documentação ou scripts deste PC). O site continuou como estava. Passe o mouse no aviso para ver o motivo.</dd>
+            <dd>A versão passou pela esteira, mas alguém disse "não publicar" no momento da autorização, em geral porque ela não mudava nada no site. O site continuou como estava. Passe o mouse no aviso para ver o motivo.</dd>
             <dt>Contêiner (Docker)</dt>
             <dd>Cada peça do site roda isolada numa "caixa" no servidor: o sistema (API), o banco de dados, o Elasticsearch e o Kibana (logs) e o coletor que leva os logs até eles. Verde é saudável; se o sistema ou o banco ficar vermelho, o site é afetado.</dd>
             <dt>Produção (PRD)</dt>
