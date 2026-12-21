@@ -20,7 +20,7 @@ Leia de cima para baixo na primeira vez; depois use as **receitas**, que já abr
 | **Trilha funcional** | data view *Quiver Tap Trilha Funcional PRD* · `logs-functional.otel-prd` | uma ação de negócio (uma requisição à API) | saber quem fez o quê, com quais dados e se deu certo |
 | **Auditoria e tela** | `logs-audit*.otel-prd` (data view `logs-*`) | um clique, uma página aberta ou uma requisição vista pelo navegador | seguir o que a pessoa fez na tela, aba por aba |
 | **Logs técnicos** | `logs-technical.otel-prd` (data view `logs-*`) | uma mensagem do servidor (início e fim de requisição, aviso, erro) | ver o detalhe técnico de um erro |
-| **Traces** | `traces-*.otel-prd` (receita 2, passo 3) | uma parte de uma requisição: a rota, cada consulta ao banco, com o tempo de cada uma | descobrir onde ficou lento |
+| **Traces** | `traces-*.otel-prd` (receita 2, passo 3) | uma parte de uma requisição: a rota, cada consulta ao banco, com o tempo de cada uma | descobrir onde ficou lento (em gráfico, no APM: receita 2, passo 4) |
 | **Alertas enviados** | busca *Alertas enviados — PRD* | um alerta que o Kibana gerou e se ele chegou ao Telegram | conferir avisos |
 
 ### Os ids que ligam tudo
@@ -70,6 +70,7 @@ FROM logs-functional.otel-prd, logs-audit*.otel-prd, logs-technical.otel-prd MET
 FROM traces-*.otel-prd | WHERE trace_id == "COLE-AQUI" | EVAL ms = ROUND(duration / 1000000.0, 1) | KEEP @timestamp, name, ms, attributes.db.query.text, status.code | SORT @timestamp | LIMIT 1000
 ```
  Troque `COLE-AQUI` pelo valor (entre as aspas) e aperte **Enter**. Cada linha é uma parte: a rota, cada SQL (**attributes.db.query.text**) e quanto tempo levou (**ms**).
+4. Prefere ver em gráfico? Abra **A requisição no APM** (endereço `/app/apm/link-to/trace/COLE-AQUI?rangeFrom=now-7d&rangeTo=now`) e, na barra de endereço do navegador, troque `COLE-AQUI` pelo `trace_id`. Cada barra é uma parte da requisição, na ordem em que aconteceu, e a mais comprida é a que mais demorou. Só aparecem requisições a partir da ligação do APM (20/12/2026); as anteriores, só pelo passo 3.
 
 **3. "O que essa pessoa fez nesta aba?"**
 1. Ache a **Sessão do navegador** (`attributes.session.id`) num evento de tela da pessoa (por exemplo, filtrando `attributes.user.name` no data view `logs-*`).

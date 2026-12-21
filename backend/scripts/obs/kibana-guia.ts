@@ -46,6 +46,8 @@ const tempo = (from: string) => `_g=${enc(`(time:(from:${from},to:now))`)}`;
 export const esqlLink = (esql: string, from = 'now-7d') => `/app/discover#/?${tempo(from)}&_a=${enc(`(dataSource:(type:esql),query:(esql:${rison(esql)}))`)}`;
 const busca = (id: string) => `/app/discover#/view/${id}`;
 const painel = (id: string) => `/app/dashboards#/view/${id}`;
+/** Waterfall do APM de um trace (rota de link do Kibana 9.x; o trace_id vai no endereço). */
+export const apmTraceLink = (traceId: string, from = 'now-7d') => `/app/apm/link-to/trace/${traceId}?rangeFrom=${from}&rangeTo=now`;
 
 type Alvo = 'kibana' | 'doc';
 /** No Kibana vira link clicável; na página do repositório, o nome com a consulta para copiar. */
@@ -80,7 +82,7 @@ export function secaoFontes(ns: Ns): string {
     `| **Trilha funcional** | data view *Quiver Tap Trilha Funcional ${ns.toUpperCase()}* · \`${i.trilha}\` | uma ação de negócio (uma requisição à API) | saber quem fez o quê, com quais dados e se deu certo |`,
     `| **Auditoria e tela** | \`${i.tela}\` (data view \`logs-*\`) | um clique, uma página aberta ou uma requisição vista pelo navegador | seguir o que a pessoa fez na tela, aba por aba |`,
     `| **Logs técnicos** | \`${i.tecnico}\` (data view \`logs-*\`) | uma mensagem do servidor (início e fim de requisição, aviso, erro) | ver o detalhe técnico de um erro |`,
-    `| **Traces** | \`${i.traces}\` (receita 2, passo 3) | uma parte de uma requisição: a rota, cada consulta ao banco, com o tempo de cada uma | descobrir onde ficou lento |`,
+    `| **Traces** | \`${i.traces}\` (receita 2, passo 3) | uma parte de uma requisição: a rota, cada consulta ao banco, com o tempo de cada uma | descobrir onde ficou lento (em gráfico, no APM: receita 2, passo 4) |`,
     `| **Alertas enviados** | busca *Alertas enviados — ${ns.toUpperCase()}* | um alerta que o Kibana gerou e se ele chegou ao Telegram | conferir avisos |`,
   ].join('\n');
 }
@@ -131,6 +133,7 @@ export function secaoReceitas(ns: Ns, alvo: Alvo): string {
     `1. Abra ${abrir(alvo, 'Tudo de uma requisição', esqlLink(q.requisicao), q.requisicao)} ${troque}`,
     '2. As linhas vêm em ordem de horário. A coluna **fonte** diz de onde veio cada uma: **Trilha** (a ação de negócio, em português), **Auditoria e tela** (o que o navegador e o banco registraram) ou **Log técnico** (o servidor). **o_que_aconteceu** traz a frase de cada linha.',
     `3. Para ver a requisição por dentro, copie o \`trace_id\` da linha da Trilha e abra ${abrir(alvo, 'A requisição por dentro', esqlLink(q.trace), q.trace)} ${troque} Cada linha é uma parte: a rota, cada SQL (**attributes.db.query.text**) e quanto tempo levou (**ms**).`,
+    `4. Prefere ver em gráfico? Abra ${alvo === 'kibana' ? `[A requisição no APM](${apmTraceLink(COLE)})` : `**A requisição no APM** (endereço \`${apmTraceLink(COLE)}\`)`} e, na barra de endereço do navegador, troque \`${COLE}\` pelo \`trace_id\`. Cada barra é uma parte da requisição, na ordem em que aconteceu, e a mais comprida é a que mais demorou. Só aparecem requisições a partir da ligação do APM (${ns === 'prd' ? '20/12/2026' : '16/12/2026'}); as anteriores, só pelo passo 3.`,
     '',
     '**3. "O que essa pessoa fez nesta aba?"**',
     '1. Ache a **Sessão do navegador** (`attributes.session.id`) num evento de tela da pessoa (por exemplo, filtrando `attributes.user.name` no data view `logs-*`).',

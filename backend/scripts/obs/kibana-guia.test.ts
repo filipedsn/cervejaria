@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { FIELD_DICTIONARY } from '../../src/lib/functional/field-dictionary.js';
 import { dashboards } from './kibana-dashboards.js';
 import { GUIA_DOC } from './functional-dictionary.js';
-import { COLE, esqlLink, guiaConsultas, renderGuiaDoc } from './kibana-guia.js';
+import { apmTraceLink, COLE, esqlLink, guiaConsultas, renderGuiaDoc } from './kibana-guia.js';
 
 const textoGuia = (ns: 'dev' | 'prd') => {
   const d = dashboards(ns).find((x) => x.id === `quiver-tap-guia-${ns}`)!;
@@ -37,6 +37,16 @@ describe('guia: como investigar (TAP-209)', () => {
       }
     });
   }
+
+  for (const ns of ['dev', 'prd'] as const) {
+    it(`${ns}: a receita 2 leva ao waterfall do APM com o trace_id a colar`, () => {
+      assert.ok(textoGuia(ns).includes(`](${apmTraceLink(COLE)})`));
+    });
+  }
+
+  it('o link do APM usa a rota de link do Kibana, com o período', () => {
+    assert.equal(apmTraceLink('abc'), '/app/apm/link-to/trace/abc?rangeFrom=now-7d&rangeTo=now');
+  });
 
   it('o link ES|QL leva a consulta inteira', () => {
     const q = 'FROM x | WHERE a == "b" | KEEP c';
