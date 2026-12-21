@@ -1,6 +1,6 @@
 # Agendamentos do VPS no painel Ops (TAP-178)
 
-O cartão **Site dos clientes** lista os crons de manutenção do VPS e, com a chave certa neste PC, permite ligar, desligar e alterar o horário (Brasília).
+A aba **Servidor** do painel Ops lista os crons de manutenção do VPS e, com a chave certa neste PC, permite ligar, desligar e alterar o horário (Brasília).
 
 ## Peças
 

@@ -1,5 +1,5 @@
 import { collectDev } from './collectors/dev.mjs';
-import { baseVersionsFor, collectGit, commitsBetween, versionsFor } from './collectors/git.mjs';
+import { baseVersionsFor, collectGit, commitsBetween, pendingFor, versionsFor } from './collectors/git.mjs';
 import { collectGithub } from './collectors/github.mjs';
 import { collectPrd } from './collectors/prd.mjs';
 import { cached, collect } from './exec.mjs';
@@ -46,6 +46,7 @@ export async function collectSnapshot({ force = false } = {}) {
     versions: extra.ok ? extra.data.versions : {},
     bases: extra.ok ? extra.data.bases : {},
     compare: extra.ok ? extra.data.compare : null,
+    pending: extra.ok ? extra.data.pending : null,
   };
 }
 
@@ -69,5 +70,6 @@ async function versionsAndCompare({ git, github, dev, prd }) {
     ...(compare?.devOnly ?? []).map((c) => c.sha),
     ...(github.ok ? github.data.prs.map((p) => p.headSha) : []),
   ]);
-  return { versions, bases, compare };
+  const pending = await pendingFor(prdSha, git.ok ? git.data.mainSha : null);
+  return { versions, bases, compare, pending };
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { backupsView, formatBytes, historySample, infraView, parseBytes, parsePair, pushSample, upFor } from './infra.mjs';
+import { backupsView, containerView, formatBytes, historySample, infraView, parseBytes, parsePair, pushSample, upFor } from './infra.mjs';
 
 const NOW_S = Date.parse('2026-10-26T19:10:00Z') / 1000;
 const GIB = 1024 ** 3;
@@ -126,4 +126,10 @@ test('backups: com mais de 3 dá para apagar os antigos; sem a chave no PC é s�
 test('backups: relatório antigo (sem a lista) não mostra a seção', () => {
   assert.equal(backupsView({ deploys: [] }), null);
   assert.equal(infraView(report()).backups, null);
+});
+
+test('contêineres de aviso e de plantão têm nome para quem não é da área', () => {
+  const label = (name) => containerView({ name, status: 'running' }, {}, 0).label;
+  assert.equal(label('quiver-tap-alert-poller'), 'Avisos no Telegram');
+  assert.equal(label('quiver-tap-support-analyst'), 'Analista de plantão');
 });

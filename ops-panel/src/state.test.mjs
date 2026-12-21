@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { readFileSync } from 'node:fs';
+import { countChanges, DOCS_ONLY_PATHS, isDocsOnly } from './collectors/git.mjs';
 import { isMoving } from './snapshot.mjs';
 import { compareWithSite, deriveState, isMergeReady, needsUpdate } from './state.mjs';
 
@@ -215,8 +217,11 @@ test('prd com infraestrutura: blocos visuais e contêiner com problema no títul
   assert.equal(card.level, 'warn');
   assert.equal(card.title, 'Atenção: Banco de dados com problema');
   assert.deepEqual(card.facts, []);
-  assert.deepEqual(card.tiles.map((t) => t.label), ['Versão no ar', 'Resposta do site', 'Último backup', 'Servidor ligado há']);
-  assert.equal(card.tiles[3].value, '25 h');
+  assert.deepEqual(card.tiles.map((t) => t.label), ['Versão no ar', 'Resposta do site', 'Último backup', 'Contêineres']);
+  assert.equal(card.tiles[3].value, '1 de 2');
+  assert.equal(card.tiles[3].note, 'Banco de dados com problema');
+  assert.equal(card.infra.uptime, '25 h');
+  assert.deepEqual(s.tabs.servidor, { count: 1, level: 'warn' });
   assert.deepEqual(card.infra.gauges[0].series, [2, 3]);
   assert.equal(card.infra.containers.length, 2);
 });
@@ -240,7 +245,7 @@ test('toda situação traz explicação e cada cartão tem subtítulo', () => {
   for (const c of cases) {
     const s = deriveState(c, NOW);
     assert.ok(s.verdict.help.length > 20, s.verdict.text);
-    assert.ok(s.delivery.activeHint.length > 0, s.delivery.state);
+    assert.ok(s.delivery.steps.every((step) => step.hint && step.detail), s.delivery.state);
     for (const card of Object.values(s.cards)) assert.ok(card.subtitle, card.title);
   }
 });
@@ -516,4 +521,123 @@ test('isMoving: acelera só quando algo anda sozinho', () => {
 test('rollback: recentMain marca o commit em PRD', () => {
   const s = deriveState(snap({ prd: { releaseSha: OLD } }), NOW);
   assert.deepEqual(s.recentMain.map((c) => c.isPrd), [false, true]);
+});
+
+/* ---------- versão que só mudou documentos ---------- */
+
+const docsSnap = (over = {}) => ({ ...withVersions(snap({ prd: { releaseSha: OLD }, dev: { releaseSha: OLD }, ...over })), pending: { docsOnly: true } });
+
+test('isDocsOnly segue a mesma lista que a esteira ignora', () => {
+  const yml = readFileSync(new URL('../../.github/workflows/deploy-vps.yml', import.meta.url), 'utf8');
+  const block = yml.match(/paths-ignore:\r?\n((?:\s+- ".*"\r?\n)+)/)[1];
+  assert.deepEqual([...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]), DOCS_ONLY_PATHS);
+  assert.equal(isDocsOnly(['docs/ops/x.md', 'README.md', 'ops-panel/README.md', '.cursor/rules/x.mdc']), true);
+  for (const file of ['deploy/tap-quiver/Dockerfile', 'scripts/dev/x.ps1', 'ops-panel/src/state.mjs', 'backend/src/docs/x.ts', '.github/workflows/deploy-vps.yml']) {
+    assert.equal(isDocsOnly(['docs/x.md', file]), false, file);
+  }
+  assert.equal(isDocsOnly([]), false, 'sem a lista de arquivos, não dá para afirmar');
+});
+
+test('só documentos: site continua em dia e publicar é opcional', () => {
+  const s = deriveState(docsSnap(), NOW);
+  assert.equal(s.delivery.state, 'em_dia');
+  assert.equal(s.verdict.level, 'ok');
+  assert.match(s.verdict.help, /V855 só mudou documentos/);
+  assert.equal(s.next.name, 'deploy.dispatch');
+  assert.ok(!s.next.primary);
+  assert.deepEqual(s.next.params, { sha: MAIN });
+  assert.ok(Object.values(stepStatus(s)).every((v) => v === 'done'));
+  assert.equal(s.delivery.steps.find((x) => x.id === 'aguardando').detail, 'só documentos');
+  assert.equal(s.tabs.agora, null);
+});
+
+test('só documentos recém-aceitos: a esteira não roda, então não diz que está testando', () => {
+  const s = deriveState(docsSnap({ git: { mainDate: new Date(NOW - 30_000).toISOString() } }), NOW);
+  assert.equal(s.delivery.state, 'em_dia');
+});
+
+test('só documentos não esconde esteira esperando, rodando ou que falhou', () => {
+  const state = (over) => deriveState(docsSnap({ runs: [run(over)] }), NOW).delivery.state;
+  assert.equal(state({ status: 'waiting', conclusion: null }), 'aguardando');
+  assert.equal(state({ status: 'in_progress', conclusion: null }), 'main');
+  assert.equal(state({ conclusion: 'failure' }), 'falhou');
+});
+
+test('só documentos: PR pronto continua sendo a próxima ação', () => {
+  const s = deriveState(docsSnap({ git: { branch: 'feat/x', ahead: 1 }, prs: [pr()] }), NOW);
+  assert.equal(s.next.name, 'pr.merge');
+  const failed = deriveState(docsSnap({ git: { branch: 'feat/x', ahead: 1 }, prs: [pr({ ci: 'failure' })] }), NOW);
+  assert.match(failed.verdict.text, /PR #7 falharam/);
+  assert.equal(failed.next.href, 'https://pr/7');
+});
+
+test('versão nova que mexe no sistema continua pedindo publicação', () => {
+  const s = deriveState({ ...docsSnap(), pending: { docsOnly: false } }, NOW);
+  assert.equal(s.delivery.state, 'atrasada');
+  assert.equal(s.verdict.level, 'warn');
+  assert.equal(s.next.primary, true);
+  assert.deepEqual(s.tabs.agora, { count: 1, level: 'warn' });
+});
+
+/* ---------- pastas de ferramentas não são trabalho em andamento ---------- */
+
+test('countChanges ignora só pastas de ferramentas ainda não versionadas', () => {
+  assert.deepEqual(countChanges(['?? .omc/', '?? ops-panel/.omc/', '?? .archify/', '?? "pasta com espaço/.omc/"']), { dirtyCount: 0, trackedDirty: 0 });
+  assert.deepEqual(countChanges(['?? .omc/', '?? docs/novo.md', ' M ops-panel/src/state.mjs']), { dirtyCount: 2, trackedDirty: 1 });
+  assert.deepEqual(countChanges([' M .omc/x.json']), { dirtyCount: 1, trackedDirty: 1 }, 'arquivo versionado sempre conta');
+});
+
+/* ---------- lista única de versões e segundo botão ---------- */
+
+test('versões: junta esteira, publicações e documentos numa lista, com a do ar sempre visível', () => {
+  const nowS = NOW / 1000;
+  const [A, B, C] = ['c', 'd', 'e'].map((x) => x.repeat(40));
+  const at = (h) => `2026-10-26T${h}:00:00Z`;
+  const recentMain = [
+    { sha: MAIN, date: at(17), subject: 'docs: guia', docsOnly: true },
+    { sha: A, date: at(16), subject: 'feat: a' },
+    { sha: B, date: at(15), subject: 'feat: b' },
+    { sha: C, date: at(14), subject: 'feat: c' },
+    { sha: OLD, date: at(10), subject: 'feat: antiga' },
+  ];
+  const runs = [
+    run({ id: 4, sha: A, conclusion: 'cancelled', createdAt: at(16), title: 'a' }),
+    run({ id: 3, sha: B, conclusion: 'failure', createdAt: at(15), title: 'b' }),
+    run({ id: 2, sha: C, conclusion: 'failure', rejected: true, createdAt: at(14), title: 'c' }),
+    run({ id: 1, sha: OLD, createdAt: at(10), title: 'antiga' }),
+  ];
+  const vps = { configured: true, ok: true, data: { now: nowS, disk_pct: 10, api: {}, db: {}, backup: null, deploys: [{ at: at(11), sha: OLD, result: 'ok' }] } };
+  const s = deriveState(snap({ git: { recentMain }, runs, prd: { releaseSha: OLD, vps } }), NOW);
+  assert.deepEqual(s.versions.map((v) => [v.sha[0], v.label, v.level]), [
+    ['a', 'só documentos', 'off'],
+    ['c', 'cancelada', 'off'],
+    ['d', 'falhou', 'bad'],
+    ['b', 'no ar agora', 'ok'],
+  ]);
+  assert.equal(s.versions[3].at, at(11), 'data da publicação, não do código');
+  assert.equal(s.versions[1].url, 'https://run/1');
+});
+
+test('versões: sem leitura do GitHub não inventa situação', () => {
+  const s = deriveState({ ...snap(), github: { ok: false, error: 'x' } }, NOW);
+  assert.deepEqual(s.versions.map((v) => v.label), ['no ar agora']);
+});
+
+test('segundo botão: recusar ao lado de publicar; voltar versão quando o site cai', () => {
+  const waiting = [run({ status: 'waiting', conclusion: null })];
+  const s = deriveState(snap({ runs: waiting, prd: { releaseSha: OLD } }), NOW);
+  assert.equal(s.next.name, 'deploy.approve');
+  assert.equal(s.second.name, 'deploy.reject');
+  const down = deriveState(snap({ runs: waiting, prd: { healthOk: false, releaseSha: OLD } }), NOW);
+  assert.equal(down.next.href, 'https://tap');
+  assert.equal(down.second.confirm, 'rollback');
+  assert.deepEqual(down.cards.pipeline.actions.map((a) => a.name), ['deploy.approve', 'deploy.reject'], 'os botões da esteira continuam disponíveis');
+  assert.equal(down.tabs.servidor.level, 'bad');
+  assert.equal(deriveState(snap(), NOW).second, null);
+});
+
+test('servidor sem leitura aparece na aba, em vez de sumir', () => {
+  const vps = { configured: true, ok: false, error: 'tempo esgotado' };
+  assert.deepEqual(deriveState(snap({ prd: { vps } }), NOW).tabs.servidor, { count: 1, level: 'warn' });
+  assert.equal(deriveState(snap(), NOW).tabs.servidor, null, 'leitura não configurada não é problema');
 });

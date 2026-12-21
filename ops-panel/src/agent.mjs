@@ -216,19 +216,19 @@ export async function agentView() {
   const taskOff = task.present && !task.enabled;
   const level = !task.present && softOff ? 'off' : !task.present ? 'warn' : softOff || taskOff ? 'off' : 'ok';
   const title = softOff
-    ? 'Agente local: pausado'
+    ? 'Pausado'
     : !task.present
-      ? 'Agente local: tarefa não instalada'
+      ? 'Tarefa não instalada'
       : task.enabled
-        ? 'Agente local: ligado'
-        : 'Agente local: desligado';
+        ? 'Ligado'
+        : 'Desligado';
   const subtitle = softOff
-    ? 'Interruptor soft OFF (SUPPORT_ANALYST_AGENT_ENABLED=false). Mesmo com a tarefa Windows ligada, o ciclo não processa.'
+    ? 'Está pausado: não estuda nenhum alerta até você ligar.'
     : !task.present
-      ? 'Instale a tarefa Windows do piloto (TAP-204) ou use “Instalar tarefa”.'
+      ? 'A tarefa que roda o agente ainda não existe neste PC. Use “Instalar a tarefa”.'
       : task.enabled
-        ? 'A cada 15 min o PC puxa handoffs do VPS e processa em modo shadow (conforme as flags).'
-        : 'A tarefa Windows está desligada. Nenhum ciclo automático roda.';
+        ? 'A cada 15 minutos busca os alertas do servidor e escreve um caso para cada um.'
+        : 'A tarefa do Windows está desligada: nada roda sozinho.';
   return {
     taskName: AGENT_TASK_NAME,
     level,
@@ -253,19 +253,19 @@ function buildActions(task, flags) {
   const actions = [];
   const running = Boolean(flags.enabled) && Boolean(task.present ? task.enabled : flags.enabled);
   if (!task.present && existsSync(INSTALL_SCRIPT())) {
-    actions.push({ name: 'agent.installTask', label: 'Instalar tarefa', confirm: 'simple', primary: true });
+    actions.push({ name: 'agent.installTask', label: 'Instalar a tarefa', confirm: 'simple', primary: true });
   }
   if (!running) {
-    actions.push({ name: 'agent.enable', label: 'Ligar agente', confirm: 'simple', primary: true });
+    actions.push({ name: 'agent.enable', label: 'Ligar o agente', confirm: 'simple', primary: true });
   } else {
-    actions.push({ name: 'agent.disable', label: 'Desligar agente', confirm: 'agent-disable' });
+    actions.push({ name: 'agent.disable', label: 'Desligar o agente', confirm: 'agent-disable' });
   }
   if (existsSync(CYCLE_SCRIPT()) && flags.enabled !== false) {
-    actions.push({ name: 'agent.runOnce', label: 'Rodar ciclo agora', confirm: 'simple' });
+    actions.push({ name: 'agent.runOnce', label: 'Rodar agora', confirm: 'simple' });
   }
   actions.push({
     name: 'agent.setFlags',
-    label: 'Salvar flags',
+    label: 'Salvar',
     confirm: 'agent-flags',
     params: {
       planeCreate: flags.planeCreate,

@@ -32,15 +32,15 @@ const SIMPLE_CONFIRM = {
   },
   'agent.enable': {
     title: 'Ligar o agente local?',
-    body: 'A tarefa Windows volta a rodar a cada 15 minutos (puxa handoffs e processa no PC). Não altera o site dos clientes.',
+    body: 'Ele volta a rodar a cada 15 minutos: busca os alertas do servidor e escreve os casos neste PC. O site dos clientes não muda.',
   },
   'agent.installTask': {
     title: 'Instalar a tarefa do agente local?',
-    body: 'Cria a tarefa QuiverTap-SupportAnalyst-Agent-Pilot neste PC (a cada 15 min + no logon). Pode pedir elevação do Windows.',
+    body: 'Cria no Windows deste PC a tarefa QuiverTap-SupportAnalyst-Agent-Pilot, que roda a cada 15 minutos e ao entrar no Windows. O Windows pode pedir sua permissão.',
   },
   'agent.runOnce': {
-    title: 'Rodar um ciclo do agente agora?',
-    body: 'Puxa handoffs do VPS e processa no PC (pode levar alguns minutos se o LLM estiver ligado). O site dos clientes não muda.',
+    title: 'Rodar o agente agora?',
+    body: 'Busca os alertas do servidor e escreve os casos neste PC. Pode levar alguns minutos se a IA deste PC estiver ligada. O site dos clientes não muda.',
   },
 };
 
@@ -48,7 +48,6 @@ const AGENT_DISABLE_WORD = 'DESLIGAR';
 
 const COPY_WORD = 'COPIAR';
 const CI_TEXT = { success: 'testes ok', failure: 'testes falharam', pending: 'testando…', none: 'sem testes' };
-const DEPLOY_RESULT = { ok: 'publicada', 'rolled-back': 'falhou e voltou à anterior' };
 
 let state = null;
 let uiBuild = null;
@@ -59,7 +58,7 @@ let access = null;
 /** Caso do agente aberto: o refresh automático não pode apagar a leitura. */
 let openAgentCaseId = null;
 const registry = new Map();
-let seq = 0;
+const actionIds = new Map();
 
 async function api(path, { method = 'GET', body } = {}) {
   const res = await fetch(path, {
@@ -72,14 +71,52 @@ async function api(path, { method = 'GET', body } = {}) {
   return data;
 }
 
-function control(action) {
+function control(action, className = action?.primary ? 'primary' : '') {
   if (!action || action.info) return '';
   if (action.href) {
-    return `<a class="btn${action.primary ? ' primary' : ''}" href="${esc(action.href)}" target="_blank" rel="noopener">${esc(action.label)}</a>`;
+    return `<a class="btn ${className}" href="${esc(action.href)}" target="_blank" rel="noopener">${esc(action.label)}</a>`;
   }
-  const id = `a${++seq}`;
-  registry.set(id, action);
-  return `<button type="button" class="${action.primary ? 'primary' : ''}" data-action="${id}">${esc(action.label)}</button>`;
+  return actionButton(action, action.label, className);
+}
+
+/** Mesma ação, mesmo id: o botão continua valendo quando só outra parte da tela é redesenhada. */
+function actionButton(action, label, className = '', blocked = '') {
+  if (blocked) return `<button type="button" class="${className}" disabled title="${esc(blocked)}">${esc(label)}</button>`;
+  const key = JSON.stringify(action);
+  if (!actionIds.has(key)) {
+    actionIds.set(key, `a${actionIds.size + 1}`);
+    registry.set(actionIds.get(key), action);
+  }
+  return `<button type="button" class="${className}" data-action="${actionIds.get(key)}">${esc(label)}</button>`;
+}
+
+/** Só mexe na tela quando o conteúdo mudou: não perde foco, seleção nem o que foi marcado e não salvo. */
+const written = new Map();
+function put(id, html) {
+  if (written.get(id) === html) return;
+  written.set(id, html);
+  $(id).innerHTML = html;
+}
+
+/** Bloco que abre e fecha; a escolha da pessoa vale mesmo depois de a tela se atualizar. */
+const opened = new Map();
+const isOpen = (id, byDefault) => (opened.get(id) ?? byDefault ? ' open' : '');
+const more = (id, summary, body, byDefault = false) =>
+  `<details class="more" data-keep="${esc(id)}"${isOpen(id, byDefault)}><summary>${esc(summary)}</summary>${body}</details>`;
+
+/** "hoje, 11:42", "ontem, 08:10", "30/11, 20:11" */
+function friendly(iso) {
+  const date = new Date(iso ?? '');
+  if (Number.isNaN(date.getTime())) return '';
+  return `${dayName(date).toLowerCase()}, ${clock(date)}`;
+}
+const clock = (date) => date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+function dayName(date) {
+  const today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (date.toDateString() === today.toDateString()) return 'Hoje';
+  if (date.toDateString() === yesterday.toDateString()) return 'Ontem';
+  return date.toLocaleDateString('pt-BR', date.getFullYear() === today.getFullYear() ? { day: '2-digit', month: '2-digit' } : {});
 }
 
 /** "V855 (89e7d42)" → V855 com o código técnico pequeno ao lado. */
@@ -88,84 +125,210 @@ const versionTag = (version, short) =>
   version && version !== short
     ? `<strong class="ver">${esc(version)}</strong> <small class="hash">${esc(short)}</small>`
     : `<code>${esc(short)}</code>`;
+const versionName = (version, short) => (version && version !== short ? esc(version) : `<code>${esc(short)}</code>`);
 
+const chip = (level, text, title = '') =>
+  `<span class="chip" data-level="${esc(level)}"${title ? ` title="${esc(title)}"` : ''}>${esc(text)}</span>`;
+const head = (id, title, side = '', small = '') =>
+  `<header><h2${id ? ` id="${id}"` : ''}>${esc(title)}${small ? ` <small>${esc(small)}</small>` : ''}</h2>${side}</header>`;
 const facts = (list) =>
-  list?.length ? `<dl>${list.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${withHash(v)}</dd>`).join('')}</dl>` : '';
+  list?.length ? `<dl class="facts">${list.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${withHash(v)}</dd>`).join('')}</dl>` : '';
+const actionsRow = (html) => (html.trim() ? `<div class="actions">${html}</div>` : '');
+
+/** Parte sem leitura: mostra o motivo em vez de sumir. */
+const unread = (id, title, card) =>
+  `${head(id, title, chip(card.level, card.state === 'indisponivel' ? 'sem informação' : 'sem leitura'))}<p class="hint">${esc(card.subtitle)}</p>${facts(card.facts)}`;
+
+/* ---------- aba Agora ---------- */
+
+const PILL = { ok: 'Tudo certo', run: 'Trabalhando', warn: 'Precisa de você', bad: 'Problema', off: 'Aviso' };
+
+function renderVerdict({ verdict, next, second }) {
+  $('verdict').dataset.level = verdict.level;
+  $('verdict-pill').dataset.level = verdict.level;
+  put('verdict-pill', esc(PILL[verdict.level] ?? ''));
+  put('verdict-text', esc(verdict.text));
+  put('verdict-help', esc(verdict.help));
+  put('verdict-extra', verdict.extra.map((t) => `<li>Também: ${esc(t)}</li>`).join(''));
+  $('next').hidden = !next;
+  put(
+    'next',
+    next
+      ? `${control(next, next.primary || next.href ? 'primary' : '')}
+         ${second ? control(second, second.name === 'deploy.reject' ? 'cancel' : '') : ''}
+         ${next.info || next.explain ? `<p>${esc(next.info ? next.label : next.explain)}</p>` : ''}`
+      : '',
+  );
+}
+
+const FLOW_ICON = { done: '✓', waiting: '!', failed: '✕', rejected: '–', cancelled: '–', skipped: '–' };
+
+function jobBox(job) {
+  const pct = job.progress ? Math.round((100 * job.progress.done) / job.progress.total) : 0;
+  return `<li><a class="job" data-status="${esc(job.status)}" href="${esc(job.url)}" target="_blank" rel="noopener" title="${esc(job.reason ? `${job.reason} (clique para abrir no GitHub)` : 'Abrir esta etapa no GitHub')}">
+    <strong>${esc(job.label)}</strong>
+    <small>${esc(job.desc)}</small>
+    <span class="chip" data-level="${esc(job.level)}">${FLOW_ICON[job.status] ? `<span aria-hidden="true">${FLOW_ICON[job.status]}</span> ` : ''}${esc(job.statusText)}${job.time ? ` · ${esc(job.time)}` : ''}</span>
+    ${job.progress ? `<span class="track" role="progressbar" aria-label="Andamento" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></span>` : ''}
+  </a></li>`;
+}
+
+/** Etapas da esteira: abertas enquanto ela anda ou espera; uma linha só quando está parada. */
+function renderFlow({ flow, cards, next, second }) {
+  const pipeline = cards.pipeline;
+  // Os botões da esteira ficam no topo; quando o topo mostra algo mais grave, eles aparecem aqui.
+  const shown = next?.name === 'deploy.approve' && second;
+  const buttons = shown ? '' : actionsRow((pipeline.actions ?? []).map((a) => control(a, a.name === 'deploy.reject' ? 'cancel' : 'primary')).join(''));
+  if (!flow) {
+    put('flow', pipeline.state === 'indisponivel' ? `<div class="passage"><p class="hint">Esteira sem informação. ${esc(pipeline.subtitle)}</p>${facts(pipeline.facts)}</div>` : '');
+    return;
+  }
+  const published = flow.columns.flat().some((job) => job.label === 'Publicar no site' && job.status === 'done');
+  const took = flow.total && !flow.live ? `, levou ${flow.total}${published ? ' contando a espera pela sua autorização' : ''}` : flow.total ? `, rodando há ${flow.total}` : '';
+  const id = `flow-${flow.url}`;
+  put(
+    'flow',
+    `<details class="passage" data-keep="${esc(id)}"${isOpen(id, flow.live || flow.level === 'bad')}>
+      <summary>${chip(flow.level, flow.label, flow.reason)}
+        <span>${flow.live ? 'Esteira da' : 'Última passagem pela esteira:'} ${versionTag(flow.version, flow.sha)}, ${esc(plain(flow.title))}</span>
+        <span class="toggle"></span></summary>
+      <ol class="jobs">${flow.columns.flat().map(jobBox).join('')}</ol>
+      <p class="hint">Começou ${esc(friendly(flow.startedAt))}, ${esc(flow.trigger)}${esc(took)}. <a href="${esc(flow.url)}" target="_blank" rel="noopener">Ver no GitHub</a></p>
+    </details>${buttons}`,
+  );
+}
+
+const STEP_ICON = { done: '✓', error: '!' };
+function renderLine(steps) {
+  put(
+    'line',
+    steps
+      .map(
+        (s, i) => `<li data-status="${esc(s.status)}" title="${esc(s.hint)}"${['active', 'warn', 'error'].includes(s.status) ? ' aria-current="step"' : ''}>
+          <span class="station" aria-hidden="true">${STEP_ICON[s.status] ?? i + 1}</span>
+          <strong>${esc(s.label)}</strong>
+          <small>${esc(s.detail)}</small>
+        </li>`,
+      )
+      .join(''),
+  );
+}
+
+const CI_LEVEL = { success: 'ok', failure: 'bad', pending: 'run' };
+
+function prRow(pr) {
+  const chips = [
+    chip(CI_LEVEL[pr.ci] ?? 'off', pr.ciLabel),
+    pr.isDraft ? chip('off', 'rascunho') : '',
+    pr.behind ? chip('warn', 'desatualizado', 'Feito sobre uma versão oficial antiga') : '',
+    pr.mergeable === 'CONFLICTING' ? chip('bad', 'com conflito') : '',
+    pr.inDev ? chip('ok', 'no ambiente de testes', 'É o que roda agora em http://localhost:5202') : '',
+  ];
+  return `<li>
+    <strong>#${pr.number}</strong>
+    <div><a class="cut" href="${esc(pr.url)}" target="_blank" rel="noopener" title="Abrir no GitHub: ${esc(plain(pr.title))}">${esc(plain(pr.title))}</a>
+      <span class="chips">${chips.join(' ')}</span></div>
+    <span class="row-actions">${control(pr.testAction, 'small')}${control(pr.action, 'small soft')}</span>
+  </li>`;
+}
+
+function renderPrs(card, github) {
+  if (card.state === 'indisponivel') {
+    put('card-prs', unread('h-prs', 'Pedidos de mudança (PRs)', card));
+    return;
+  }
+  put(
+    'card-prs',
+    `${head('h-prs', 'Pedidos de mudança (PRs)')}
+     ${card.prs.length ? `<ul class="rows">${card.prs.map(prRow).join('')}</ul>` : `<p class="hint">${github ? 'Nenhum PR aberto.' : 'Sem leitura do GitHub agora: pode haver PR aberto.'}</p>`}
+     ${more('repo', 'Pasta do projeto neste PC', facts([['Situação', card.title], ...card.facts]))}`,
+  );
+}
+
+function renderVersions({ versions = [], cards }) {
+  const rows = versions
+    .map((v) => {
+      const title = esc(plain(v.title));
+      return `<li>
+        <strong title="${esc(v.short)}">${versionName(v.version, v.short)}</strong>
+        <div>${v.url ? `<a class="cut" href="${esc(v.url)}" target="_blank" rel="noopener" title="Abrir no GitHub: ${title}">${title || 'Ver no GitHub'}</a>` : `<span class="cut" title="${title}">${title}</span>`}
+          <small>${esc(friendly(v.at))}</small></div>
+        ${chip(v.level, v.label, v.reason)}
+      </li>`;
+    })
+    .join('');
+  put(
+    'card-versions',
+    `${head('h-versions', 'Versões')}
+     ${rows ? `<ul class="rows">${rows}</ul>` : '<p class="hint">Sem informação das versões agora.</p>'}
+     ${(cards.prd.actions ?? []).map((a) => control(a, 'foot')).join('')}`,
+  );
+}
+
+const pctText = (n) => (n == null ? '—' : `${n < 1 && n > 0 ? n.toLocaleString('pt-BR') : Math.round(n)}%`);
+const track = (pct, level = 'ok') =>
+  `<span class="track" data-level="${esc(level)}"><i style="width:${Math.min(100, Math.max(pct ? 1.5 : 0, pct ?? 0))}%"></i></span>`;
+
+function renderSite(card) {
+  if (card.state === 'indisponivel') {
+    put('card-site', unread('h-site', 'Site dos clientes', card));
+    return;
+  }
+  const tiles = (card.tiles ?? [])
+    .map(
+      (t) => `<div data-level="${esc(t.level)}"><dt>${esc(t.label)}</dt><dd>${esc(t.value)}</dd><small>${esc(t.since ? `desde ${friendly(t.since)}` : t.note)}</small></div>`,
+    )
+    .join('');
+  const bars = (card.infra?.gauges ?? [])
+    .map((g) => `<div><span>${esc(g.label)}</span>${track(g.pct, g.level)}<strong>${pctText(g.pct)}</strong></div>`)
+    .join('');
+  put(
+    'card-site',
+    `${head('h-site', 'Site dos clientes', chip(card.level, card.title))}
+     ${tiles ? `<dl class="tiles">${tiles}</dl>` : ''}
+     ${facts(card.facts)}
+     ${bars ? `<div class="bars">${bars}</div>` : ''}
+     <button type="button" class="foot" data-go="servidor">Ver o servidor</button>`,
+  );
+}
 
 function compareLists(lists) {
   if (!lists) return '';
   const block = (title, items) =>
     items.length
-      ? `<h3>${esc(title)}</h3><ul class="rows">${items
-          .map((c) => `<li><span>${versionTag(c.version, c.sha.slice(0, 7))} ${esc(plain(c.subject))}</span></li>`)
+      ? `<h3>${esc(title)}</h3><ul class="plain">${items
+          .map((c) => `<li>${versionTag(c.version, c.sha.slice(0, 7))} ${esc(plain(c.subject))}</li>`)
           .join('')}</ul>`
       : '';
-  return (
-    block('Só no site (o ambiente de testes ainda não tem)', lists.prdOnly) +
-    block('Só no ambiente de testes (ainda não está no site)', lists.devOnly)
+  return more(
+    'compare',
+    'Diferenças para o site',
+    block('Só no site (o ambiente de testes ainda não tem)', lists.prdOnly) + block('Só no ambiente de testes (ainda não está no site)', lists.devOnly),
   );
 }
 
-function area(id, title, card, extra = '') {
-  $(`card-${id}`).innerHTML = `
-    <header>
-      <h2 id="h-${id}">${esc(title)}</h2>
-      <span class="badge" data-level="${esc(card.level)}">${esc(card.title)}</span>
-    </header>
-    <p class="sub">${esc(card.subtitle)}</p>
-    ${facts(card.facts)}
-    ${extra}
-    ${card.actions?.length ? `<div class="actions">${card.actions.map(control).join('')}</div>` : ''}`;
+function renderDev(card) {
+  if (card.state === 'indisponivel') {
+    put('card-dev', unread('h-dev', 'Ambiente de testes', card));
+    return;
+  }
+  const pieces = card.pieces ?? [];
+  const on = pieces.filter((p) => p.ok).length;
+  put(
+    'card-dev',
+    `${head('h-dev', 'Ambiente de testes', chip(card.level, card.title))}
+     ${facts(card.facts)}
+     ${actionsRow(card.actions.map((a) => control(a, a.primary ? 'small primary' : 'small')).join(''))}
+     ${compareLists(card.compare)}
+     ${pieces.length ? more('pieces', `Peças ligadas (${on} de ${pieces.length})`, facts(pieces.map((p) => [p.label, p.ok ? 'funcionando' : 'desligado'])), card.level === 'bad') : ''}`,
+  );
 }
 
-function prList(prs) {
-  if (!prs?.length) return '<h3>Pedidos de mudança (PRs)</h3><p class="empty">Nenhum PR aberto.</p>';
-  return `<h3>Pedidos de mudança (PRs)</h3><ul class="rows">${prs
-    .map(
-      (pr) => `<li>
-        <a href="${esc(pr.url)}" target="_blank" rel="noopener" title="Abrir no GitHub">#${pr.number} ${esc(plain(pr.title))}</a>
-        <span class="chip" data-ci="${esc(pr.ci)}">${esc(pr.ciLabel)}</span>
-        ${pr.isDraft ? '<span class="chip">rascunho</span>' : ''}
-        ${pr.behind ? '<span class="chip" data-level="warn" title="Feito sobre uma versão oficial antiga">desatualizado</span>' : ''}
-        ${pr.mergeable === 'CONFLICTING' ? '<span class="chip" data-ci="failure">com conflito</span>' : ''}
-        ${pr.inDev ? '<span class="chip" data-level="ok" title="É o que roda agora em http://localhost:5202">no ambiente de testes</span>' : ''}
-        ${control(pr.testAction)}
-        ${control(pr.action)}
-      </li>`,
-    )
-    .join('')}</ul>`;
-}
-
-function runList(runs) {
-  if (!runs?.length) return '<h3>Últimas passagens pela esteira</h3><p class="empty">Nenhuma ainda.</p>';
-  return `<h3>Últimas passagens pela esteira</h3><ul class="rows">${runs
-    .map(
-      (r) => `<li>
-        <a href="${esc(r.url)}" target="_blank" rel="noopener" title="Abrir no GitHub">${versionTag(r.version, r.short)} ${esc(plain(r.title))}</a>
-        <span class="chip" data-run="${esc(r.rejected ? 'rejected' : (r.conclusion ?? r.status))}"${r.reason ? ` title="${esc(r.reason)}"` : ''}>${esc(r.label)}</span>
-      </li>`,
-    )
-    .join('')}</ul>`;
-}
-
-function deployList(card) {
-  return card.deploys?.length
-    ? `<h3>Últimas publicações</h3><ul class="rows">${card.deploys
-        .map(
-          (d) => `<li><span>${versionTag(d.version, String(d.sha).slice(0, 7))} ${esc(when(d.at))}</span>
-            <span class="chip" data-run="${d.result === 'ok' ? 'success' : 'failure'}">${esc(DEPLOY_RESULT[d.result] ?? d.result)}</span></li>`,
-        )
-        .join('')}</ul>`
-    : '';
-}
-
-/* ---------- infraestrutura do servidor (cartão Site dos clientes) ---------- */
-
-const pctText = (n) => (n == null ? '—' : `${n < 1 && n > 0 ? n.toLocaleString('pt-BR') : Math.round(n)}%`);
+/* ---------- aba Servidor ---------- */
 
 /** Mini-gráfico da última hora; a escala acompanha o pico para variações pequenas aparecerem. */
 function spark(values) {
-  if (values.length < 2) return '<span class="spark-empty">gráfico após alguns minutos</span>';
+  if (values.length < 2) return '<p class="hint spark">gráfico após alguns minutos</p>';
   const top = Math.max(5, ...values) * 1.15;
   const step = 100 / (values.length - 1);
   const points = values.map((v, i) => `${(i * step).toFixed(1)},${(30 - (v / top) * 28).toFixed(1)}`).join(' ');
@@ -174,184 +337,130 @@ function spark(values) {
     <polygon points="0,30 ${points} 100,30"/><polyline points="${points}"/></svg>`;
 }
 
-function gauge(g) {
-  const r = 30;
-  const length = 2 * Math.PI * r;
-  const filled = (Math.min(100, Math.max(0, g.pct ?? 0)) / 100) * length;
-  return `<figure class="gauge" data-level="${esc(g.level)}">
-    <div class="ring">
-      <svg viewBox="0 0 72 72" aria-hidden="true">
-        <circle class="track" cx="36" cy="36" r="${r}"/>
-        <circle class="fill" cx="36" cy="36" r="${r}" stroke-dasharray="${filled.toFixed(1)} ${length.toFixed(1)}" transform="rotate(-90 36 36)"/>
-      </svg>
-      <span>${pctText(g.pct)}</span>
-    </div>
-    <figcaption><strong>${esc(g.label)}</strong><span>${esc(g.detail)}</span></figcaption>
-    ${g.id === 'disk' ? '' : spark(g.series)}
-  </figure>`;
-}
+const gauge = (g) => `<div data-level="${esc(g.level)}">
+    <h3>${esc(g.label)}${g.id === 'disk' ? '' : ' na última hora'}</h3>
+    <strong>${pctText(g.pct)}</strong>
+    ${g.id === 'disk' ? `<div class="spark">${track(g.pct, g.level)}</div>` : spark(g.series)}
+    <small>${esc(g.detail)}</small>
+  </div>`;
 
-const meter = (label, pct, value) =>
-  `<span class="meter"><span>${esc(label)}</span><span class="bar"><i style="width:${Math.min(100, Math.max(pct ? 1.5 : 0, pct ?? 0))}%"></i></span><span>${esc(value)}</span></span>`;
+const containerRow = (c) => `<tr>
+    <td><strong>${esc(c.label)}</strong><small>${esc(c.role)}</small></td>
+    <td>${chip(c.level, c.statusText)}${c.restarts ? `<small>reiniciou ${c.restarts}×</small>` : ''}</td>
+    <td class="num">${pctText(c.cpuPct)}</td>
+    <td class="num">${esc(c.memText)}</td>
+    <td class="num">${esc(c.upText.replace(/^no ar há /, ''))}</td>
+  </tr>`;
 
-function containerCard(c) {
-  const foot = [
-    c.upText,
-    c.net ? `rede ↓ ${c.net.rx} ↑ ${c.net.tx}` : null,
-    c.restarts ? `reiniciou ${c.restarts}×` : null,
-  ].filter(Boolean);
-  return `<li class="ctr" data-level="${esc(c.level)}" title="${esc(c.image)}">
-    <div class="ctr-head">
-      <span class="ctr-dot" aria-hidden="true"></span>
-      <strong>${esc(c.label)}</strong>
-      <span class="chip" data-level="${esc(c.level)}">${esc(c.statusText)}</span>
-    </div>
-    <p class="ctr-role">${esc(c.role)} · <code>${esc(c.name)}</code></p>
-    ${c.memBytes == null ? '' : `<div class="meters">${meter('CPU', c.cpuPct, pctText(c.cpuPct))}${meter('Memória', c.memPct, c.memText)}</div>`}
-    <p class="ctr-foot">${foot.map(esc).join(' · ')}</p>
-  </li>`;
-}
+const containerTech = (c) => `<tr>
+    <td>${esc(c.label)}</td>
+    <td><code>${esc(c.name)}</code></td>
+    <td><code>${esc(c.image)}</code></td>
+    <td class="num">${c.net ? `↓ ${esc(c.net.rx)} ↑ ${esc(c.net.tx)}` : '—'}</td>
+    <td class="num">${c.restarts}</td>
+  </tr>`;
 
-const BACKUP_KIND_LEVEL = { daily: 'ok', deploy: 'run', other: '' };
-
-function backupButton(action, label, className = '', blocked = '') {
-  if (blocked) return `<button type="button" class="${className}" disabled title="${esc(blocked)}">${esc(label)}</button>`;
-  const id = `a${++seq}`;
-  registry.set(id, action);
-  return `<button type="button" class="${className}" data-action="${id}">${esc(label)}</button>`;
-}
+const table = (heads, rows) => `<div class="scroll"><table>
+    <thead><tr>${heads.map(([text, num]) => `<th${num ? ' class="num"' : ''}>${esc(text)}</th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody></table></div>`;
 
 function backupRow(b, manage) {
-  const actions = manage
-    ? `<td><span class="bk-actions">${backupButton({ name: 'backup.download', confirm: 'backup-download', backup: b }, 'Baixar', '', b.canDownload ? '' : 'nome fora do padrão')}${backupButton({ name: 'backup.delete', confirm: 'backup-delete', backup: b }, 'Apagar', 'danger', b.canDelete ? '' : b.deleteBlock)}</span></td>`
+  const buttons = manage
+    ? `<td><span class="row-actions">${actionButton({ name: 'backup.download', confirm: 'backup-download', backup: b }, 'Baixar', 'small', b.canDownload ? '' : 'nome fora do padrão')}${actionButton({ name: 'backup.delete', confirm: 'backup-delete', backup: b }, 'Apagar', 'small danger', b.canDelete ? '' : b.deleteBlock)}</span></td>`
     : '';
-  return `<tr${b.newest ? ' data-newest' : ''}>
-    <td><code>${esc(b.name)}</code>${b.newest ? ' <span class="chip" data-level="ok">mais recente</span>' : ''}</td>
-    <td>${esc(when(b.at))}</td>
-    <td><span class="chip" data-level="${esc(BACKUP_KIND_LEVEL[b.kind] ?? '')}">${esc(b.kindText)}</span></td>
+  return `<tr>
+    <td><strong>${esc(friendly(b.at))}</strong><small><code>${esc(b.name)}</code></small></td>
+    <td>${esc(b.kindText)}${b.newest ? ` ${chip('', 'mais recente')}` : ''}</td>
     <td class="num">${esc(b.sizeText)}</td>
-    <td>${b.checked ? `<span class="chip" data-level="ok" title="sha256 ${esc(b.sha256)}">íntegro</span>` : '<span class="chip" data-level="warn" title="Sem o arquivo .sha256: o backup pode estar incompleto">sem conferência</span>'}</td>
-    ${actions}
+    <td>${b.checked ? chip('ok', 'íntegro', `sha256 ${b.sha256}`) : chip('warn', 'sem conferência', 'Sem o arquivo .sha256: o backup pode estar incompleto')}</td>
+    ${buttons}
   </tr>`;
 }
 
-const backupRows = (backups) =>
-  backups.items.length
+function renderBackups(backups) {
+  if (!backups) {
+    put('srv-backups', `${head('', 'Backups do banco', chip('warn', 'sem leitura'))}<p class="hint">O servidor não está enviando esta lista. Quem desenvolve precisa conferir o relatório instalado nele.</p>`);
+    return;
+  }
+  const heads = [['Feito em'], ['Motivo'], ['Tamanho', true], ['Conferência'], ...(backups.manage ? [['']] : [])];
+  const rows = backups.items.length
     ? backups.items.map((b) => backupRow(b, backups.manage)).join('')
-    : `<tr><td colspan="${backups.manage ? 6 : 5}" class="empty">Nenhum backup na pasta do servidor.</td></tr>`;
-
-function backupsBlock(backups) {
-  if (!backups) return '';
-  return `<div class="infra-backups">
-    <h3>Backups do banco <small data-infra="backups-summary">${esc(backups.summary)}</small></h3>
-    <p class="hint">Pasta de backups do Postgres no servidor. São feitos todo dia e antes de cada publicação; o servidor apaga sozinho os mais antigos e manda uma cópia para o OneDrive.${backups.manage ? '' : ' Para baixar ou apagar por aqui, quem desenvolve precisa configurar a chave de backups neste PC.'}</p>
-    <div class="bk-wrap"><table class="bk">
-      <thead><tr><th>Arquivo</th><th>Feito em</th><th>Tipo</th><th class="num">Tamanho</th><th>Conferência</th>${backups.manage ? '<th></th>' : ''}</tr></thead>
-      <tbody data-infra="backups">${backupRows(backups)}</tbody>
-    </table></div>
-  </div>`;
+    : `<tr><td colspan="${heads.length}" class="hint">Nenhum backup na pasta do servidor.</td></tr>`;
+  put(
+    'srv-backups',
+    `${head('', 'Backups do banco', '', backups.summary)}
+     <p class="hint">Feitos todo dia e antes de cada publicação; o servidor apaga sozinho os mais antigos e manda uma cópia para o OneDrive.${backups.manage ? '' : ' Para baixar ou apagar por aqui, quem desenvolve precisa configurar a chave de backups neste PC.'}</p>
+     ${table(heads, rows)}`,
+  );
 }
 
 function scheduleRow(s, manage) {
-  const state = !s.present
-    ? '<span class="chip" data-level="warn">ausente</span>'
-    : s.enabled
-      ? '<span class="chip" data-level="ok">ligado</span>'
-      : '<span class="chip" data-level="warn">desligado</span>';
-  let actions = '';
+  let buttons = '';
   if (manage) {
-    const buttons = [];
-    if (s.canDisable) {
-      buttons.push(backupButton({ name: 'schedule.disable', confirm: 'schedule-disable', schedule: s }, 'Desligar', 'danger'));
-    } else if (s.canEnable) {
-      buttons.push(backupButton({ name: 'schedule.enable', confirm: 'schedule-enable', schedule: s }, 'Ligar'));
-    }
-    if (s.canSetTime) {
-      buttons.push(backupButton({ name: 'schedule.setTime', confirm: 'schedule-set-time', schedule: s }, 'Horário'));
-    }
-    actions = `<td><span class="bk-actions">${buttons.join('') || '<span class="hint">—</span>'}</span></td>`;
+    const list = [];
+    if (s.canDisable) list.push(actionButton({ name: 'schedule.disable', confirm: 'schedule-disable', schedule: s }, 'Desligar', 'small'));
+    else if (s.canEnable) list.push(actionButton({ name: 'schedule.enable', confirm: 'schedule-enable', schedule: s }, 'Ligar', 'small'));
+    if (s.canSetTime) list.push(actionButton({ name: 'schedule.setTime', confirm: 'schedule-set-time', schedule: s }, 'Horário', 'small'));
+    buttons = `<td><span class="row-actions">${list.join('') || '—'}</span></td>`;
   }
   return `<tr>
-    <td><strong>${esc(s.label)}</strong><div class="sch-desc">${esc(s.description)}</div><code class="sch-id">${esc(s.id)}</code></td>
-    <td>${state}</td>
+    <td><strong>${esc(s.label)}</strong><small>${esc(s.description)}</small><small><code>${esc(s.id)}</code></small></td>
+    <td>${!s.present ? chip('warn', 'ausente') : s.enabled ? chip('ok', 'ligado') : chip('warn', 'desligado')}</td>
     <td>${esc(s.timeText)}</td>
-    ${actions}
+    ${buttons}
   </tr>`;
 }
 
-const scheduleRows = (schedules) =>
-  schedules.items.map((s) => scheduleRow(s, schedules.manage)).join('');
-
-function schedulesBlock(schedules) {
-  if (!schedules) return '';
-  return `<div class="infra-schedules">
-    <h3>Agendamentos do servidor <small data-infra="schedules-summary">${esc(schedules.summary)}</small></h3>
-    <p class="hint">Tarefas automáticas no VPS (horário de Brasília). Desligar renomeia o arquivo no servidor; o horário fica guardado para ligar de novo.${schedules.manage ? '' : ' Para ligar, desligar ou mudar o horário por aqui, quem desenvolve precisa configurar a chave de schedules neste PC.'}</p>
-    <div class="bk-wrap"><table class="bk sch">
-      <thead><tr><th>Agendamento</th><th>Estado</th><th>Quando</th>${schedules.manage ? '<th></th>' : ''}</tr></thead>
-      <tbody data-infra="schedules">${scheduleRows(schedules)}</tbody>
-    </table></div>
-  </div>`;
+function renderSchedules(schedules) {
+  if (!schedules) {
+    put('srv-schedules', `${head('', 'Agendamentos do servidor', chip('warn', 'sem leitura'))}<p class="hint">O servidor não está enviando esta lista. Quem desenvolve precisa conferir o relatório instalado nele.</p>`);
+    return;
+  }
+  put(
+    'srv-schedules',
+    `${head('', 'Agendamentos do servidor', '', schedules.summary)}
+     <p class="hint">Tarefas automáticas, no horário de Brasília. Ao desligar, o horário fica guardado para ligar de novo.${schedules.manage ? '' : ' Para ligar, desligar ou mudar o horário por aqui, quem desenvolve precisa configurar a chave de agendamentos neste PC.'}</p>
+     ${table([['Agendamento'], ['Estado'], ['Quando'], ...(schedules.manage ? [['']] : [])], schedules.items.map((s) => scheduleRow(s, schedules.manage)).join(''))}`,
+  );
 }
 
-function infraBlock(card, below = '') {
-  if (!card.infra) return below;
-  const tiles = card.tiles
-    .map(
-      (t) => `<li data-level="${esc(t.level)}"><span>${esc(t.label)}</span><strong>${esc(t.value)}</strong><small>${esc(t.note)}</small></li>`,
-    )
-    .join('');
+function renderServer(card) {
   const { infra } = card;
-  return `<div class="infra">
-    <div class="infra-server">
-      <h3>Resumo</h3>
-      <ul class="tiles">${tiles}</ul>
-      <h3>Servidor na Hostinger</h3>
-      <p class="spec" data-infra="spec">${esc(infra.spec)}</p>
-      <div class="gauges" data-infra="gauges">${infra.gauges.map(gauge).join('')}</div>
-      ${below}
-    </div>
-    <div class="infra-containers">
-      <h3>Contêineres <small data-infra="summary">${esc(infra.summary)}</small></h3>
-      <ul class="ctrs" data-infra="containers">${infra.containers.map(containerCard).join('')}</ul>
-    </div>
-    ${backupsBlock(infra.backups)}
-    ${schedulesBlock(infra.schedules)}
-  </div>`;
+  if (!infra) {
+    put('srv-usage', card.state === 'indisponivel' ? unread('', 'Servidor', card) : `${head('', 'Servidor', chip('warn', 'sem leitura'))}${facts(card.facts)}`);
+    for (const id of ['srv-containers', 'srv-backups', 'srv-schedules']) put(id, '');
+    return;
+  }
+  put('srv-usage', `${head('', 'Uso do servidor', '', `Hostinger · ${infra.spec} · ligado há ${infra.uptime}`)}<div class="gauges">${infra.gauges.map(gauge).join('')}</div>`);
+  const troubled = infra.containers.filter((c) => c.level !== 'ok');
+  const level = !infra.containers.length ? 'off' : troubled.some((c) => c.level === 'bad') ? 'bad' : troubled.length ? 'warn' : 'ok';
+  put(
+    'srv-containers',
+    `${head('', 'Contêineres', chip(level, infra.summary))}
+     ${
+       infra.containers.length
+         ? `${table([['Peça'], ['Situação'], ['CPU', true], ['Memória', true], ['No ar há', true]], infra.containers.map(containerRow).join(''))}
+            ${more('tech', 'Nomes técnicos, imagens, rede e reinícios', table([['Peça'], ['Contêiner'], ['Imagem'], ['Rede', true], ['Reinícios', true]], infra.containers.map(containerTech).join('')))}`
+         : ''
+     }`,
+  );
+  renderBackups(infra.backups);
+  renderSchedules(infra.schedules);
 }
 
-/** Troca só servidor e contêineres; o resto da tela segue no ritmo do painel. */
-function patchInfra(infra) {
-  const box = document.querySelector('#card-prd .infra');
-  if (!box || !state?.cards.prd.infra) return;
-  state.cards.prd.infra = infra;
-  const parts = {
-    spec: esc(infra.spec),
-    gauges: infra.gauges.map(gauge).join(''),
-    summary: esc(infra.summary),
-    containers: infra.containers.map(containerCard).join(''),
-  };
-  if (infra.backups) {
-    parts['backups-summary'] = esc(infra.backups.summary);
-    parts.backups = backupRows(infra.backups);
-  }
-  if (infra.schedules) {
-    parts['schedules-summary'] = esc(infra.schedules.summary);
-    parts.schedules = scheduleRows(infra.schedules);
-  }
-  for (const [key, html] of Object.entries(parts)) {
-    const el = box.querySelector(`[data-infra="${key}"]`);
-    if (el && el.innerHTML !== html) el.innerHTML = html;
-  }
-}
-
+/** Atualiza só servidor e contêineres; o resto da tela segue no ritmo do painel. */
 const INFRA_REFRESH_MS = 30_000;
 let infraLoading = false;
 async function refreshInfra() {
   if (infraLoading || document.hidden || !state?.cards.prd.infra) return;
   infraLoading = true;
   try {
-    patchInfra((await api('/api/infra')).infra);
+    const { infra } = await api('/api/infra');
+    if (infra && state.cards.prd.infra) {
+      state.cards.prd.infra = infra;
+      renderServer(state.cards.prd);
+      renderSite(state.cards.prd);
+    }
   } catch {
     // silencioso: a atualização geral do painel mostra se o servidor parou de responder
   } finally {
@@ -360,37 +469,76 @@ async function refreshInfra() {
 }
 setInterval(refreshInfra, INFRA_REFRESH_MS);
 
-const FLOW_ICON = { done: '✓', waiting: '!', failed: '✕', rejected: '–', cancelled: '–', skipped: '–' };
+/* ---------- abas e tema ---------- */
 
-function jobBox(job) {
-  const pct = job.progress ? Math.round((100 * job.progress.done) / job.progress.total) : 0;
-  return `<a class="job" data-status="${esc(job.status)}" data-level="${esc(job.level)}" href="${esc(job.url)}" target="_blank" rel="noopener" title="${esc(job.reason ? `${job.reason} (clique para abrir no GitHub)` : 'Abrir esta etapa no GitHub')}">
-    <span class="job-icon" aria-hidden="true">${FLOW_ICON[job.status] ?? ''}</span>
-    <span class="job-body">
-      <strong>${esc(job.label)}</strong>
-      ${job.desc ? `<span class="job-desc">${esc(job.desc)}</span>` : ''}
-      <span class="job-status">${esc(job.statusText)}${job.time ? ` · ${esc(job.time)}` : ''}</span>
-      ${job.progress ? `<span class="job-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><span style="width:${pct}%"></span></span>` : ''}
-    </span>
-  </a>`;
+const TABS = ['agora', 'servidor', 'acessos', 'agente', 'historico'];
+const currentTab = () => (TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : TABS[0]);
+
+function showTab() {
+  const current = currentTab();
+  for (const id of TABS) {
+    const tab = $(`tab-${id}`);
+    tab.setAttribute('aria-selected', String(id === current));
+    tab.tabIndex = id === current ? 0 : -1;
+    $(`t-${id}`).hidden = id !== current;
+  }
+  $(`tab-${current}`).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  renderTabBadges();
+}
+function goTo(tab) {
+  if (tab !== currentTab()) location.hash = tab;
+  scrollTo(0, 0);
+}
+window.addEventListener('hashchange', showTab);
+$('tabs').addEventListener('keydown', (event) => {
+  const move = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+  if (!move) return;
+  event.preventDefault();
+  const next = TABS[(TABS.indexOf(currentTab()) + move + TABS.length) % TABS.length];
+  goTo(next);
+  $(`tab-${next}`).focus();
+});
+
+const TAB_LABEL = Object.fromEntries(TABS.map((id) => [id, $(`tab-${id}`).textContent]));
+
+/** O que precisa de atenção aparece no nome da aba, para nada ficar escondido atrás dela. */
+function renderTabBadges() {
+  const pending = access?.items?.filter((i) => i.status.startsWith('no-')).length ?? 0;
+  const badges = {
+    ...state?.tabs,
+    acessos: access?.configured !== false && access?.ok === false ? { count: 1, level: 'bad' } : pending ? { count: pending, level: 'warn' } : null,
+    agente: state?.agent?.level === 'warn' || state?.agent?.level === 'bad' ? { count: 1, level: state.agent.level } : null,
+  };
+  // Na própria aba Agora o aviso já está em destaque.
+  if (currentTab() === 'agora') badges.agora = null;
+  for (const id of TABS) {
+    const b = badges[id];
+    put(`tab-${id}`, `${esc(TAB_LABEL[id])}${b ? ` <span class="count" data-level="${esc(b.level)}">${b.count}<span class="sr"> para olhar</span></span>` : ''}`);
+  }
 }
 
-function renderFlow(flow) {
-  $('flow').hidden = !flow;
-  if (!flow) return;
-  const took = flow.total ? ` · ${flow.live ? 'rodando há' : 'levou'} ${esc(flow.total)}` : '';  $('h-flow').textContent = flow.live ? 'Esteira por dentro (agora)' : 'Esteira por dentro (última passagem)';
-  $('flow-meta').innerHTML = `<span class="chip" data-level="${esc(flow.level)}"${flow.reason ? ` title="${esc(flow.reason)}"` : ''}>${esc(flow.label)}</span>
-    versão ${versionTag(flow.version, flow.sha)} · ${esc(plain(flow.title))} · ${esc(flow.trigger)} · ${esc(when(flow.startedAt))}${took}`;
-  $('flow-link').href = flow.url;
-  $('flow-graph').innerHTML = flow.columns
-    .map((column) => `<div class="flow-col${column.length > 1 ? ' group' : ''}">${column.map(jobBox).join('')}</div>`)
-    .join('<span class="flow-pipe" aria-hidden="true"></span>');
+const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>';
+const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>';
+const isDark = () => document.documentElement.dataset.theme === 'dark';
+function renderTheme() {
+  $('theme').innerHTML = isDark() ? `${SUN}Claro` : `${MOON}Escuro`;
+  $('theme').title = isDark() ? 'Usar o tema claro' : 'Usar o tema escuro';
 }
+$('theme').addEventListener('click', () => {
+  const dark = !isDark();
+  document.documentElement.dataset.theme = dark ? 'dark' : '';
+  try {
+    localStorage.setItem('ops-theme', dark ? 'dark' : 'light');
+  } catch {
+    // sem armazenamento, o tema vale só até fechar a página
+  }
+  renderTheme();
+});
+renderTheme();
 
 function render(data) {
   const previous = state;
   state = data;
-  registry.clear();
   $('updated').textContent = `${data.moving ? 'ao vivo · ' : ''}atualizado às ${time(data.at)}`;
   $('live').dataset.mode = data.moving ? 'fast' : 'idle';
   document.title = data.verdict.level === 'warn' || data.verdict.level === 'bad' ? '(!) Tap Quiver Ops' : 'Tap Quiver Ops';
@@ -401,35 +549,17 @@ function render(data) {
     box.classList.add('changed');
   }
 
-  $('verdict').dataset.level = data.verdict.level;
-  $('verdict-text').textContent = data.verdict.text;
-  $('verdict-help').textContent = data.verdict.help ?? '';
-  $('verdict-extra').innerHTML = data.verdict.extra.map((t) => `<li>Também: ${esc(t)}</li>`).join('');
-
-  const next = data.next;
-  $('next-box').hidden = !next;
-  $('next').innerHTML = control(next);
-  $('next-explain').textContent = next ? (next.info ? next.label : (next.explain ?? '')) : '';
-
-  $('line').innerHTML = data.delivery.steps
-    .map(
-      (s, i) => `<li data-status="${esc(s.status)}" title="${esc(s.hint)}">
-        <span class="station" aria-hidden="true">${s.status === 'done' ? '✓' : i + 1}</span>
-        <strong>${esc(s.label)}</strong>
-        <span class="detail">${esc(s.detail)}</span>
-      </li>`,
-    )
-    .join('');
-  $('line-hint').textContent = data.delivery.activeHint ?? '';
-  renderFlow(data.flow);
-
-  area('git', 'Código', data.cards.git, prList(data.cards.git.prs));
-  area('dev', 'Ambiente de testes', data.cards.dev, compareLists(data.cards.dev.compare));
-  area('pipeline', 'Esteira', data.cards.pipeline, runList(data.cards.pipeline.runs));
-  area('prd', 'Site dos clientes', data.cards.prd, infraBlock(data.cards.prd, deployList(data.cards.prd)));
-  $('card-prd').classList.toggle('wide', Boolean(data.cards.prd.infra));
+  renderVerdict(data);
+  renderLine(data.delivery.steps);
+  renderFlow(data);
+  renderPrs(data.cards.git, data.cards.pipeline.state !== 'indisponivel');
+  renderVersions(data);
+  renderSite(data.cards.prd);
+  renderDev(data.cards.dev);
+  renderServer(data.cards.prd);
   renderAccess();
   renderAgent(data.agent);
+  renderTabBadges();
 
   if (data.audit) renderAudit(data.audit);
 }
@@ -446,63 +576,56 @@ const ACCESS_STATUS = {
 function accessRow(row) {
   const status = ACCESS_STATUS[row.status];
   const buttons = [];
-  const add = (name, confirm, label, className) => buttons.push(backupButton({ name, confirm, row }, label, className));
+  const add = (name, confirm, label, className = 'small') => buttons.push(actionButton({ name, confirm, row }, label, className));
   if (row.status === 'active') {
     add('access.role', 'access-role', 'Mudar papel');
     if (row.role) add('access.resetPassword', 'access-reset', 'Trocar senha');
   } else {
     add('access.grant', 'access-grant', row.status === 'removed' ? 'Liberar de novo' : 'Completar');
   }
-  if (row.status !== 'removed') add('access.revoke', 'access-revoke', 'Remover', 'danger');
+  if (row.status !== 'removed') add('access.revoke', 'access-revoke', 'Remover', 'small danger');
   return `<tr>
     <td><strong>${esc(row.email)}</strong></td>
-    <td><span class="chip" data-level="${status.level}" title="${esc(status.title)}">${esc(status.text)}</span></td>
+    <td>${chip(status.level, status.text, status.title)}</td>
     <td>${esc(row.roleText)}</td>
-    <td><span class="bk-actions">${buttons.join('')}</span></td>
+    <td><span class="row-actions">${buttons.join('')}</span></td>
   </tr>`;
 }
 
 function renderAccess() {
-  const card = $('card-access');
-  const head = (level, badge, sub) => `<header>
-      <h2 id="h-access">Acessos ao Kibana</h2>
-      <span class="badge" data-level="${level}">${esc(badge)}</span>
-    </header>
-    <p class="sub">${esc(sub)}</p>`;
-  if (!access) {
-    card.innerHTML = head('off', 'lendo…', 'Buscando quem pode ver os logs e painéis do site.');
-    return;
-  }
+  const message = (level, badge, text, extra = '') =>
+    put('card-access', `${head('h-access', 'Acessos ao Kibana', chip(level, badge))}<p class="hint">${esc(text)}</p>${extra}`);
+  if (!access) return message('off', 'lendo…', 'Buscando quem pode ver os logs e painéis do site.');
   if (access.configured === false) {
-    card.innerHTML = head('off', 'não configurado', 'Para gerir os acessos por aqui, quem desenvolve precisa instalar o comando no servidor e a chave neste PC (docs/ops/kibana-access-ops.md).');
-    return;
+    return message('off', 'não configurado', 'Para gerir os acessos por aqui, quem desenvolve precisa instalar o comando no servidor e a chave neste PC (docs/ops/kibana-access-ops.md).');
   }
   if (!access.ok) {
-    card.innerHTML = `${head('bad', 'sem leitura', `Não foi possível ler os acessos agora. ${access.error}`)}
-      <div class="actions"><button type="button" data-access-reload>Tentar de novo</button></div>`;
-    return;
+    return message('bad', 'sem leitura', `Não foi possível ler os acessos agora. ${access.error}`, '<div class="actions"><button type="button" data-access-reload>Tentar de novo</button></div>');
   }
   const active = access.items.filter((i) => i.status === 'active').length;
   const pending = access.items.filter((i) => i.status.startsWith('no-')).length;
   const rows = access.items.length
     ? access.items.map(accessRow).join('')
-    : '<tr><td colspan="4" class="empty">Ninguém cadastrado ainda.</td></tr>';
-  card.innerHTML = `
-    ${head(pending ? 'warn' : 'ok', pending ? `${pending} pela metade` : `${active} ${active === 1 ? 'pessoa' : 'pessoas'}`, 'Quem pode ver os logs e painéis do site. O mesmo e-mail vale na Cloudflare (código por e-mail) e no login do Kibana.')}
-    ${access.otherRules ? `<p class="note warn">O grupo da Cloudflare tem ${access.otherRules === 1 ? 'outra regra' : `outras ${access.otherRules} regras`} além de e-mails: mais gente pode passar por ela do que aparece aqui. Confira no painel da Cloudflare.</p>` : ''}
-    <div class="bk-wrap"><table class="bk access">
-      <thead><tr><th>E-mail</th><th>Situação</th><th>Papel no Kibana</th><th></th></tr></thead>
-      <tbody>${rows}</tbody>
-    </table></div>
-    <div class="actions">${backupButton({ name: 'access.grant', confirm: 'access-grant' }, 'Liberar acesso para alguém', 'primary')}</div>
-    ${
-      access.system.length
-        ? `<h3>Outras contas do Kibana</h3>
-           <p class="hint">Criadas fora do painel, que só mostra e não altera: ${access.system
-             .map((u) => `<code>${esc(u.username)}</code> (${esc(u.roles.join(', ') || 'sem papel')}${u.enabled ? '' : ', desativada'})`)
-             .join(' · ')}</p>`
-        : ''
-    }`;
+    : '<tr><td colspan="4" class="hint">Ninguém cadastrado ainda.</td></tr>';
+  put(
+    'card-access',
+    `${head('h-access', 'Quem entra no Kibana do site', actionButton({ name: 'access.grant', confirm: 'access-grant' }, 'Liberar acesso para alguém', 'primary'), `${active} ${active === 1 ? 'pessoa' : 'pessoas'}${pending ? `, ${pending} pela metade` : ''}`)}
+     <p class="hint">O mesmo e-mail vale na Cloudflare (código por e-mail) e no login do Kibana.</p>
+     ${access.otherRules ? `<p class="note warn">O grupo da Cloudflare tem ${access.otherRules === 1 ? 'outra regra' : `outras ${access.otherRules} regras`} além de e-mails: mais gente pode passar por ela do que aparece aqui. Confira no painel da Cloudflare.</p>` : ''}
+     ${table([['E-mail'], ['Situação'], ['Papel no Kibana'], ['']], rows)}
+     <p class="note warn">Quem tem acesso vê o nome e o telefone dos clientes de todos os bares.</p>
+     ${
+       access.system.length
+         ? more(
+             'access-system',
+             `Outras contas do Kibana (${access.system.length})`,
+             `<p class="hint">Criadas fora do painel, que só mostra e não altera: ${access.system
+               .map((u) => `<code>${esc(u.username)}</code> (${esc(u.roles.join(', ') || 'sem papel')}${u.enabled ? '' : ', desativada'})`)
+               .join(' · ')}</p>`,
+           )
+         : ''
+     }`,
+  );
 }
 
 async function loadAccess(force = false) {
@@ -512,6 +635,7 @@ async function loadAccess(force = false) {
     access = { configured: true, ok: false, error: error.message };
   }
   renderAccess();
+  renderTabBadges();
 }
 
 /** Executa e relê a lista mesmo se falhar: um dos dois lados pode ter mudado. */
@@ -601,6 +725,7 @@ function accessModal(action) {
      <label class="typed access-email">Para confirmar, digite o e-mail <input id="access-word" autocomplete="off" spellcheck="false" /></label>`,
     'Remover acesso',
     null,
+    'danger',
   );
   const input = $('access-word');
   input.addEventListener('input', () => {
@@ -611,141 +736,156 @@ function accessModal(action) {
   input.focus();
 }
 
+/* ---------- agente local ---------- */
+
+const CASE_VERDICT = { REAL: 'Problema real', FALSO_POSITIVO: 'Alarme falso', REDE_CLIENTE: 'Rede do cliente', INCONCLUSIVO: 'Inconclusivo' };
+const CASE_ALERT = {
+  'alert-path-unhealthy': 'Caminho dos alertas com problema',
+  'api-telemetry-stale': 'Sistema sem enviar dados',
+  'collector-telemetry-stale': 'Coletor sem enviar dados',
+  'elastic-auth-failed': 'Acesso ao Elasticsearch recusado',
+  'elastic-unreachable': 'Elasticsearch sem resposta',
+  'error-log-surge': 'Surto de erros na API',
+  'local-network-down': 'Rede deste PC fora',
+  'public-site-down': 'Site fora do ar, visto de fora',
+};
+const CONFIDENCE = { low: 'baixa', medium: 'média', high: 'alta' };
+const PLANE_STATUS = { skipped: 'não criada', created: 'criada', failed: 'falhou' };
+const word = (map, value) => map[value] ?? value ?? '—';
+
 function renderAgent(agent) {
-  const card = $('card-agent');
-  if (!card) return;
   if (!agent) {
-    card.innerHTML = '<header><h2 id="h-agent">Agente local</h2><span class="badge" data-level="off">sem dados</span></header><p class="sub">Aguardando leitura…</p>';
+    put('agent-status', `${head('h-agent', 'Agente local', chip('off', 'sem dados'))}<p class="hint">Aguardando leitura…</p>`);
     return;
   }
-  const keepCaseId = openAgentCaseId;
   const flags = agent.flags ?? {};
   const task = agent.task ?? {};
   const cases = agent.cases?.items ?? [];
-  const flagRow = `
-    <div class="agent-flags" id="agent-flags">
-      <h3>Controles shadow</h3>
-      <p class="hint">Piloto: Plane e Telegram do agente devem ficar desligados até você liberar. LLM só no loopback deste PC.</p>
-      <label class="pick"><input type="checkbox" id="flag-plane" ${flags.planeCreate ? 'checked' : ''} /> <span><strong>Criar WI no Plane</strong> automaticamente</span></label>
-      <label class="pick"><input type="checkbox" id="flag-telegram" ${flags.telegram ? 'checked' : ''} /> <span><strong>Telegram [AGENTE]</strong></span></label>
-      <label class="pick"><input type="checkbox" id="flag-llm" ${flags.llm ? 'checked' : ''} /> <span><strong>LLM local (Ollama)</strong></span></label>
-      <div class="actions">${control({ name: 'agent.setFlags', label: 'Salvar flags', confirm: 'agent-flags' })}</div>
-    </div>`;
-  const caseRows = cases.length
-    ? `<ul class="rows agent-cases">${cases
-        .map(
-          (c) => `<li>
-            <button type="button" class="linkish${keepCaseId === c.id ? ' is-open' : ''}" data-case="${esc(c.id)}">${esc(c.verdict ?? '—')} · ${esc(c.detectorId ?? c.id)}</button>
-            <span class="chip">${esc(c.confidence ?? '')}</span>
-            <span class="muted">${esc(when(c.at))}</span>
-            ${c.planeStatus ? `<span class="chip">plane:${esc(c.planeStatus)}</span>` : ''}
-          </li>`,
-        )
-        .join('')}</ul>`
-    : '<p class="empty">Nenhum caso ainda. Quando houver FIRING no plantão (ou um ciclo com fixture), aparece aqui.</p>';
-  card.innerHTML = `
-    <header>
-      <h2 id="h-agent">Agente local</h2>
-      <span class="badge" data-level="${esc(agent.level)}">${esc(agent.title)}</span>
-    </header>
-    <p class="sub">${esc(agent.subtitle)}</p>
-    ${facts([
-      ['Tarefa Windows', agent.taskName ?? '—'],
-      ['Estado da tarefa', task.state ?? (task.present === false ? 'ausente' : '—')],
-      ['Interruptor soft', flags.enabled === false ? 'OFF (pausado)' : 'ON'],
-      ['Última execução', task.lastRun ? when(task.lastRun) : 'ainda não rodou'],
-      ['Resultado', task.lastResult == null ? '—' : String(task.lastResult)],
-      ['Casos locais', String(agent.cases?.total ?? 0)],
-      ['Env shadow', flags.present === false ? 'arquivo ausente' : 'configurado'],
-    ])}
-    <div class="actions">${(agent.actions ?? []).filter((a) => a.name !== 'agent.setFlags').map(control).join('')}</div>
-    ${flagRow}
-    <h3>Casos recentes</h3>
-    ${caseRows}
-    <div id="agent-case-detail" class="agent-case-detail" ${keepCaseId ? '' : 'hidden'}></div>`;
-  card.querySelectorAll('[data-case]').forEach((btn) => {
-    btn.addEventListener('click', () => openAgentCase(btn.getAttribute('data-case')));
-  });
-  if (keepCaseId) openAgentCase(keepCaseId, { quiet: true });
+
+  put(
+    'agent-status',
+    `${head('h-agent', 'Agente local', chip(agent.level, agent.title))}
+     <p class="hint">Estuda os alertas do servidor neste PC e escreve um caso para cada um. O site não depende dele.</p>
+     <p class="hint">${esc(agent.subtitle)}</p>
+     ${actionsRow((agent.actions ?? []).filter((a) => a.name !== 'agent.setFlags').map((a) => control(a)).join(''))}
+     ${more(
+       'agent-task',
+       'Detalhes da tarefa',
+       facts([
+         ['Última execução', task.lastRun ? friendly(task.lastRun) : 'ainda não rodou'],
+         ['Resultado', task.lastResult == null ? '—' : task.lastResult === 0 ? 'sem erro (0)' : `código ${task.lastResult}`],
+         ['Agente', flags.enabled === false ? 'pausado' : 'ativo'],
+         ['Tarefa do Windows', agent.taskName ?? '—'],
+         ['Estado da tarefa', task.state ?? (task.present === false ? 'ausente' : '—')],
+         ['Arquivo de configuração', flags.present === false ? 'ausente' : 'configurado'],
+       ]),
+     )}`,
+  );
+
+  const option = (id, on, title, help) => `<label class="switch"><span><strong>${title}</strong><small>${help}</small></span>
+    <input type="checkbox" role="switch" id="${id}" ${on ? 'checked' : ''} /></label>`;
+  put(
+    'agent-flags',
+    `${head('', 'O que ele pode fazer')}
+     ${option('flag-plane', flags.planeCreate, 'Criar tarefa no Plane', 'Mantenha desligado durante o piloto')}
+     ${option('flag-telegram', flags.telegram, 'Avisar no Telegram', 'Mantenha desligado durante o piloto')}
+     ${option('flag-llm', flags.llm, 'Usar a IA deste PC', 'Roda só aqui (Ollama)')}
+     ${actionsRow(control({ name: 'agent.setFlags', label: 'Salvar', confirm: 'agent-flags' }))}`,
+  );
+
+  const total = agent.cases?.total ?? cases.length;
+  put(
+    'agent-cases',
+    `${head('', 'Casos recentes', '', `${total} ao todo`)}
+     ${
+       cases.length
+         ? `<ul class="rows cases">${cases
+             .map(
+               (c) => `<li>
+                 <div><strong>${esc(word(CASE_VERDICT, c.verdict))}</strong><small>${esc(word(CASE_ALERT, c.detectorId ?? c.id))} · ${esc(friendly(c.at))}${c.planeStatus ? ` · tarefa no Plane: ${esc(word(PLANE_STATUS, c.planeStatus))}` : ''}</small></div>
+                 ${c.confidence ? chip('', `confiança ${word(CONFIDENCE, c.confidence)}`) : ''}
+                 <button type="button" class="small" data-case="${esc(c.id)}" aria-label="Abrir o caso ${esc(word(CASE_ALERT, c.detectorId ?? c.id))} de ${esc(friendly(c.at))}">Abrir</button>
+               </li>`,
+             )
+             .join('')}</ul>
+            <p class="hint">Com o caso aberto, responda se a análise ajudou.</p>`
+         : '<p class="hint">Nenhum caso ainda. Quando o servidor mandar um alerta, a análise aparece aqui.</p>'
+     }`,
+  );
 }
 
-async function openAgentCase(id, { quiet = false } = {}) {
+function closeAgentCase() {
+  openAgentCaseId = null;
+  $('agent-case-detail').hidden = true;
+  $('agent-case-detail').innerHTML = '';
+}
+
+async function openAgentCase(id) {
   const box = $('agent-case-detail');
-  if (!box || !id) return;
   openAgentCaseId = id;
   box.hidden = false;
-  if (!quiet || !box.dataset.caseId || box.dataset.caseId !== id) {
-    box.innerHTML = '<p class="hint">Carregando caso…</p>';
-  }
+  box.innerHTML = '<p class="hint">Carregando caso…</p>';
   try {
     const data = await api(`/api/agent/cases/${encodeURIComponent(id)}`);
     // Outro caso foi aberto enquanto este carregava.
     if (openAgentCaseId !== id) return;
     const j = data.json ?? {};
     const handoffId = j.handoffId ?? j.handoff?.handoffId ?? '';
-    const scrollTop = quiet ? box.querySelector('.agent-md')?.scrollTop ?? 0 : 0;
-    box.dataset.caseId = id;
     box.innerHTML = `
-      <header class="agent-case-head">
-        <h3>${esc(j.verdict ?? 'Caso')} · ${esc(j.handoff?.detectorId ?? id)}</h3>
-        <button type="button" class="ghost" id="agent-case-close">Fechar</button>
-      </header>
-      <p class="sub">${esc(j.handoff?.title ?? '')}</p>
+      ${head('', word(CASE_VERDICT, j.verdict ?? 'Caso'), '<button type="button" class="small" data-case-close>Fechar</button>', word(CASE_ALERT, j.handoff?.detectorId ?? id))}
+      <p>${esc(j.handoff?.title ?? '')}</p>
       ${facts([
-        ['Confiança', j.confidence ?? '—'],
-        ['LLM', j.llmStatus ?? '—'],
-        ['Plane', j.plane?.status ?? '—'],
-        ['Handoff', handoffId || '—'],
+        ['Confiança', word(CONFIDENCE, j.confidence)],
+        ['IA deste PC', j.llmStatus === 'skipped' ? 'não usada' : (j.llmStatus ?? '—')],
+        ['Tarefa no Plane', word(PLANE_STATUS, j.plane?.status)],
+        ['Alerta', handoffId || '—'],
         ['Gerado em', when(j.generatedAt)],
       ])}
-      <pre class="agent-md">${esc(data.markdown ?? JSON.stringify(j, null, 2))}</pre>
+      <pre class="case-text" tabindex="0" aria-label="Texto do caso">${esc(data.markdown ?? JSON.stringify(j, null, 2))}</pre>
       ${
         handoffId
-          ? `<div class="actions agent-feedback">
-              <button type="button" data-fb="USEFUL">USEFUL</button>
-              <button type="button" data-fb="PARTIAL">PARTIAL</button>
-              <button type="button" data-fb="WRONG">WRONG</button>
+          ? `<h3>Esta análise ajudou?</h3><div class="actions">
+              <button type="button" class="small" data-fb="USEFUL" data-handoff="${esc(handoffId)}">Ajudou</button>
+              <button type="button" class="small" data-fb="PARTIAL" data-handoff="${esc(handoffId)}">Ajudou em parte</button>
+              <button type="button" class="small" data-fb="WRONG" data-handoff="${esc(handoffId)}">Errou</button>
             </div>`
           : ''
       }`;
-    const pre = box.querySelector('.agent-md');
-    if (pre && scrollTop) pre.scrollTop = scrollTop;
-    $('agent-case-close')?.addEventListener('click', () => {
-      openAgentCaseId = null;
-      delete box.dataset.caseId;
-      box.hidden = true;
-      box.innerHTML = '';
-    });
-    box.querySelectorAll('[data-fb]').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        btn.disabled = true;
-        try {
-          await runAction({ name: 'agent.feedback', params: { handoffId, rating: btn.getAttribute('data-fb') } });
-        } catch (error) {
-          toast(`Não deu certo: ${error.message}`, false);
-        }
-      });
-    });
   } catch (error) {
     if (openAgentCaseId !== id) return;
     box.innerHTML = `<p class="error">Não foi possível abrir o caso: ${esc(error.message)}</p>`;
   }
 }
 
+async function sendFeedback(button) {
+  button.disabled = true;
+  try {
+    await runAction({ name: 'agent.feedback', params: { handoffId: button.dataset.handoff, rating: button.dataset.fb } });
+  } catch (error) {
+    toast(`Não deu certo: ${error.message}`, false);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+/* ---------- histórico ---------- */
+
 function renderAudit(audit) {
   auditPage = audit.page;
-  $('audit').innerHTML = audit.items.length
-    ? audit.items
-        .map(
-          (e) =>
-            `<li data-ok="${e.ok}"><time>${esc(when(e.at))}</time> <span>${e.ok ? esc(e.message) : `<strong>${esc(e.label)}</strong>: não deu certo. ${esc(e.message)}`}</span></li>`,
-        )
-        .join('')
-    : '<li class="empty">Nenhuma ação ainda.</li>';
+  let day = null;
+  const rows = audit.items.map((e) => {
+    const date = new Date(e.at);
+    const name = dayName(date);
+    const title = name === day ? '' : `<h3>${esc(name)}</h3>`;
+    day = name;
+    return `${title}<p data-ok="${e.ok}"><time datetime="${esc(e.at)}">${esc(clock(date))}</time> <span>${e.ok ? esc(e.message) : `<strong>${esc(e.label)}</strong>: não deu certo. ${esc(e.message)}`}</span></p>`;
+  });
+  put('audit', rows.join('') || '<p class="hint">Nenhuma ação ainda.</p>');
+  put('audit-total', audit.total ? `${audit.total} ${audit.total === 1 ? 'ação' : 'ações'}` : '');
   $('audit-pager').hidden = audit.pages <= 1;
   $('audit-newer').disabled = audit.page <= 1;
   $('audit-older').disabled = audit.page >= audit.pages;
-  $('audit-page').textContent = `Página ${audit.page} de ${audit.pages} · ${audit.total} ações`;
+  $('audit-page').textContent = `Página ${audit.page} de ${audit.pages}`;
 }
 
 async function goToAuditPage(page) {
@@ -799,13 +939,15 @@ function toast(message, ok = true) {
 const modal = $('modal');
 let onConfirm = null;
 
-function openModal(title, body, confirmLabel, handler) {
+/** `tone`: 'danger' (vermelho) só para o que apaga ou tira o acesso de alguém. */
+function openModal(title, body, confirmLabel, handler, tone = 'primary') {
   $('modal-body').onchange = null;
   $('modal-title').textContent = title;
   $('modal-body').innerHTML = body;
   $('modal-error').hidden = true;
   const confirm = $('modal-confirm');
   confirm.textContent = confirmLabel;
+  confirm.className = tone === 'danger' ? 'danger solid' : 'primary';
   confirm.disabled = !handler;
   onConfirm = handler;
   if (!modal.open) modal.showModal();
@@ -854,8 +996,9 @@ function migrationsHtml(migrations, direction) {
 function previewHtml(p, actionName) {
   const from = versionTag(p.fromVersion, p.from.slice(0, 7));
   const to = versionTag(p.toVersion, p.to.slice(0, 7));
+  const change = `<div class="change"><span><small>No ar hoje</small>${from}</span><span aria-hidden="true">→</span><span><small>Vai ficar</small>${to}</span></div>`;
   if (p.direction === 'rollback') {
-    return `<p class="lead warn-text">O site dos clientes vai voltar da versão ${from} para a versão ${to}, mais antiga.</p>
+    return `${change}<p class="lead warn-text">O site dos clientes vai voltar para uma versão mais antiga.</p>
       <h3>Estas mudanças saem do ar</h3>${commitList(p.commits)}
       ${migrationsHtml(p.migrations, 'rollback')}
       <p class="note">Ao confirmar, a esteira testa essa versão e, no fim, pede sua autorização aqui.</p>`;
@@ -868,7 +1011,7 @@ function previewHtml(p, actionName) {
           <li>Se algo der errado, a esteira volta sozinha para a versão atual.</li>
         </ol>`
       : '<p class="note">Ao confirmar, a esteira testa de novo e, no fim, pede sua autorização aqui. Nada vai ao ar sem esse segundo clique.</p>';
-  return `<p class="lead">O site dos clientes vai passar da versão ${from} para a versão ${to}.</p>
+  return `${change}
     <h3>O que muda</h3>${commitList(p.commits)}
     ${migrationsHtml(p.migrations, 'forward')}
     <h3>O que acontece ao confirmar</h3>${steps}`;
@@ -883,6 +1026,7 @@ async function runAction(action, params = action.params) {
 async function handle(action, button) {
   if (!action) return;
   if (!action.confirm) {
+    const label = button.textContent;
     button.disabled = true;
     button.textContent = 'Executando…';
     try {
@@ -890,6 +1034,9 @@ async function handle(action, button) {
     } catch (error) {
       toast(`Não deu certo: ${error.message}`, false);
       refresh(true);
+    } finally {
+      button.disabled = false;
+      button.textContent = label;
     }
     return;
   }
@@ -908,10 +1055,10 @@ async function handle(action, button) {
   if (action.confirm === 'agent-disable') {
     openModal(
       'Desligar o agente local?',
-      `<p class="lead">A tarefa Windows para de rodar sozinha. Os casos já gravados permanecem neste PC.</p>
-       <p class="note">O plantão no VPS (Telegram [ANALISTA]) continua independente.</p>
+      `<p class="lead">Ele para de rodar sozinho. Os casos já gravados continuam neste PC.</p>
+       <p class="note">O analista de plantão do servidor, que avisa no Telegram, continua funcionando.</p>
        <label class="typed">Para confirmar, digite <strong>${AGENT_DISABLE_WORD}</strong> <input id="agent-off-word" autocomplete="off" spellcheck="false" /></label>`,
-      'Desligar agente',
+      'Desligar o agente',
       null,
     );
     const input = $('agent-off-word');
@@ -929,10 +1076,14 @@ async function handle(action, button) {
     const telegram = $('flag-telegram')?.checked === true;
     const llm = $('flag-llm')?.checked === true;
     openModal(
-      'Salvar flags do agente?',
-      `<p class="lead">Plane create: <strong>${plane ? 'ON' : 'OFF'}</strong> · Telegram [AGENTE]: <strong>${telegram ? 'ON' : 'OFF'}</strong> · LLM: <strong>${llm ? 'ON' : 'OFF'}</strong></p>
-       <p class="note warn">No piloto do Churrasquinho, mantenha Plane e Telegram desligados até revisar casos.</p>`,
-      'Salvar flags',
+      'Salvar o que o agente pode fazer?',
+      `${facts([
+        ['Criar tarefa no Plane', plane ? 'ligado' : 'desligado'],
+        ['Avisar no Telegram', telegram ? 'ligado' : 'desligado'],
+        ['Usar a IA deste PC', llm ? 'ligado' : 'desligado'],
+      ])}
+       <p class="note warn">Durante o piloto, mantenha o Plane e o Telegram desligados até revisar os casos.</p>`,
+      'Salvar',
       () => runAction(action, { planeCreate: plane, telegram, llm }),
     );
     return;
@@ -1050,6 +1201,7 @@ async function handle(action, button) {
        <label class="typed">Para confirmar, digite o nome do arquivo <input id="backup-word" autocomplete="off" spellcheck="false" /></label>`,
       'Apagar o backup',
       null,
+      'danger',
     );
     const input = $('backup-word');
     input.addEventListener('input', () => {
@@ -1200,6 +1352,15 @@ if (!localStorage.getItem('ops-guide-seen')) guide.showModal();
 document.addEventListener('click', (event) => {
   const button = event.target.closest('[data-action]');
   if (button) handle(registry.get(button.dataset.action), button);
+  const summary = event.target.closest('details[data-keep] > summary');
+  if (summary) opened.set(summary.parentElement.dataset.keep, !summary.parentElement.open);
+  const tab = event.target.closest('[data-tab], [data-go]');
+  if (tab) goTo(tab.dataset.tab ?? tab.dataset.go);
+  const openCase = event.target.closest('[data-case]');
+  if (openCase) openAgentCase(openCase.dataset.case);
+  if (event.target.closest('[data-case-close]')) closeAgentCase();
+  const feedback = event.target.closest('[data-fb]');
+  if (feedback) sendFeedback(feedback);
   if (event.target.closest('[data-access-reload]')) {
     access = null;
     renderAccess();
@@ -1223,5 +1384,6 @@ function schedule() {
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) refresh(false);
 });
+showTab();
 refresh(false).then(schedule);
 loadAccess();
