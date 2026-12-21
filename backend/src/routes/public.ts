@@ -26,6 +26,7 @@ import { INCLUDE_COMANDA_OPERACAO, recalcComandaTotalOperacao, whereComandaOpera
 import {
   notificarAtendimentoBalcaoPortal,
   notificarComandaOperacaoAtualizada,
+  notificarContaSolicitada,
   notificarPedidoNovo,
 } from '../lib/operacao/cozinha.js';
 import { inventoryService } from '../services/inventory-service.js';
@@ -411,6 +412,7 @@ export async function publicRoutes(app: FastifyInstance) {
         statusCode: 200,
       });
       notificarComandaOperacaoAtualizada(app, session.cervejariaId, comanda.id);
+      notificarContaSolicitada(app, session.cervejariaId, { comandaId: comanda.id, pontoVendaId: session.pontoVendaId, solicitadoEm: requestedAt });
     }
     return { pendente: Boolean(comanda.solicitacaoPagamentoEm), solicitacaoPagamentoEm: comanda.solicitacaoPagamentoEm };
   });

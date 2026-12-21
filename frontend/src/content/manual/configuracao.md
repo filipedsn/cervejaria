@@ -50,7 +50,7 @@ O Bar tem a mesma opção, separada.
 
 - **KPIs na tela de comandas:** mostra ou esconde os seis quadrinhos com abertas, fechadas, vendas e valores. Desligue para ganhar espaço no celular ou esconder os valores.
 - **Lista em coluna única:** uma comanda por linha, ou duas lado a lado.
-- **Alarme na tela de comandas:** repete um som enquanto houver pedido para servir ou cliente pedindo a conta.
+- **Alarme na tela de comandas:** repete um som enquanto houver pedido para servir ou cliente pedindo a conta. Com uma comanda aberta na tela, a conta pedida pelo cliente avisa uma vez. O que já estava pendente quando você abriu o app aparece na lista sem som. O celular só toca depois do primeiro toque na tela.
 - **Intervalo entre alertas:** de 5 a 120 segundos. O padrão é 10.
 
 ## Cozinha e Bar

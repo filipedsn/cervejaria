@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { Page } from '@playwright/test';
+import { test, type Locator, type Page } from '@playwright/test';
 import { expect, loginPage, todayIso, type Ops, type Tenant } from '../support/ops';
 
 /** Dono na tela, com caixa aberto e catálogo pronto: o ponto de partida da maioria dos cenários. */
@@ -105,4 +105,48 @@ export async function contarToques(page: Page) {
     AudioContext.prototype.createOscillator = function criar(this: AudioContext) { alvo.__toques += 1; return original.call(this); };
   });
   return () => page.evaluate(() => (window as unknown as { __toques: number }).__toques);
+}
+
+/**
+ * Regra de som do iPhone: o áudio só é liberado de dentro de um gesto, e com o dedo o gesto é soltar
+ * (`pointerup`, `touchend`, `click`); encostar (`pointerdown`) não vale, porque pode ser rolagem.
+ * O Chromium é mais permissivo e esconderia o defeito. Chame antes de abrir a página.
+ */
+export async function exigirGestoParaTocar(page: Page) {
+  await page.addInitScript(() => {
+    let emGesto = false;
+    let liberado = false;
+    const esperando: Array<() => void> = [];
+    const anotar = (evento: Event) => {
+      const ponteiro = (evento as PointerEvent).pointerType;
+      const vale = ['touchend', 'click', 'keydown'].includes(evento.type)
+        || (evento.type === 'pointerup' && ponteiro !== 'mouse') || (evento.type === 'pointerdown' && ponteiro === 'mouse');
+      if (!evento.isTrusted || !vale) return;
+      emGesto = true;
+      setTimeout(() => { emGesto = false; }, 0);
+    };
+    for (const tipo of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(tipo, anotar, true);
+    const estado = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state')!.get!;
+    const retomar = AudioContext.prototype.resume;
+    Object.defineProperty(AudioContext.prototype, 'state', { configurable: true, get(this: AudioContext) { return liberado ? estado.call(this) : 'suspended'; } });
+    AudioContext.prototype.resume = async function resume(this: AudioContext) {
+      if (emGesto) { liberado = true; esperando.splice(0).forEach((seguir) => seguir()); }
+      if (!liberado) await new Promise<void>((seguir) => { esperando.push(seguir); });
+      return retomar.call(this);
+    };
+  });
+}
+
+/** Toque de dedo no celular e clique no computador: cada um libera o som por um evento diferente. */
+export const encostar = (page: Page, alvo: Locator) => (test.info().project.use.hasTouch ? alvo.tap() : alvo.click());
+
+/** Cliente com comanda aberta pelo portal, pronto para pedir a conta. */
+export async function clienteNoPortal(ops: Ops, tenant: Tenant, nome: string, telefone: string) {
+  const portal = `/api/public/cervejarias/${tenant.slug}/pontos-venda/${tenant.pointId}`;
+  const pessoa = await ops.anonymous(nome);
+  const comanda = await pessoa.expect(pessoa.post(`${portal}/comandas`, { nome, telefone }), 201, 'abrir no portal');
+  return {
+    id: (comanda.comanda?.id ?? comanda.id) as string,
+    pedirConta: () => pessoa.expect(pessoa.post(`${portal}/comanda/solicitar-pagamento`), 200, 'pedir a conta'),
+  };
 }

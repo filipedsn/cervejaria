@@ -27,6 +27,7 @@ export type RealtimeEvent =
   | { type: 'operacao:pedido-atualizado'; data: unknown }
   | { type: 'operacao:comanda-atualizada'; data: { comandaId: string } }
   | { type: 'operacao:atendimento-pedido'; data: unknown }
+  | { type: 'operacao:conta-solicitada'; data: { comandaId: string; pontoVendaId: string; solicitadoEm: string } }
   | { type: 'portal:session-expired'; data: { eventoId: string; reason: string } };
 
 export const realtimeRoomTenantFinance = (id: string) => `cervejaria:${id}:financeiro`;
@@ -113,7 +114,7 @@ function emitScoped(
     io.to(estacao === 'BAR' ? barRoom : kitchenRoom).emit(event.type, operationalPayload(event));
     return;
   }
-  if (event.type === 'operacao:atendimento-pedido') {
+  if (event.type === 'operacao:atendimento-pedido' || event.type === 'operacao:conta-solicitada') {
     io.to(commandsRoom).emit(event.type, event.data);
     return;
   }

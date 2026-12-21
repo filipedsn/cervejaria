@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '../support/ops';
 import { prismaClient } from '../support/fixtures';
-import { cartao, donoNaOperacao, escritas, indicador, interceptarWhatsApp, reais } from './apoio';
+import { cartao, clienteNoPortal, contarToques, donoNaOperacao, encostar, escritas, exigirGestoParaTocar, indicador, interceptarWhatsApp, irPeloMenu, reais } from './apoio';
 
 const contar = (nome: string) => ({ identificador: nome });
 
@@ -341,4 +341,72 @@ test('TCM-S14 na comanda, total, "+ Itens" em destaque e Fechar Comanda cabem nu
   }
   await page.getByRole('button', { name: '+ Itens', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+const BIPES_POR_AVISO = 3;
+
+test('TCM-S15 cliente pede a conta: a lista avisa uma vez na hora, sem repetir ao atualizar nem apitar pelo que já estava lá', async ({ ops, page }) => {
+  await exigirGestoParaTocar(page);
+  const toques = await contarToques(page);
+  // Intervalo longo: qualquer bipe a mais dentro do teste seria repetição indevida, não o lembrete.
+  const tenant = await donoNaOperacao(ops, page, { preferencias: { comandasAlarmeAtivo: true, comandasAlarmeIntervaloSegundos: 120 } });
+  const antiga = await clienteNoPortal(ops, tenant, 'Ana Antiga', '11987650151');
+  const nova = await clienteNoPortal(ops, tenant, 'Bia Nova', '11987650152');
+  const outra = await clienteNoPortal(ops, tenant, 'Caio Outro', '11987650153');
+  await antiga.pedirConta();
+  await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
+  await expect(cartao(page, /Ana Antiga/)).toContainText('Solicitou pagamento');
+  await encostar(page, page.getByRole('heading', { name: 'Comandas', level: 1 }));
+  await page.waitForTimeout(1_500);
+  expect(await toques(), 'o pedido que já estava ali não apita').toBe(0);
+
+  await nova.pedirConta();
+  await expect(cartao(page, /Bia Nova/)).toContainText('Solicitou pagamento');
+  await expect.poll(toques, { message: 'o toque dado antes do pedido já liberou o som' }).toBe(BIPES_POR_AVISO);
+
+  await tenant.openComanda(tenant.owner, [tenant.item('agua')], { identificador: 'Mexeu na lista' });
+  await tenant.owner.expect(tenant.owner.delete(`/api/operacao/comandas/${antiga.id}/solicitacao-pagamento`), 200, 'resolver a antiga');
+  await expect(cartao(page, /Ana Antiga/)).not.toContainText('Solicitou pagamento');
+  await page.waitForTimeout(1_500);
+  expect(await toques(), 'a lista atualizou e não apitou de novo').toBe(BIPES_POR_AVISO);
+
+  await outra.pedirConta();
+  await expect.poll(toques, { message: 'outro pedido avisa na hora, sem esperar o intervalo' }).toBe(2 * BIPES_POR_AVISO);
+
+  await tenant.owner.expect(tenant.owner.patch('/api/cervejaria/operacao', { comandasAlarmeAtivo: false }), 200, 'desligar som');
+  await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
+  await encostar(page, page.getByRole('heading', { name: 'Comandas', level: 1 }));
+  await antiga.pedirConta();
+  await expect(cartao(page, /Ana Antiga/)).toContainText('Solicitou pagamento');
+  await page.waitForTimeout(1_500);
+  expect(await toques(), 'alarme desligado nos Ajustes: só o selo').toBe(0);
+});
+
+test('TCM-S16 cliente pede a conta com o atendente dentro de uma comanda: avisa uma vez, na mesma ou em outra', async ({ ops, page }) => {
+  await exigirGestoParaTocar(page);
+  const toques = await contarToques(page);
+  const tenant = await donoNaOperacao(ops, page, { preferencias: { comandasAlarmeAtivo: true, comandasAlarmeIntervaloSegundos: 120 } });
+  const aberta = await clienteNoPortal(ops, tenant, 'Davi Aberto', '11987650161');
+  const vizinha = await clienteNoPortal(ops, tenant, 'Eva Vizinha', '11987650162');
+  await page.goto(`/operacao/comandas/${aberta.id}`, { waitUntil: 'networkidle' });
+  await encostar(page, page.getByRole('heading', { name: /Davi Aberto/ }).first());
+
+  await aberta.pedirConta();
+  const aviso = page.getByText('Cliente solicitou atendimento para pagamento');
+  await expect(aviso).toBeVisible();
+  await expect.poll(toques, { message: 'pedido da própria comanda' }).toBe(BIPES_POR_AVISO);
+  await vizinha.pedirConta();
+  await expect.poll(toques, { message: 'pedido de outra comanda' }).toBe(2 * BIPES_POR_AVISO);
+  await tenant.owner.expect(tenant.owner.post(`/api/operacao/comandas/${aberta.id}/pedidos`, { itens: [tenant.item('agua')], idempotencyKey: randomUUID() }), 201, 'mexer na comanda');
+  await page.waitForTimeout(1_500);
+  expect(await toques(), 'atualizar a comanda não repete').toBe(2 * BIPES_POR_AVISO);
+  await irPeloMenu(page, 'Comandas');
+  await expect(cartao(page, /Eva Vizinha/)).toContainText('Solicitou pagamento');
+  await expect.poll(toques, { message: 'de volta à lista, o lembrete insiste no que ninguém resolveu' }).toBe(3 * BIPES_POR_AVISO);
+
+  await page.goto(`/operacao/comandas/${aberta.id}`, { waitUntil: 'networkidle' });
+  await expect(aviso).toBeVisible();
+  await encostar(page, page.getByRole('heading', { name: /Davi Aberto/ }).first());
+  await page.waitForTimeout(1_500);
+  expect(await toques(), 'abrir a comanda com pedido antigo não apita').toBe(0);
 });

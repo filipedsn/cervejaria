@@ -33,7 +33,7 @@ const RELEASE_CATALOG = [
   ['TAJ-S01','P1'],['TAJ-S02','P1'],['TAJ-S03','P1'],['TAJ-S04','P1'],['TAJ-S05','P1'],['TAJ-S06','P1'],
   ['TAG-S07','P1'],['TAT-S01','P1'],['TAT-S02','P1'],['TAT-S03','P1'],
   ['TCL-S01','P1'],['TCL-S02','P1'],['TCL-S03','P1'],
-  ['TCM-S01','P0'],['TCM-S02','P0'],['TCM-S03','P0'],['TCM-S04','P0'],['TCM-S05','P0'],['TCM-S06','P0'],['TCM-S07','P0'],['TCM-S08','P0'],['TCM-S09','P0'],['TCM-S10','P0'],
+  ['TCM-S01','P0'],['TCM-S02','P0'],['TCM-S03','P0'],['TCM-S04','P0'],['TCM-S05','P0'],['TCM-S06','P0'],['TCM-S07','P0'],['TCM-S08','P0'],['TCM-S09','P0'],['TCM-S10','P0'],['TCM-S15','P0'],['TCM-S16','P0'],
   ['TCT-S01','P1'],['TCT-S02','P1'],['TCT-S03','P1'],['TCT-S04','P1'],['TCT-S05','P1'],['TCT-S06','P1'],['TCT-X01','P1'],
   ['TCX-S01','P0'],['TCX-S02','P0'],['TCX-S03','P0'],['TCX-S04','P0'],['TCX-S05','P0'],['TCX-S06','P0'],['TCX-S07','P0'],['TCX-S08','P0'],
   ['TCZ-S01','P1'],['TCZ-S02','P1'],['TCZ-S03','P1'],['TCZ-S04','P1'],['TCZ-S05','P1'],['TCZ-S06','P1'],
