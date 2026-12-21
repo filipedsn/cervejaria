@@ -157,7 +157,7 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TCM-S10', priority: 'P0', title: 'mudança feita em outro aparelho aparece na lista sem recarregar' },
   { id: 'TCM-S13', priority: 'P1', title: 'o caixa aparece numa frase só, com Nova comanda e Venda avulsa logo abaixo' },
   { id: 'TCM-S14', priority: 'P1', title: 'na comanda, total, "+ Itens" em destaque e Fechar Comanda cabem numa barra baixa' },
-  { id: 'TCM-S15', priority: 'P0', title: 'cliente pede a conta: a lista avisa uma vez na hora, sem repetir ao atualizar nem apitar pelo que já estava lá' },
+  { id: 'TCM-S15', priority: 'P0', title: 'cliente pede a conta: a lista toca pelo que já estava lá ao abrir e na hora do pedido novo, sem repetir ao atualizar' },
   { id: 'TCM-S16', priority: 'P0', title: 'cliente pede a conta com o atendente dentro de uma comanda: avisa uma vez, na mesma ou em outra' },
   { id: 'TCT-S01', priority: 'P1', title: 'selos, preço por volume e ações seguem o produto e a permissão' },
   { id: 'TCT-S02', priority: 'P1', title: 'não mostra o cardápio sem saber a configuração do PDV' },

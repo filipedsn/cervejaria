@@ -6,13 +6,13 @@ import {
   anotarPedidosJaExistentes,
   pedidosDeContaPendentes,
   registrarNovosPedidosDeConta,
-  temPedidoDeContaChamando,
   type PedidoDeConta,
 } from '../lib/pedido-de-conta';
 import { connectSocket, getSocket } from '../lib/socket';
 
 /**
- * Lista de comandas: separa o pedido de conta que chegou agora do que já estava ali.
+ * Lista de comandas: enquanto houver conta pedida o alarme chama, mesmo a que já estava ali ao abrir o app.
+ * `chegadas` separa o pedido que chegou agora, para tocar na hora com o alarme já repetindo.
  * `lista` identifica o que está na tela (ponto de venda e turno); trocar de lista não é pedido novo.
  */
 export function usePedidosDeContaDaLista(lista: string, comandas: readonly ComandaOperacao[] | undefined) {
@@ -26,7 +26,7 @@ export function usePedidosDeContaDaLista(lista: string, comandas: readonly Coman
     listaAberta.current = lista;
     if (abrindo) anotarPedidosJaExistentes(pendentes);
     const chegou = registrarNovosPedidosDeConta(pendentes);
-    const chamando = temPedidoDeContaChamando(pendentes);
+    const chamando = pendentes.length > 0;
     setEstado((atual) =>
       !chegou && atual.chamando === chamando ? atual : { chamando, chegadas: atual.chegadas + (chegou ? 1 : 0) },
     );

@@ -345,7 +345,7 @@ test('TCM-S14 na comanda, total, "+ Itens" em destaque e Fechar Comanda cabem nu
 
 const BIPES_POR_AVISO = 3;
 
-test('TCM-S15 cliente pede a conta: a lista avisa uma vez na hora, sem repetir ao atualizar nem apitar pelo que já estava lá', async ({ ops, page }) => {
+test('TCM-S15 cliente pede a conta: a lista toca pelo que já estava lá ao abrir e na hora do pedido novo, sem repetir ao atualizar', async ({ ops, page }) => {
   await exigirGestoParaTocar(page);
   const toques = await contarToques(page);
   // Intervalo longo: qualquer bipe a mais dentro do teste seria repetição indevida, não o lembrete.
@@ -356,22 +356,22 @@ test('TCM-S15 cliente pede a conta: a lista avisa uma vez na hora, sem repetir a
   await antiga.pedirConta();
   await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
   await expect(cartao(page, /Ana Antiga/)).toContainText('Solicitou pagamento');
+  expect(await toques(), 'antes do primeiro toque o celular não deixa tocar').toBe(0);
   await encostar(page, page.getByRole('heading', { name: 'Comandas', level: 1 }));
-  await page.waitForTimeout(1_500);
-  expect(await toques(), 'o pedido que já estava ali não apita').toBe(0);
+  await expect.poll(toques, { message: 'o pedido que já estava ali toca ao abrir o app' }).toBe(BIPES_POR_AVISO);
 
   await nova.pedirConta();
   await expect(cartao(page, /Bia Nova/)).toContainText('Solicitou pagamento');
-  await expect.poll(toques, { message: 'o toque dado antes do pedido já liberou o som' }).toBe(BIPES_POR_AVISO);
+  await expect.poll(toques, { message: 'pedido novo toca na hora, com o alarme já chamando pelo antigo' }).toBe(2 * BIPES_POR_AVISO);
 
   await tenant.openComanda(tenant.owner, [tenant.item('agua')], { identificador: 'Mexeu na lista' });
   await tenant.owner.expect(tenant.owner.delete(`/api/operacao/comandas/${antiga.id}/solicitacao-pagamento`), 200, 'resolver a antiga');
   await expect(cartao(page, /Ana Antiga/)).not.toContainText('Solicitou pagamento');
   await page.waitForTimeout(1_500);
-  expect(await toques(), 'a lista atualizou e não apitou de novo').toBe(BIPES_POR_AVISO);
+  expect(await toques(), 'a lista atualizou e não apitou de novo').toBe(2 * BIPES_POR_AVISO);
 
   await outra.pedirConta();
-  await expect.poll(toques, { message: 'outro pedido avisa na hora, sem esperar o intervalo' }).toBe(2 * BIPES_POR_AVISO);
+  await expect.poll(toques, { message: 'outro pedido avisa na hora, sem esperar o intervalo' }).toBe(3 * BIPES_POR_AVISO);
 
   await tenant.owner.expect(tenant.owner.patch('/api/cervejaria/operacao', { comandasAlarmeAtivo: false }), 200, 'desligar som');
   await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
@@ -408,5 +408,7 @@ test('TCM-S16 cliente pede a conta com o atendente dentro de uma comanda: avisa 
   await expect(aviso).toBeVisible();
   await encostar(page, page.getByRole('heading', { name: /Davi Aberto/ }).first());
   await page.waitForTimeout(1_500);
-  expect(await toques(), 'abrir a comanda com pedido antigo não apita').toBe(0);
+  expect(await toques(), 'abrir a comanda com pedido antigo não apita: o aviso já está na tela').toBe(0);
+  await irPeloMenu(page, 'Comandas');
+  await expect.poll(toques, { message: 'na lista, o pedido antigo volta a chamar' }).toBe(BIPES_POR_AVISO);
 });
