@@ -5,6 +5,7 @@ import { GradeProdutos } from './GradeProdutos';
 import { ResumoCarrinho } from './ResumoCarrinho';
 import { IconChefHat, IconClipboard, IconPackage, IconPlus } from '../NavIcons';
 import { api, formatCurrency } from '../../lib/api';
+import { confirmar as perguntar } from '../../lib/confirmar';
 import { useAuth } from '../../contexts/AuthContext';
 import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
 import { avisoEmbalagem, estacaoQueEmbala } from '../../lib/estacao';
@@ -266,6 +267,14 @@ export function AdicionarItensOperacaoModal({
     if (!open) return;
     setAba(abasVisiveis[0]?.id ?? '');
   }, [open, abasVisiveisKey]);
+  // O chope que ficou só escolhido não volta na próxima abertura.
+  useEffect(() => {
+    if (open) return;
+    setTapId('');
+    setProdutoMontadoSelecionado(undefined);
+    setVolumeMl(undefined);
+    setQuantidadeState(1);
+  }, [open]);
   const abaSelecionada = abasVisiveis.some((item) => item.id === aba) ? aba : abasVisiveis[0]?.id;
   const produtosDaAba = categoriasComanda?.catalogoCanonico
     ? produtosPorCategoria.get(abaSelecionada ?? '') ?? []
@@ -383,6 +392,26 @@ export function AdicionarItensOperacaoModal({
     : null;
 
   const abaDeChope = abaSelecionada === ABA_TAP_CHOPE && tapsEnabled;
+  const naComanda = Boolean(onLaunchTapItem);
+  const itensNaLista = linhas.reduce((soma, linha) => soma + linha.quantidade, 0);
+  // Volume marcado conta como escolha: é o último passo antes de lançar o chope.
+  const itensPendentes = itensNaLista + (tapSelecionado && volumeMl ? quantidade : 0);
+  const fechar = async () => {
+    // Com o detalhe aberto, Esc fecha só o detalhe.
+    if (isPending || produto) return;
+    if (itensPendentes > 0) {
+      const plural = itensPendentes > 1;
+      const faltou = `${itensPendentes} ${plural ? 'itens escolhidos' : 'item escolhido'} ainda não ${plural ? 'foram' : 'foi'}`;
+      const sair = await perguntar(error
+        // Resposta perdida: o servidor pode ter gravado, então não afirma que faltou lançar.
+        ? { titulo: 'Sair sem confirmar o lançamento?', mensagem: 'O último lançamento deu erro. Confira na comanda se os itens entraram.', acao: 'Sair', voltar: 'Continuar lançando', tipo: 'atencao' }
+        : naComanda
+          ? { titulo: 'Sair sem lançar os itens?', mensagem: `${faltou} ${plural ? 'lançados' : 'lançado'} na comanda.`, acao: 'Sair sem lançar', voltar: 'Continuar lançando', tipo: 'perigo' }
+          : { titulo: 'Sair sem adicionar os itens?', mensagem: `${faltou} ${plural ? 'adicionados' : 'adicionado'} à venda.`, acao: 'Sair sem adicionar', voltar: 'Continuar escolhendo', tipo: 'perigo' });
+      if (!sair) return;
+    }
+    onClose();
+  };
   const confirmarTapSelecionada = () => {
     if (!podeAdicionarChope || !tapSelecionado || !produtoDoTap || !volumeMl) return;
     const precoUnit = volumesDoTap.find((item) => item.volumeMl === volumeMl)?.preco;
@@ -394,15 +423,21 @@ export function AdicionarItensOperacaoModal({
     setQuantidadeState(1);
   };
   const footer = <>
-    <div>{!abaDeChope && linhas.length > 0 && <div className="space-y-3"><div className="max-h-32 overflow-y-auto"><ResumoCarrinho linhas={linhas} onAlterar={onAlterar} saldos={saldos} controlaEstoque={controlaEstoque} /></div><div className="flex items-baseline justify-between"><span className="text-sm text-ink-faint">Itens selecionados</span><span className="text-xl font-bold">{formatCurrency(totalCarrinho(linhas))}</span></div></div>}</div>
+    <div>{!abaDeChope && linhas.length > 0 && <div className="space-y-3"><div className="max-h-32 overflow-y-auto"><ResumoCarrinho linhas={linhas} onAlterar={onAlterar} saldos={saldos} controlaEstoque={controlaEstoque} /></div><div className="flex items-baseline justify-between"><span className="text-sm text-ink-faint">Itens selecionados</span><span className="text-xl font-bold">{formatCurrency(totalCarrinho(linhas))}</span></div></div>}
+      {/* Uma linha só: a lista inteira esconderia a quantidade do chope no celular. */}
+      {abaDeChope && linhas.length > 0 && <div className="flex items-center justify-between gap-3">
+        <span className="min-w-0 text-sm font-semibold text-orange-dark">{itensNaLista} {itensNaLista > 1 ? 'itens' : 'item'} ainda não {naComanda ? 'lançado' : 'adicionado'}{itensNaLista > 1 ? 's' : ''} · {formatCurrency(totalCarrinho(linhas))}</span>
+        {naComanda && <button type="button" className="touch-btn-secondary shrink-0" disabled={isPending} onClick={onConfirm}>Lançar estes itens</button>}
+      </div>}
+    </div>
     {abaDeChope && onLaunchTapItem
       ? <button type="button" className="touch-btn-primary w-full" disabled={!podeAdicionarChope || isPending} onClick={confirmarTapSelecionada}>{isPending ? 'Adicionando...' : 'Adicionar à comanda'}</button>
       : <button type="button" className="touch-btn-primary w-full" disabled={!linhas.length || isPending} onClick={onConfirm}>{isPending ? 'Salvando...' : confirmLabel}</button>}
-    <button type="button" className="touch-btn-orange w-full" onClick={onClose} disabled={isPending}>Fechar</button>
+    <button type="button" className="touch-btn-orange w-full" onClick={() => void fechar()} disabled={isPending}>Fechar</button>
   </>;
 
   return <>
-    <Modal open={open} onClose={onClose} title="Adicionar item" hideHeaderClose footer={footer}>
+    <Modal open={open} onClose={() => void fechar()} title="Adicionar item" hideHeaderClose footer={footer}>
       <div className="space-y-4">
         {error && <div className="alert-error text-sm">{error}</div>}
         {successMessage && <div className="alert-success text-sm">{successMessage}</div>}

@@ -209,6 +209,8 @@ export const RELEASE_CATALOG: CatalogCase[] = [
   { id: 'TPG-S14', priority: 'P0', title: 'resposta perdida ao pagar itens: outra escolha é registrada e a mesma não cobra de novo' },
   { id: 'TPG-S15', priority: 'P0', title: 'resposta perdida ao deixar pendente: pagar em seguida não finge que recebeu' },
   { id: 'TPG-S16', priority: 'P0', title: 'toque duplo em "Revisar pagamento" não paga sem conferir' },
+  { id: 'TPG-S17', priority: 'P0', title: 'comanda: sair com item escolhido e não lançado pergunta antes' },
+  { id: 'TPG-S18', priority: 'P0', title: 'venda avulsa: sair com item escolhido e não adicionado pergunta antes' },
   { id: 'TDV-X01', priority: 'P1', title: 'recebimento recusado explica o motivo na própria janela' },
   { id: 'TDV-S01', priority: 'P1', title: 'contas pendentes: agrupa por cliente, filtra, busca e cobra com a chave Pix' },
   { id: 'TDV-S02', priority: 'P1', title: 'recebe uma parte, avisa o saldo e o dinheiro entra no turno aberto' },
