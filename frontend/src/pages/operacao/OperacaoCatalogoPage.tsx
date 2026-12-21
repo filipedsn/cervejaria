@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError, formatCurrency } from '../../lib/api';
 import { Modal } from '../../components/Modal';
@@ -19,6 +19,7 @@ import { FOOD_UNIT_ML, VOLUMES, type FormatoBebida } from '../../types';
 import { CardapiosOperacaoPage } from './CardapiosOperacaoPage';
 import { ProdutoOpcionaisModal } from '../../components/ProdutoOpcionaisModal';
 import { ComboComposicaoModal } from '../../components/operacao/ComboComposicaoModal';
+import { IconLayers, IconListPlus, IconPencil, IconPower } from '../../components/NavIcons';
 import { CategoriasGestaoPanel } from '../../components/operacao/CategoriasGestaoPanel';
 import { DestinoPreparoSelector, camposDoDestino, destinoDoProduto } from '../../components/operacao/DestinoPreparoSelector';
 import type { EstacaoPreparo } from '../../lib/estacao';
@@ -76,8 +77,17 @@ const FORM_VAZIO = {
   combo: false,
 };
 
-/** Ações de cada produto na lista: área de toque de 44 px. */
-const CLASSE_ACAO = 'catalogo-acao';
+/**
+ * Ação de cada produto na lista: ícone com área de toque de 44 px.
+ * O nome da ação é o nome acessível do botão e aparece ao passar o mouse.
+ */
+function AcaoDoProduto({ rotulo, onClick, children }: { rotulo: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="catalogo-icone" aria-label={rotulo} title={rotulo} onClick={onClick}>
+      {children}
+    </button>
+  );
+}
 
 const CATEGORIAS_COMIDA = new Set(['Porções', 'Lanches', 'Salgados', 'Doces e sobremesas']);
 
@@ -275,14 +285,7 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
 
   return (
     <div className={`space-y-4 ${podeManterCatalogo && tab === 'catalogo' ? 'page-with-action-bar' : 'pb-2'}`}>
-      <div className="min-w-0">
-        <h1 className="page-title">Cardápio</h1>
-        <p className="page-subtitle">
-          {modoAtual === 'evento'
-            ? 'Catálogo de produtos e cardápios reutilizáveis em eventos.'
-            : 'Catálogo de produtos e templates para os turnos de caixa.'}
-        </p>
-      </div>
+      <h1 className="page-title">Cardápio</h1>
 
       <div className="segmented-control">
         {tabs.map(({ id, label }) => (
@@ -340,9 +343,7 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
                       {produto.combo && (
                         <span className="catalogo-selo bg-brand-50 text-brand-700">combo</span>
                       )}
-                      {produto.categoria && (
-                        <span>· {categoriasCanonicas.find((categoria) => categoria.id === produto.categoriaPdvId)?.nome ?? normalizeCategoriaProduto(produto.categoria)}</span>
-                      )}
+                      {!produto.ativo && <span>· inativo</span>}
                       {temCozinha && produto.exigePreparo && produto.estacaoPreparo !== 'BAR' && (
                         <span className="catalogo-selo bg-orange-soft text-orange-dark">cozinha</span>
                       )}
@@ -356,16 +357,20 @@ export function OperacaoCatalogoPage({ modo }: { modo?: 'caixa' | 'evento' } = {
                   </button>
                   {podeManterCatalogo && (
                     <div className="catalogo-item-acoes">
-                      <button type="button" className={CLASSE_ACAO} onClick={() => alternarAtivo.mutate(produto)}>
-                        {produto.ativo ? 'Desativar' : 'Ativar'}
-                      </button>
-                      <button type="button" className={CLASSE_ACAO} onClick={() => abrirEdicao(produto)}>
-                        Editar
-                      </button>
+                      <AcaoDoProduto rotulo={produto.ativo ? 'Desativar' : 'Ativar'} onClick={() => alternarAtivo.mutate(produto)}>
+                        <IconPower />
+                      </AcaoDoProduto>
+                      <AcaoDoProduto rotulo="Editar" onClick={() => abrirEdicao(produto)}>
+                        <IconPencil />
+                      </AcaoDoProduto>
                       {produto.combo ? (
-                        <button type="button" className={CLASSE_ACAO} onClick={() => setComposicaoProduto(produto)}>Composição</button>
+                        <AcaoDoProduto rotulo="Composição" onClick={() => setComposicaoProduto(produto)}>
+                          <IconLayers />
+                        </AcaoDoProduto>
                       ) : (
-                        <button type="button" className={CLASSE_ACAO} onClick={() => setOpcionaisProduto(produto)}>Opcionais</button>
+                        <AcaoDoProduto rotulo="Opcionais" onClick={() => setOpcionaisProduto(produto)}>
+                          <IconListPlus />
+                        </AcaoDoProduto>
                       )}
                     </div>
                   )}

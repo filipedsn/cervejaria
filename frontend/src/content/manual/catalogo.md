@@ -4,7 +4,18 @@ Fica em **Cardápio → Catálogo**. Aqui está tudo o que você vende, com o pr
 
 ![Catálogo](/manual/screenshots/catalogo.webp)
 
-Os selos ao lado do nome mostram para onde vai o preparo (**cozinha** ou **bar**), se é **combo** e se está **sem estoque**, ou seja, sem controle de saldo. Nome riscado é produto desativado.
+Os selos ao lado do preço mostram para onde vai o preparo (**cozinha** ou **bar**), se é **combo** e se está **sem estoque**, ou seja, sem controle de saldo. Nome riscado, com a palavra **inativo**, é produto desativado.
+
+### Os ícones de cada produto
+
+À direita de cada produto ficam três ícones, sempre na mesma ordem. Tocar no nome também abre a edição. No computador, o nome da ação aparece ao passar o mouse.
+
+| Ícone | Ação |
+| --- | --- |
+| Botão de ligar (um círculo aberto com um traço em cima) | **Desativar** o produto, ou **Ativar** de novo se ele está riscado |
+| Lápis | **Editar** nome, preço, categoria e preparo |
+| Lista com um **+** | **Opcionais** do produto |
+| Camadas, só nos combos, no lugar da lista | **Composição** do combo |
 
 ## Cadastrar um produto
 
@@ -40,13 +51,13 @@ Marcado, cada venda diminui o saldo e o produto fica **Esgotado** no zero. Desma
 
 ## Desativar em vez de apagar
 
-Toque em **Desativar** quando um produto sair de linha. Ele some das vendas, inclusive do turno que está aberto, e o histórico continua certo. Para voltar a vender, toque em **Ativar**.
+Toque no botão de ligar (**Desativar**) quando um produto sair de linha. Ele some das vendas, inclusive do turno que está aberto, e o histórico continua certo. Para voltar a vender, toque nele de novo (**Ativar**). Ele age na hora, sem perguntar.
 
 ## Opcionais
 
 Opcional é um extra com preço: bacon, queijo a mais, borda.
 
-1. No produto, toque em **Opcionais**.
+1. No produto, toque no ícone da lista com **+** (**Opcionais**).
 2. Toque em **+ Novo opcional** e informe nome e preço.
 3. Se quiser que ele baixe estoque, ligue-o a um produto do estoque.
 4. Marque os opcionais que valem para este produto.
@@ -71,7 +82,7 @@ Combo junta produtos por um preço. Existem dois tipos:
 
 1. Toque em **+ Produto** e escolha **Combo**.
 2. Escolha a categoria, dê um nome e salve.
-3. Abra **Composição**.
+3. Toque no ícone de camadas (**Composição**). Ela também abre sozinha logo depois de criar o combo.
 4. Escolha **Fechado** ou **Com escolhas**.
 5. Monte os itens e informe o **Preço do combo**.
 6. Toque em **Salvar composição**.
