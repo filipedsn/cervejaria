@@ -191,6 +191,10 @@ test('TCZ-S08 TV da cozinha: cor por etapa, recado escrito no item, janela na te
   const corDaFaixa = (nome: string) => cartao(nome).locator('header').evaluate((faixa) => getComputedStyle(faixa).backgroundColor);
   const faixas = await Promise.all(['Mesa Fila', 'Mesa Fogo', 'Mesa Pronta', 'Mesa Desistiu'].map(corDaFaixa));
   expect(new Set(faixas).size, 'uma cor por etapa').toBe(4);
+  const fundoDoBotao = (nome: string, botao: string) => cartao(nome).getByRole('button', { name: botao, exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor);
+  const avancos = await Promise.all([fundoDoBotao('Mesa Fila', 'Iniciar'), fundoDoBotao('Mesa Fogo', 'Pronto'), fundoDoBotao('Mesa Pronta', 'Entregue')]);
+  expect(avancos, 'o botão tem a cor da faixa do pedido').toEqual(faixas.slice(0, 3));
+  expect(faixas, '"Voltar" não usa cor de etapa').not.toContain(await fundoDoBotao('Mesa Fogo', 'Voltar'));
   const topo = page.getByRole('banner');
   for (const etapa of [/1\s*Na fila\s*2 itens/, /1\s*Em preparo/, /1\s*Prontos\s*2 itens/]) await expect(topo).toContainText(etapa);
   await expect(topo.getByText(/novos/i), '"Novos" repetia o número da fila').toHaveCount(0);
