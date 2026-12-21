@@ -24,6 +24,7 @@ import { connectSocket, getSocket } from '../../lib/socket';
 import { useAtendimentoBalcao } from '../../hooks/useAtendimentoBalcao';
 import { atendimentoBalcaoDaComanda, limparAtendimentosJaServidos } from '../../lib/atendimento-balcao';
 import { useComandasAtendimentoAlarme } from '../../hooks/useComandasAtendimentoAlarme';
+import { usePedidosDeContaDaLista } from '../../hooks/usePedidoDeConta';
 import {
   detalheComanda,
   estacaoDoPedido,
@@ -155,16 +156,15 @@ export function OperacaoComandasPage() {
     }, dadosDe);
   }, [abertasQuery.isSuccess, abertasQuery.dataUpdatedAt, fechadasQuery.isSuccess, fechadasQuery.dataUpdatedAt, abertasTurno, fechadasTurno, servirNoBalcao]);
 
-  const precisaAlarmeAtendimento = useMemo(
-    () =>
-      pendentes.length > 0 ||
-      abertasTurno.some((comanda) => Boolean(comanda.solicitacaoPagamentoEm)),
-    [abertasTurno, pendentes],
+  const pedidosDeConta = usePedidosDeContaDaLista(
+    `${pontoAtivo}:${sessaoCaixaId}`,
+    sessaoCaixaId && !abertasQuery.isError ? abertasQuery.data : undefined,
   );
   useComandasAtendimentoAlarme({
     ativo: cervejaria?.comandasAlarmeAtivo ?? true,
     intervaloSegundos: cervejaria?.comandasAlarmeIntervaloSegundos ?? 10,
-    precisaAlarme: precisaAlarmeAtendimento,
+    precisaAlarme: pendentes.length > 0 || pedidosDeConta.chamando,
+    chegadas: pedidosDeConta.chegadas,
   });
 
   const quantidadeMesas = contexto.ativo ? (contexto.quantidadeMesas ?? 0) : 0;

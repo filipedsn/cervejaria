@@ -28,6 +28,7 @@ import { useTrabalhoEmAndamento } from '../../hooks/useTrabalhoEmAndamento';
 import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
 import { connectSocket, getSocket } from '../../lib/socket';
 import { useAtendimentoBalcao } from '../../hooks/useAtendimentoBalcao';
+import { useAvisoDePedidoDeConta } from '../../hooks/usePedidoDeConta';
 import { useAuditContext } from '../../hooks/useAuditContext';
 import { comandaAuditContext } from '../../lib/audit-context';
 import {
@@ -141,6 +142,7 @@ export function OperacaoComandaDetailPage() {
     queryKey: ['operacao-comanda', id],
     queryFn: () => api.get<ComandaOperacao>(`/api/operacao/comandas/${id}`),
   });
+  useAvisoDePedidoDeConta(comanda);
   // O que falta servir no balcão vem dos dados da comanda, não só do aviso em tempo
   // real: um pedido do portal que chegou com esta tela fechada também aparece aqui.
   const atendimentoPendente = comanda ? atendimentoBalcaoDaComanda(comanda) : null;
