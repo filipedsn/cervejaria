@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { Prisma, StatusPedidoOperacao } from '@prisma/client';
+import type { ComandaStatus, ComandaTipo, Prisma, StatusPedidoOperacao } from '@prisma/client';
 import { prisma } from '../prisma.js';
 import { emitToCervejaria } from '../realtime.js';
 import { listCategoriasEstabelecimento } from '../portal-categorias.js';
@@ -57,9 +57,17 @@ export const TRANSICOES: Record<StatusPedidoOperacao, StatusPedidoOperacao[]> = 
   CANCELADO: [],
 };
 
+/**
+ * A estação só pede o cancelamento de um pedido com a comanda aberta, ou na venda avulsa, que já nasce paga
+ * e é estornada no caixa. Comanda fechada (paga) ou cancelada não aceita: o valor já foi recebido.
+ */
+export function comandaAceitaCancelamentoNaEstacao(comanda: { status: ComandaStatus; tipo: ComandaTipo }) {
+  return comanda.status === 'ABERTA' || (comanda.tipo === 'AVULSA' && comanda.status === 'FECHADA');
+}
+
 export const INCLUDE_PEDIDO_COZINHA = {
   itensComanda: { include: { opcionais: true } },
-  comanda: { select: { id: true, tipo: true, identificador: true, numero: true } },
+  comanda: { select: { id: true, tipo: true, identificador: true, numero: true, status: true } },
 } as const;
 
 export const INCLUDE_PEDIDO_COZINHA_COM_CLIENTE = {
@@ -70,6 +78,7 @@ export const INCLUDE_PEDIDO_COZINHA_COM_CLIENTE = {
       tipo: true,
       identificador: true,
       numero: true,
+      status: true,
       cliente: { select: { id: true, nome: true, telefone: true } },
     },
   },
@@ -103,6 +112,8 @@ export function resumoPedidoCozinha(pedido: PedidoCozinha | PedidoCozinhaComClie
     createdAt: pedido.createdAt,
     statusDesde: pedido.statusDesde,
     entregueEm: pedido.entregueEm,
+    // A tela esconde o "Cancelar pedido" quando o servidor recusaria (comanda já paga).
+    cancelavelNaEstacao: comandaAceitaCancelamentoNaEstacao(pedido.comanda),
     comanda: {
       id: pedido.comanda.id,
       tipo: pedido.comanda.tipo,

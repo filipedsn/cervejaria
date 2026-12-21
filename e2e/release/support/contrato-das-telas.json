@@ -626,6 +626,11 @@
    "POST /api/auth/login {email,senha}",
    "POST /api/auth/logout"
   ],
+  "TCZ-S09": [
+   "PATCH /api/operacao/cozinha/:id/status {expectedStatus,status}",
+   "POST /api/auth/login {email,senha}",
+   "POST /api/auth/logout"
+  ],
   "TDR-S01": [
    "DELETE /api/operacao/comandas/:id/solicitacao-pagamento {}",
    "POST /api/auth/login {email,senha}",

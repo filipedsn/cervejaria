@@ -113,7 +113,7 @@ async function notificarMudancaCozinha(
     where: { id: pedidoId },
     include: {
       itensComanda: { include: { opcionais: true } },
-      comanda: { select: { id: true, tipo: true, identificador: true, numero: true } },
+      comanda: { select: { id: true, tipo: true, identificador: true, numero: true, status: true } },
     },
   });
   if (pedido && pedidoTemPreparo(pedido.itensComanda)) {

@@ -251,6 +251,8 @@ export interface PedidoCozinha {
   statusDesde: string;
   /** Preenchido ao marcar entregue; congela o tempo total do pedido. */
   entregueEm: string | null;
+  /** false quando a comanda já foi paga: o servidor recusa o pedido de cancelamento da estação. */
+  cancelavelNaEstacao?: boolean;
   comanda: {
     id: string;
     tipo: TipoComanda;
