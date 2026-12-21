@@ -44,6 +44,8 @@ function Turnos({ turnos, titulo, filtro, comPonto }: {
         </div>
         {ordenados.map((turno) => {
           const comandas = pluralComandasOperacao(turno.comandasAtendidas);
+          // No turno, o total já inclui as vendas avulsas; os cartões do topo contam separado.
+          const semAvulsas = Math.max(0, turno.comandasAtendidas - turno.vendasAvulsas);
           const duracao = formatDuracaoTurnoMinutos(
             Math.max(1, Math.round((new Date(turno.fechadoEm).getTime() - new Date(turno.abertoEm).getTime()) / 60_000)),
           );
@@ -61,7 +63,7 @@ function Turnos({ turnos, titulo, filtro, comPonto }: {
                 {comPonto && ` · ${turno.pontoNome}`}
                 <small>
                   {hora(turno.abertoEm)} – {hora(turno.fechadoEm)}
-                  <span className="lg:hidden"> · {comandas}</span>
+                  <span className="lg:hidden"> · {turno.vendasAvulsas > 0 ? `${turno.comandasAtendidas} ${turno.comandasAtendidas === 1 ? 'venda' : 'vendas'}` : comandas}</span>
                   <span className="max-lg:hidden"> · {duracao}</span>
                 </small>
               </span>
@@ -74,7 +76,7 @@ function Turnos({ turnos, titulo, filtro, comPonto }: {
                 {fiado > 0 && <small>+ {formatCurrency(fiado)} fiado depois</small>}
               </span>
               <span className="text-right max-lg:hidden">
-                {turno.comandasAtendidas}
+                {semAvulsas}
                 {turno.vendasAvulsas > 0 && (
                   <small>+ {turno.vendasAvulsas} {turno.vendasAvulsas === 1 ? 'avulsa' : 'avulsas'}</small>
                 )}

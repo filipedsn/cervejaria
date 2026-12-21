@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
  * diferentes pela tela não dá, porque o servidor usa a hora de agora. As contas do servidor são
  * conferidas nos testes DSH, com vendas de verdade.
  */
+// No turno, `comandas` é o total e já inclui as avulsas, como o servidor manda.
 const TURNOS: Array<[dia: number, receita: number, comandas: number, avulsas: number, fiado: number]> = [
   [3, 1000, 18, 0, 0], [4, 3000, 52, 2, 0], [5, 1500, 27, 0, 0], [6, 2800, 47, 1, 0], [7, 2000, 33, 0, 0], [10, 1400, 25, 0, 0],
   [11, 3200, 55, 0, 85], [12, 1700, 30, 3, 0], [13, 3000, 49, 0, 0], [14, 2200, 38, 0, 0], [18, 3400, 58, 1, 0], [20, 2600, 44, 0, 0],
@@ -54,7 +55,7 @@ export function quadroCheio({ comPontos = false } = {}) {
         // O turno do dia 20 fecha depois da meia-noite.
         fechadoEm: dia === 20 ? data(21, '00:40') : data(dia, '23:30'),
         receitaTotal: receita, totalRecebido: receita - fiado, fiadoQuitadoDepois: fiado, comandasAtendidas: qtd, vendasAvulsas: avulsas,
-        receitaAvulsa: avulsas * 22, ticketMedio: receita / (qtd + avulsas), duracaoHoras: 5.5, receitaPorHora: receita / 5.5,
+        receitaAvulsa: avulsas * 22, ticketMedio: receita / qtd, duracaoHoras: 5.5, receitaPorHora: receita / 5.5,
       };
     }),
     comparativoPontos: comPontos ? PONTOS.map((ponto, i) => ({

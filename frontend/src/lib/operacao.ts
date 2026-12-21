@@ -320,7 +320,7 @@ export interface ContaPendenteOperacao {
     fechadaEm: string | null;
     diaOperacional?: string | null;
     pontoVenda: { id: string; nome: string } | null;
-    itens: Array<{ nome: string | null; quantidade: number; observacao?: string | null }>;
+    itens: Array<{ nome: string | null; quantidade: number; volumeMl?: number; observacao?: string | null }>;
   };
   valorOriginal: number;
   recebido: number;
@@ -1103,6 +1103,12 @@ export interface LinhaResumoConta {
   precoMedio: number;
 }
 
+/** "Pilsen 300 ml": o volume só aparece no chope; os outros produtos gravam 0 ou 1. */
+export function nomeComVolume(item: { nome: string | null; volumeMl?: number | null }): string {
+  const nome = item.nome?.trim() || 'Item';
+  return (item.volumeMl ?? 0) > 1 ? `${nome} ${item.volumeMl} ml` : nome;
+}
+
 /** Consolida preços históricos lançados, sem incluir pedidos cancelados. */
 export function resumirItensComanda(
   comanda: ComandaOperacao,
@@ -1116,9 +1122,10 @@ export function resumirItensComanda(
     for (const item of pedido.itens) {
       if (item.cancelamentoPendenteEm || item.canceladoEm) continue;
       if (!itemCobradoAoLancar(item, cobrancaAoLancar) && pedido.status !== 'ENTREGUE') continue;
-      const chave = item.produtoId || item.nome.trim().toLocaleLowerCase('pt-BR');
+      const nome = nomeComVolume(item);
+      const chave = `${item.produtoId || item.nome.trim().toLocaleLowerCase('pt-BR')}${item.volumeMl > 1 ? `:${item.volumeMl}` : ''}`;
       const existente = agrupados.get(chave) ?? {
-        nome: item.nome,
+        nome,
         quantidade: 0,
         totalCentavos: 0,
       };
@@ -1346,7 +1353,7 @@ export function itensPagaveisDaComanda(
       .filter((item) => pedido.status === 'ENTREGUE' || itemCobradoAoLancar(item, cobrancaAoLancar))
       .map((item) => ({
         id: item.id,
-        nome: item.nome,
+        nome: nomeComVolume(item),
         precoUnit: item.precoUnit,
         quantidadePaga: item.quantidadePaga ?? 0,
         disponivel: item.quantidade - (item.quantidadePaga ?? 0),

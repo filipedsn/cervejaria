@@ -15,7 +15,7 @@ import { formatPhone } from '../../lib/phone';
 import { useOperacaoContexto } from '../../hooks/useOperacaoContexto';
 import { usePollInterval } from '../../hooks/usePollInterval';
 import { useAuth } from '../../contexts/AuthContext';
-import { diaOperacionalQuery, type CaixaResposta, type ContaPendenteOperacao } from '../../lib/operacao';
+import { diaOperacionalQuery, nomeComVolume, type CaixaResposta, type ContaPendenteOperacao } from '../../lib/operacao';
 import { contaPendenteCorrespondeBusca } from '../../lib/contas-pendentes-busca';
 import { agruparContasPorCliente, chaveDataConsumoConta, formatDataConsumoContaPt, type GrupoContasCliente } from '../../lib/contas-pendentes-grupo';
 import { montarMensagemCobrancaContas } from '../../lib/contas-pendentes-cobranca';
@@ -254,7 +254,7 @@ export function OperacaoContasPendentesPage() {
                             </span>
                             {!expanded && (
                               <span className="mt-2 flex flex-wrap gap-1.5">
-                                {previewItens.map((item, index) => <span key={grupo.clienteId + '-' + index} className="rounded-full border border-line bg-surface-lighter px-2.5 py-1 text-xs text-ink-soft">{item.quantidade}× {item.nome ?? 'Item'}</span>)}
+                                {previewItens.map((item, index) => <span key={grupo.clienteId + '-' + index} className="rounded-full border border-line bg-surface-lighter px-2.5 py-1 text-xs text-ink-soft">{item.quantidade}× {nomeComVolume(item)}</span>)}
                                 {totalItens > 3 && <span className="rounded-full border border-line bg-surface-lighter px-2.5 py-1 text-xs text-ink-muted">+ {totalItens - 3} itens</span>}
                               </span>
                             )}
@@ -283,7 +283,7 @@ export function OperacaoContasPendentesPage() {
                                   </div>
                                   <div className="mt-2 flex flex-wrap gap-1.5">
                                     {conta.comanda.itens.slice(0, 4).map((item, index) => (
-                                      <span key={conta.id + '-item-' + index} className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs text-ink">{item.quantidade}× {item.nome ?? 'Item'}</span>
+                                      <span key={conta.id + '-item-' + index} className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs text-ink">{item.quantidade}× {nomeComVolume(item)}</span>
                                     ))}
                                     {conta.comanda.itens.length > 4 && <span className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs text-ink-muted">+ {conta.comanda.itens.length - 4}</span>}
                                   </div>
@@ -353,7 +353,7 @@ export function OperacaoContasPendentesPage() {
             {contaItensAbertos.comanda.itens.map((item, index) => (
               <div key={contaItensAbertos.id + '-modal-item-' + index} className="flex items-start gap-3 rounded-xl border border-line bg-surface-lighter p-3">
                 <span className="min-w-10 rounded-lg bg-brand-600/15 px-2 py-1 text-center text-sm font-bold text-brand-600">{item.quantidade}×</span>
-                <div className="min-w-0"><p className="font-medium text-ink">{item.nome ?? 'Item'}</p>{item.observacao?.trim() && <p className="mt-1 text-sm text-ink-muted">Obs: {item.observacao.trim()}</p>}</div>
+                <div className="min-w-0"><p className="font-medium text-ink">{nomeComVolume(item)}</p>{item.observacao?.trim() && <p className="mt-1 text-sm text-ink-muted">Obs: {item.observacao.trim()}</p>}</div>
               </div>
             ))}
           </div>

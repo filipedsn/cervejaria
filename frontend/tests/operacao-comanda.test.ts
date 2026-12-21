@@ -8,6 +8,7 @@ import {
   classificarGrupoProdutoOperacao,
   ordenarPedidosPorSenhaDecrescente,
   podeAlterarQuantidadeItemComanda,
+  itensPagaveisDaComanda,
   resumirItensComanda,
   temPedidoCozinhaPendente,
   totalPendenteComanda,
@@ -92,6 +93,17 @@ test('item sem preparo compõe o resumo imediatamente, mesmo com o pedido ainda 
     { nome: 'Água', total: 16 },
   ]);
   assert.equal(totalPendenteComanda(comanda), 51);
+});
+
+test('chope de volumes diferentes tem uma linha para cada, com o volume no nome', () => {
+  const chope = (id: string, volumeMl: number, quantidade: number, precoUnit: number) => ({ id, produtoId: 'pilsen', nome: 'Pilsen', quantidade, precoUnit, subtotal: precoUnit * quantidade, volumeMl, exigePreparo: false });
+  const comanda = { pedidos: [{ ...pedido, status: 'ENTREGUE', itens: [chope('a', 300, 2, 12), chope('b', 500, 1, 17), chope('c', 300, 1, 12)] }] } as Parameters<typeof resumirItensComanda>[0];
+
+  assert.deepEqual(resumirItensComanda(comanda).map(({ nome, quantidade, total, precoMedio }) => ({ nome, quantidade, total, precoMedio })), [
+    { nome: 'Pilsen 300 ml', quantidade: 3, total: 36, precoMedio: 12 },
+    { nome: 'Pilsen 500 ml', quantidade: 1, total: 17, precoMedio: 17 },
+  ]);
+  assert.deepEqual(itensPagaveisDaComanda(comanda).map(({ nome }) => nome), ['Pilsen 300 ml', 'Pilsen 500 ml', 'Pilsen 300 ml']);
 });
 
 test('Bar e Cozinha têm pendência, cobrança ao lançar e bloqueio de fechamento independentes', () => {

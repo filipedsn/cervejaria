@@ -1,4 +1,4 @@
-import type { ContaPendenteOperacao } from './operacao';
+import { nomeComVolume, type ContaPendenteOperacao } from './operacao';
 import { formatDataConsumoContaPt } from './contas-pendentes-grupo';
 
 function formatCurrencyBr(valor: number): string {
@@ -12,7 +12,7 @@ function dataTurnoPt(conta: ContaPendenteOperacao): string {
 function resumoItens(conta: ContaPendenteOperacao): string {
   const quantidadesPorItem = new Map<string, number>();
   for (const item of conta.comanda.itens) {
-    const nome = item.nome?.trim() || 'Item';
+    const nome = nomeComVolume(item);
     quantidadesPorItem.set(nome, (quantidadesPorItem.get(nome) ?? 0) + item.quantidade);
   }
   return [...quantidadesPorItem.entries()]

@@ -783,7 +783,7 @@
   white-space: nowrap;
 }
 
-/* "Valor em aberto" soma só o que ainda está em preparo: o destaque é do consumido. */
+/* O destaque é do consumido. */
 .portal-pdv-account-totals > div:first-child span {
   color: var(--portal-texto);
   font-weight: 700;

@@ -1,7 +1,7 @@
 import { expect, test } from '../support/ops';
 import { prismaClient } from '../support/fixtures';
 import { comQuadroCheio } from '../support/quadro-exemplo';
-import { derrubar, donoNaOperacao, escritas, janela, reais } from './apoio';
+import { abrirCaixaComAgenda, derrubar, donoNaOperacao, escritas, janela, reais } from './apoio';
 
 test('TCL-S01 tocar no cliente abre a ficha; o lápis abre já em edição', async ({ ops, page }) => {
   await donoNaOperacao(ops, page, { caixa: false, antes: async (t) => { await t.owner.expect(t.owner.post('/api/clientes', { nome: 'Lia Rocha', telefone: '11987650071' }), 201, 'cliente'); } });
@@ -121,8 +121,14 @@ test('TQD-S04 espelho da comanda: só leitura e cancelado fora do total', async 
 
 test('TCL-S04 no celular, a lista e a ficha cabem na tela e as ações do dono são fáceis de tocar', async ({ ops, page }) => {
   let rosa = { id: '' };
+  let comVisita = { id: '' };
   await donoNaOperacao(ops, page, { caixa: false, antes: async (t) => {
     rosa = await t.owner.expect(t.owner.post('/api/clientes', { nome: 'Rosa Mendes', telefone: '11987650073' }), 201, 'cliente');
+    comVisita = await t.owner.expect(t.owner.post('/api/clientes', { nome: 'Caio Nunes', telefone: '11987650074' }), 201, 'cliente com visita');
+    await prismaClient().cliente.create({ data: { nome: 'Bruno Carvalho', cervejariaId: t.id } });
+    await abrirCaixaComAgenda(t);
+    const visita = await t.openComanda(t.owner, [t.item('lata')], { clienteId: comVisita.id });
+    await t.owner.expect(t.pay(t.owner, visita.id, [{ forma: 'PIX', valor: 8 }]), 200, 'visita ligada à agenda');
   } });
   const envios = escritas(page, '/api/clientes');
   await page.setViewportSize({ width: 360, height: 740 });
@@ -130,6 +136,13 @@ test('TCL-S04 no celular, a lista e a ficha cabem na tela e as ações do dono s
   const lapis = (await page.getByRole('button', { name: 'Editar Rosa Mendes' }).boundingBox())!;
   expect(lapis.x + lapis.width, 'o lápis fica dentro da tela').toBeLessThanOrEqual(360);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'a lista não sai para o lado').toBe(true);
+  await expect(page.getByRole('link', { name: /Bruno Carvalho/ })).toContainText('Sem telefone');
+  const semTelefone = (await page.getByText('Bruno Carvalho', { exact: true }).boundingBox())!;
+  const selo = (await page.getByText('Sem telefone', { exact: true }).boundingBox())!;
+  expect(selo.y, 'o selo fica embaixo do nome').toBeGreaterThanOrEqual(semTelefone.y + semTelefone.height);
+  expect(semTelefone.width, 'sobra espaço para ler o nome').toBeGreaterThan(80);
+  await page.goto(`/clientes/${comVisita.id}`, { waitUntil: 'networkidle' });
+  await expect(page.getByText(/^Ocorrência \d{2}\/\d{2}\/\d{4} · /), 'a visita ligada à agenda mostra a data').toBeVisible();
   await page.goto(`/clientes/${rosa.id}`, { waitUntil: 'networkidle' });
   for (const nome of ['Unir', 'Editar', 'Anonimizar', 'Excluir']) {
     const caixa = (await page.getByRole('button', { name: nome, exact: true }).boundingBox())!;
@@ -244,9 +257,11 @@ test('TQD-S08 quadro cheio: turnos recentes primeiro, dia que rende mais e mais 
 
   await main.getByRole('button', { name: 'Ver os 12 turnos' }).click();
   await expect(turnos.filter({ visible: true })).toHaveCount(12);
+  await expect(turnos.filter({ hasText: 'Qui, 12 nov' }), 'no celular, o total junta comandas e avulsas').toContainText('30 vendas');
   await main.getByRole('button', { name: 'Mostrar menos turnos' }).click();
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(turnos.filter({ visible: true }), 'no computador, dez').toHaveCount(10);
+  await expect(turnos.filter({ hasText: 'Qui, 12 nov' }), '30 no total: 27 comandas e 3 avulsas').toContainText(/27\s*\+ 3 avulsas/);
 
   const vendidos = main.getByRole('heading', { name: 'Mais vendidos' }).locator('xpath=ancestor::section');
   await expect(vendidos.getByRole('listitem')).toHaveCount(5);

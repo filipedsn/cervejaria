@@ -47,6 +47,7 @@ import {
   isChopeOperacao,
   itemConfirmadoNaComanda,
   mapSaldosEstoque,
+  nomeComVolume,
   pedidoVisivelNaComanda,
   pedidoVaiParaCozinha,
   ordenarPedidosPorSenhaDecrescente,
@@ -957,7 +958,7 @@ export function OperacaoComandaDetailPage() {
               <div key={item.id} data-comanda-item-id={item.id} className="py-2.5">
                 <div className={`flex items-start justify-between gap-3 text-[0.9375rem] font-semibold leading-snug ${itemConfirmado ? '' : 'text-ink-muted'}`}>
                   <div className="min-w-0 flex-1">
-                    <span className="break-words">{item.nome}</span>
+                    <span className="break-words">{nomeComVolume(item)}</span>
                     {item.cancelamentoPendenteEm && <small className="ml-2 rounded-full border border-orange/40 bg-orange-soft px-2 py-0.5 text-[10px] font-bold text-orange-dark">Cancelamento solicitado</small>}
                     {item.canceladoEm && <small className="ml-2 rounded-full bg-surface-lighter px-2 py-0.5 text-[10px] font-bold text-ink-faint">Cancelado</small>}
                     {!item.canceladoEm && (item.quantidadePaga ?? 0) > 0 && (
@@ -1012,7 +1013,7 @@ export function OperacaoComandaDetailPage() {
                           setErro('');
                           setItemParaCancelar({
                             id: item.id,
-                            nome: item.nome,
+                            nome: nomeComVolume(item),
                             quantidade: item.quantidade,
                             precoUnit: item.precoUnit,
                             entregue: true,
@@ -1022,7 +1023,7 @@ export function OperacaoComandaDetailPage() {
                         } else if (item.quantidade > 1) {
                           removerItem.reset();
                           setErro('');
-                          setItemParaCancelar({ id: item.id, nome: item.nome, quantidade: item.quantidade, precoUnit: item.precoUnit, entregue: false, controlaEstoque: false, idempotencyKey: '' });
+                          setItemParaCancelar({ id: item.id, nome: nomeComVolume(item), quantidade: item.quantidade, precoUnit: item.precoUnit, entregue: false, controlaEstoque: false, idempotencyKey: '' });
                         } else enviarRemocaoItem({ itemId: item.id });
                       }}
                       disabled={itemEmEdicao}
