@@ -296,21 +296,25 @@ body:has(.qt-tv),
 
 .cozinha-tv-card--recebido {
   --cor-etapa: var(--color-brand-600);
-  --cor-etapa-fundo: var(--color-brand-50);
-  --cor-etapa-texto: var(--color-brand-700);
   animation: cozinha-tv-pulse 2s ease-in-out infinite;
 }
 
 .cozinha-tv-card--preparo {
-  --cor-etapa: color-mix(in srgb, var(--color-orange) 45%, var(--color-surface));
-  --cor-etapa-fundo: var(--color-orange-soft);
-  --cor-etapa-texto: var(--color-orange);
+  --cor-etapa: var(--color-orange);
 }
 
 .cozinha-tv-card--pronto {
-  --cor-etapa: color-mix(in srgb, var(--color-success) 50%, var(--color-surface));
-  --cor-etapa-fundo: var(--color-success-soft);
-  --cor-etapa-texto: var(--color-success);
+  --cor-etapa: var(--color-success);
+}
+
+/* Etapas do preparo: faixa, borda e botão na mesma cor cheia, para reconhecer de longe. */
+.cozinha-tv-card:is(.cozinha-tv-card--recebido, .cozinha-tv-card--preparo, .cozinha-tv-card--pronto) {
+  --cor-etapa-fundo: var(--cor-etapa);
+  --cor-etapa-texto: var(--color-on-brand);
+
+  & :is(.cozinha-tv-card-header, .cozinha-tv-card-linha--menor) {
+    color: var(--color-on-brand);
+  }
 }
 
 .cozinha-tv-card--cancelamento {
@@ -514,12 +518,12 @@ body:has(.qt-tv),
 
 .cozinha-tv-card-btn-primary {
   flex: 1;
-  background: var(--color-brand-600);
+  background: var(--cor-etapa);
   color: var(--color-on-brand);
 }
 
 .cozinha-tv-card-btn-primary:hover:not(:disabled) {
-  background: var(--color-brand-500);
+  background: color-mix(in srgb, var(--cor-etapa) 85%, var(--color-ink));
 }
 
 .cozinha-tv-card-btn-whatsapp {
@@ -529,8 +533,8 @@ body:has(.qt-tv),
 }
 
 .cozinha-tv-card-btn-ghost {
-  background: var(--color-orange-soft);
-  color: var(--color-orange);
+  background: var(--color-surface-lighter);
+  color: var(--color-ink-soft);
   font-size: calc(var(--tv-acao-texto) * 0.87);
 }
 

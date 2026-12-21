@@ -60,6 +60,8 @@ Com o som ligado, a tela não apaga.
 
 Os pedidos aparecem em colunas, com letras grandes, e os botões funcionam no toque. Se um pedido é longo demais para a tela, ele continua no cartão ao lado, com a marca **continuação**.
 
+A cor do pedido e do botão mostra a etapa: **azul** ainda não foi iniciado, **laranja** está em preparo e **verde** está pronto para entregar.
+
 O tamanho das letras e o número de colunas são ajustados em **Configurações → PDV → Cozinha** (ou **Bar**), **no próprio aparelho**.
 
 ## Nada chega à fila?
