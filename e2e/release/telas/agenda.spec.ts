@@ -201,6 +201,10 @@ test('TAG-S08 calendário não sai do lugar ao trocar de dia, e a lista mostra t
   expect(lista.y, 'no celular o dia fica embaixo do calendário').toBeGreaterThan(antes.y + antes.height);
   const criar = (await page.getByRole('button', botao('+ Novo agendamento')).boundingBox())!;
   expect(criar.y, 'criar fica ao alcance do polegar').toBeGreaterThan(740 / 2);
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  const recorrentes = (await page.getByRole('button', { name: 'Agendamentos recorrentes (0)' }).filter({ visible: true }).boundingBox())!;
+  expect(recorrentes.y + recorrentes.height, 'no fim da tela, os recorrentes ficam livres do botão de criar').toBeLessThanOrEqual(criar.y);
+  await page.evaluate(() => window.scrollTo(0, 0));
   await dias.getByRole('button', { name: /, 0 agendamentos/ }).first().click();
   await expect(page.getByText('Nenhum agendamento neste dia.')).toBeVisible();
   expect((await dias.boundingBox())!.y, 'o calendário não pula').toBe(antes.y);

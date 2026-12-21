@@ -293,7 +293,7 @@ export function OperacaoVendaAvulsaPage() {
       {erro && !showPayment && <div className="alert-error">{erro}</div>}
 
       <div>
-        <label className="label" htmlFor="nome-cliente-venda-avulsa-caixa">Nome do cliente (cozinha)</label>
+        <label className="label" htmlFor="nome-cliente-venda-avulsa-caixa">{temCozinha ? 'Nome do cliente (cozinha)' : 'Nome do cliente'}</label>
         <input id="nome-cliente-venda-avulsa-caixa" className="input" type="text" maxLength={120}
           value={nomeCliente} onChange={(event) => setNomeCliente(formatPersonNameInput(event.target.value))}
           placeholder="Ex.: Filipe" autoComplete="off" />

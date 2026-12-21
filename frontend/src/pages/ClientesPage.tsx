@@ -50,17 +50,16 @@ function ClienteListItem({
         <span className="cliente-avatar" aria-hidden="true">{iniciaisDoNome(cliente.nome)}</span>
         <Link to={`/clientes/${cliente.id}`} className="flex-1 min-w-0 active:opacity-80">
           <div className="flex items-baseline justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <p className="font-bold text-base truncate">{cliente.nome}</p>
-              {!cliente.telefone && <span className="badge-warning shrink-0">Sem telefone</span>}
-            </div>
+            <p className="min-w-0 font-bold text-base truncate">{cliente.nome}</p>
             <p className="font-bold text-ink tabular-nums shrink-0 text-sm sm:text-base">
               {formatCurrency(gasto)}
             </p>
           </div>
-          {metaParts.length > 0 && (
-            <p className="text-xs text-ink-muted truncate mt-0.5">{metaParts.join(' · ')}</p>
-          )}
+          {/* O selo fica na segunda linha: ao lado do nome, sobrava uma letra no celular. */}
+          <div className="mt-0.5 flex min-w-0 items-center gap-2">
+            {!cliente.telefone && <span className="badge-warning shrink-0">Sem telefone</span>}
+            <p className="min-w-0 text-xs text-ink-muted truncate">{metaParts.join(' · ')}</p>
+          </div>
           {(cliente.valorPendente ?? 0) > 0 && (
             <p className="mt-1 text-xs font-semibold text-orange-dark">
               Saldo pendente: {formatCurrency(cliente.valorPendente ?? 0)}

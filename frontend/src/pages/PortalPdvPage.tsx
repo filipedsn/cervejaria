@@ -59,6 +59,7 @@ type PdvCardapioResponse = PdvCardapio | PdvProduct[];
 
 type PdvComandaItem = {
   nome: string;
+  volumeMl?: number;
   quantidade: number;
   subtotal: number;
   exigePreparo?: boolean;
@@ -81,7 +82,10 @@ type PdvComanda = {
   subtotal: number;
   total: number;
   desconto: number;
+  /** Só o que ainda está em preparo e não entrou na conta. */
   valorEmAberto: number;
+  /** O que falta pagar do que já foi consumido. */
+  falta?: number;
   solicitacaoPagamentoEm?: string | null;
   pedidos: PdvComandaPedido[];
 };
@@ -137,7 +141,7 @@ type PdvCartItem = {
 
 /** Chope comes once per volume with the same product id. */
 const chaveProduto = (product: PdvProduct) => `${product.id}:${product.volumeMl ?? 0}`;
-const nomeProduto = (product: PdvProduct) => ((product.volumeMl ?? 0) > 1 ? `${product.nome} ${product.volumeMl} ml` : product.nome);
+const nomeProduto = (product: { nome: string; volumeMl?: number }) => ((product.volumeMl ?? 0) > 1 ? `${product.nome} ${product.volumeMl} ml` : product.nome);
 
 /** A cor do status só reforça: o texto continua dizendo tudo. */
 const CLASSE_DO_STATUS: Record<string, string> = {
@@ -344,7 +348,8 @@ export function PortalPdvPage() {
   const itensValidos = (itens: PdvComanda['pedidos'][number]['itens']) =>
     itens.filter((item) => !item.cancelamentoPendenteEm && !item.canceladoEm);
   const totalConsumido = displayedComanda?.total ?? 0;
-  const valorEmAberto = displayedComanda?.valorEmAberto ?? 0;
+  const emPreparo = displayedComanda?.valorEmAberto ?? 0;
+  const faltaPagar = displayedComanda?.falta ?? totalConsumido;
   const closeProductModal = () => {
     setProdutoSelecionado(null);
     setQuantidadeItem(1);
@@ -753,7 +758,7 @@ export function PortalPdvPage() {
                     <span className={CLASSE_DO_STATUS[rotuloStatusPortal(pedido)]}>{rotuloStatusPortal(pedido)}</span>
                     {itensValidos(pedido.itens).map((item, index) => (
                       <p key={`${item.nome}-${index}`}>
-                        {item.quantidade}x {item.nome}
+                        {item.quantidade}x {nomeProduto(item)}
                         <small>
                           {rotuloStatusItemPortal(pedido, item)} · R$ {item.subtotal.toFixed(2).replace('.', ',')}
                         </small>
@@ -763,7 +768,8 @@ export function PortalPdvPage() {
                 )) : <p className="portal-pdv-muted">Nenhum pedido enviado ainda.</p>}
                 <div className="portal-pdv-account-totals">
                   <div><span>Consumido</span><strong>R$ {totalConsumido.toFixed(2).replace('.', ',')}</strong></div>
-                  <div><span>Valor em aberto</span><strong>R$ {valorEmAberto.toFixed(2).replace('.', ',')}</strong></div>
+                  {emPreparo > 0 && <div><span>Em preparo</span><strong>R$ {emPreparo.toFixed(2).replace('.', ',')}</strong></div>}
+                  <div><span>Valor em aberto</span><strong>R$ {faltaPagar.toFixed(2).replace('.', ',')}</strong></div>
                 </div>
                 <button
                   type="button"

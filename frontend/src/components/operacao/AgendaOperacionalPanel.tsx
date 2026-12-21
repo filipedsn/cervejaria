@@ -207,7 +207,7 @@ export function AgendaOperacionalPanel() {
     <button type="button" className="agenda-seta" aria-label="Próximo mês" onClick={() => navigate(1)}><Icone nome="proximo" className="h-6 w-6" /></button>
   </div>;
   const resumoDoMes = !query.isError && <div className="flex flex-wrap items-center justify-between gap-x-3 px-1 text-sm text-ink-muted">
-    {query.isFetching ? <span role="status">Carregando agendamentos…</span> : <span>{displayedOccurrences.length} agendamento{displayedOccurrences.length === 1 ? '' : 's'} no mês</span>}
+    {query.isFetching ? <span role="status">Carregando agendamentos…</span> : <span className="max-md:max-w-32">{displayedOccurrences.length} agendamento{displayedOccurrences.length === 1 ? '' : 's'} no mês</span>}
     {hiddenHistoryCount > 0 && <button type="button" className="agenda-historico" aria-pressed={showArchivedOccurrenceHistory} onClick={() => setShowArchivedOccurrenceHistory((visible) => !visible)}>{showArchivedOccurrenceHistory ? 'Ocultar histórico cancelado/arquivado' : `Mostrar histórico cancelado/arquivado (${hiddenHistoryCount})`}</button>}
   </div>;
   const diasAbertos = !query.isError && !query.isLoading && <div className="space-y-4">
@@ -246,7 +246,7 @@ export function AgendaOperacionalPanel() {
           return <button key={key} type="button" aria-label={`${labelDate(key)}, ${count} agendamentos`} aria-pressed={selected === key} aria-current={key === today ? 'date' : undefined} className={`agenda-dia ${count ? 'agenda-dia-marcado' : ''}`} onClick={() => setSelected(key)}><span>{day}</span><span className="agenda-pontos" aria-hidden="true">{Array.from({ length: Math.min(count, 3) }, (_, ponto) => <i key={ponto} />)}</span></button>;
         })}</div>
       </div>
-      <div className="min-w-0 space-y-3">{diasAbertos}{resumoDoMes}{linhaRepeticoes}</div>
+      <div className="min-w-0 space-y-3">{diasAbertos}{linhaRepeticoes}{resumoDoMes}</div>
     </div> : <><div className="agenda-cartao agenda-cartao-mes">{mesAberto}</div>{resumoDoMes}{diasAbertos}{linhaRepeticoes}</>}
     <Modal open={rulesOpen && !confirmation} title={showArchived ? 'Repetições arquivadas' : 'Repetições'} onClose={() => { if (!mutation.isPending) setRulesOpen(false); }} footer={<button type="button" className="touch-btn-orange w-full" disabled={mutation.isPending} onClick={() => { setRulesOpen(false); setShowArchived(false); }}>Voltar</button>}>
       <p className="mb-4 text-sm text-ink-muted">Regras semanais. Somente as datas já agendadas aparecem no calendário.</p>

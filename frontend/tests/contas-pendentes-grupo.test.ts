@@ -97,6 +97,15 @@ describe('formatDataConsumoContaPt', () => {
 });
 
 describe('montarMensagemCobrancaContas', () => {
+  it('diz o volume do chope e não junta volumes diferentes', () => {
+    const texto = montarMensagemCobrancaContas([conta({ id: '1', clienteId: 'c1', saldo: 41, comanda: {
+      id: 'a', numero: 1, identificador: null, tipo: 'COMANDA', fechadaEm: '2026-10-27T20:00:00.000Z', diaOperacional: '2026-10-27',
+      pontoVenda: { id: 'p', nome: 'PDV' }, itens: [{ nome: 'Pilsen', quantidade: 2, volumeMl: 300 }, { nome: 'Pilsen', quantidade: 1, volumeMl: 500 }],
+    } })]);
+    assert.match(texto, /2x Pilsen 300 ml/);
+    assert.match(texto, /1x Pilsen 500 ml/);
+  });
+
   it('detalha N turnos e o total', () => {
     const texto = montarMensagemCobrancaContas([
       conta({ id: '1', clienteId: 'c1', saldo: 10, comanda: {

@@ -432,7 +432,11 @@ export function AdicionarItensOperacaoModal({
     </div>
     {abaDeChope && onLaunchTapItem
       ? <button type="button" className="touch-btn-primary w-full" disabled={!podeAdicionarChope || isPending} onClick={confirmarTapSelecionada}>{isPending ? 'Adicionando...' : 'Adicionar à comanda'}</button>
-      : <button type="button" className="touch-btn-primary w-full" disabled={!linhas.length || isPending} onClick={onConfirm}>{isPending ? 'Salvando...' : confirmLabel}</button>}
+      : <div className="flex gap-2">
+        {/* Fica no rodapé: dentro da lista, sumia abaixo da tela no celular. */}
+        {abaDeChope && tapSelecionado && produtoDoTap && <button type="button" className={`${podeAdicionarChope ? 'touch-btn-primary' : 'touch-btn-secondary'} min-w-0 flex-1`} disabled={!podeAdicionarChope} onClick={adicionarChopeNaLista}>Adicionar chope à lista</button>}
+        <button type="button" className={`${abaDeChope && podeAdicionarChope ? 'touch-btn-secondary' : 'touch-btn-primary'} min-w-0 flex-1`} disabled={!linhas.length || isPending} onClick={onConfirm}>{isPending ? 'Salvando...' : confirmLabel}</button>
+      </div>}
     <button type="button" className="touch-btn-orange w-full" onClick={() => void fechar()} disabled={isPending}>Fechar</button>
   </>;
 
@@ -511,7 +515,6 @@ export function AdicionarItensOperacaoModal({
               </div>}
               {!controlaEstoque && produtoDoTap?.esgotado && <p role="status" className="text-sm font-semibold text-danger">Esgotado</p>}
               {saldoChope && <p className="text-xs text-ink-faint">Disponível: {Math.max(0, saldoChope.quantidade - litrosNoCarrinhoChope).toLocaleString('pt-BR', { maximumFractionDigits: 3 })} L</p>}
-              {!onLaunchTapItem && <button type="button" className="touch-btn-secondary w-full" disabled={!podeAdicionarChope} onClick={adicionarChopeNaLista}>Adicionar chope à lista</button>}
             </>}
           </div>
         ) : (

@@ -92,6 +92,8 @@ test('POR-S10 portal no celular: escolher, conferir o carrinho e ver a conta, tu
   await expect(page.getByText(`1x ${NOME_LONGO}`)).toBeVisible();
   const consumido = page.getByText('Consumido', { exact: true }).locator('xpath=..');
   await expect(consumido, '36 + 38 + 30 + 8 + 5').toContainText('R$ 117,00');
+  await expect(page.getByText('Valor em aberto', { exact: true }).locator('xpath=..'), 'nada foi pago ainda').toContainText('R$ 117,00');
+  await expect(page.getByText(/^2x Pilsen QA \d{3} ml/), 'o chope diz o volume').toBeVisible();
   await facilDeTocar(botao('Solicitar pagamento'), 'Solicitar pagamento');
   expect(await nadaSaiParaOLado(page), 'resumo: nada sai para o lado').toBe(true);
   await botao('Solicitar pagamento').click();

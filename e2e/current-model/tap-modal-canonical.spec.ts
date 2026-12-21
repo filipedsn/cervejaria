@@ -6,14 +6,14 @@ const CHOPES: Chope[] = ['Vinho', 'IPA', 'Pilsen', 'Stout', 'Blend']
 const VENDEDOR = ['command.read', 'command.operate', 'payment.receive'];
 
 /** Balcão com cinco torneiras; cada teste muda a montagem e o servidor de mentira responde com ela. */
-async function abrirTorneiras(page: Page, respostas: Respostas, opcoes: { montagem?: Array<Chope | null>; pessoa?: 'DONO' | string[]; falhando?: boolean } = {}) {
+async function abrirTorneiras(page: Page, respostas: Respostas, opcoes: { montagem?: Array<Chope | null>; pessoa?: 'DONO' | string[]; falhando?: boolean; contexto?: Record<string, unknown> } = {}) {
   const balcao = { montagem: opcoes.montagem ?? [...CHOPES], chopes: CHOPES.map((chope) => ({ ...chope })), consultas: [] as URL[], falhando: opcoes.falhando ?? false };
   const taps = respostas.de('GET', '/api/operacao/caixa/taps', undefined, (corpo) => corpo.taps.some((tap: any) => tap.chopeAtual));
   const tapReal = taps.taps.find((tap: any) => tap.chopeAtual);
   const produtos = respostas.de<any[]>('GET', '/api/operacao/produtos', undefined, (lista) => lista.some((item) => item.volumeMl > 1));
   const chopeReal = produtos.find((item) => item.volumeMl > 1);
 
-  await entrarComo(page, respostas, opcoes.pessoa ?? 'DONO', { contexto: { controlaEstoque: false } });
+  await entrarComo(page, respostas, opcoes.pessoa ?? 'DONO', { contexto: { controlaEstoque: false, ...opcoes.contexto } });
   await page.route('**/api/operacao/caixa/taps?*', (route) => {
     balcao.consultas.push(new URL(route.request().url()));
     if (balcao.falhando) return route.fulfill({ status: 503, json: { error: 'Serviço indisponível' } });
@@ -108,6 +108,21 @@ test('chope inativo, fora do cardápio ou sem preço não pode ser lançado', as
     await expect(page.getByText(aviso)).toBeVisible();
     await expect(volume(page, 300)).toHaveCount(0);
   }
+});
+
+test('no celular, sem cozinha: o botão da lista fica à vista e o nome não fala em cozinha', async ({ page, respostas }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await abrirTorneiras(page, respostas, { contexto: { temCozinha: false } });
+  await torneira(page, 2, 'Chope IPA').click();
+  await expect(adicionar(page), 'antes de escolher o volume').toBeInViewport({ ratio: 1 });
+  await volume(page, 300).click();
+  await expect(adicionar(page)).toBeInViewport({ ratio: 1 });
+  await expect(adicionar(page)).toBeEnabled();
+  await adicionar(page).click();
+  await page.getByRole('button', { name: 'Adicionar à venda' }).click();
+  await expect(page.getByText('Chope IPA · 300 ml')).toBeVisible();
+  await expect(page.getByLabel('Nome do cliente', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Nome do cliente (cozinha)')).toHaveCount(0);
 });
 
 test('trocar de torneira limpa o volume, mesmo com o mesmo chope nas duas', async ({ page, respostas }) => {

@@ -17,7 +17,7 @@ import { addActionFact } from '../../lib/functional/action-scope.js';
 /** Itens mostrados na conta pendente: só o que segue cobrado; item cancelado não entra. */
 const ITENS_CONTA = {
   where: { canceladoEm: null },
-  select: { nome: true, quantidade: true, observacao: true },
+  select: { nome: true, quantidade: true, volumeMl: true, observacao: true },
   orderBy: { createdAt: 'asc' as const },
 };
 
@@ -61,7 +61,7 @@ function resumoConta(conta: {
     fechadaEm: Date | null;
     diaOperacional: Date | null;
     pontoVenda: { id: string; nome: string } | null;
-    itens: Array<{ nome: string | null; quantidade: number }>;
+    itens: Array<{ nome: string | null; quantidade: number; volumeMl: number }>;
   };
   pagamentos: Array<{ id: string; forma: string; valor: unknown; pagoEm: Date }>;
 }) {

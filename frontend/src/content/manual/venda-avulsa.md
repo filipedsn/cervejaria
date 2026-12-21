@@ -6,7 +6,7 @@ Use quando o cliente pede, paga e leva, sem comanda. O pagamento é feito na hor
 
 1. Em **Comandas**, toque em **Venda avulsa**.
 2. Se vai para a cozinha, escreva o **nome do cliente**, para chamar na entrega. É opcional.
-3. Toque em **+ Item**, escolha os produtos e toque em **Adicionar à venda**.
+3. Toque em **+ Item**, escolha os produtos e toque em **Adicionar à venda**. No chope, escolha a torneira e o volume e toque antes em **Adicionar chope à lista**.
 4. Toque em **Pagar** e escolha a forma.
 5. Revise e confirme.
 

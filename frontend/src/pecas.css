@@ -395,6 +395,11 @@
 
 /* No celular a ação principal fica ao alcance do polegar, acima do menu. */
 @media (width < 48rem) {
+  /* Espaço para o fim da agenda rolar para cima do botão. */
+  .agenda {
+    padding-bottom: 4rem;
+  }
+
   .botao-flutuante.botao-flutuante {
     position: fixed;
     z-index: 30;

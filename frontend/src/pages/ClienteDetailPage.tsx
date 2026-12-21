@@ -388,7 +388,7 @@ export function ClienteDetailPage() {
               <div>
                 <p className="font-semibold">{item.ocorrencia?.nome ?? item.evento?.nome ?? `Caixa · ${item.pontoVenda?.nome ?? 'PDV'}`}</p>
                 <p className="text-xs text-ink-muted">
-                  {item.ocorrencia ? `Ocorrência ${new Date(`${item.ocorrencia.data}T12:00:00`).toLocaleDateString('pt-BR')} · ` : ''}
+                  {item.ocorrencia ? `Ocorrência ${new Date(`${item.ocorrencia.data.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR')} · ` : ''}
                   {item.evento?.local ? `${item.evento.local} · ` : ''}{formatDateTime(item.fechadaEm)}
                   {item.status === 'CANCELADA' ? ' · Comanda cancelada' : ''}
                 </p>
