@@ -353,7 +353,12 @@ test('TCM-S15 cliente pede a conta: a lista toca pelo que já estava lá ao abri
   const antiga = await clienteNoPortal(ops, tenant, 'Ana Antiga', '11987650151');
   const nova = await clienteNoPortal(ops, tenant, 'Bia Nova', '11987650152');
   const outra = await clienteNoPortal(ops, tenant, 'Caio Outro', '11987650153');
+  await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
+  await encostar(page, page.getByRole('heading', { name: 'Comandas', level: 1 }));
   await antiga.pedirConta();
+  await expect.poll(toques, { message: 'o toque dado antes de haver pedido já liberou o som' }).toBe(BIPES_POR_AVISO);
+
+  // Recarregar zera a contagem e trava o som de novo, como no celular.
   await page.goto('/operacao/comandas', { waitUntil: 'networkidle' });
   await expect(cartao(page, /Ana Antiga/)).toContainText('Solicitou pagamento');
   expect(await toques(), 'antes do primeiro toque o celular não deixa tocar').toBe(0);
