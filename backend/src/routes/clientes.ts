@@ -4,6 +4,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { getTenantUser } from '../types/auth.js';
 import { resolveClienteParaComanda } from '../lib/cliente-resolver.js';
+import { idsDeClientesPorNome } from '../lib/cliente-busca-nome.js';
 import { formatPersonName } from '../lib/person-name.js';
 import { normalizePhone, formatPhoneBr } from '../lib/phone.js';
 import { toNumber } from '../lib/utils.js';
@@ -137,6 +138,7 @@ export async function clientesRoutes(app: FastifyInstance) {
     const user = getTenantUser(app, request);
     const { q, ordenar, page, limit } = listQuerySchema.parse(request.query);
     const skip = (page - 1) * limit;
+    const idsPorNome = q ? await idsDeClientesPorNome(user.cervejariaId!, q) : [];
 
     const where: Prisma.ClienteWhereInput = {
       cervejariaId: user.cervejariaId,
@@ -145,7 +147,7 @@ export async function clientesRoutes(app: FastifyInstance) {
       ...(q
         ? {
             OR: [
-              { nome: { contains: q, mode: 'insensitive' } },
+              { id: { in: idsPorNome } },
               { telefone: { contains: normalizePhone(q) ?? q } },
               { email: { contains: q, mode: 'insensitive' } },
             ],
