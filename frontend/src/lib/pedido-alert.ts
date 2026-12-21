@@ -52,15 +52,41 @@ export async function ensurePedidoAlertAudioRunning(): Promise<boolean> {
   try {
     const ctx = getAudioContext();
     if (!ctx) return false;
-    if (ctx.state === 'suspended') {
+    // Além de 'suspended', o iPhone usa 'interrupted' depois de ligação ou tela bloqueada.
+    if (ctx.state !== 'running' && ctx.state !== 'closed') {
       await ctx.resume();
     }
-    audioUnlocked = ctx.state === 'running';
+    audioUnlocked = !isPedidoAlertAudioLocked();
     return audioUnlocked;
   } catch {
     audioUnlocked = false;
     return false;
   }
+}
+
+/**
+ * O navegador só libera o som dentro de um gesto. Com o dedo, o gesto é soltar: `pointerdown` não vale,
+ * porque pode ser o começo de uma rolagem. No iPhone, sem isso o alerta nunca toca.
+ */
+const GESTOS_QUE_LIBERAM = ['pointerup', 'touchend', 'click', 'keydown'] as const;
+
+/**
+ * Aproveita qualquer toque na tela para deixar o som pronto ANTES de o aviso chegar.
+ * Devolve a função que para de escutar.
+ */
+export function manterAudioLiberado(): () => void {
+  const retomar = () => {
+    if (isPedidoAlertAudioLocked()) void ensurePedidoAlertAudioRunning();
+  };
+  const opcoes = { capture: true, passive: true };
+  for (const gesto of GESTOS_QUE_LIBERAM) document.addEventListener(gesto, retomar, opcoes);
+  document.addEventListener('visibilitychange', retomar);
+  window.addEventListener('focus', retomar);
+  return () => {
+    for (const gesto of GESTOS_QUE_LIBERAM) document.removeEventListener(gesto, retomar, opcoes);
+    document.removeEventListener('visibilitychange', retomar);
+    window.removeEventListener('focus', retomar);
+  };
 }
 
 export async function unlockPedidoAlertAudio(): Promise<boolean> {

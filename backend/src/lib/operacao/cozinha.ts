@@ -419,6 +419,18 @@ export function notificarComandaOperacaoAtualizada(
   });
 }
 
+/** Só no pedido novo: é o que faz o aparelho do atendente tocar, inclusive dentro de outra comanda. */
+export function notificarContaSolicitada(
+  app: FastifyInstance,
+  cervejariaId: string,
+  pedido: { comandaId: string; pontoVendaId: string; solicitadoEm: Date },
+) {
+  emitToCervejaria(app.io, cervejariaId, {
+    type: 'operacao:conta-solicitada',
+    data: { ...pedido, solicitadoEm: pedido.solicitadoEm.toISOString() },
+  });
+}
+
 export type AtendimentoBalcaoPayload = {
   comandaId: string;
   pedidoIds: string[];
