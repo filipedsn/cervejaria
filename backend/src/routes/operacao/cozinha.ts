@@ -8,6 +8,7 @@ import {
   INCLUDE_PEDIDO_COZINHA_COM_CLIENTE,
   TRANSICOES,
   aplicarStatusPedidoCozinha,
+  comandaAceitaCancelamentoNaEstacao,
   filtroListaPedidosCozinha,
   notificarCozinha,
   notificarComandaOperacaoAtualizada,
@@ -120,7 +121,7 @@ export function criarRotasEstacao(estacao: EstacaoPreparo) {
     }
 
     if (status === 'CANCELAMENTO_PENDENTE') {
-      if (pedido.comanda.status !== 'ABERTA' && !(pedido.comanda.tipo === 'AVULSA' && pedido.comanda.status === 'FECHADA')) {
+      if (!comandaAceitaCancelamentoNaEstacao(pedido.comanda)) {
         return reply.status(409).send({ error: `Esta comanda não pode ser cancelada ${regras.pelaEstacao}` });
       }
     }
@@ -214,7 +215,7 @@ export function criarRotasEstacao(estacao: EstacaoPreparo) {
         if (!TRANSICOES[pedidoAtual.status].includes(status)) {
           throw new StatusPedidoCozinhaTransicaoInvalidaError(pedidoAtual.status, status);
         }
-        if (pedidoAtual.comanda.status !== 'ABERTA' && !(pedidoAtual.comanda.status === 'FECHADA' && pedidoAtual.comanda.tipo === 'AVULSA')) {
+        if (!comandaAceitaCancelamentoNaEstacao(pedidoAtual.comanda)) {
           throw Object.assign(new Error(`Esta comanda não pode ser cancelada ${regras.pelaEstacao}`), { statusCode: 409 });
         }
 

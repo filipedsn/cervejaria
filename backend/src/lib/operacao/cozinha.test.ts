@@ -4,6 +4,7 @@ import {
   StatusPedidoCozinhaDesatualizadoError,
   TRANSICOES,
   aplicarStatusPedidoCozinha,
+  comandaAceitaCancelamentoNaEstacao,
   estacaoBloqueiaFechamento,
   filtrarItensAtendimentoBalcao,
   filtroListaPedidosCozinha,
@@ -229,6 +230,28 @@ describe('estações de preparo (TAP-181)', () => {
     assert.equal(estacaoBloqueiaFechamento([pedido('RECEBIDO', 'BAR')], { ...regras, allowCloseComandaWithPendingBarOrders: true }), 'BAR');
     assert.equal(mensagemFechamentoBloqueado('BAR'), 'Aguarde a entrega dos itens do bar antes de fechar a comanda');
     assert.equal(mensagemFechamentoBloqueado('COZINHA', true), 'Aguarde a entrega dos itens da cozinha antes de fechar as comandas');
+  });
+
+  it('a estação só pede cancelamento com a comanda aberta ou na venda avulsa paga', () => {
+    assert.equal(comandaAceitaCancelamentoNaEstacao({ status: 'ABERTA', tipo: 'APELIDO' }), true);
+    assert.equal(comandaAceitaCancelamentoNaEstacao({ status: 'FECHADA', tipo: 'AVULSA' }), true);
+    assert.equal(comandaAceitaCancelamentoNaEstacao({ status: 'FECHADA', tipo: 'APELIDO' }), false);
+    assert.equal(comandaAceitaCancelamentoNaEstacao({ status: 'FECHADA', tipo: 'MESA' }), false);
+    assert.equal(comandaAceitaCancelamentoNaEstacao({ status: 'CANCELADA', tipo: 'APELIDO' }), false);
+    assert.equal(comandaAceitaCancelamentoNaEstacao({ status: 'CANCELADA', tipo: 'AVULSA' }), false);
+  });
+
+  it('resumo da fila diz se a estação ainda pode pedir o cancelamento', () => {
+    const base = {
+      id: 'p', numero: 9, status: 'RECEBIDO', paraViagem: false, observacao: null,
+      createdAt: new Date(), statusDesde: new Date(), entregueEm: null,
+      itensComanda: [{ id: 'i', nome: 'Porção', quantidade: 1, exigePreparo: true, estacaoPreparo: 'COZINHA', canceladoEm: null, cancelamentoPendenteEm: null, precoUnit: 30, paraViagem: false, observacao: null, opcionais: [] }],
+    };
+    const resumo = (status: string) => resumoPedidoCozinha({
+      ...base, comanda: { id: 'c', tipo: 'APELIDO', identificador: 'Mesa', numero: 1, status },
+    } as unknown as Parameters<typeof resumoPedidoCozinha>[0]);
+    assert.equal(resumo('ABERTA').cancelavelNaEstacao, true);
+    assert.equal(resumo('FECHADA').cancelavelNaEstacao, false);
   });
 
   it('resumo da fila informa a estação do pedido', () => {
