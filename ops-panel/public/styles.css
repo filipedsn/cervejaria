@@ -1291,6 +1291,28 @@ dialog h3 {
   border-radius: 6px;
 }
 
+/* E-mail não pode aparecer em maiúsculas nem cortado. */
+.access-email input {
+  width: min(24em, 100%);
+  text-transform: none;
+}
+
+.secret-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.secret-line code {
+  padding: 8px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: #f4f6f8;
+  font-size: 1.1rem;
+  user-select: all;
+}
+
 /* ---------- guia ---------- */
 
 dialog.guide {

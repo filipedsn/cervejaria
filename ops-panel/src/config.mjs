@@ -36,6 +36,8 @@ export const config = {
   backupDownloadDir: env('OPS_BACKUP_DOWNLOAD_DIR', join(homedir(), 'Downloads')),
   // Alias da chave restrita a ligar/desligar/alterar horário dos crons (cron-manage.sh). Vazio = só a lista.
   cronSshHost: env('OPS_CRON_SSH_HOST', ''),
+  // Alias da chave restrita aos acessos do Kibana (kibana-access.py). Vazio = o cartão só explica como ligar.
+  accessSshHost: env('OPS_ACCESS_SSH_HOST', ''),
   auditLog: env('OPS_PANEL_AUDIT_LOG', join(ROOT, 'deploy', 'logs', 'ops-panel.log')),
   runtimeDir: join(ROOT, 'deploy', 'runtime'),
 };

@@ -23,7 +23,8 @@ Requisitos: Node, `git` e o `gh` logado (`gh auth status`) com acesso ao reposit
    - **DEV**: API `:3002`, web `:5202`, containers do Postgres e Elasticsearch, versão em execução.
    - **Esteira**: últimos runs do Deploy PRD (VPS) e o deploy que aguarda aprovação.
    - **Produção**: health e versão públicos; com o relatório do VPS, também container, banco, disco, último backup e histórico de deploy.
-4. **Ações feitas pelo painel**: registro em `deploy/logs/ops-panel.log` (JSONL).
+4. **Acessos ao Kibana**: quem entra no Kibana de produção, com liberar, mudar papel, trocar senha e remover.
+5. **Ações feitas pelo painel**: registro em `deploy/logs/ops-panel.log` (JSONL).
 
 O estado vem de `src/state.mjs`, uma função pura testada em `src/state.test.mjs` (`npm run ops:test`).
 
@@ -41,6 +42,7 @@ Lista fechada em `src/actions.mjs`; o servidor revalida os parâmetros e executa
 | Mergear PR | modal com commits e migrations | `gh pr merge --squash`, só com `build-and-unit` verde, mergeável e fora de rascunho |
 | Aprovar / Rejeitar deploy | modal com o que muda em produção | `pending_deployments` do run que aguarda o environment `production` |
 | Publicar / rollback | escolhe um commit da main e vê o que entra ou sai | `gh workflow run deploy-vps.yml` (com `sha` quando não é o HEAD); o run para aguardando aprovação |
+| Liberar / mudar papel / trocar senha / remover acesso ao Kibana | modal; remover pede para digitar o e-mail | comando restrito `deploy/tap-quiver/kibana-access.py` no VPS |
 
 O DEV roda da pasta do projeto; não existe outra pasta. Testar PR e Igualar ao site põem a pasta em `detached HEAD` naquela versão.
 Trazer a versão oficial volta para a `main` atualizada. As três exigem a pasta sem alterações em arquivos versionados.
@@ -72,7 +74,8 @@ Downloads, com o sha256 conferido) ou apagar backups, instale `deploy/tap-quiver
 `restrict,from="100.64.0.0/10",command="/usr/local/sbin/quiver-tap-backup-files"` e informe o host em
 `OPS_BACKUP_SSH_HOST`. O servidor recusa apagar o backup mais recente, ficar com menos de 3 ou apagar
 durante uma publicação. Para ligar/desligar ou alterar horário dos crons, veja
-[docs/ops/cron-manage-ops.md](../docs/ops/cron-manage-ops.md) (`OPS_CRON_SSH_HOST`).
+[docs/ops/cron-manage-ops.md](../docs/ops/cron-manage-ops.md) (`OPS_CRON_SSH_HOST`). Para gerir os acessos ao
+Kibana, veja [docs/ops/kibana-access-ops.md](../docs/ops/kibana-access-ops.md) (`OPS_ACCESS_SSH_HOST`).
 
 ## Configuração
 
@@ -86,6 +89,7 @@ durante uma publicação. Para ligar/desligar ou alterar horário dos crons, vej
 | `OPS_BACKUP_SSH_HOST` | vazio | host SSH da chave de baixar/apagar backups; vazio = só a lista |
 | `OPS_BACKUP_DOWNLOAD_DIR` | `~/Downloads` | onde os backups baixados são gravados |
 | `OPS_CRON_SSH_HOST` | vazio | host SSH da chave de schedules; vazio = só a lista |
+| `OPS_ACCESS_SSH_HOST` | vazio | host SSH da chave de acessos ao Kibana; vazio = o cartão só explica como ligar |
 | `OPS_PANEL_AUDIT_LOG` | `deploy/logs/ops-panel.log` | registro das ações |
 
 ## Desenvolvimento

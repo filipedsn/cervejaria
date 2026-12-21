@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { accessView, ACCESS_ROLES, changeAccess, EMAIL_RE, normalizeEmail, readAccess } from './access.mjs';
 import { deleteBackup, downloadBackup } from './backups.mjs';
 import { config, ROOT } from './config.mjs';
 import { firstLine, run } from './exec.mjs';
@@ -186,6 +187,80 @@ async function scheduleSetTime(params) {
   return `Horário de "${schedule.label}" alterado para ${time} (Brasília) no servidor.`;
 }
 
+const ROLE_TEXT = Object.fromEntries(ACCESS_ROLES.map((r) => [r.id, r.label.toLowerCase()]));
+
+function accessEmail(params) {
+  const email = normalizeEmail(params.email);
+  if (!EMAIL_RE.test(email) || email.length > 120) throw new ActionError('E-mail inválido.');
+  return email;
+}
+
+function accessRole(params) {
+  const role = String(params.role ?? '');
+  if (!Object.hasOwn(ROLE_TEXT, role)) throw new ActionError('Papel inválido: escolha só leitura ou edição.');
+  return role;
+}
+
+/** Roda a mudança no servidor e relê a lista; devolve o resultado de cada lado. */
+async function accessChange(args) {
+  if (!config.accessSshHost) throw new ActionError('Os acessos ao Kibana não estão configurados neste PC (OPS_ACCESS_SSH_HOST).');
+  try {
+    return await changeAccess(args);
+  } finally {
+    await readAccess({ force: true });
+  }
+}
+
+async function accessGrant(params) {
+  const email = accessEmail(params);
+  const role = accessRole(params);
+  const { cloudflare, kibana, password } = await accessChange(['grant', email, role]);
+  if (cloudflare && !cloudflare.ok) throw new ActionError(`Nada foi liberado para ${email}: ${cloudflare.error}.`);
+  if (!kibana?.ok) {
+    throw new ActionError(
+      cloudflare
+        ? `Ficou pela metade: ${email} já passa na Cloudflare, mas o Kibana falhou (${kibana?.error}). A pessoa ainda não entra. Use Completar na lista.`
+        : `Nada foi liberado para ${email}: ${kibana?.error}.`,
+    );
+  }
+  const message = `Acesso ao Kibana liberado para ${email} (${ROLE_TEXT[role]}).`;
+  return password ? { message, secret: { email, password } } : message;
+}
+
+async function accessSetRole(params) {
+  const email = accessEmail(params);
+  const role = accessRole(params);
+  const { kibana } = await accessChange(['role', email, role]);
+  if (!kibana?.ok) throw new ActionError(`O papel de ${email} não mudou: ${kibana?.error}.`);
+  return `${email} agora tem acesso de ${ROLE_TEXT[role]} no Kibana.`;
+}
+
+async function accessResetPassword(params) {
+  const email = accessEmail(params);
+  const { kibana, password } = await accessChange(['reset-password', email]);
+  if (!kibana?.ok || !password) throw new ActionError(`A senha de ${email} não mudou: ${kibana?.error ?? 'o servidor não devolveu a senha'}.`);
+  return { message: `Senha provisória nova criada para ${email}; a anterior deixou de valer.`, secret: { email, password } };
+}
+
+async function accessRevoke(params) {
+  const email = accessEmail(params);
+  if (normalizeEmail(params.confirm) !== email) throw new ActionError('Para confirmar, digite o e-mail exatamente como aparece.');
+  const { cloudflare, session, kibana } = await accessChange(['revoke', email]);
+  const pending = [
+    cloudflare?.ok ? null : `o e-mail continua liberado na Cloudflare (${cloudflare?.error})`,
+    kibana?.ok ? null : `o usuário continua ativo no Kibana (${kibana?.error})`,
+    cloudflare?.ok && !session?.ok ? `a sessão aberta na Cloudflare não foi encerrada e vale até expirar (${session?.error})` : null,
+  ].filter(Boolean);
+  if (!pending.length) return `Acesso de ${email} removido: e-mail fora da Cloudflare, sessão encerrada e usuário desativado no Kibana.`;
+  throw new ActionError(`A remoção de ${email} ficou incompleta: ${pending.join('; ')}.`);
+}
+
+/** O que o cartão Acessos ao Kibana mostra; o próprio painel lê sob demanda, fora do estado geral. */
+export async function accessState({ force = false } = {}) {
+  if (!config.accessSshHost) return { configured: false };
+  return { configured: true, ...accessView(await readAccess({ force })) };
+}
+
 async function devStop() {
   await must(powershellFile('stop-dev.ps1'), 'Desligar o ambiente de testes');
   return 'Ambiente de testes desligado.';
@@ -246,6 +321,10 @@ export const ACTIONS = {
   'schedule.enable': { label: 'Ligar agendamento do servidor', run: scheduleEnable },
   'schedule.disable': { label: 'Desligar agendamento do servidor', run: scheduleDisable },
   'schedule.setTime': { label: 'Alterar horário do agendamento', run: scheduleSetTime },
+  'access.grant': { label: 'Liberar acesso ao Kibana', run: accessGrant },
+  'access.role': { label: 'Mudar papel no Kibana', run: accessSetRole },
+  'access.resetPassword': { label: 'Trocar senha do Kibana', run: accessResetPassword },
+  'access.revoke': { label: 'Remover acesso ao Kibana', run: accessRevoke },
   'agent.enable': { label: 'Ligar agente local', run: enableAgentTask },
   'agent.disable': {
     label: 'Desligar agente local',
@@ -321,9 +400,11 @@ export async function executeAction(name, params = {}) {
   if (busy) throw new ActionError(`Aguarde: "${busy}" ainda está em andamento.`);
   busy = action.label;
   try {
-    const message = await action.run(params ?? {});
+    const result = await action.run(params ?? {});
+    // `secret` (senha provisória) vai só para a tela de quem pediu; o histórico guarda a mensagem.
+    const { message, secret } = typeof result === 'string' ? { message: result } : result;
     audit({ action: name, params, ok: true, message });
-    return message;
+    return { message, secret };
   } catch (error) {
     audit({ action: name, params, ok: false, message: error.message });
     throw error instanceof ActionError ? error : new ActionError(error.message);

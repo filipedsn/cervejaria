@@ -41,6 +41,7 @@ test('marcador do código do DEV: só aceita versão e motivo válidos', () => {
 
 test('lista fechada de ações', () => {
   assert.deepEqual(Object.keys(ACTIONS).sort(), [
+    'access.grant', 'access.resetPassword', 'access.revoke', 'access.role',
     'agent.disable', 'agent.enable', 'agent.feedback', 'agent.installTask', 'agent.runOnce', 'agent.setFlags',
     'backup.delete', 'backup.download', 'deploy.approve', 'deploy.dispatch', 'deploy.reject', 'dev.copyPrd', 'dev.matchPrd', 'dev.restart', 'dev.start', 'dev.stop', 'dev.sync', 'dev.testPr', 'pr.merge', 'pr.update',
     'schedule.disable', 'schedule.enable', 'schedule.setTime',
@@ -69,6 +70,13 @@ test('parâmetros inválidos são recusados antes de qualquer comando', async ()
     await assert.rejects(executeAction('schedule.setTime', { id, time: '01:00', confirm: '01:00' }), /Agendamento inválido/);
   }
   await assert.rejects(executeAction('schedule.setTime', { id: 'quiver-tap-backup', time: '25:00', confirm: '25:00' }), /não estão configurados|Horário inválido|Agendamento/);
+  for (const email of ['', 'elastic', 'a@b.com;id', '-oProxyCommand=x@b.com']) {
+    await assert.rejects(executeAction('access.grant', { email, role: 'viewer' }), /E-mail inválido/);
+    await assert.rejects(executeAction('access.revoke', { email, confirm: email }), /E-mail inválido/);
+  }
+  await assert.rejects(executeAction('access.grant', { email: 'a@b.com', role: 'superuser' }), /Papel inválido/);
+  await assert.rejects(executeAction('access.role', { email: 'a@b.com', role: 'constructor' }), /Papel inválido/);
+  await assert.rejects(executeAction('access.revoke', { email: 'a@b.com', confirm: 'c@b.com' }), /digite o e-mail/);
   await assert.rejects(executeAction('deploy.dispatch', { sha: 'main; rm -rf /' }), /Versão inválida/);
   await assert.rejects(executeAction('agent.disable', {}), /digite DESLIGAR/);
   await assert.rejects(executeAction('agent.disable', { confirm: 'nao' }), /digite DESLIGAR/);
