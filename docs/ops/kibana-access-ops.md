@@ -43,14 +43,20 @@ Comandos aceitos pela chave: `list`, `grant <email> <viewer|editor>`, `role <ema
 
 ## Instalação (uma vez, com autorização)
 
+Feita em PRD em 2026-12-21. Os passos ficam aqui para refazer ou trocar a chave.
+
 ### 1. Na Cloudflare (dono da conta)
 
 1. Em Zero Trust, criar um grupo de acesso só para o Kibana de PRD, com os e-mails que hoje têm acesso.
 2. Na aplicação `kibana.quivercloud.com.br`, fazer a política **Allow** incluir esse grupo no lugar dos e-mails soltos. Enquanto houver e-mail direto na política, remover pelo painel não fecha a porta para ele.
-3. Criar um token de API restrito a essa conta, com restrição de IP para o IP público do VPS e as permissões:
-   - `Access: Organizations, Identity Providers, and Groups Write` (ler e gravar o grupo);
-   - a permissão de revogar sessões do Access. O nome esperado é `Access: Organizations Revoke`; confirmar na tela de criação do token.
+3. Criar um token de API restrito a essa conta, com restrição aos IPs públicos do VPS (IPv4 **e** IPv6, porque a saída pode usar qualquer um) e só estas permissões:
+   - `Access: Groups` → **Edit** (ler e gravar grupos);
+   - `Access: Organizations` → **Revoke** (encerrar sessões).
 4. Anotar o ID da conta e o ID do grupo.
+
+O token atual vence em 2027-12-21. Vencido, o cartão mostra "a Cloudflare recusou a chave do servidor" e não altera mais nada, mas quem já tem acesso continua entrando. Para trocar, criar outro com as mesmas permissões, gravar no VPS (passo 2) e apagar o antigo.
+
+Encerrar a sessão vale para todas as aplicações do Access da conta, não só para o Kibana. A lista de quem entra nas outras aplicações não muda.
 
 A Cloudflare não limita o token a um único grupo: ele alcança todos os grupos de acesso da conta. Por isso fica só no VPS e com restrição de IP.
 
@@ -65,12 +71,18 @@ install -d -o root -g root -m 700 /etc/quiver-tap
 install -o root -g root -m 600 /dev/null /etc/quiver-tap/kibana-access.env
 ```
 
-Preencher `/etc/quiver-tap/kibana-access.env` com um editor, sem passar o token pela linha de comando:
+Preencher `/etc/quiver-tap/kibana-access.env` com um editor:
 
 ```env
 CF_ACCOUNT_ID=
 CF_GROUP_ID=
 CF_API_TOKEN=
+```
+
+Para gravar ou trocar só o token a partir do PC, sem que ele apareça na tela nem no histórico (PowerShell):
+
+```powershell
+ssh -t quiver-vps 'umask 077; F=/etc/quiver-tap/kibana-access.env; read -rsp ''Cole a chave da Cloudflare e tecle Enter: '' T; T=${T//[^A-Za-z0-9_-]/}; grep -v ^CF_API_TOKEN= $F > $F.new; echo CF_API_TOKEN=$T >> $F.new; cat $F.new > $F; rm $F.new; echo; echo Gravada, ${#T} caracteres'
 ```
 
 A senha do `elastic` é lida de `/docker/elasticsearch-kibana/.env`, que já existe. Para usar outra conta com `manage_security`, definir `ES_USER` e `ES_PASSWORD` no mesmo arquivo.
